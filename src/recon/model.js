@@ -84,6 +84,7 @@
         fetchedAt: null,
         samples: [],
         rasters: [],
+        rasterSelection: null,
         geographicBase: null,
       },
       imagery: [],
@@ -245,6 +246,7 @@
         return pt && e !== null ? { lat: pt.lat, lon: pt.lon, elevation: e, provenance, confidence, source: clone(s.source || null), rasterId: s.rasterId || null } : null;
       }).filter(Boolean);
       p.elevation.rasters = Array.isArray(raw.elevation.rasters) ? clone(raw.elevation.rasters) : [];
+      p.elevation.rasterSelection = raw.elevation.rasterSelection ? clone(raw.elevation.rasterSelection) : null;
       p.elevation.geographicBase = raw.elevation.geographicBase ? clone(raw.elevation.geographicBase) : null;
     }
     p.imagery = Array.isArray(raw.imagery) ? clone(raw.imagery) : [];

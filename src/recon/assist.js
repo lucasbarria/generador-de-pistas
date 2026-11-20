@@ -26,6 +26,22 @@
   const tokens = new Map();
   let tokenSeq = 0;
 
+  // Una sesión de asistencia agrupa las issues/planes del proyecto active. Al cambiar
+  // de proyecto (o de recorrido) se reinicia: los planes calculados con evidencia vieja
+  // dejan de ser aplicables aunque el objeto plan siga vivo en alguna referencia.
+  function createAssistSession() {
+    return { sources: null, plans: new Map(), applied: new Map(), generation: 0 };
+  }
+
+  function resetAssistSession(session) {
+    if (!session || typeof session !== 'object') throw new Error('Sesión de asistencia inválida.');
+    session.sources = null;
+    if (session.plans && typeof session.plans.clear === 'function') session.plans.clear();
+    if (session.applied && typeof session.applied.clear === 'function') session.applied.clear();
+    session.generation = (Number(session.generation) || 0) + 1;
+    return session.generation;
+  }
+
   function clone(v) { return v === undefined ? undefined : JSON.parse(JSON.stringify(v)); }
 
   function num(v) {
@@ -360,6 +376,8 @@
     return {
       issueId: issue.id,
       kind: issue.kind,
+      projectId: project && project.id ? project.id : null,
+      sessionGeneration: opts && opts.session ? num(opts.session.generation) : null,
       scope,
       action,
       reversible: true,
@@ -396,8 +414,22 @@
     }
   }
 
+  function assertPlanCurrent(project, plan, opts) {
+    if (!plan) return;
+    if (plan.projectId && project && project.id && plan.projectId !== project.id) {
+      throw new Error('El plan pertenece a otro proyecto: se recalculó la evidencia, no se aplica.');
+    }
+    if (plan.sessionGeneration !== null && plan.sessionGeneration !== undefined) {
+      const generation = opts && opts.session ? num(opts.session.generation) : null;
+      if (generation === null || generation !== plan.sessionGeneration) {
+        throw new Error('El plan quedó obsoleto: cambió el proyecto o el recorrido. Volvé a analizar.');
+      }
+    }
+  }
+
   function applyFix(project, plan, engine, opts) {
     if (!plan || plan.reversible !== true) throw new Error('El plan no es reversible: no se aplica.');
+    assertPlanCurrent(project, plan, opts);
     if (!engine || typeof engine.snapshot !== 'function' || typeof engine.applyLocal !== 'function'
       || typeof engine.restore !== 'function') {
       throw new Error('Engine inválido: se necesitan snapshot(), applyLocal() y restore().');
@@ -417,6 +449,8 @@
       engine,
       snapshot: clone(before),
       plan: clone(plan),
+      projectId: plan.projectId || (project && project.id) || null,
+      sessionGeneration: plan.sessionGeneration,
       scope: { d0: num(plan.scope.d0), d1: num(plan.scope.d1) },
       at: new Date().toISOString(),
     });
@@ -440,9 +474,17 @@
   }
 
   function undoFix(project, undoToken, engine, opts) {
-    void opts;
     const rec = tokens.get(undoToken);
     if (!rec) throw new Error('Token de deshacer desconocido o ya usado.');
+    if (rec.projectId && project && project.id && rec.projectId !== project.id) {
+      throw new Error('El deshacer pertenece a otro proyecto: no se aplica.');
+    }
+    if (rec.sessionGeneration !== null && rec.sessionGeneration !== undefined) {
+      const generation = opts && opts.session ? num(opts.session.generation) : null;
+      if (generation === null || generation !== rec.sessionGeneration) {
+        throw new Error('El deshacer quedó obsoleto: cambió el proyecto o el recorrido.');
+      }
+    }
     if (engine && rec.engine !== engine) throw new Error('El token pertenece a otro engine.');
     const e = engine || rec.engine;
     if (!e || typeof e.restore !== 'function' || typeof e.snapshot !== 'function') throw new Error('Engine inválido para deshacer.');
@@ -569,6 +611,7 @@
 
   const api = {
     EVIDENCE_TYPES, DEFAULT_CONFIG, detectIssues, planFix, applyFix, undoFix, compareFix, memoryEngine,
+    createAssistSession, resetAssistSession,
   };
   root.Reconstruction = Object.assign(root.Reconstruction || {}, api);
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

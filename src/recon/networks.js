@@ -40,7 +40,10 @@
     defaultBaseDelayMs: 250,
     defaultJitterMs: 100,
     defaultSectorSpanDeg: 0.005,
-    maxSectors: 16,
+    maxSectors: 16,          // sectores por lote/consulta
+    maxSectorsTotal: 64,     // tope absoluto de sectores por búsqueda (protección al servicio)
+    defaultBatchSize: 16,    // se procesan lotes secuenciales para no saturar Overpass
+    defaultConcurrency: 2,   // requests simultáneos dentro de un lote
   });
 
   const mapillaryCache = new Map();
@@ -114,9 +117,14 @@
     }
     const maxSpan = clampNumber(o.maxSpanDeg, 0.0001, 0.009, MAPILLARY.bboxMaxSpanDeg);
     const maxSectors = clampInt(o.maxSectors, 1, 64, MAPILLARY.maxSectors);
+    const totalLimit = clampInt(o.absoluteMaxSectors, 1, 256, OVERPASS.maxSectorsTotal);
     const nx = Math.ceil((b[2] - b[0]) / maxSpan);
     const ny = Math.ceil((b[3] - b[1]) / maxSpan);
-    if (nx * ny > maxSectors) {
+    if (nx * ny > totalLimit) {
+      throw new Error('BBox demasiado grande: ' + (nx * ny) + ' sectores supera el máximo absoluto de ' + totalLimit + '. Reducí el área.');
+    }
+    // Con allowBatching=true el límite por consulta no rechaza la búsqueda: se dividen lotes.
+    if (o.allowBatching !== true && nx * ny > maxSectors) {
       throw new Error('BBox demasiado grande: ' + (nx * ny) + ' sectores supera el máximo de ' + maxSectors + '. Reducí el área.');
     }
     const stepX = (b[2] - b[0]) / nx;
@@ -132,6 +140,22 @@
       }
     }
     return sectors;
+  }
+
+  // Ejecuta tareas con concurrencia acotada y devuelve resultados en el orden de entrada.
+  async function mapWithConcurrency(items, limit, task) {
+    const jobs = Array.isArray(items) ? items.slice() : [];
+    const results = new Array(jobs.length);
+    let cursor = 0;
+    const workers = Math.max(1, Math.min(clampInt(limit, 1, 8, OVERPASS.defaultConcurrency), jobs.length || 1));
+    async function worker() {
+      while (cursor < jobs.length) {
+        const i = cursor++;
+        results[i] = await task(jobs[i], i);
+      }
+    }
+    await Promise.all(Array.from({ length: workers }, worker));
+    return results;
   }
 
   // ---------------------------------------------------------------- Mapillary
@@ -541,36 +565,54 @@
     const center = normalizeCenter({ lat, lon });
     if (!center) throw new Error('Overpass: coordenadas inválidas.');
     const radius = clampNumber(o.radiusMeters, 50, 10000, 1000);
+    // El radio por defecto de la UI (1000 m) produce 28 sectores de 0.005°. En lugar de
+    // rechazarlo localmente, se dividen lotes de a lo sumo 16 y se consultan en secuencia.
     const sectors = splitBboxIntoSectors(bboxAround(center, radius), {
       maxSpanDeg: o.sectorSpanDeg || OVERPASS.defaultSectorSpanDeg,
       maxSectors: o.maxSectors || OVERPASS.maxSectors,
+      absoluteMaxSectors: o.absoluteMaxSectors || OVERPASS.maxSectorsTotal,
+      allowBatching: o.allowBatching !== false,
     });
     const store = o.cache || overpassCache;
+    const batchSize = clampInt(o.batchSize, 1, OVERPASS.maxSectorsTotal, OVERPASS.defaultBatchSize);
+    const concurrency = clampInt(o.concurrency, 1, 8, OVERPASS.defaultConcurrency);
     const elements = [], errors = [], seen = new Set();
     let responded = false, unavailableCount = 0, attempts = 0;
 
-    for (const sector of sectors) {
-      const query = buildOverpassQuery(sector.bbox, o);
-      const r = await overpassGet(query, Object.assign({}, o, { cache: store }));
-      attempts += r.attempts || 0;
-      errors.push.apply(errors, (r.errors || []).map(msg => 'sector ' + sector.index + ': ' + msg));
-      if (r.unavailable) unavailableCount++;
-      else responded = true;
-      for (const el of r.elements || []) {
-        const id = String(el.type) + ':' + String(el.id);
-        if (!seen.has(id)) { seen.add(id); elements.push(el); }
-      }
+    for (let start = 0; start < sectors.length; start += batchSize) {
+      const batch = sectors.slice(start, start + batchSize);
+      const responses = await mapWithConcurrency(batch, concurrency, async sector => {
+        const query = buildOverpassQuery(sector.bbox, o);
+        return overpassGet(query, Object.assign({}, o, { cache: store }));
+      });
+      batch.forEach((sector, i) => {
+        const r = responses[i];
+        attempts += r.attempts || 0;
+        errors.push.apply(errors, (r.errors || []).map(msg => 'sector ' + sector.index + ': ' + msg));
+        if (r.unavailable) unavailableCount++;
+        else responded = true;
+        for (const el of r.elements || []) {
+          const id = String(el.type) + ':' + String(el.id);
+          if (!seen.has(id)) { seen.add(id); elements.push(el); }
+        }
+      });
     }
     const unavailable = sectors.length > 0 && !responded;
+    const degraded = !unavailable && unavailableCount > 0;
+    const status = unavailable ? 'service-error'
+      : (degraded ? 'partial-service-error' : (elements.length ? 'ok' : 'empty-result'));
     return {
       elements,
       errors,
       unavailable,
-      empty: elements.length === 0 && !unavailable,
-      status: unavailable ? 'service-error' : (elements.length ? 'ok' : 'empty-result'),
+      degraded,
+      empty: elements.length === 0 && !unavailable && !degraded,
+      status,
       sectors: sectors.map(s => s.bbox),
       sectorCount: sectors.length,
       unavailableSectors: unavailableCount,
+      batchCount: Math.ceil(sectors.length / batchSize),
+      concurrency,
       attempts,
     };
   }

@@ -106,8 +106,10 @@ test('planFix no muta el proyecto y propone una única acción dentro del scope'
 
   for (const plan of plans) {
     assert.deepEqual(Object.keys(plan).sort(), [
-      'action', 'after', 'before', 'confidence', 'evidenceBasis', 'issueId', 'kind', 'reversible', 'scope',
+      'action', 'after', 'before', 'confidence', 'evidenceBasis', 'issueId', 'kind', 'projectId', 'reversible', 'scope', 'sessionGeneration',
     ]);
+    assert.equal(plan.projectId, project.id);
+    assert.equal(plan.sessionGeneration, null);
     assert.equal(plan.reversible, true);
     assert.ok(plan.confidence >= 0 && plan.confidence <= 1);
     assert.ok(plan.scope.d1 > plan.scope.d0);

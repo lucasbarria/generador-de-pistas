@@ -25,9 +25,9 @@ const S = {
 
 // Estado de la Etapa 2. Se declara antes de setMode(): el arranque dibuja el recorrido y
 // renderReconPanel() consulta estos mapas antes de que se ejecute el resto del archivo.
-let reconSources = null;
-const reconPlans = new Map();
-const reconApplied = new Map();
+// Una sola sesión centralizada evita que issues/planes de otro proyecto queden pegajosos.
+const reconAssist = Recon.createAssistSession();
+function resetReconAssist() { Recon.resetAssistSession(reconAssist); }
 
 function setMode(m) {
   S.mode = m;
@@ -150,6 +150,7 @@ function setRouteGeom(geom, extra) {
   setInfo(geom.length > 1 ? `Recorrido: ${(d / 1000).toFixed(2)} km · ${extra}` : 'Sin recorrido todavía.');
   kmCheck(geom.length > 1 ? d / 1000 : 0);
   if (S.recon) {
+    resetReconAssist();
     Recon.syncRouteFromLegacy(S.recon, { routeGeom: geom, gps: S.gpsTrack, path: G.path, wps: S.wps });
     renderReconPanel && renderReconPanel();
   }
@@ -2036,37 +2037,8 @@ const AO_ROUGH_MANIFEST = /*AO_MANIFEST*/null;
 
 // Los mapas *_ao_rough_h se consumen solo como diagnóstico verificable: se leen sus píxeles,
 // se miden R/G/B y se comparan con el manifiesto. Nunca se convierten en AO/roughness/height.
-function aoRoughSample(cv) {
-  const ctx = cv && cv.getContext && cv.getContext('2d');
-  if (!ctx || !cv.width || !cv.height) return null;
-  let d;
-  try { d = ctx.getImageData(0, 0, cv.width, cv.height).data; }
-  catch (e) { return null; }
-  const step = Math.max(1, Math.floor(Math.sqrt(cv.width * cv.height / 32768)));
-  const sum = [0, 0, 0], cnt = [0, 0, 0];
-  let n = 0;
-  for (let y = 0; y < cv.height; y += step) for (let x = 0; x < cv.width; x += step) {
-    const i = (y * cv.width + x) * 4;
-    for (let k = 0; k < 3; k++) { sum[k] += d[i + k]; cnt[k]++; }
-    n++;
-  }
-  if (!n) return null;
-  return { samples: n, mean: sum.map(v => Math.round(v / n * 100) / 100) };
-}
-function reportAoRoughH(got) {
-  const maps = (got || []).filter(it => /_ao_rough_h\.png$/i.test(it.name));
-  if (!maps.length) return;
-  const m = AO_ROUGH_MANIFEST || {}, meta = m.semantics || {};
-  const measured = maps.map(it => {
-    const s = aoRoughSample(it.cv);
-    const file = (m.files || []).find(f => f.file === it.name.replace(/\.dds$/i, '.png'));
-    const match = !!(s && file && s.mean.every((v, i) => Math.abs(v - (file.channels[i] && file.channels[i].mean || 0)) <= 4));
-    return { name: it.name, samples: s ? s.samples : 0, mean: s ? s.mean : null, match };
-  });
-  const ok = measured.every(x => x.match);
-  const status = meta.status || 'unknown';
-  log(`Mapas *_ao_rough_h: ${maps.length} archivo(s) leídos y medidos (${measured[0].samples} muestras por archivo); coinciden con el manifiesto: ${ok ? 'sí' : 'no, revisar'}. Semántica de canales: ${status}. NO se usan como AO/rugosidad/altura: no hay contrato verificado ni slots AC comprobados.`, ok ? '' : 'warn');
-}
+// La lógica vive en src/recon/ao_diagnostic.js para poder probar el flujo real del preset.
+function reportAoRoughH(got) { return Recon.reportAoRoughH(got, AO_ROUGH_MANIFEST, log); }
 
 // "Ripio – Río Grande (Tierra del Fuego)": se elige solo cuando el centro del camino cae en su zona (PROVISIONAL, ver presets/pisos/ripio_rio_grande/preset.json).
 // En esa zona es estepa: sin árboles (salvo que el usuario elija otra densidad a mano).
@@ -2088,7 +2060,7 @@ const PRESETS = { list: { ripio_rio_grande: { nombre: 'Ripio – Río Grande (Ti
     if (PACK.pre === id && PACK.items.some(i => i.pre)) { if (!PACK.on) { PACK.on = true; PACK.changed(); } return; }
     log(`Texturas del preset "${P.nombre}": cargando ${P.texturas.length} (la primera vez se bajan de GitHub, ~35 MB; después salen de la caché)…`);
     const got = []; let fail = 0;
-    await Promise.all(P.texturas.map(async n => { try { const cv = await fileToCanvas(await this.texBlob(id, n), n + '.png'); got.push({ name: n + '.dds', cv, pre: true }); } catch (e) { fail++; console.warn('preset', n, e); } }));
+    await Promise.all(P.texturas.map(async n => { try { const cv = await fileToCanvas(await this.texBlob(id, n), n + '.png'); got.push({ name: n + '.dds', sourceName: n + '.png', cv, pre: true }); } catch (e) { fail++; console.warn('preset', n, e); } }));
     if (got.length) reportAoRoughH(got);
     if (!got.length) { log(`No se pudieron cargar las texturas del preset (sin conexión con GitHub): se usan las generadas por la app.`, 'err'); return; }
     if (PACK.pre == null) PACK._prevOn = PACK.on;
@@ -5499,6 +5471,7 @@ $('#gpsFile').onchange = async ev => {
     S.gpsTrack = clean;
     map.fitBounds(L.latLngBounds(clean.map(p => [p[0], p[1]])).pad(0.1));
     drawTrace();
+    resetReconAssist();
     Recon.setRoute(S.recon, clean, {
       kind: importFormat + '-file', label: 'Archivo importado', filename: file.name,
       provenance: Recon.PROVENANCE.MEASURED, importedAt: new Date().toISOString(),
@@ -5757,6 +5730,7 @@ async function loadProject(st) {
   if (!st || st.app !== 'generador-de-pistas') throw new Error('No es un proyecto del generador.');
   for (const [id, v] of Object.entries(st.inputs || {})) { const el = document.getElementById(id); if (!el) continue; if (el.type === 'checkbox') el.checked = v; else el.value = v; }
   S.recon = st.recon ? Recon.normalizeProjectWithEvidence(st.recon) : Recon.blankProject({ name: ($('#tname') && $('#tname').value) || 'Proyecto de reconstrucción' });
+  resetReconAssist();
   renderReconPanel();
   $('#snowOpts').style.display = $('#snow').checked ? '' : 'none';
   try { $('#season').onchange(); $('#grassType').onchange(); await $('#gravelStyle').onchange(); } catch (e) { }
@@ -5827,6 +5801,7 @@ $('#reconName').onchange = () => { if (S.recon) { S.recon.name = $('#reconName')
 $('#reconNew').onclick = () => {
   if (!reconMaybeReplace('El proyecto nuevo')) return;
   S.recon = Recon.blankProject({ name: $('#reconName').value.trim() || 'Proyecto de reconstrucción' });
+  resetReconAssist();
   Recon.syncRouteFromLegacy(S.recon, { routeGeom: S.routeGeom, gps: S.gpsTrack, path: G.path, wps: S.wps });
   renderReconPanel();
   log('Proyecto de reconstrucción creado. El tramo actual se conservó; las fuentes se declararán al importarlo o dibujarlo.', 'ok');
@@ -5834,6 +5809,7 @@ $('#reconNew').onclick = () => {
 $('#reconPilot').onclick = () => {
   if (!reconMaybeReplace('El piloto Aguas Blancas')) return;
   S.recon = Recon.aguasBlancasSeed();
+  resetReconAssist();
   const a = S.recon.stage.anchor;
   $('#stA').value = a.lat + ', ' + a.lon;
   map.setView([a.lat, a.lon], 16);
@@ -5970,7 +5946,7 @@ if ($('#reconTif')) $('#reconTif').onchange = async ev => {
       if (!S.recon.route.points.length) throw new Error('el proyecto no tiene recorrido: no hay dónde muestrear el raster');
       const sampled = await Recon.sampleRaster(imported, S.recon.route.points);
       if (!sampled.samples.length) throw new Error('ninguna coordenada del recorrido cae en el raster con datos válidos');
-      const attached = Recon.attachRaster(S.recon, imported, sampled.samples);
+      const attached = Recon.attachRaster(S.recon, imported, sampled.samples, { changeLabel: 'GeoTIFF local: ' + f.name });
       log(`${Recon.rasterSummary(attached.meta)} · ${attached.samples} alturas muestreadas. ${sampled.missing.length} sin dato. Base geográfica del terreno; no deriva cunetas ni baches.`, 'ok');
       if (sampled.quality && sampled.quality.warnings.length) log('Avisos del raster: ' + sampled.quality.warnings.join(' · '), 'warn');
       // El generador existente necesita su lector legacy para alimentar DEM.custom. Si no puede leer este
@@ -6057,7 +6033,7 @@ $('#reconOverpass').onclick = async () => {
     const r = await Recon.overpassNear(c.lat, c.lon, { tag, radiusMeters });
     const e = reconEvidenceSafe();
     const at = new Date().toISOString();
-    e.osmQuery = { tag, radiusMeters, status: r.status, elements: r.elements.length, at, sectorCount: r.sectorCount, attempts: r.attempts, errors: r.errors };
+    e.osmQuery = { tag, radiusMeters, status: r.status, elements: r.elements.length, at, sectorCount: r.sectorCount, batchCount: r.batchCount, concurrency: r.concurrency, attempts: r.attempts, unavailableSectors: r.unavailableSectors, errors: r.errors };
     if (r.status === 'service-error') {
       log(`Overpass no respondió (${r.unavailableSectors}/${r.sectorCount} sectores, ${r.attempts} intentos): no se afirma que no haya datos. ${r.errors.slice(0, 2).join(' | ')}`, 'err');
     } else {
@@ -6067,8 +6043,9 @@ $('#reconOverpass').onclick = async () => {
       }).filter(x => Number.isFinite(x.lat) && Number.isFinite(x.lon));
       e.osmFeatures = features;
       Recon.addChange(S.recon, { kind: 'osm-query', detail: `${tag} · ${radiusMeters} m · ${r.status} · ${features.length} elementos con coordenadas`, reversible: true });
+      if (r.degraded) log(`Overpass respondió parcialmente (${r.unavailableSectors}/${r.sectorCount} sectores con error): los elementos obtenidos son reales, pero faltan zonas. No se interpreta como ausencia de datos.`, 'warn');
       log(r.status === 'empty-result'
-        ? `Overpass respondió sin elementos para ${tag}: ausencia Confirmada por el servicio, no error.`
+        ? `Overpass respondió sin elementos para ${tag}: ausencia confirmada por el servicio, no error.`
         : `Overpass: ${r.elements.length} elemento(s), ${features.length} con coordenadas útiles. Se pueden usar como vegetación estimada por etiqueta OSM.`, r.status === 'empty-result' ? '' : 'ok');
     }
     const el = $('#reconNetInfo'); el.dataset.sticky = '1';
@@ -6189,12 +6166,12 @@ function reconEngine() {
 }
 function renderReconIssues() {
   const host = $('#reconIssues'); if (!host) return;
-  const applied = reconApplied;
-  if (!reconSources || !reconSources._issues) { host.innerHTML = '<div class="mut">Todavía no se analizó el tramo.</div>'; return; }
-  const issues = reconSources._issues;
+  const applied = reconAssist.applied;
+  if (!reconAssist.sources || !reconAssist.sources._issues) { host.innerHTML = '<div class="mut">Todavía no se analizó el tramo.</div>'; return; }
+  const issues = reconAssist.sources._issues;
   if (!issues.length) { host.innerHTML = '<div class="mut">Sin problemas detectados con los datos disponibles.</div>'; return; }
   host.innerHTML = issues.map(issue => {
-    const plan = reconPlans.get(issue.id), ap = applied.get(issue.id);
+    const plan = reconAssist.plans.get(issue.id), ap = applied.get(issue.id);
     return `<div class="edit" style="display:block"><div><b>${escHtml(issue.kind)}</b> · ${escHtml(issue.severity)} · ${(issue.d0 / 1000).toFixed(2)}–${(issue.d1 / 1000).toFixed(2)} km</div>
       <div class="mut">${escHtml(issue.inference || '')}</div>
       <div class="mut">Evidencia: ${escHtml((issue.evidence || []).map(x => x.type + ':' + x.ref).join(', ') || 'sin cita')}</div>
@@ -6203,31 +6180,31 @@ function renderReconIssues() {
       ${ap ? '<button class="b" data-issue="' + escHtml(issue.id) + '" data-fix="undo">Deshacer</button>' : ''}</div></div>`;
   }).join('');
   host.querySelectorAll('[data-fix]').forEach(btn => btn.onclick = () => {
-    const id = btn.dataset.issue, issue = (reconSources._issues || []).find(x => x.id === id);
+    const id = btn.dataset.issue, issue = (reconAssist.sources._issues || []).find(x => x.id === id);
     if (!issue) return;
     try {
       if (btn.dataset.fix === 'plan') {
-        const plan = Recon.planFix(S.recon, issue, reconSources);
-        reconPlans.set(id, plan); reconApplied.delete(id);
+        const plan = Recon.planFix(S.recon, issue, Object.assign({}, reconAssist.sources, { session: reconAssist }));
+        reconAssist.plans.set(id, plan); reconAssist.applied.delete(id);
         log(`Plan ${plan.kind}: ${plan.action.type} en ${(plan.scope.d0 / 1000).toFixed(2)}–${(plan.scope.d1 / 1000).toFixed(2)} km. Confianza ${plan.confidence}. NO aplicado todavía.`, 'ok');
       } else if (btn.dataset.fix === 'apply') {
-        const plan = reconPlans.get(id); if (!plan) return;
-        const r = Recon.applyFix(S.recon, plan, reconEngine(), { routeLength: S.recon.route.lengthMeters, route: { points: S.recon.route.points } });
-        reconApplied.set(id, r);
+        const plan = reconAssist.plans.get(id); if (!plan) return;
+        const r = Recon.applyFix(S.recon, plan, reconEngine(), { routeLength: S.recon.route.lengthMeters, route: { points: S.recon.route.points }, session: reconAssist });
+        reconAssist.applied.set(id, r);
         Recon.addChange(S.recon, { kind: 'assist-fix', detail: `${plan.kind} · ${plan.action.type} · ${plan.scope.d0}-${plan.scope.d1} m`, reversible: true });
         reconRefreshEdits();
         log(`Corrección aplicada: ${plan.action.type}. Deshacé con el botón "Deshacer" de este panel.`, 'ok');
       } else if (btn.dataset.fix === 'compare') {
-        const r = reconApplied.get(id), plan = reconPlans.get(id);
+        const r = reconAssist.applied.get(id), plan = reconAssist.plans.get(id);
         if (!r || !plan) return;
         const c = Recon.compareFix(r.before, r.after, plan.scope);
         const el = $('#reconFixInfo');
         el.innerHTML = `<b>Comparación del scope ${(plan.scope.d0 / 1000).toFixed(2)}–${(plan.scope.d1 / 1000).toFixed(2)} km</b><br><span class="mut" style="white-space:pre-wrap">${escHtml(c.text)}</span>`
           + (c.outside.length ? '<br><span style="color:#f59e0b">Cambios fuera del scope: ' + escHtml(c.outside.join(', ')) + '</span>' : '<br><span style="color:#4ade80">Sin cambios fuera del scope.</span>');
       } else if (btn.dataset.fix === 'undo') {
-        const r = reconApplied.get(id); if (!r) return;
-        Recon.undoFix(S.recon, r.undoToken, reconEngine(), { routeLength: S.recon.route.lengthMeters });
-        reconApplied.delete(id); reconPlans.delete(id);
+        const r = reconAssist.applied.get(id); if (!r) return;
+        Recon.undoFix(S.recon, r.undoToken, reconEngine(), { routeLength: S.recon.route.lengthMeters, session: reconAssist });
+        reconAssist.applied.delete(id); reconAssist.plans.delete(id);
         log('Corrección deshecha: se restauró el estado previo de ediciones y evidencia.', 'ok');
       }
       renderReconPanel();
@@ -6237,10 +6214,10 @@ function renderReconIssues() {
 $('#reconDetect').onclick = () => {
   if (!S.recon) return;
   try {
-    reconSources = reconAssistSources();
-    const issues = Recon.detectIssues(S.recon, null, reconSources);
-    reconSources._issues = issues;
-    reconPlans.clear(); reconApplied.clear();
+    reconAssist.sources = reconAssistSources();
+    const issues = Recon.detectIssues(S.recon, null, reconAssist.sources);
+    reconAssist.sources._issues = issues;
+    reconAssist.plans.clear(); reconAssist.applied.clear();
     renderReconPanel();
     log(`Correcciones asistidas: ${issues.length} problema(s) detectable(s) con evidencia citada. Ninguno se aplicó automáticamente.`, issues.length ? 'warn' : 'ok');
   } catch (err) { log('No se pudo analizar el tramo: ' + err.message, 'err'); }

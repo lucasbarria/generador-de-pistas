@@ -404,38 +404,143 @@
     };
   }
 
+  // El bundle del navegador no tiene CommonJS. Se prefiere el global del runtime;
+  // require queda solo para Node. Si no hay ninguno, se informa: nunca se silencia.
+  function recordGeoTIFFChange(project, change) {
+    const recon = root.Reconstruction;
+    if (recon && typeof recon.addChange === 'function') {
+      recon.addChange(project, change);
+      return 'global';
+    }
+    if (typeof require === 'function') {
+      const M = require('./model.js');
+      if (M && typeof M.addChange === 'function') {
+        M.addChange(project, change);
+        return 'node';
+      }
+      throw new Error('require("./model.js") no expone addChange: no se pudo registrar la importación.');
+    }
+    throw new Error('No hay un registro de cambios disponible: no se pudo documentar la importación del GeoTIFF.');
+  }
+
+  // Las muestras ya se entregan en metros (sampleRaster convierte pies/pies de agrimensor).
+  // Solo se mezclan unidades declaradas y convertibles: no se inventa una conversión.
+  const VERTICAL_TO_METRES = Object.freeze({ metre: 1, meter: 1, foot: 0.3048, 'US survey foot': 1200 / 3937 });
+
+  function sampleIsConvertible(s) {
+    const units = s && s.source && s.source.verticalUnits;
+    return Object.prototype.hasOwnProperty.call(VERTICAL_TO_METRES, units);
+  }
+
+  function assertCompatibleRasters(meta, existing) {
+    for (const prev of existing || []) {
+      if (!prev || !prev.verticalUnits || !prev.verticalUnits.known
+        || !Object.prototype.hasOwnProperty.call(VERTICAL_TO_METRES, prev.verticalUnits.label)) {
+        throw new Error('El raster "' + prev.filename + '" no declara unidades verticales convertibles: no se pueden mezclar elevaciones.');
+      }
+      if (meta.layer !== prev.layer) {
+        throw new Error('Capas incompatibles: "' + meta.filename + '" es ' + meta.layer + ' y "' + prev.filename + '" es ' + prev.layer + '.');
+      }
+      // CRS distinto es compatible solo si ambos son conocidos: sampleRaster ya los
+      // transformó a WGS84 y cada muestra conserva su CRS de origen.
+      if (meta.crs && meta.crs.known === false) throw new Error('El raster "' + meta.filename + '" no tiene CRS conocida: no se puede mezclar con otros rasters.');
+      if (prev.crs && prev.crs.known === false) throw new Error('El raster "' + prev.filename + '" no tiene CRS conocida: no se puede mezclar con otros rasters.');
+    }
+  }
+
+  function coordinateKey(s) {
+    const lat = num(s && s.lat), lon = num(s && s.lon);
+    return lat === null || lon === null ? null : lat.toFixed(7) + ',' + lon.toFixed(7);
+  }
+
+  function rasterRank(s, resolutionById) {
+    const r = s && s.rasterId ? resolutionById.get(s.rasterId) : null;
+    const resolution = r && Number.isFinite(r) ? r : (s && s.source && Number.isFinite(s.source.resolutionMeters) ? s.source.resolutionMeters : Infinity);
+    const confidence = s && Number.isFinite(s.confidence) ? s.confidence : 0;
+    return { resolution, confidence, id: String(s && s.rasterId || s && s.source && s.source.dataset || 'sin-raster') };
+  }
+
+  // Superposición: gana la muestra de mayor resolución (menor m/píxel); se desempata
+  // por confianza y luego por id estable, nunca por orden de llegada. La posición en
+  // el arreglo es la de la primera aparición para conservar el orden del recorrido.
+  function resolveOverlaps(candidates) {
+    const resolutionById = new Map();
+    for (const s of candidates) {
+      if (s && s.rasterId && s.source && Number.isFinite(s.source.resolutionMeters)) resolutionById.set(s.rasterId, s.source.resolutionMeters);
+    }
+    const index = new Map(), out = [];
+    for (const s of candidates) {
+      const key = coordinateKey(s);
+      if (!key) { out.push(s); continue; }
+      if (!index.has(key)) { index.set(key, out.length); out.push(s); continue; }
+      const i = index.get(key), current = out[i], next = rasterRank(s, resolutionById), best = rasterRank(current, resolutionById);
+      const better = next.resolution < best.resolution
+        || (next.resolution === best.resolution && next.confidence > best.confidence)
+        || (next.resolution === best.resolution && next.confidence === best.confidence && next.id < best.id);
+      if (better) out[i] = s;
+    }
+    return out;
+  }
+
   function attachRaster(project, imported, samples, opts) {
     if (!project || !project.elevation) throw new Error('Proyecto inválido.');
     const o = opts || {};
     const meta = JSON.parse(JSON.stringify(imported.meta));
-    const src = { ...(samples && samples[0] && samples[0].source ? samples[0].source : {}), kind: 'geotiff', filename: meta.filename };
-    project.elevation.provider = 'geotiff-local';
-    project.elevation.dataset = meta.filename;
-    project.elevation.resolutionMeters = meta.resolution.meters;
-    project.elevation.attribution = 'GeoTIFF local: ' + meta.filename + ' · CRS ' + (meta.crs.code || 'no identificada') + ' · unidades ' + (meta.verticalUnits.label || 'desconocidas');
-    project.elevation.fetchedAt = meta.obtainedAt;
-    // No usamos setElevationSamples: conserva menos procedencia por muestra.
-    project.elevation.samples = (samples || []).map(s => ({
-      lat: s.lat, lon: s.lon, elevation: s.elevation,
-      provenance: s.provenance || 'measured',
-      confidence: s.confidence === undefined ? meta.quality.confidence : s.confidence,
-      source: JSON.parse(JSON.stringify(s.source || src)),
-      rasterId: meta.id,
-    }));
+    if (meta.crs && meta.crs.known === false) throw new Error('No se puede adjuntar un raster sin CRS conocida: no se mezclan elevaciones incompatibles.');
+    if (!meta.verticalUnits || !meta.verticalUnits.known
+      || !Object.prototype.hasOwnProperty.call(VERTICAL_TO_METRES, meta.verticalUnits.label)) {
+      throw new Error('No se puede adjuntar un raster sin unidades verticales convertibles a metros.');
+    }
+    const incoming = (samples || []).map(s => {
+      if (!sampleIsConvertible(s)) throw new Error('Una muestra del raster "' + meta.filename + '" tiene unidades verticales desconocidas: no se mezcla sin conversión explícita.');
+      return {
+        lat: s.lat, lon: s.lon, elevation: s.elevation,
+        provenance: s.provenance || 'measured',
+        confidence: s.confidence === undefined ? meta.quality.confidence : s.confidence,
+        source: JSON.parse(JSON.stringify(s.source || { kind: 'geotiff', filename: meta.filename, verticalUnits: meta.verticalUnits.label, resolutionMeters: meta.resolution.meters })),
+        rasterId: meta.id,
+      };
+    });
     project.elevation.rasters = project.elevation.rasters || [];
+    assertCompatibleRasters(meta, project.elevation.rasters.filter(r => r && r.id !== meta.id));
+    const old = Array.isArray(project.elevation.samples) ? project.elevation.samples.slice() : [];
+    const kept = old.filter(s => !s || !s.rasterId || s.rasterId !== meta.id); // reimportar el mismo id reemplaza sus muestras
+    const candidates = kept.concat(incoming);
+    const resolved = resolveOverlaps(candidates);
+    project.elevation.samples = resolved;
+    project.elevation.rasterSelection = {
+      policy: 'finer-resolution-wins',
+      overlapKey: 'lat/lon a 7 decimales',
+      tieBreakers: ['resolutionMetersAsc', 'confidenceDesc', 'rasterIdAsc'],
+      candidates: candidates.length,
+      selected: resolved.length,
+      superseded: candidates.length - resolved.length,
+      at: now(),
+    };
     const idx = project.elevation.rasters.findIndex(r => r && r.id === meta.id);
     if (idx >= 0) project.elevation.rasters[idx] = meta;
     else project.elevation.rasters.push(meta);
+    const rasters = project.elevation.rasters;
+    project.elevation.provider = rasters.length > 1 ? 'geotiff-local-multiple' : 'geotiff-local';
+    project.elevation.dataset = rasters.map(r => r.filename).join(' · ');
+    const resolutions = rasters.map(r => r && r.resolution ? num(r.resolution.meters) : null).filter(Number.isFinite);
+    project.elevation.resolutionMeters = resolutions.length ? Math.min(...resolutions) : null;
+    project.elevation.attribution = rasters.map(r => 'GeoTIFF local: ' + r.filename + ' · CRS ' + (r.crs.code || 'no identificada') + ' · unidades ' + (r.verticalUnits.label || 'desconocidas')).join(' | ');
+    project.elevation.fetchedAt = rasters.map(r => r.obtainedAt).filter(Boolean).sort()[0] || meta.obtainedAt;
     project.elevation.geographicBase = {
       layer: 'geographic-base',
       detailSeparated: true,
       note: 'La elevación del raster es base geográfica. Cunetas, roderas y baches se mantienen como geometría de detalle separada; no se derivan de este raster.',
     };
     project.updatedAt = now();
-    if (o.changeLabel && typeof require === 'function') {
-      try { require('./model.js').addChange(project, { kind: 'geotiff-import', detail: o.changeLabel, reversible: true }); } catch (e) { /* no bloquea */ }
-    }
-    return { meta, samples: project.elevation.samples.length };
+    const recorder = recordGeoTIFFChange(project, {
+      kind: 'geotiff-import',
+      detail: o.changeLabel || ('Importación de ' + meta.filename),
+      reversible: true,
+      rasterId: meta.id,
+      samples: incoming.length,
+    });
+    return { meta, samples: resolved.length, added: incoming.length, superseded: candidates.length - resolved.length, recordedBy: recorder, selection: project.elevation.rasterSelection };
   }
 
   function rasterSummary(meta) {
