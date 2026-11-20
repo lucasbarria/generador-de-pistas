@@ -19,6 +19,16 @@ const F = new Function([
   grabFn(app, 'takeAlpha'), grabFn(app, 'ormChannelData'), grabFn(app, 'ormRoleFor'),
   'return { takeAlpha, ormChannelData, ormRoleFor };',
 ].join('\n'))();
+function grabConst(code, name) {
+  const i = code.indexOf('const ' + name + ' ='); if (i < 0) throw new Error('no encuentro const ' + name);
+  const j = code.indexOf(';', i); return code.slice(i, j + 1);
+}
+// Funciones reales del registrador de texturas Fase 2.1 (se inyectan juntas para compartir WeakMap).
+const TF = new Function('WeakMap', 'Set', [
+  grabConst(app, 'PV_TEX_USERS'),
+  grabFn(app, 'pvOwnTex'), grabFn(app, 'pvReleaseTex'), grabFn(app, 'pvDispose'),
+  'return { PV_TEX_USERS, pvOwnTex, pvReleaseTex, pvDispose };',
+].join('\n'))(WeakMap, Set);
 
 // ---- Alfa de PNG (mismo contrato que el DDS: __alpha crudo + canvas opaco) ----
 const px = new Uint8ClampedArray([1, 2, 3, 255, 4, 5, 6, 128, 7, 8, 9, 0, 10, 11, 12, 255]);
@@ -58,7 +68,39 @@ ok(/MeshStandardMaterial\(\{ map: t, normalMap: nt, aoMap: ao, roughnessMap: rgh
 ok(/texture2D\(detTrackAO, vUv\)\.r, dm\.a \* 0\.35\)/.test(app), 'el AO de la huella se aplica sólo donde la máscara la marca');
 ok(/mesh\.material\.aoMap && !g\.getAttribute\('uv2'\)/.test(app), 'uv2 se copia de uv cuando existe aoMap (Three r128)');
 ok(/w\.str\('txDiffuse'\)/.test(app) && /w\.str\('txDetail' \+ c\)/.test(app) && /w\.str\('txDetailNM'\)/.test(app), 'los slots KN5 siguen intactos');
-ok(/for \(const k of \['map', 'normalMap', 'aoMap', 'roughnessMap', 'bumpMap'/.test(app), 'pvDispose libera también los mapas nuevos');
+// ---- Fase 2.1: liberación de texturas auxiliares / de uniforms ----
+ok(/const PV_TEX_USERS = new WeakMap\(\)/.test(app), 'existe un registro de usuarios por textura GPU');
+ok(/pvOwnTex\(mat, dR, dG, dB, mk, dA, detTrackAO\)/.test(app), 'detTrackAO y los uniforms de tira se registran para liberación');
+ok(/pvOwnTex\(mat, U\.dR, U\.dG, U\.dB, U\.dA, U\.mk \|\| mk\)/.test(app), 'los uniforms del terreno también se registran');
+ok(/pvOwnTex\(mat, mat\.map, mat\.normalMap, mat\.aoMap, mat\.roughnessMap, mat\.bumpMap, mat\.alphaMap, mat\.emissiveMap\)/.test(app), 'pvMat registra todos los slots estándar');
+ok(/const owned = mat\.userData && mat\.userData\.pvTex;[\s\S]{0,180}pvReleaseTex\(mat, t\)/.test(app), 'pvDispose recorre el registro del material, no una lista fija');
+ok(/if \(users\.size\) return false/.test(app) && /PV_TEX_USERS\.delete\(t\)/.test(app), 'una textura compartida espera al último material antes de dispose');
+ok(/mk\.dispose && mk\.dispose\(\); mk = dt/.test(app), 'la máscara CanvasTexture reemplazada se libera antes de usar DataTexture');
+ok(/changed\(\) \{ this\.stamp\+\+[\s\S]{0,220}refreshPreviewTextures\(\)/.test(app), 'PACK.changed invalida caché ORM y fuerza reconstrucción de materiales');
+ok(/function refreshPreviewTextures\(\) \{[\s\S]{0,180}pvDispose[\s\S]{0,140}PV\.mats = \{\}/.test(app), 'refreshPreviewTextures libera materiales y los reconstruye');
+
+// Textura de uniform (no aparece en mat.map) y liberación sin duplicados.
+let uniformDispose = 0;
+const uniformTex = { dispose() { uniformDispose++; } };
+const uniformMat = { dispose() { } };
+TF.pvOwnTex(uniformMat, uniformTex);
+TF.pvDispose(uniformMat);
+TF.pvDispose(uniformMat);
+ok(uniformDispose === 1, 'una textura de uniform se libera una sola vez', String(uniformDispose));
+
+// Textura compartida por dos materiales: no se libera hasta descartar el último.
+let sharedDispose = 0;
+const sharedTex = { dispose() { sharedDispose++; } };
+const matA = { dispose() { } }, matB = { dispose() { } };
+TF.pvOwnTex(matA, sharedTex, sharedTex); // inscripción duplicada en el mismo material
+TF.pvOwnTex(matB, sharedTex);
+TF.pvDispose(matA);
+ok(sharedDispose === 0, 'una textura compartida sigue viva al liberar el primer material', String(sharedDispose));
+TF.pvDispose(matB);
+ok(sharedDispose === 1, 'la textura compartida se libera al descartar el último material', String(sharedDispose));
+TF.pvDispose(matB);
+ok(sharedDispose === 1, 'un segundo pvDispose no vuelve a liberar la textura', String(sharedDispose));
+
 ok(/\['orm_road', 'AO\/Rugosidad\/Altura/.test(app), 'los cuatro roles ORM aparecen en el selector del Pack');
 const doc = src('doc');
 ok(/R = AO, G = rugosidad, B = altura/.test(doc), 'la documentación declara el orden de canales');

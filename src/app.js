@@ -1915,6 +1915,30 @@ function maskCanvas(col = '#ff0000') { const c = document.createElement('canvas'
 
 // ---------- Pack de texturas local (de otro tramo): queda solo en esta compu, no se sube a ningún lado ----------
 const ORM_CACHE = {}; // Fase 2: lienzos de AO / rugosidad / altura ya extraídos (se invalidan con PACK.changed)
+// Fase 2.1: registro de texturas GPU creadas para la vista previa. Una textura puede ser compartida por
+// varios materiales; se libera sólo cuando el último material que la usa se descarta (sin doble dispose).
+const PV_TEX_USERS = new WeakMap();
+function pvOwnTex(mat, ...textures) {
+  if (!mat) return mat;
+  if (!mat.userData) mat.userData = {};
+  let owned = mat.userData.pvTex; if (!owned) owned = mat.userData.pvTex = new Set();
+  for (const t of textures) {
+    if (!t || typeof t.dispose !== 'function') continue;
+    owned.add(t);
+    let users = PV_TEX_USERS.get(t); if (!users) PV_TEX_USERS.set(t, users = new Set());
+    users.add(mat);
+  }
+  return mat;
+}
+function pvReleaseTex(mat, t) {
+  if (!t) return false;
+  const users = PV_TEX_USERS.get(t); if (!users || !users.has(mat)) return false;
+  users.delete(mat);
+  if (users.size) return false; // otro material todavía la usa: no liberar
+  PV_TEX_USERS.delete(t);
+  try { t.dispose(); } catch (e) { }
+  return true;
+}
 const PACK = {
   items: [], on: false, stamp: 0, set: {}, orig: {},
   ROLES: [['det_road', 'Detalle fino del ripio (de cerca)'], ['det_dirt', 'Detalle fino de tierra / cuneta / bosque'], ['det_grass', 'Detalle fino del pasto'], ['det_forest', 'Detalle: suelo de bosque'], ['det_rock', 'Detalle: roca'], ['det_ditch', 'Detalle: cuneta'], ['bank', 'Talud / barranco (cara del talud)'], ['road_strip', 'Tira del camino (ripio)'], ['road_loose', 'Tira del camino (ripio suelto)'], ['brake', 'Marcas de frenada (próxima etapa)'], ['nm_road', 'Relieve fino del camino (mapa normal)'],
@@ -2029,7 +2053,9 @@ function ormTexture(role, ch, repeat) {
 }
 function pvDispose(mat) {
   if (!mat) return;
-  for (const k of ['map', 'normalMap', 'aoMap', 'roughnessMap', 'bumpMap', 'alphaMap', 'emissiveMap']) { const t = mat[k]; if (t && t.dispose) { try { t.dispose(); } catch (e) { } } }
+  // Fase 2.1: se liberan también las texturas de uniforms (detR/G/B/A, máscara, detTrackAO), no sólo los slots del material.
+  const owned = mat.userData && mat.userData.pvTex;
+  if (owned) { for (const t of Array.from(owned)) pvReleaseTex(mat, t); owned.clear(); }
   if (mat.dispose) { try { mat.dispose(); } catch (e) { } }
 }
 (function initPack() {
@@ -5162,17 +5188,19 @@ function pvDetail(mat, k) {
     mat.onBeforeCompile = sh => { Object.assign(sh.uniforms, { detR: { value: U.dR }, detG: { value: U.dG }, detB: { value: U.dB }, detA: { value: U.dA }, detMask: { value: U.mk || mk }, detMult: { value: D.mult }, detMV: { value: new THREE.Vector4(MV[0], MV[1], MV[2], MV[3]) }, detMagic: { value: D.magic } });
       sh.fragmentShader = 'uniform sampler2D detR; uniform sampler2D detG; uniform sampler2D detB; uniform sampler2D detA; uniform sampler2D detMask; uniform float detMult; uniform vec4 detMV; uniform float detMagic;\n' + sh.fragmentShader.replace('#include <map_fragment>',
         '#include <map_fragment>\n vec4 dm = texture2D(detMask, vUv); vec2 du = vUv * detMult;\n diffuseColor.rgb *= (texture2D(detR, du * detMV.x).rgb * dm.r + texture2D(detG, du * detMV.y).rgb * dm.g + texture2D(detB, du * detMV.z).rgb * dm.b + texture2D(detA, du * detMV.w).rgb * dm.a) * detMagic;'); };
+    pvOwnTex(mat, U.dR, U.dG, U.dB, U.dA, U.mk || mk); // texturas de uniforms del terreno también se liberan en pvDispose
     mat.customProgramCacheKey = () => 'det4'; return mat; }
   const T = DETAIL.tex(D.key), tx = c => { const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
   const dR = tx(T.cv), dG = tx(T.g || T.cv), dB = tx(T.b || T.cv), M1 = D.strip && TEX['mk_' + k];
   let mk = new THREE.CanvasTexture(M1 ? M1 : maskCanvas()); mk.wrapS = mk.wrapT = THREE.ClampToEdgeWrapping;
   // máscara con huella en el canal A (biblioteca de Río Grande): se sube cruda (el canvas premultiplica el alfa)
   const useA = !!(M1 && M1.__rgA && M1.__raw && T.a && THREE.DataTexture);
-  if (useA) { const w = M1.width, h = M1.height, fl = new Uint8Array(w * h * 4); for (let y = 0; y < h; y++) fl.set(M1.__raw.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4); mk = new THREE.DataTexture(fl, w, h, THREE.RGBAFormat); mk.magFilter = mk.minFilter = THREE.LinearFilter; mk.needsUpdate = true; }
+  if (useA) { const w = M1.width, h = M1.height, fl = new Uint8Array(w * h * 4); for (let y = 0; y < h; y++) fl.set(M1.__raw.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4); const dt = new THREE.DataTexture(fl, w, h, THREE.RGBAFormat); dt.magFilter = dt.minFilter = THREE.LinearFilter; dt.needsUpdate = true; mk.dispose && mk.dispose(); mk = dt; }
   const dA = useA ? tx(T.a) : null;
   // Fase 2: la huella compactada no es un material separado en la malla: se pinta en el canal A de la máscara.
   // Su mapa AO (canal R de rg_track_compacted_ao_rough_h) se aplica sólo donde esa máscara marca huella.
   const detTrackAO = useA ? ormTexture('orm_track', 0, [4.5, 40]) : null;
+  pvOwnTex(mat, dR, dG, dB, mk, dA, detTrackAO); // Fase 2.1: uniforms (incluido detTrackAO) se liberan con el material
   mat.onBeforeCompile = sh => { Object.assign(sh.uniforms, { detR: { value: dR }, detG: { value: dG }, detB: { value: dB }, detMask: { value: mk }, detMult: { value: D.mult } }); if (dA) sh.uniforms.detA = { value: dA }; if (detTrackAO) sh.uniforms.detTrackAO = { value: detTrackAO };
     sh.fragmentShader = 'uniform sampler2D detR; uniform sampler2D detG; uniform sampler2D detB; uniform sampler2D detMask; uniform float detMult;' + (dA ? ' uniform sampler2D detA;' : '') + (detTrackAO ? ' uniform sampler2D detTrackAO;' : '') + '\n' + sh.fragmentShader.replace('#include <map_fragment>',
       '#include <map_fragment>\n vec4 dm = texture2D(detMask, vUv); vec2 du = vUv * detMult;\n diffuseColor.rgb *= (texture2D(detR, du).rgb * dm.r + texture2D(detG, du).rgb * dm.g + texture2D(detB, du).rgb * dm.b' + (dA ? ' + texture2D(detA, du).rgb * dm.a' : '') + ') * 2.0;' + (detTrackAO ? '\n diffuseColor.rgb *= mix(1.0, texture2D(detTrackAO, vUv).r, dm.a * 0.35);' : '')); };
@@ -5194,7 +5222,8 @@ function pvOrm(k, t, nt, isEast) {
   return m;
 }
 function pvMat(k) {
-  return PV.mats[k] || (PV.mats[k] = pvDetail((() => {
+  if (PV.mats[k]) return PV.mats[k];
+  const mat = pvDetail((() => {
     const t = new THREE.CanvasTexture(TEX[k]); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
     if (k === 'tree' || k === 'people' || k === 'tuft' || k === 'lenga' || k === 'leaves') { let mt = t; const cv = TEX[k];
       if (cv && cv.__raw && THREE.DataTexture) { const w = cv.width, h = cv.height, fl = new Uint8Array(w * h * 4); for (let y = 0; y < h; y++) fl.set(cv.__raw.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4); // sin premultiplicar: el borde conserva el color
@@ -5212,7 +5241,10 @@ function pvMat(k) {
     const om = pvOrm(k, t, nt, isEast); if (om) return om;
     if (nt && THREE.MeshPhongMaterial) return new THREE.MeshPhongMaterial({ map: t, normalMap: nt, shininess: 4, specular: 0x0a0a0a });
     return new THREE.MeshLambertMaterial({ map: t, polygonOffset: k === 'line', polygonOffsetFactor: -2 });
-  })(), k));
+  })(), k);
+  // slots estándar: se registran aquí para que pvDispose no dependa de qué rama creó el material.
+  pvOwnTex(mat, mat.map, mat.normalMap, mat.aoMap, mat.roughnessMap, mat.bumpMap, mat.alphaMap, mat.emissiveMap);
+  return (PV.mats[k] = mat);
 }
 // agrega una malla a la vista 3D (y la recuerda para poder moverle los vértices después)
 function pvAdd(m) {

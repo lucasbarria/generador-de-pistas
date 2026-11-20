@@ -962,7 +962,8 @@ const Core = (() => {
   // Fase 2 (PBR/vegetación): distribución de árboles. Parámetros opcionales de buildTrees:
   //   seed       = desplazamiento entero de las semillas (0 = semillas históricas; distinto = otro patrón, estable por tramo)
   //   jitter     = amplitud del desplazamiento dentro de cada celda (1 = grilla original, >1 = menos alineamientos)
-  //   edgeBoost  = multiplicador de densidad junto al camino (3,5 = valor histórico)
+  //   edgeBoost  = multiplicador de densidad junto al camino. Si se omite: 3,5 constante (comportamiento histórico).
+  //                Si se pasa explícitamente (p. ej. 3), se activan manchones de ~24 m alrededor de ese valor.
   //   edgeShrub  = probabilidad de forzar arbusto en la franja inmediata (1 = valor histórico, <1 = claros entre arbustos)
   // Estas cuatro funciones son puras para poder probarlas sin navegador; con los valores por defecto reproducen el código anterior.
   function treeCell(gx, gy, base, seed, jitter) {
@@ -971,8 +972,10 @@ const Core = (() => {
   }
   function treeEdgeFactor(edge, x, y, boost) {
     if (!edge) return 1;
-    // manchones de ~24 m: la franja junto al camino deja claros en vez de una pared pareja (media ≈ boost)
-    return (boost == null ? 3.5 : boost) * (0.4 + 1.2 * vn2c(x / 24, y / 24, 405));
+    // Sin parámetros nuevos, se reproduce el multiplicador histórico: edge ? 3.5 : 1.
+    if (boost == null) return 3.5;
+    // Solicitud explícita (edgeBoost pasado por la app): manchones de ~24 m, media ≈ boost.
+    return boost * (0.4 + 1.2 * vn2c(x / 24, y / 24, 405));
   }
   function treeEdgeShrub(gx, gy, seed, chance) { return hash2(gx, gy, 6 + seed) < (chance == null ? 1 : chance); }
 

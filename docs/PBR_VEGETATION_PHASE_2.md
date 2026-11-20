@@ -1,7 +1,9 @@
 # Fase 2 — Consumo PBR y clasificación de vegetación (rama `pbr-materiales`)
 
-Estado: **implementado y verificado en este repositorio**. Sin merge, sin tag/release y sin tocar `main`
-(el PR #2 de la rama de optimización queda exactamente como estaba). Base: commit `10363a2`.
+Estado: **implementado y corregido en Fase 2.1**; verificado con pruebas de funciones reales, chequeo de
+sintaxis y build reproducible. **Sin validación visual en navegador/WebGL ni en AC/RBR.** Sin merge, sin
+tag/release y sin tocar `main` (el PR #2 de la rama de optimización queda exactamente como estaba).
+Base: commit `10363a2`; correcciones sobre `dd0bd02`.
 
 ## 1. Alcance
 
@@ -53,9 +55,12 @@ Detalles de implementación:
   `MeshPhongMaterial`/`MeshLambertMaterial` y el shader de detalle anterior.
 - Three.js r128 lee `aoMap` desde `uv2`: `pvAdd()` copia `uv` a `uv2` **sólo** en el objeto 3D cuando el
   material tiene `aoMap`. La geometría exportable no se modifica.
-- `pvDispose()` libera también `normalMap`, `aoMap`, `roughnessMap` y `bumpMap` al refrescar materiales.
-- `PACK.changed()` invalida la caché de canales; al cambiar roles del Pack hay que regenerar el tramo
-  (comportamiento ya documentado en la UI).
+- `pvDispose()` libera las texturas **registradas por material**: slots estándar y uniforms del shader
+  (`detR/G/B/A`, `detMask`, `detTrackAO` y los bloques del terreno). Un registro de usuarios evita
+  liberar dos veces una textura compartida y espera al último material que la usa (Fase 2.1).
+- `PACK.changed()` invalida la caché de canales y llama a `refreshPreviewTextures()`, que descarta y
+  reconstruye los materiales; al cambiar roles del Pack hay que regenerar el tramo (comportamiento ya
+  documentado en la UI).
 
 ### Exportadores (contrato sin cambios)
 
@@ -80,8 +85,8 @@ incluidos los cuatro ORM y las normales— siguen exactamente igual que antes.
 
 | Nivel | Cuándo se usa | Ejemplo real del repo |
 | --- | --- | --- |
-| **identificada** | Foto confirmada cuya descripción menciona un taxón | `480c2481`, `c7118f3d`, `944f2e2b`: «sombras de lengas» / descripciones con *lengas* en `AB_REF` |
-| **estimada** | Foto sin confirmar, o cubierta OSM/satélite | `7b74f407` menciona lengas pero no está confirmada → estimada; `wood/scrub/grass` → tipo de cubierta, **no** especie |
+| **identificada** | Foto confirmada cuya descripción menciona un taxón | 3 de 10 fotos confirmadas: `480c2481`, `c7118f3d`, `944f2e2b` citan *lengas* en `AB_REF` |
+| **estimada** | Foto sin confirmar, o cubierta OSM/satélite | 1 de 2 fotos sin confirmar (`7b74f407`) cita lengas → estimada; `wood/scrub/grass` → tipo de cubierta, **no** especie |
 | **procedural** | Sin evidencia local (fuera del radio del piloto o sin foto con taxón) | `VEGCLASS.evidence()` devuelve `procedural` cuando no hay centro, foto o distancia válida |
 
 Reglas estrictas:
@@ -91,22 +96,43 @@ Reglas estrictas:
 - Una foto sin `status === 'confirmada'` nunca produce nivel `identificada`.
 - Donde hay lenga identificada, `kindAt` pone probabilidad de conífera a 0. No se agrega ninguna especie
   nueva al código: se reutilizan los tipos ya presentes (`broadleaf`/`lenga`, conífera, arbusto).
-- Las fotos de `AB_REF` son de **superficie de camino y banquina**; sólo las tres que citan lengas se usan
-  como evidencia botánica, y aun así se reportan como «lenga identificada por foto», no como inventario.
+- Las fotos de `AB_REF` son de **superficie de camino y banquina**; sólo las tres confirmadas que citan
+  lengas se usan como evidencia botánica, y aun así se reportan como «lenga citada en foto confirmada»,
+  no como inventario.
+
+### Alcance geográfico de la evidencia (corrección E3)
+
+`AB_REF` contiene **12 fotos**: **10 confirmadas** y **2 sin confirmar**. Tres de las confirmadas citan
+«lengas» (`480c2481`, `c7118f3d`, `944f2e2b`) y una sin confirmar también las cita (`7b74f407`).
+**Ninguna foto tiene coordenadas GPS individuales**: la interfaz las describe como «GPS: no tiene ·
+sector: sin km (referencia general del camino)».
+
+Por eso `VEGCLASS.evidence()` no identifica especies por sector. La evidencia se aplica como **referencia
+general del radio** `PHOTOMAT.RADIUS = 25000` alrededor de `PHOTOMAT.CENTER`. En `VEGETACION.txt`:
+
+- `identificada` = taxón citado en una foto confirmada del repositorio; **no** es identificación botánica
+  de campo ni inventario por sector.
+- `estimada` = mención en foto sin confirmar o cubierta OSM/satélite; no afirma una especie.
+- `procedural` = fuera del radio o sin evidencia utilizable.
+
+No se agregaron coordenadas, sectores, fotos ni especies que no estén en el repositorio.
 
 ### Distribución (`Core.buildTrees`)
 
-Parámetros **opcionales**, con valores por defecto que reproducen el patrón histórico:
+Parámetros **opcionales**. Al omitirlos se reproduce el patrón histórico; la aplicación Fase 2 los pasa
+explícitamente para solicitar manchones y claros:
 
-| Parámetro | Default histórico | Valor usado en Fase 2 | Efecto |
+| Parámetro | Default al omitir | Valor usado en Fase 2 | Efecto |
 | --- | --- | --- | --- |
 | `seed` | `0` | derivado de `B.lat0`/`B.lon0` | estable por tramo; otra semilla = otro patrón |
 | `jitter` | `1` | `1.35` | menos alineamientos de grilla |
-| `edgeBoost` | `3.5` | `3` | densidad media en la franja del camino |
+| `edgeBoost` | `3.5` constante (`edge ? 3.5 : 1`) | `3` | densidad con manchones de ~24 m en la franja del camino |
 | `edgeShrub` | `1` | `0.55` | claros entre arbustos (evita «pared» vegetal) |
 
-`treeCell`, `treeEdgeFactor` y `treeEdgeShrub` son funciones puras; las constantes por defecto están en el propio
-código. La firma `buildTrees(o, progress)` y el significado de `spacingAt`/`kindAt` no cambiaron.
+`treeEdgeFactor()` devuelve `3.5` fijo cuando `edgeBoost` no se proporciona (también con `null`); la
+variación espacial sólo se activa con un valor explícito. La regresión está en
+`tests/pbr_vegetation.test.js`. `treeCell`, `treeEdgeFactor` y `treeEdgeShrub` son funciones puras; la firma
+`buildTrees(o, progress)` y el significado de `spacingAt`/`kindAt` no cambiaron.
 
 ### Informe en el ZIP
 
@@ -152,23 +178,29 @@ python build.py
 Resultados:
 
 - `editor_textos`: `OK: sin NaN en los textos y cambios fuera del tramo recortados/borrados`.
-- `pbr_vegetation`: 19 comprobaciones sobre funciones reales y las fotos confirmadas de `AB_REF`;
-  verifica determinismo por semilla, claros en la franja, tres niveles de evidencia y el CSV.
-- `pbr_materials`: 25 comprobaciones sobre `takeAlpha`, extracción R/G/B, las cuatro reglas de
-  clasificación, el cableado `aoMap`/`roughnessMap`/`bumpMap`, `uv2`, el AO de huella y los slots KN5.
-- `build.py` regeneró `index.html` y `version.json` desde `src/`: versión `2026.11.20+d745045`,
-  sobre la base `10363a2`.
+- `pbr_vegetation`: 22 comprobaciones sobre funciones reales y las fotos de `AB_REF`; agrega la regresión
+  E1 (`edgeBoost` omitido → `3.5` constante) y verifica que la app sigue pasando `edgeBoost: 3`.
+- `pbr_materials`: 37 comprobaciones sobre `takeAlpha`, extracción R/G/B, las cuatro reglas de
+  clasificación, el cableado `aoMap`/`roughnessMap`/`bumpMap`, `uv2`, el AO de huella, los slots KN5 y la
+  liberación de uniforms/texturas compartidas (E4).
+- `build.py` regeneró `index.html` y `version.json` desde `src/`: versión `2026.11.20+8770047`
+  (`id 87700470490b`, base `dd0bd02`), sobre la base del commit auditado.
 
 ### Límites de la validación
 
-- **Piloto Aguas Blancas: validación parcial.** Se usaron los datos que ya están en el repo (centro,
-  radio de 25 km y 5 fotos confirmadas de `AB_REF`, 3 de ellas con lengas citadas). No hay en el repo un
-  tramo con coordenadas por sector ni un juego de fotos botánicas de campo: **no se validó un recorrido
-  real ni se afirma un resultado de campo**. Fuera del radio, el clasificador marca `procedural`.
+- **Piloto Aguas Blancas: validación parcial.** Se usaron los datos que ya están en el repo: centro,
+  radio de 25 km y `AB_REF` con 12 fotos (10 confirmadas, 2 sin confirmar; 3 confirmadas y 1 sin confirmar
+  citan lengas). Las fotos no tienen GPS individual. No hay un tramo con coordenadas por sector ni un
+  juego de fotos botánicas de campo: **no se validó un recorrido real ni se afirma un resultado de campo**.
+  La evidencia es general del radio; fuera de él el clasificador marca `procedural`.
+- **Sin validación visual en navegador/WebGL.** No se ejecutó el visor con el preset cargado ni se capturó
+  un render. La compatibilidad con Three.js r128, `uv2` para `aoMap`, la alfa PNG y la liberación GPU se
+  verificaron por código y tests de funciones reales, **no** por una prueba visual.
 - No hay simulador AC/RBR instalado: no se verificó la apariencia dentro de esos juegos. Sí se verificó
   que los formatos y slots de exportación no cambiaron (tests de código + revisión de `build.py`).
-- `assets/MANIFIESTO.csv:180,184,188,192` ahora refleja correctamente «en uso» (los mapas se consumen en
-  el visor). La entrada histórica `texturas_v5.json` de la línea 194 no se modificó.
+- `assets/MANIFIESTO.csv` **no se modificó** en Fase 2 ni en Fase 2.1: las filas 180, 184, 188 y 192 ya
+  decían «en uso» en `main`. La entrada histórica `texturas_v5.json` de la línea 194 sigue presente sin
+  cambios y debe tratarse como registro histórico, no como evidencia de este trabajo.
 
 ## 7. Pendientes documentados (fuera de este cambio)
 
@@ -183,3 +215,6 @@ Detectados en la auditoría y **no** implementados para no ampliar el riesgo:
 - La biblioteca no consume `natural=tree` de Overpass (no aparece en el repo); la cobertura sigue viniendo
   de teselas OSM + máscara satelital.
 - El comentario de `txDetailA` en el generador KN5 sigue siendo ambiguo; se dejó para no tocar exportación.
+- Falta una prueba visual en navegador con el preset cargado y una validación en AC/RBR; no se simuló ninguna.
+- La entrada `texturas_v5.json` permanece en `assets/MANIFIESTO.csv` sin archivo equivalente en el repo;
+  no se limpió para no ampliar el alcance de Fase 2.1.

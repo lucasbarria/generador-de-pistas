@@ -21,6 +21,9 @@ const cA = CF.treeCell(3, 5, 3, 11, 1.35), cB = CF.treeCell(3, 5, 3, 11, 1.35), 
 ok(near(cA[0], cB[0]) && near(cA[1], cB[1]), 'treeCell es determinista para la misma semilla');
 ok(cA[0] !== cC[0] || cA[1] !== cC[1], 'treeCell cambia con otra semilla', JSON.stringify(cA) + ' vs ' + JSON.stringify(cC));
 ok(CF.treeEdgeFactor(false, 0, 0, 3) === 1, 'sin franja de borde = densidad sin multiplicar');
+// Regresión E1: si no se pasa edgeBoost, el multiplicador debe ser el histórico 3.5 en cualquier coordenada.
+const hist = [CF.treeEdgeFactor(true, 0, 0), CF.treeEdgeFactor(true, 137, -42), CF.treeEdgeFactor(true, 137, -42, null)];
+ok(hist.every(v => v === 3.5), 'edgeBoost omitido = multiplicador histórico constante 3,5', hist.join(' '));
 const ef = [0, 17, 39, 61, 88].map(x => CF.treeEdgeFactor(true, x, x * 0.7, 3));
 ok(ef.every(v => v >= 3 * 0.4 - 1e-9 && v <= 3 * 1.6 + 1e-9) && new Set(ef.map(v => v.toFixed(3))).size > 1,
   'franja junto al camino con claros (multiplicador variable)', ef.map(v => v.toFixed(2)).join(' '));
@@ -52,6 +55,8 @@ ok(/^CLASIFICACIÓN DE VEGETACIÓN/.test(csv) && /desde_m,hasta_m/.test(csv) && 
 
 // El llamado real debe pasar los nuevos parámetros sin romper el contrato de Core.buildTrees
 ok(/seed: vegSeed, jitter: 1\.35, edgeBoost: 3, edgeShrub: 0\.55/.test(app), 'rebuild pasa seed/jitter/edgeBoost/edgeShrub a Core.buildTrees');
+ok(/treeEdgeFactor\(edge, x, y, o\.edgeBoost\)/.test(core), 'buildTrees reenvía edgeBoost explícito; omitirlo mantiene el default histórico');
+ok(/edgeBoost  = multiplicador de densidad junto al camino\. Si se omite: 3,5 constante/.test(core), 'el contrato documentado en core.js coincide con la regresión E1');
 ok(/function buildTrees\(o, progress\)/.test(core), 'firma de Core.buildTrees sin cambios');
 
 console.log(failures ? `\nFALLÓ: ${failures} comprobaciones` : '\nOK: distribución y clasificación verificadas con datos reales del repo');
