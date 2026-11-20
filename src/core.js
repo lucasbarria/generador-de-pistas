@@ -959,10 +959,28 @@ const Core = (() => {
   // ruido de terrones (0..1) en coordenadas (metros a lo largo, metros de superficie a lo ancho): lo usan la malla y la pintura
   function clodN(d, a, side) { const s = side > 0 ? 7 : 13; return 0.55 * vn2c(d / 0.45 + 3.1, a / 0.38, s) + 0.3 * vn2c(d / 0.21, a / 0.19 + 5.7, s + 1) + 0.15 * vn2c(d / 1.3, a / 1.1, s + 2); }
   function hash2(x, y, s) { let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(s | 0, 2147483647); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+  // Fase 2 (PBR/vegetación): distribución de árboles. Parámetros opcionales de buildTrees:
+  //   seed       = desplazamiento entero de las semillas (0 = semillas históricas; distinto = otro patrón, estable por tramo)
+  //   jitter     = amplitud del desplazamiento dentro de cada celda (1 = grilla original, >1 = menos alineamientos)
+  //   edgeBoost  = multiplicador de densidad junto al camino (3,5 = valor histórico)
+  //   edgeShrub  = probabilidad de forzar arbusto en la franja inmediata (1 = valor histórico, <1 = claros entre arbustos)
+  // Estas cuatro funciones son puras para poder probarlas sin navegador; con los valores por defecto reproducen el código anterior.
+  function treeCell(gx, gy, base, seed, jitter) {
+    const j = Math.max(0.5, Math.min(2, jitter == null ? 1 : jitter));
+    return [(gx + 0.5 + (hash2(gx, gy, 2 + seed) - 0.5) * j) * base, (gy + 0.5 + (hash2(gx, gy, 3 + seed) - 0.5) * j) * base];
+  }
+  function treeEdgeFactor(edge, x, y, boost) {
+    if (!edge) return 1;
+    // manchones de ~24 m: la franja junto al camino deja claros en vez de una pared pareja (media ≈ boost)
+    return (boost == null ? 3.5 : boost) * (0.4 + 1.2 * vn2c(x / 24, y / 24, 405));
+  }
+  function treeEdgeShrub(gx, gy, seed, chance) { return hash2(gx, gy, 6 + seed) < (chance == null ? 1 : chance); }
 
   // ---------- Árboles: dos planos cruzados con textura recortada (como en los simuladores) ----------
   // o: ter (resultado de buildTerrain), bbox, res, segs, spacingAt(x,y,h,slope) -> metros entre árboles (0 = ninguno),
   //    kindAt(x,y,h) -> 0 pino, 1 árbol de hoja, 2 arbusto, maxTrees
+  //    opcionales (Fase 2): seed, jitter, edgeBoost, edgeShrub — ver treeCell/treeEdgeFactor/treeEdgeShrub arriba.
+  //    No cambian la firma ni el significado de spacingAt/kindAt; con sus valores por defecto el patrón es el histórico.
   function vn2c(x, y, s) { const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
     const a = hash2(xi, yi, s), b = hash2(xi + 1, yi, s), c = hash2(xi, yi + 1, s), d = hash2(xi + 1, yi + 1, s); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; }
   // objetos de una malla como [inicio, cantidad de vértices]: tamaño fijo (m.block) o variable (m.blocks)
@@ -982,13 +1000,14 @@ const Core = (() => {
       return { h: H[k] * (1 - a) * (1 - b) + H[k + 1] * a * (1 - b) + H[k + nx] * (1 - a) * b + H[k + nx + 1] * a * b, slope: Math.hypot(H[k + 1] - H[k], H[k + nx] - H[k]) / res };
     };
     const rd = roadDistFn(o.segs, true), base = o.base || 4, cand = [], CL = o.clear || 3;
+    const seed = o.seed | 0; // Fase 2: semilla opcional por tramo; 0 conserva el patrón histórico
     // el barrido de candidatos recorre toda la zona en grilla; en tramos largos son millones de celdas,
     // así que cede el hilo cada tanto (si no, el navegador corta la página)
     let gyTot = Math.ceil(bbox.maxy / base) - Math.floor(bbox.miny / base), gyI = 0, t0v = performance.now(), prv = null;
     for (let gy = Math.floor(bbox.miny / base); gy <= Math.ceil(bbox.maxy / base); gy++) {
       gyI++;
       for (let gx = Math.floor(bbox.minx / base); gx <= Math.ceil(bbox.maxx / base); gx++) {
-        const r0 = hash2(gx, gy, 1), x = (gx + hash2(gx, gy, 2)) * base, y = (gy + hash2(gx, gy, 3)) * base;
+        const r0 = hash2(gx, gy, 1 + seed), [x, y] = treeCell(gx, gy, base, seed, o.jitter);
         const t = hAt(x, y); if (!t || t.slope > 1.3) continue;
         const sp = o.spacingAt(x, y, t.h, t.slope); if (!sp) continue;
         let kind = o.kindAt(x, y, t.h);
@@ -997,13 +1016,13 @@ const Core = (() => {
         // dr = distancia desde la línea libre (fin de la cuneta, o la berma donde no hay cuneta)
         const edge = dr >= 0 && dr < CL + 5;
         // bosquecillos y claros: la densidad cambia por manchones (ruido de ~60 m y ~18 m), nunca una pared pareja
-        const cl = vn2c(x / 60, y / 60, 11) * 0.7 + vn2c(x / 18, y / 18, 12) * 0.3;
+        const cl = vn2c(x / 60, y / 60, 11 + seed) * 0.7 + vn2c(x / 18, y / 18, 12 + seed) * 0.3;
         if (!edge && kind !== 2 && cl < 0.2) continue; // claro natural
-        const dens = (base * base) / (sp * sp) * (edge ? 3.5 : 1) * (0.35 + 1.3 * Math.max(0, cl - 0.15));
+        const dens = (base * base) / (sp * sp) * treeEdgeFactor(edge, x, y, o.edgeBoost) * (0.35 + 1.3 * Math.max(0, cl - 0.15));
         if (r0 > dens) continue;
-        if (edge && dr < CL + 0.7) kind = 2; else if (dr < CL) continue;
+        if (edge && dr < CL + 0.7 && treeEdgeShrub(gx, gy, seed, o.edgeShrub)) kind = 2; else if (dr < CL) continue;
         if (dr < 0) continue; // no dentro de la cuneta
-        cand.push([x, y, t.h, kind, hash2(gx, gy, 4), hash2(gx, gy, 5), r0 * (1 + Math.max(0, Math.min(dr, 140) - 40) / 50), edge && kind === 2]);
+        cand.push([x, y, t.h, kind, hash2(gx, gy, 4 + seed), hash2(gx, gy, 5 + seed), r0 * (1 + Math.max(0, Math.min(dr, 140) - 40) / 50), edge && kind === 2]);
       }
       if ((prv = yieldIfOver(t0v)) != null) { if (progress) progress(0.4 * gyI / gyTot); await prv; t0v = performance.now(); }
     }
