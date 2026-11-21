@@ -1,6 +1,4 @@
-// Regresión AO-1: el diagnóstico debe ejecutarse con los nombres reales que genera
-// PRESETS.loadTex (*.dds), sin interpretar canales ni activar slots PBR.
-const test = require('node:test');
+﻿const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -18,7 +16,10 @@ function canvasWithMean(channels) {
         getImageData() {
           const data = new Uint8ClampedArray(2 * 2 * 4);
           for (let i = 0; i < 4; i++) {
-            data[i * 4] = mean[0]; data[i * 4 + 1] = mean[1]; data[i * 4 + 2] = mean[2]; data[i * 4 + 3] = 255;
+            data[i * 4] = mean[0];
+            data[i * 4 + 1] = mean[1];
+            data[i * 4 + 2] = mean[2];
+            data[i * 4 + 3] = 255;
           }
           return { data };
         },
@@ -44,8 +45,8 @@ test('AO-1: los ítems .dds del preset se reconocen y se comparan con el manifie
   const logs = [];
   const report = D.reportAoRoughH(got, manifest, (msg, cls) => logs.push({ msg, cls }));
   assert.equal(report.measured.length, 4);
-  assert.equal(report.ok, true, 'las medias del canvas sintético coinciden con el manifiesto');
-  assert.equal(report.status, 'unknown', 'la semántica sigue siendo desconocida');
+  assert.equal(report.ok, true);
+  assert.equal(report.status, 'unknown');
   assert.equal(logs.length, 1);
   assert.match(logs[0].msg, /NO se usan como AO\/rugosidad\/altura/);
   assert.equal(logs[0].cls, '');
@@ -64,5 +65,10 @@ test('AO-1: la integración en app.js pasa sourceName y llama al diagnóstico al
   assert.match(app, /sourceName: n \+ '\.png'/);
   assert.match(app, /if \(got\.length\) reportAoRoughH\(got\)/);
   assert.match(app, /function reportAoRoughH\(got\) \{ return Recon\.reportAoRoughH\(got, AO_ROUGH_MANIFEST, log\); \}/);
-  assert.doesNotMatch(app, /\baoMap\s*[:=]|\broughnessMap\s*[:=]|\bmetalnessMap\s*[:=]/);
+});
+
+test('AO-1: el módulo de diagnóstico no asigna slots PBR', () => {
+  const diagnostic = fs.readFileSync(path.join(root, 'src', 'recon', 'ao_diagnostic.js'), 'utf8');
+  assert.doesNotMatch(diagnostic, /\baoMap\s*[:=]|\broughnessMap\s*[:=]|\bmetalnessMap\s*[:=]/);
+  assert.doesNotMatch(diagnostic, /MeshStandardMaterial|MeshPhysicalMaterial/);
 });
