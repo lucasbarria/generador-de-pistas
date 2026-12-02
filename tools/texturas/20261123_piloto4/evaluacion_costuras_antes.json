@@ -1,0 +1,212 @@
+[
+  {
+    "archivo": "cuneta_finos_rectificados_s6_v3_albedo_2k.png",
+    "resultado": "FAIL",
+    "costuras": [
+      {
+        "eje": "y",
+        "pos": 135,
+        "fraccion": 0.2637,
+        "salto": 20.91,
+        "z": 4.2,
+        "pos_final": 135,
+        "ancho_px": 1
+      },
+      {
+        "eje": "x",
+        "pos": 20,
+        "fraccion": 0.0391,
+        "salto": 13.78,
+        "z": 5.18,
+        "pos_final": 23,
+        "ancho_px": 4
+      },
+      {
+        "eje": "x",
+        "pos": 450,
+        "fraccion": 0.8789,
+        "salto": 11.91,
+        "z": 4.31,
+        "pos_final": 451,
+        "ancho_px": 2
+      }
+    ],
+    "max_salto_filas": 20.91,
+    "max_salto_columnas": 13.78
+  },
+  {
+    "archivo": "cuneta_finos_rectificados_s6_v3_var2_2k.png",
+    "resultado": "FAIL",
+    "costuras": [
+      {
+        "eje": "y",
+        "pos": 121,
+        "fraccion": 0.2363,
+        "salto": 20.91,
+        "z": 4.2,
+        "pos_final": 122,
+        "ancho_px": 2
+      },
+      {
+        "eje": "x",
+        "pos": 20,
+        "fraccion": 0.0391,
+        "salto": 13.78,
+        "z": 5.18,
+        "pos_final": 23,
+        "ancho_px": 4
+      },
+      {
+        "eje": "x",
+        "pos": 450,
+        "fraccion": 0.8789,
+        "salto": 11.91,
+        "z": 4.31,
+        "pos_final": 451,
+        "ancho_px": 2
+      }
+    ],
+    "max_salto_filas": 20.91,
+    "max_salto_columnas": 13.78
+  },
+  {
+    "archivo": "piso_ripio_compactado_oeste_v3_albedo_2k.png",
+    "resultado": "FAIL",
+    "costuras": [
+      {
+        "eje": "y",
+        "pos": 490,
+        "fraccion": 0.957,
+        "salto": 14.18,
+        "z": 4.65,
+        "pos_final": 490,
+        "ancho_px": 1
+      },
+      {
+        "eje": "x",
+        "pos": 22,
+        "fraccion": 0.043,
+        "salto": 16.46,
+        "z": 7.84,
+        "pos_final": 25,
+        "ancho_px": 4
+      }
+    ],
+    "max_salto_filas": 14.18,
+    "max_salto_columnas": 16.45
+  },
+  {
+    "archivo": "piso_ripio_compactado_oeste_v3_var2_2k.png",
+    "resultado": "FAIL",
+    "costuras": [
+      {
+        "eje": "y",
+        "pos": 278,
+        "fraccion": 0.543,
+        "salto": 14.18,
+        "z": 4.65,
+        "pos_final": 281,
+        "ancho_px": 4
+      },
+      {
+        "eje": "x",
+        "pos": 22,
+        "fraccion": 0.043,
+        "salto": 16.46,
+        "z": 7.84,
+        "pos_final": 25,
+        "ancho_px": 4
+      }
+    ],
+    "max_salto_filas": 14.18,
+    "max_salto_columnas": 16.45
+  },
+  {
+    "archivo": "piso_ripio_pedregoso_este_v3_albedo_2k.png",
+    "resultado": "FAIL",
+    "costuras": [
+      {
+        "eje": "y",
+        "pos": 221,
+        "fraccion": 0.4316,
+        "salto": 16.3,
+        "z": 4.51,
+        "pos_final": 223,
+        "ancho_px": 3
+      },
+      {
+        "eje": "y",
+        "pos": 470,
+        "fraccion": 0.918,
+        "salto": 17.73,
+        "z": 5.01,
+        "pos_final": 473,
+        "ancho_px": 4
+      },
+      {
+        "eje": "x",
+        "pos": 257,
+        "fraccion": 0.502,
+        "salto": 20.49,
+        "z": 7.53,
+        "pos_final": 261,
+        "ancho_px": 5
+      },
+      {
+        "eje": "x",
+        "pos": 337,
+        "fraccion": 0.6582,
+        "salto": 12.63,
+        "z": 4.22,
+        "pos_final": 338,
+        "ancho_px": 2
+      }
+    ],
+    "max_salto_filas": 17.73,
+    "max_salto_columnas": 20.49
+  },
+  {
+    "archivo": "piso_ripio_pedregoso_este_v3_var2_2k.png",
+    "resultado": "FAIL",
+    "costuras": [
+      {
+        "eje": "y",
+        "pos": 35,
+        "fraccion": 0.0684,
+        "salto": 16.3,
+        "z": 4.51,
+        "pos_final": 36,
+        "ancho_px": 2
+      },
+      {
+        "eje": "y",
+        "pos": 298,
+        "fraccion": 0.582,
+        "salto": 17.73,
+        "z": 5.01,
+        "pos_final": 300,
+        "ancho_px": 3
+      },
+      {
+        "eje": "x",
+        "pos": 257,
+        "fraccion": 0.502,
+        "salto": 20.49,
+        "z": 7.53,
+        "pos_final": 261,
+        "ancho_px": 5
+      },
+      {
+        "eje": "x",
+        "pos": 337,
+        "fraccion": 0.6582,
+        "salto": 12.63,
+        "z": 4.22,
+        "pos_final": 338,
+        "ancho_px": 2
+      }
+    ],
+    "max_salto_filas": 17.73,
+    "max_salto_columnas": 20.49
+  }
+]

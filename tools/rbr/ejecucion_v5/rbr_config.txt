@@ -1,0 +1,2 @@
+BLENDER=C:\Users\Lucas\Downloads\blender-4.5.16-windows-x64\blender.exe
+RBR_MAPS=D:\RBR\Maps

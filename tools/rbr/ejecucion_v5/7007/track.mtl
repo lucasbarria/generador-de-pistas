@@ -1,0 +1,1143 @@
+newmtl stone
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/stone.dds
+
+newmtl loose
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/loose.dds
+
+newmtl ditchbot
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/ditchbot.dds
+
+newmtl tc_600_180
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/tc_600_180.dds
+
+newmtl ditchwall
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/ditchwall.dds
+
+newmtl sb_L_0
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/sb_L_0.dds
+
+newmtl bank
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/bank.dds
+
+newmtl tc_540_180
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/tc_540_180.dds
+
+newmtl sb_L_1
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/sb_L_1.dds
+
+newmtl sb_L_2
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/sb_L_2.dds
+
+newmtl sb_L_3
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/sb_L_3.dds
+
+newmtl tc_540_120
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/tc_540_120.dds
+
+newmtl sb_L_4
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/sb_L_4.dds
+
+newmtl sb_L_5
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/sb_L_5.dds
+
+newmtl tc_480_120
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/tc_480_120.dds
+
+newmtl tc_420_120
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/tc_420_120.dds
+
+newmtl sb_L_6
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/sb_L_6.dds
+
+newmtl sb_L_7
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/sb_L_7.dds
+
+newmtl sb_L_8
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/sb_L_8.dds
+
+newmtl tc_420_60
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/tc_420_60.dds
+
+newmtl verge
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/verge.dds
+
+newmtl sb_L_9
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/sb_L_9.dds
+
+newmtl sb_L_10
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/sb_L_10.dds
+
+newmtl tc_360_60
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/tc_360_60.dds
+
+newmtl sb_L_11
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/sb_L_11.dds
+
+newmtl sb_L_12
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/sb_L_12.dds
+
+newmtl tc_300_60
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/tc_300_60.dds
+
+newmtl sb_L_13
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/sb_L_13.dds
+
+newmtl sb_L_14
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/sb_L_14.dds
+
+newmtl sb_L_15
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/sb_L_15.dds
+
+newmtl tc_240_60
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/tc_240_60.dds
+
+newmtl sb_L_16
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/sb_L_16.dds
+
+newmtl sb_L_17
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/sb_L_17.dds
+
+newmtl tc_240_120
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/tc_240_120.dds
+
+newmtl sb_L_18
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/sb_L_18.dds
+
+newmtl tc_180_60
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/tc_180_60.dds
+
+newmtl tc_180_120
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/tc_180_120.dds
+
+newmtl sb_L_19
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/sb_L_19.dds
+
+newmtl tc_120_60
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/tc_120_60.dds
+
+newmtl sb_L_20
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/sb_L_20.dds
+
+newmtl sb_L_21
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/sb_L_21.dds
+
+newmtl sb_L_22
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/sb_L_22.dds
+
+newmtl tc_60_60
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/tc_60_60.dds
+
+newmtl sb_L_23
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/sb_L_23.dds
+
+newmtl sb_L_24
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/sb_L_24.dds
+
+newmtl tc_60_0
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/tc_60_0.dds
+
+newmtl sb_L_25
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/sb_L_25.dds
+
+newmtl tc_0_0
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/tc_0_0.dds
+
+newmtl sb_L_26
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/sb_L_26.dds
+
+newmtl sb_R_0
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/sb_R_0.dds
+
+newmtl sb_R_1
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/sb_R_1.dds
+
+newmtl sb_R_2
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/sb_R_2.dds
+
+newmtl sb_R_3
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/sb_R_3.dds
+
+newmtl sb_R_4
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/sb_R_4.dds
+
+newmtl sb_R_5
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/sb_R_5.dds
+
+newmtl sb_R_6
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/sb_R_6.dds
+
+newmtl sb_R_7
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/sb_R_7.dds
+
+newmtl sb_R_8
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/sb_R_8.dds
+
+newmtl sb_R_9
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/sb_R_9.dds
+
+newmtl sb_R_10
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/sb_R_10.dds
+
+newmtl sb_R_11
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/sb_R_11.dds
+
+newmtl sb_R_12
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/sb_R_12.dds
+
+newmtl sb_R_13
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/sb_R_13.dds
+
+newmtl sb_R_14
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/sb_R_14.dds
+
+newmtl sb_R_15
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/sb_R_15.dds
+
+newmtl tc_300_120
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/tc_300_120.dds
+
+newmtl sb_R_16
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/sb_R_16.dds
+
+newmtl sb_R_17
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/sb_R_17.dds
+
+newmtl sb_R_18
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/sb_R_18.dds
+
+newmtl sb_R_19
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/sb_R_19.dds
+
+newmtl sb_R_20
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/sb_R_20.dds
+
+newmtl sb_R_21
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/sb_R_21.dds
+
+newmtl sb_R_22
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/sb_R_22.dds
+
+newmtl sb_R_23
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/sb_R_23.dds
+
+newmtl sb_R_24
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/sb_R_24.dds
+
+newmtl sb_R_25
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/sb_R_25.dds
+
+newmtl sb_R_26
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/sb_R_26.dds
+
+newmtl gravel
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/gravel.dds
+
+newmtl rs_0
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/rs_0.dds
+
+newmtl rs_1
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/rs_1.dds
+
+newmtl rs_2
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/rs_2.dds
+
+newmtl rs_3
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/rs_3.dds
+
+newmtl rs_4
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/rs_4.dds
+
+newmtl rs_5
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/rs_5.dds
+
+newmtl rs_6
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/rs_6.dds
+
+newmtl rs_7
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/rs_7.dds
+
+newmtl rs_8
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/rs_8.dds
+
+newmtl rs_9
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/rs_9.dds
+
+newmtl rs_10
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/rs_10.dds
+
+newmtl rs_11
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/rs_11.dds
+
+newmtl rs_12
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/rs_12.dds
+
+newmtl rs_13
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/rs_13.dds
+
+newmtl rs_14
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/rs_14.dds
+
+newmtl rs_15
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/rs_15.dds
+
+newmtl rs_16
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/rs_16.dds
+
+newmtl rs_17
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/rs_17.dds
+
+newmtl rs_18
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/rs_18.dds
+
+newmtl rs_19
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/rs_19.dds
+
+newmtl rs_20
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/rs_20.dds
+
+newmtl rs_21
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/rs_21.dds
+
+newmtl rs_22
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/rs_22.dds
+
+newmtl rs_23
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/rs_23.dds
+
+newmtl rs_24
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/rs_24.dds
+
+newmtl rs_25
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/rs_25.dds
+
+newmtl rs_26
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/rs_26.dds
+
+newmtl rs_27
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/rs_27.dds
+
+newmtl rs_28
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/rs_28.dds
+
+newmtl rs_29
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/rs_29.dds
+
+newmtl rs_30
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/rs_30.dds
+
+newmtl rs_31
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/rs_31.dds
+
+newmtl rs_32
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/rs_32.dds
+
+newmtl rs_33
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/rs_33.dds
+
+newmtl tc_120_0
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/tc_120_0.dds
+
+newmtl tc_300_0
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/tc_300_0.dds
+
+newmtl tc_360_0
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/tc_360_0.dds
+
+newmtl tc_420_0
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/tc_420_0.dds
+
+newmtl tc_0_60
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/tc_0_60.dds
+
+newmtl tc_480_60
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/tc_480_60.dds
+
+newmtl tc_60_120
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/tc_60_120.dds
+
+newmtl tc_120_120
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/tc_120_120.dds
+
+newmtl tc_360_120
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/tc_360_120.dds
+
+newmtl tc_600_120
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/tc_600_120.dds
+
+newmtl tc_660_120
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/tc_660_120.dds
+
+newmtl tc_420_180
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/tc_420_180.dds
+
+newmtl tc_480_180
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/tc_480_180.dds
+
+newmtl tc_660_180
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/tc_660_180.dds
+
+newmtl tc_480_240
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/tc_480_240.dds
+
+newmtl tc_540_240
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/tc_540_240.dds
+
+newmtl tc_600_240
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/tc_600_240.dds
+
+newmtl tc_660_240
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/tc_660_240.dds
+
+newmtl boulder
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/boulder.dds
+
+newmtl senal
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/senal.dds
+
+newmtl tuft
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/tuft.dds
+
+newmtl fwire
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/fwire.dds
+
+newmtl fpost
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/fpost.dds
+
+newmtl fgate
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/fgate.dds
+
+newmtl farland
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/farland.dds
+
+newmtl bwall
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/bwall.dds
+
+newmtl broofr
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/broofr.dds
+
+newmtl bconc
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/bconc.dds
+
+newmtl broofs
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/broofs.dds
+
+newmtl brail
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/brail.dds
+
+newmtl banner
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd texturas/banner.dds

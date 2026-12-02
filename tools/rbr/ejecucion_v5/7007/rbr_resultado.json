@@ -1,0 +1,14 @@
+{
+ "ok": true,
+ "id": 7007,
+ "carpeta": "D:\\RBR\\Maps\\7007-rio-grande-visual-v6-rbr",
+ "avisos": [
+  "chequeo previo: 5119 puntos de la driveline sin calzada debajo (medio ancho < 1 m)",
+  "chequeo previo: 29640 puntos sin superficie de manejo (huecos)",
+  "chequeo previo: 262 puntos con dos superficies de manejo superpuestas",
+  "chequeo previo: 4938 puntos con la normal de la calzada invertida o muy inclinada",
+  "chequeo previo: 6 escalones a lo largo y 2 a lo ancho (> 0.12 m)",
+  "Superficies sin equivalente directo en RBR (se usó pasto): WATER"
+ ],
+ "errores": []
+}

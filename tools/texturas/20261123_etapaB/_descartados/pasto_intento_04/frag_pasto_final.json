@@ -1,0 +1,492 @@
+{
+  "id": "pasto_estepa_seca_etapaB",
+  "titulo": "Pasto/estepa seca fueguina — suelo tileable para GrassFX y fallback estático",
+  "origen": "foto",
+  "foto_fuente": {
+    "archivo": "IMG_6872.HEIC",
+    "ruta": "C:\\Users\\Lucas\\Downloads\\RIO_GRANDE_ANALISIS\\ORIGINALES\\IMG_6872.HEIC",
+    "sha256": "27aa73703970c45d0c585f76172767c23e3ab5ce344e750b5022f0d07ea5f962",
+    "exif": {
+      "DateTime": "2026:11:14 11:30:31",
+      "Make": "iPhone 13",
+      "Model": "Apple",
+      "GPSLatitude": -53.792625,
+      "GPSLongitude": -67.817917,
+      "GPSAltitude": 11.62584141970452
+    },
+    "recorte_px": {
+      "x": 0,
+      "y": 2156,
+      "lado": 1872
+    },
+    "seleccion": "programática por cobertura de vegetación seca (ver seleccion_pasto.json); revisión visual pendiente"
+  },
+  "candidatas_evaluadas": [
+    "IMG_6891.HEIC",
+    "IMG_6894.HEIC",
+    "IMG_6887.HEIC",
+    "IMG_6872.HEIC"
+  ],
+  "procesos": [
+    "HEIC -> RGB (pillow-heif, original intacto)",
+    "recorte cuadrado de máxima vegetación seca en el 60% inferior",
+    "delight suave (fuerza 0.65, desenfoque envolvente)",
+    "desplazamiento + corte duro DP de mínima energía (método v3, sin plumado)",
+    "altura/normal OpenGL/rugosidad/AO/ORM derivados (pbr_pipeline.derive_maps)",
+    "detalle de alta frecuencia 1K (albedo - paso bajo)",
+    "4 variantes por fase/rotación + máscaras estocásticas envolventes",
+    "PNG + DDS con mipmaps: DXT1 albedo/normal/altura/detalle, BGRA sin comprimir ORM"
+  ],
+  "corte": {
+    "corte_vertical_px": [
+      1224,
+      1424
+    ],
+    "corte_horizontal_px": [
+      1024,
+      1184
+    ],
+    "metodo": "desplazamiento de media imagen + corte duro DP (sin plumado)"
+  },
+  "escala": {
+    "metres_per_tile": 2.08,
+    "focal_equiv_mm": 26.0,
+    "assumed_camera_height_m": 1.5,
+    "method": "FOV de 35 mm equivalente + altura cenital supuesta; sin regla ni carta en cuadro",
+    "propuesta_m_por_tile_2k": 2.0,
+    "nota": "toma oblicua, sin regla ni carta en cuadro: la escala métrica es estimada; 2 m por tile 2K propuesto, a verificar en AC"
+  },
+  "canales_orm": "R=AO, G=rugosidad, B=altura relativa (semántica declarada por el pipeline, no validada en motor)",
+  "qa": {
+    "costura": {
+      "seam_x_mae": 9.83,
+      "seam_y_mae": 8.94,
+      "interior_neighbour_mae": 10.61,
+      "seam_x_over_interior": 0.93,
+      "seam_y_over_interior": 0.84
+    },
+    "lowfreq_std": 0.01,
+    "color": {
+      "mean_r": 83.4,
+      "mean_g": 83.7,
+      "mean_b": 50.2,
+      "sat_mean": 0.471,
+      "lum_p50": 77.0
+    },
+    "nitidez_retenida_pct": 119.9
+  },
+  "archivos": {
+    "albedo_2k": {
+      "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\pasto_estepa_seca_etapaB\\pasto_estepa_seca_etapaB_albedo_2k.png",
+      "sha256_png": "682a426a7829575ddd0ed007a07196b5530c68a6edf3734ebc95756962a7e697",
+      "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\pasto_estepa_seca_etapaB\\pasto_estepa_seca_etapaB_albedo_2k.dds",
+      "sha256_dds": "22e5a27fc132f5abd86ce284dd40dd77715bd6efed3404304f0abf7dc747f92a",
+      "formato_dds": "dxt1",
+      "dds_info": {
+        "format": "DXT1",
+        "width": 2048,
+        "height": 2048,
+        "mips": 12,
+        "bytes": 2796344
+      },
+      "resolucion": [
+        2048,
+        2048
+      ]
+    },
+    "albedo_1k": {
+      "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\pasto_estepa_seca_etapaB\\pasto_estepa_seca_etapaB_albedo_1k.png",
+      "sha256_png": "235b09368c720a7c74cc1c005da00bebd138cdac342bcdccbca23f92942d10a5",
+      "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\pasto_estepa_seca_etapaB\\pasto_estepa_seca_etapaB_albedo_1k.dds",
+      "sha256_dds": "aac6965e8b9e4299325554ddfb7ade15aaa20d65993b20bc64596028505d7300",
+      "formato_dds": "dxt1",
+      "dds_info": {
+        "format": "DXT1",
+        "width": 1024,
+        "height": 1024,
+        "mips": 11,
+        "bytes": 699192
+      },
+      "resolucion": [
+        1024,
+        1024
+      ]
+    },
+    "normal_2k": {
+      "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\pasto_estepa_seca_etapaB\\pasto_estepa_seca_etapaB_normal_2k.png",
+      "sha256_png": "5092118aa7f7bd18e0138048d20a54ab7853ce846315b1491b6556dbeb9361ca",
+      "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\pasto_estepa_seca_etapaB\\pasto_estepa_seca_etapaB_normal_2k.dds",
+      "sha256_dds": "049f9e19dbb070662578c50e35af67544f91a8814497f2620d7688f0f473bfe0",
+      "formato_dds": "dxt1",
+      "dds_info": {
+        "format": "DXT1",
+        "width": 2048,
+        "height": 2048,
+        "mips": 12,
+        "bytes": 2796344
+      },
+      "resolucion": [
+        2048,
+        2048
+      ]
+    },
+    "normal_1k": {
+      "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\pasto_estepa_seca_etapaB\\pasto_estepa_seca_etapaB_normal_1k.png",
+      "sha256_png": "55c15a7c36555ff2718189066fa782afc55d649d2e01138309ccea7ae94ed7d4",
+      "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\pasto_estepa_seca_etapaB\\pasto_estepa_seca_etapaB_normal_1k.dds",
+      "sha256_dds": "81e219fc8973ce6fb1e4316f841ca2a0d39f1384152a75f64af42eac3a4078ac",
+      "formato_dds": "dxt1",
+      "dds_info": {
+        "format": "DXT1",
+        "width": 1024,
+        "height": 1024,
+        "mips": 11,
+        "bytes": 699192
+      },
+      "resolucion": [
+        1024,
+        1024
+      ]
+    },
+    "height_2k": {
+      "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\pasto_estepa_seca_etapaB\\pasto_estepa_seca_etapaB_height_2k.png",
+      "sha256_png": "0e5c9069b24bbeec0b093bdf96fb20846c085ede546c02dee041bcf8bdd4f42e",
+      "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\pasto_estepa_seca_etapaB\\pasto_estepa_seca_etapaB_height_2k.dds",
+      "sha256_dds": "eadd81c8a5b61105d6612bbab36b6d8b6725f4232c528d1cbec680aeb00cc57a",
+      "formato_dds": "dxt1",
+      "dds_info": {
+        "format": "DXT1",
+        "width": 2048,
+        "height": 2048,
+        "mips": 12,
+        "bytes": 2796344
+      },
+      "resolucion": [
+        2048,
+        2048
+      ]
+    },
+    "height_1k": {
+      "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\pasto_estepa_seca_etapaB\\pasto_estepa_seca_etapaB_height_1k.png",
+      "sha256_png": "934cc89037e63810c548bce59129377fc056591124af69cec90b9946b819c73a",
+      "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\pasto_estepa_seca_etapaB\\pasto_estepa_seca_etapaB_height_1k.dds",
+      "sha256_dds": "60d3df1e48c7e48fb9e1c5919a7500951d4c183bf1ca2c684e4b1ffb073425e3",
+      "formato_dds": "dxt1",
+      "dds_info": {
+        "format": "DXT1",
+        "width": 1024,
+        "height": 1024,
+        "mips": 11,
+        "bytes": 699192
+      },
+      "resolucion": [
+        1024,
+        1024
+      ]
+    },
+    "orm_2k": {
+      "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\pasto_estepa_seca_etapaB\\pasto_estepa_seca_etapaB_orm_2k.png",
+      "sha256_png": "d2641f9591eb293bbb923f5a0007864409db6fad1e56d0a2b6e11ef2a799f8a4",
+      "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\pasto_estepa_seca_etapaB\\pasto_estepa_seca_etapaB_orm_2k.dds",
+      "sha256_dds": "b8fe84ee067fb2b32aa7c5faba3ef7cea27295abd3d5c71785902841e67c8a70",
+      "formato_dds": "bgra",
+      "dds_info": {
+        "format": "BGRA",
+        "width": 2048,
+        "height": 2048,
+        "mips": 12,
+        "bytes": 22369748
+      },
+      "resolucion": [
+        2048,
+        2048
+      ]
+    },
+    "orm_1k": {
+      "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\pasto_estepa_seca_etapaB\\pasto_estepa_seca_etapaB_orm_1k.png",
+      "sha256_png": "aa0982a44d8c6660c61ec0a274c95d554b80cf182057d9d2db73008ea25a230a",
+      "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\pasto_estepa_seca_etapaB\\pasto_estepa_seca_etapaB_orm_1k.dds",
+      "sha256_dds": "c6397b50fad88184796513e75150cf69ec7673027bb2e154bbad3bc3fbbbe6e1",
+      "formato_dds": "bgra",
+      "dds_info": {
+        "format": "BGRA",
+        "width": 1024,
+        "height": 1024,
+        "mips": 11,
+        "bytes": 5592532
+      },
+      "resolucion": [
+        1024,
+        1024
+      ]
+    },
+    "detail_1k": {
+      "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\pasto_estepa_seca_etapaB\\pasto_estepa_seca_etapaB_detail_1k.png",
+      "sha256_png": "16eeb2ba92911f57d0952cc699035f010d829c80038a2bf8541ebc1b5aad4f33",
+      "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\pasto_estepa_seca_etapaB\\pasto_estepa_seca_etapaB_detail_1k.dds",
+      "sha256_dds": "8fc9842427a49cde1e95b0dbad02ed5b77f5031134360af9a4056a73271132d6",
+      "formato_dds": "dxt1",
+      "dds_info": {
+        "format": "DXT1",
+        "width": 1024,
+        "height": 1024,
+        "mips": 11,
+        "bytes": 699192
+      },
+      "resolucion": [
+        1024,
+        1024
+      ]
+    },
+    "var1_2k": {
+      "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\pasto_estepa_seca_etapaB\\pasto_estepa_seca_etapaB_var1_2k.png",
+      "sha256_png": "682a426a7829575ddd0ed007a07196b5530c68a6edf3734ebc95756962a7e697",
+      "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\pasto_estepa_seca_etapaB\\pasto_estepa_seca_etapaB_var1_2k.dds",
+      "sha256_dds": "22e5a27fc132f5abd86ce284dd40dd77715bd6efed3404304f0abf7dc747f92a",
+      "formato_dds": "dxt1",
+      "dds_info": {
+        "format": "DXT1",
+        "width": 2048,
+        "height": 2048,
+        "mips": 12,
+        "bytes": 2796344
+      },
+      "resolucion": [
+        2048,
+        2048
+      ]
+    },
+    "var1_mascara_1k": {
+      "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\pasto_estepa_seca_etapaB\\pasto_estepa_seca_etapaB_var1_mascara_1k.png",
+      "sha256_png": "2836cce040fde520df24b71d678d0efac182cb59a1d4c167c2af45ab7f18cb00",
+      "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\pasto_estepa_seca_etapaB\\pasto_estepa_seca_etapaB_var1_mascara_1k.dds",
+      "sha256_dds": "62f08db09ee1301836a062b3d78a8fee615e71335e624e5fd2e8231b0b4481e0",
+      "formato_dds": "dxt1",
+      "dds_info": {
+        "format": "DXT1",
+        "width": 1024,
+        "height": 1024,
+        "mips": 11,
+        "bytes": 699192
+      },
+      "resolucion": [
+        1024,
+        1024
+      ]
+    },
+    "var2_2k": {
+      "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\pasto_estepa_seca_etapaB\\pasto_estepa_seca_etapaB_var2_2k.png",
+      "sha256_png": "7e9541a96d7097bc5bc4458f35c25b9a64be12a7a0ff436c57c7563d64017dca",
+      "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\pasto_estepa_seca_etapaB\\pasto_estepa_seca_etapaB_var2_2k.dds",
+      "sha256_dds": "f03b57c763737272e54cfd2e5dcf6e444ff3f1fb6ca52990975f4e1884e36698",
+      "formato_dds": "dxt1",
+      "dds_info": {
+        "format": "DXT1",
+        "width": 2048,
+        "height": 2048,
+        "mips": 12,
+        "bytes": 2796344
+      },
+      "resolucion": [
+        2048,
+        2048
+      ]
+    },
+    "var2_mascara_1k": {
+      "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\pasto_estepa_seca_etapaB\\pasto_estepa_seca_etapaB_var2_mascara_1k.png",
+      "sha256_png": "93ba161360cab6662c46903b1909fa1f14b41c9ff9209280409f81c44f35a030",
+      "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\pasto_estepa_seca_etapaB\\pasto_estepa_seca_etapaB_var2_mascara_1k.dds",
+      "sha256_dds": "d94853e01d9ff615677a8bff38772e9686ec89bbf2629079c4787d8d8072762d",
+      "formato_dds": "dxt1",
+      "dds_info": {
+        "format": "DXT1",
+        "width": 1024,
+        "height": 1024,
+        "mips": 11,
+        "bytes": 699192
+      },
+      "resolucion": [
+        1024,
+        1024
+      ]
+    },
+    "var3_2k": {
+      "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\pasto_estepa_seca_etapaB\\pasto_estepa_seca_etapaB_var3_2k.png",
+      "sha256_png": "d6e4a3e53582109f6214b973dd09ebc7cffd5f4e43f7900fcb1198c9f409ced3",
+      "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\pasto_estepa_seca_etapaB\\pasto_estepa_seca_etapaB_var3_2k.dds",
+      "sha256_dds": "8e43bff6f712c382c9d4d0ccc53f87fcbc58066a3055d01d9529e0e72ab0d98b",
+      "formato_dds": "dxt1",
+      "dds_info": {
+        "format": "DXT1",
+        "width": 2048,
+        "height": 2048,
+        "mips": 12,
+        "bytes": 2796344
+      },
+      "resolucion": [
+        2048,
+        2048
+      ]
+    },
+    "var3_mascara_1k": {
+      "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\pasto_estepa_seca_etapaB\\pasto_estepa_seca_etapaB_var3_mascara_1k.png",
+      "sha256_png": "49cd517731a82899e9b217a9c6969fc48a9b9cdbebdf50a65b5accf5f8f80a8b",
+      "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\pasto_estepa_seca_etapaB\\pasto_estepa_seca_etapaB_var3_mascara_1k.dds",
+      "sha256_dds": "fa7176466cc4a9ffec8bae820c0a20dc0a844ee0ccf97458e02d26b15f30d13c",
+      "formato_dds": "dxt1",
+      "dds_info": {
+        "format": "DXT1",
+        "width": 1024,
+        "height": 1024,
+        "mips": 11,
+        "bytes": 699192
+      },
+      "resolucion": [
+        1024,
+        1024
+      ]
+    },
+    "var4_2k": {
+      "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\pasto_estepa_seca_etapaB\\pasto_estepa_seca_etapaB_var4_2k.png",
+      "sha256_png": "230082a89417cc359212a1720611bb881051230889de40db54cfb019dde532cb",
+      "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\pasto_estepa_seca_etapaB\\pasto_estepa_seca_etapaB_var4_2k.dds",
+      "sha256_dds": "720d4b2494f62b456b18a3a94d0f5fb00e6a4770913e6d363710ff773fcfc62a",
+      "formato_dds": "dxt1",
+      "dds_info": {
+        "format": "DXT1",
+        "width": 2048,
+        "height": 2048,
+        "mips": 12,
+        "bytes": 2796344
+      },
+      "resolucion": [
+        2048,
+        2048
+      ]
+    },
+    "var4_mascara_1k": {
+      "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\pasto_estepa_seca_etapaB\\pasto_estepa_seca_etapaB_var4_mascara_1k.png",
+      "sha256_png": "cb4076c5994c315e525a75c59ee33517355d37a140c45e36eda71b361c24afda",
+      "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\pasto_estepa_seca_etapaB\\pasto_estepa_seca_etapaB_var4_mascara_1k.dds",
+      "sha256_dds": "2cacab1307a3dbe9209d140f33edd525d4b22a800229ad4e12a8316a5cd6f5cf",
+      "formato_dds": "dxt1",
+      "dds_info": {
+        "format": "DXT1",
+        "width": 1024,
+        "height": 1024,
+        "mips": 11,
+        "bytes": 699192
+      },
+      "resolucion": [
+        1024,
+        1024
+      ]
+    }
+  },
+  "hojas_contacto": [
+    "C:\\Users\\Lucas\\generador-de-pistas\\docs\\texturas\\contact_sheets\\20261123_etapaB\\contact_etapaB_pasto_albedo.png",
+    "C:\\Users\\Lucas\\generador-de-pistas\\docs\\texturas\\contact_sheets\\20261123_etapaB\\contact_etapaB_pasto_mapas.png",
+    "C:\\Users\\Lucas\\generador-de-pistas\\docs\\texturas\\contact_sheets\\20261123_etapaB\\contact_etapaB_pasto_tile_2x2.png"
+  ],
+  "uso_previsto": "Suelo de estepa seca bajo/alrededor del GrassFX (material de terreno) y fallback sin CSP. No es el atlas de tarjetas de GrassFX.",
+  "licencia": "propia — Lucas Barria (foto propia de Río Grande, 14/11/2026; procesado por script del proyecto)",
+  "estado": "LISTO PARA REVISIÓN — no aprobado; juicio visual final en AC",
+  "diagnostico_costura_candidatas": [
+    {
+      "archivo": "IMG_6891.HEIC",
+      "seam": {
+        "seam_x_mae": 10.24,
+        "seam_y_mae": 23.58,
+        "interior_neighbour_mae": 11.13,
+        "seam_x_over_interior": 0.92,
+        "seam_y_over_interior": 2.12
+      },
+      "recorte": {
+        "base_pct": 0.43434966031119876,
+        "pajizo_pct": 0.259916721455183,
+        "cielo_pct": 0.00010957703265395574,
+        "ripio_pct": 0.07323854920008765,
+        "score": 0.2911187815033969,
+        "nitidez": 8771.020982375767,
+        "total": 0.4411187815033969,
+        "xy": [
+          928,
+          2156,
+          1872
+        ]
+      }
+    },
+    {
+      "archivo": "IMG_6894.HEIC",
+      "seam": {
+        "seam_x_mae": 14.97,
+        "seam_y_mae": 21.6,
+        "interior_neighbour_mae": 14.84,
+        "seam_x_over_interior": 1.01,
+        "seam_y_over_interior": 1.46
+      },
+      "recorte": {
+        "base_pct": 0.38724523339907957,
+        "pajizo_pct": 0.37509587990357224,
+        "cielo_pct": 6.848564540872234e-05,
+        "ripio_pct": 0.1260409818102126,
+        "score": 0.2562075388998466,
+        "nitidez": 13147.347030338009,
+        "total": 0.4062075388998466,
+        "xy": [
+          928,
+          1532,
+          1872
+        ]
+      }
+    },
+    {
+      "archivo": "IMG_6887.HEIC",
+      "seam": {
+        "seam_x_mae": 9.72,
+        "seam_y_mae": 18.43,
+        "interior_neighbour_mae": 12.46,
+        "seam_x_over_interior": 0.78,
+        "seam_y_over_interior": 1.48
+      },
+      "recorte": {
+        "base_pct": 0.10665954415954416,
+        "pajizo_pct": 0.5001369712908175,
+        "cielo_pct": 0.0,
+        "ripio_pct": 0.05089853166776244,
+        "score": 0.21315198334429103,
+        "nitidez": 6407.441389789022,
+        "total": 0.363151983344291,
+        "xy": [
+          928,
+          2156,
+          1872
+        ]
+      }
+    },
+    {
+      "archivo": "IMG_6872.HEIC",
+      "seam": {
+        "seam_x_mae": 9.83,
+        "seam_y_mae": 8.94,
+        "interior_neighbour_mae": 10.61,
+        "seam_x_over_interior": 0.93,
+        "seam_y_over_interior": 0.84
+      },
+      "recorte": {
+        "base_pct": 0.0641025641025641,
+        "pajizo_pct": 0.32092373438527283,
+        "cielo_pct": 0.002766820074512382,
+        "ripio_pct": 0.0006437650668419899,
+        "score": 0.16065362699978084,
+        "nitidez": 4439.9810580051535,
+        "total": 0.31065362699978083,
+        "xy": [
+          0,
+          2156,
+          1872
+        ]
+      }
+    }
+  ]
+}

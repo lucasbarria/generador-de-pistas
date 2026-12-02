@@ -1,0 +1,129 @@
+{
+  "elegida": "IMG_6891.HEIC",
+  "opciones": [
+    {
+      "archivo": "IMG_6891.HEIC",
+      "exif": {
+        "DateTime": "2026:11:14 11:35:42",
+        "Make": "iPhone 13",
+        "Model": "Apple",
+        "GPSLatitude": -53.791008,
+        "GPSLongitude": -67.812356,
+        "GPSAltitude": 13.605007175889012
+      },
+      "sha256_fuente": "950c39f11b895554a4ed6e7dd334ebd6b12a13741079ea5c58451980b05b270d",
+      "recorte": {
+        "base_pct": 0.43434966031119876,
+        "pajizo_pct": 0.259916721455183,
+        "cielo_pct": 0.00010957703265395574,
+        "ripio_pct": 0.07323854920008765,
+        "score": 0.2911187815033969,
+        "nitidez": 8771.020982375767,
+        "total": 0.4411187815033969,
+        "xy": [
+          928,
+          2156,
+          1872
+        ]
+      },
+      "crop_shape": [
+        1872,
+        1872,
+        3
+      ]
+    },
+    {
+      "archivo": "IMG_6894.HEIC",
+      "exif": {
+        "DateTime": "2026:11:14 11:38:03",
+        "Make": "iPhone 13",
+        "Model": "Apple",
+        "GPSLatitude": -53.791367,
+        "GPSLongitude": -67.795503,
+        "GPSAltitude": 9.132656097249969
+      },
+      "sha256_fuente": "56d4418b48053dd7cb285e94b1fc91a962a610f46946a7621b280d47d353af6f",
+      "recorte": {
+        "base_pct": 0.38724523339907957,
+        "pajizo_pct": 0.37509587990357224,
+        "cielo_pct": 6.848564540872234e-05,
+        "ripio_pct": 0.1260409818102126,
+        "score": 0.2562075388998466,
+        "nitidez": 13147.347030338009,
+        "total": 0.4062075388998466,
+        "xy": [
+          928,
+          1532,
+          1872
+        ]
+      },
+      "crop_shape": [
+        1872,
+        1872,
+        3
+      ]
+    },
+    {
+      "archivo": "IMG_6887.HEIC",
+      "exif": {
+        "DateTime": "2026:11:14 11:33:52",
+        "Make": "iPhone 13",
+        "Model": "Apple",
+        "GPSLatitude": -53.792653,
+        "GPSLongitude": -67.816994,
+        "GPSAltitude": 9.202541493775934
+      },
+      "sha256_fuente": "bf80f3e99c8830c4a6f5a155f0ce7f15ab2ffd1b3538132975abea0f76b47cd7",
+      "recorte": {
+        "base_pct": 0.10665954415954416,
+        "pajizo_pct": 0.5001369712908175,
+        "cielo_pct": 0.0,
+        "ripio_pct": 0.05089853166776244,
+        "score": 0.21315198334429103,
+        "nitidez": 6407.441389789022,
+        "total": 0.363151983344291,
+        "xy": [
+          928,
+          2156,
+          1872
+        ]
+      },
+      "crop_shape": [
+        1872,
+        1872,
+        3
+      ]
+    },
+    {
+      "archivo": "IMG_6872.HEIC",
+      "exif": {
+        "DateTime": "2026:11:14 11:30:31",
+        "Make": "iPhone 13",
+        "Model": "Apple",
+        "GPSLatitude": -53.792625,
+        "GPSLongitude": -67.817917,
+        "GPSAltitude": 11.62584141970452
+      },
+      "sha256_fuente": "27aa73703970c45d0c585f76172767c23e3ab5ce344e750b5022f0d07ea5f962",
+      "recorte": {
+        "base_pct": 0.0641025641025641,
+        "pajizo_pct": 0.32092373438527283,
+        "cielo_pct": 0.002766820074512382,
+        "ripio_pct": 0.0006437650668419899,
+        "score": 0.16065362699978084,
+        "nitidez": 4439.9810580051535,
+        "total": 0.31065362699978083,
+        "xy": [
+          0,
+          2156,
+          1872
+        ]
+      },
+      "crop_shape": [
+        1872,
+        1872,
+        3
+      ]
+    }
+  ]
+}

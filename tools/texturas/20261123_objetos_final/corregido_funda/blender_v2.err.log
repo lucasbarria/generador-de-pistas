@@ -1,0 +1,6 @@
+C:\Users\Lucas\generador-de-pistas\tools\texturas\20261123_objetos_final\corregido_funda\blender_contextos_objetos_final_v2.py:54: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  m.use_nodes = True
+C:\Users\Lucas\generador-de-pistas\tools\texturas\20261123_objetos_final\corregido_funda\blender_contextos_objetos_final_v2.py:77: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  m.use_nodes = True
+C:\Users\Lucas\generador-de-pistas\tools\texturas\20261123_objetos_final\corregido_funda\blender_contextos_objetos_final_v2.py:506: DeprecationWarning: 'World.use_nodes' is expected to be removed in Blender 6.0
+  w.use_nodes = True

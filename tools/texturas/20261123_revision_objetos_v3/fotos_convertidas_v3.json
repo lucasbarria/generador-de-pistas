@@ -1,0 +1,362 @@
+{
+  "metodo": "load_heic de tools/texturas/pbr_pipeline.py (sin modificar); copia PNG reducida (lado máximo 1200 px); HEIC original intacto",
+  "fotos": {
+    "IMG_6973": {
+      "heic": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\fotos_parque_nacional\\heic\\IMG_6973.HEIC",
+      "sha256_heic": "2bb537e884cfbb9d6239ff4dfd1851e062e0dc11a31c440818a426fc8a09c212",
+      "resolucion_original": [
+        3024,
+        4032
+      ],
+      "resolucion_png": [
+        900,
+        1200
+      ],
+      "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\fotos_png\\IMG_6973.png",
+      "sha256_png": "0064249ba1ea55da6b8ac99308baa37e787b25ebea640049bb241e5850a62274",
+      "exif": {
+        "DateTime": "2026:11:21 15:30:56",
+        "Make": "iPhone 13",
+        "Model": "Apple",
+        "GPSLatitude": -54.855386,
+        "GPSLongitude": -68.58995,
+        "GPSAltitude": 25.239357673079837
+      }
+    },
+    "IMG_6997": {
+      "heic": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\fotos_parque_nacional\\heic\\IMG_6997.HEIC",
+      "sha256_heic": "41410cda0a67e129c71680daa857a34590f84d79f4accb623a63b21fd7a87359",
+      "resolucion_original": [
+        3024,
+        4032
+      ],
+      "resolucion_png": [
+        900,
+        1200
+      ],
+      "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\fotos_png\\IMG_6997.png",
+      "sha256_png": "b085a37ae712e9cdcf03fb404b0cc7bc78ba9fda904e0d1192dda53a8890421a",
+      "exif": {
+        "DateTime": "2026:11:21 15:46:22",
+        "Make": "iPhone 13",
+        "Model": "Apple",
+        "GPSLatitude": -54.843281,
+        "GPSLongitude": -68.531128,
+        "GPSAltitude": 64.70727992689613
+      }
+    },
+    "IMG_6985": {
+      "heic": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\fotos_parque_nacional\\heic\\IMG_6985.HEIC",
+      "sha256_heic": "98faa6fd926283bcf107186847f34217e0cfaef2dd3f18f6f72adee9daba148e",
+      "resolucion_original": [
+        3024,
+        4032
+      ],
+      "resolucion_png": [
+        900,
+        1200
+      ],
+      "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\fotos_png\\IMG_6985.png",
+      "sha256_png": "1783db35991eab54034debb64ccd28c5be595b9d282efcefd045b46efcdc7742",
+      "exif": {
+        "DateTime": "2026:11:21 15:41:44",
+        "Make": "iPhone 13",
+        "Model": "Apple",
+        "GPSLatitude": -54.84425,
+        "GPSLongitude": -68.562508,
+        "GPSAltitude": 6.724056397232682
+      }
+    },
+    "IMG_6986": {
+      "heic": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\fotos_parque_nacional\\heic\\IMG_6986.HEIC",
+      "sha256_heic": "a7b879c7f57d5e230393082715ea135a453e12cc1bf05fd4eba2deb317a705a8",
+      "resolucion_original": [
+        3024,
+        4032
+      ],
+      "resolucion_png": [
+        900,
+        1200
+      ],
+      "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\fotos_png\\IMG_6986.png",
+      "sha256_png": "86fb91c8270124041e473361b40a93e99bb3e371e7f144ae63e8371744f9ff66",
+      "exif": {
+        "DateTime": "2026:11:21 15:41:45",
+        "Make": "iPhone 13",
+        "Model": "Apple",
+        "GPSLatitude": -54.844253,
+        "GPSLongitude": -68.562522,
+        "GPSAltitude": 6.290036926827519
+      }
+    },
+    "IMG_6989": {
+      "heic": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\fotos_parque_nacional\\heic\\IMG_6989.HEIC",
+      "sha256_heic": "c71bcd92994747d87f404b16bb4cd59aa3e5afaf3dd2982153399b96db764707",
+      "resolucion_original": [
+        3024,
+        4032
+      ],
+      "resolucion_png": [
+        900,
+        1200
+      ],
+      "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\fotos_png\\IMG_6989.png",
+      "sha256_png": "3fdcb4f5f4971da98a57c861ce5994590bf3ecd51ab8df8a7a5216bb34044ad9",
+      "exif": {
+        "DateTime": "2026:11:21 15:42:06",
+        "Make": "iPhone 13",
+        "Model": "Apple",
+        "GPSLatitude": -54.844142,
+        "GPSLongitude": -68.562447,
+        "GPSAltitude": 6.011571604431678
+      }
+    },
+    "IMG_6990": {
+      "heic": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\fotos_parque_nacional\\heic\\IMG_6990.HEIC",
+      "sha256_heic": "ed150c71574cafd0ace35cc5ae4c80d998be91eb02e0a93704c19946bb9eb45d",
+      "resolucion_original": [
+        3024,
+        4032
+      ],
+      "resolucion_png": [
+        900,
+        1200
+      ],
+      "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\fotos_png\\IMG_6990.png",
+      "sha256_png": "afe859f946f0648cdea9a46e463badc5f5ef489fe448b8c4776f3df95c6d323f",
+      "exif": {
+        "DateTime": "2026:11:21 15:42:07",
+        "Make": "iPhone 13",
+        "Model": "Apple",
+        "GPSLatitude": -54.844128,
+        "GPSLongitude": -68.562431,
+        "GPSAltitude": 6.03519247871935
+      }
+    },
+    "IMG_6987": {
+      "heic": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\fotos_parque_nacional\\heic\\IMG_6987.HEIC",
+      "sha256_heic": "04183e6546dc39b141ab669f546a61e11f7b453b4b8f6748d1157353c4436d71",
+      "resolucion_original": [
+        3024,
+        4032
+      ],
+      "resolucion_png": [
+        900,
+        1200
+      ],
+      "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\fotos_png\\IMG_6987.png",
+      "sha256_png": "502b9aa71c9a2c1007d0140e0f5ff40e97612246ae5104c463c59a5ac43493a2",
+      "exif": {
+        "DateTime": "2026:11:21 15:41:47",
+        "Make": "iPhone 13",
+        "Model": "Apple",
+        "GPSLatitude": -54.844253,
+        "GPSLongitude": -68.562514,
+        "GPSAltitude": 5.8998085119525605
+      }
+    },
+    "IMG_6988": {
+      "heic": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\fotos_parque_nacional\\heic\\IMG_6988.HEIC",
+      "sha256_heic": "1f53ccd345e79f333a9df6a12fc8cd2b8c2c71f67d306d14b4e617d75e41b6cb",
+      "resolucion_original": [
+        3024,
+        4032
+      ],
+      "resolucion_png": [
+        900,
+        1200
+      ],
+      "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\fotos_png\\IMG_6988.png",
+      "sha256_png": "a6d2899db5e028c2057c6962a66125f1c317f6826bca46913e88464d9941b68e",
+      "exif": {
+        "DateTime": "2026:11:21 15:41:57",
+        "Make": "iPhone 13",
+        "Model": "Apple",
+        "GPSLatitude": -54.844258,
+        "GPSLongitude": -68.562522,
+        "GPSAltitude": 5.246420263634014
+      }
+    },
+    "IMG_7045": {
+      "heic": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\fotos_parque_nacional\\heic\\IMG_7045.HEIC",
+      "sha256_heic": "f328927c2f919676996887e20944f153b1adb6868d7d66ad09bf10f909d5811e",
+      "resolucion_original": [
+        3024,
+        4032
+      ],
+      "resolucion_png": [
+        900,
+        1200
+      ],
+      "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\fotos_png\\IMG_7045.png",
+      "sha256_png": "69462d3713973c9d7571302947de79069ac9ecaaa7d73fefaa55fafafa4bee14",
+      "exif": {
+        "DateTime": "2026:11:21 16:59:05",
+        "Make": "iPhone 13",
+        "Model": "Apple",
+        "GPSLatitude": -54.834939,
+        "GPSLongitude": -68.445236,
+        "GPSAltitude": 125.25314070351759
+      }
+    },
+    "IMG_7046": {
+      "heic": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\fotos_parque_nacional\\heic\\IMG_7046.HEIC",
+      "sha256_heic": "3f5feef5c532e5225f198358c86ee269db701a9e2d5073f095481fc525489002",
+      "resolucion_original": [
+        3024,
+        4032
+      ],
+      "resolucion_png": [
+        900,
+        1200
+      ],
+      "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\fotos_png\\IMG_7046.png",
+      "sha256_png": "356b852efbc853030c565a6505f101c400fe014125c80e3887ca96d4e7da2589",
+      "exif": {
+        "DateTime": "2026:11:21 16:59:09",
+        "Make": "iPhone 13",
+        "Model": "Apple",
+        "GPSLatitude": -54.83495,
+        "GPSLongitude": -68.445206,
+        "GPSAltitude": 126.88451557093425
+      }
+    },
+    "IMG_7047": {
+      "heic": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\fotos_parque_nacional\\heic\\IMG_7047.HEIC",
+      "sha256_heic": "97e27243f31f7e9cb2cf2f528e92df399b02b7b0826c76c6ff3c78e36d28d6e0",
+      "resolucion_original": [
+        3024,
+        4032
+      ],
+      "resolucion_png": [
+        900,
+        1200
+      ],
+      "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\fotos_png\\IMG_7047.png",
+      "sha256_png": "ef054ea307bc6b119631519804775d0d1bac8fc0338b62c71ca44b6cb2f1cdec",
+      "exif": {
+        "DateTime": "2026:11:21 16:59:17",
+        "Make": "iPhone 13",
+        "Model": "Apple",
+        "GPSLatitude": -54.834922,
+        "GPSLongitude": -68.445161,
+        "GPSAltitude": 126.87990074441687
+      }
+    },
+    "IMG_7048": {
+      "heic": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\fotos_parque_nacional\\heic\\IMG_7048.HEIC",
+      "sha256_heic": "f512a2d8cd1fe44337860411d912f08f6c32fa065297adac0f8443fca9f4c53c",
+      "resolucion_original": [
+        3024,
+        4032
+      ],
+      "resolucion_png": [
+        900,
+        1200
+      ],
+      "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\fotos_png\\IMG_7048.png",
+      "sha256_png": "5c48e8bf6516578c8f3cf4dc515b326dc01a561ece24cf5bf5827c4b5c08a775",
+      "exif": {
+        "DateTime": "2026:11:21 17:04:42",
+        "Make": "iPhone 13",
+        "Model": "Apple",
+        "GPSLatitude": -54.832275,
+        "GPSLongitude": -68.399269,
+        "GPSAltitude": 66.89263009182953
+      }
+    },
+    "IMG_6998": {
+      "heic": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\fotos_parque_nacional\\heic\\IMG_6998.HEIC",
+      "sha256_heic": "b2bff6d7f6a605623f2eb817a17f5325a45c7b0afa10d0fb7853f5a8c6474108",
+      "resolucion_original": [
+        3024,
+        4032
+      ],
+      "resolucion_png": [
+        900,
+        1200
+      ],
+      "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\fotos_png\\IMG_6998.png",
+      "sha256_png": "bcc8f1465186b96084b22975d96848e179c556d81d1904f718fc37ebb198d167",
+      "exif": {
+        "DateTime": "2026:11:21 15:48:05",
+        "Make": "iPhone 13",
+        "Model": "Apple",
+        "GPSLatitude": -54.84225,
+        "GPSLongitude": -68.515267,
+        "GPSAltitude": 70.6583724250459
+      }
+    },
+    "IMG_6999": {
+      "heic": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\fotos_parque_nacional\\heic\\IMG_6999.HEIC",
+      "sha256_heic": "4f96dc0d51b6c341b00cf5d0357719ec5d36b3f2d66cad9b12b8bfe56cec4b74",
+      "resolucion_original": [
+        3024,
+        4032
+      ],
+      "resolucion_png": [
+        900,
+        1200
+      ],
+      "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\fotos_png\\IMG_6999.png",
+      "sha256_png": "2c1c6806cafa556b67ed1153e4bcc6d67fef80169ef0a4035a6e48143d716ff5",
+      "exif": {
+        "DateTime": "2026:11:21 15:48:29",
+        "Make": "iPhone 13",
+        "Model": "Apple",
+        "GPSLatitude": -54.842269,
+        "GPSLongitude": -68.511353,
+        "GPSAltitude": 61.926676492262345
+      }
+    },
+    "IMG_7001": {
+      "heic": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\fotos_parque_nacional\\heic\\IMG_7001.HEIC",
+      "sha256_heic": "91402cee414a746c74c3e1f75bc94b56cba81353455f10d5bf748f115094822d",
+      "resolucion_original": [
+        3024,
+        4032
+      ],
+      "resolucion_png": [
+        900,
+        1200
+      ],
+      "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\fotos_png\\IMG_7001.png",
+      "sha256_png": "f2cfbde2b293f08a5a58bf4aaa0609f565f1872576af90741d776a41b5966126",
+      "exif": {
+        "DateTime": "2026:11:21 15:48:30",
+        "Make": "iPhone 13",
+        "Model": "Apple",
+        "GPSLatitude": -54.842217,
+        "GPSLongitude": -68.511269,
+        "GPSAltitude": 60.22468462325264
+      }
+    },
+    "IMG_7044": {
+      "heic": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\fotos_parque_nacional\\heic\\IMG_7044.HEIC",
+      "sha256_heic": "f7016df62a28a9b6d79d0267aad5d79e9d7a24b8d712de0966428586bce502fc",
+      "resolucion_original": [
+        3024,
+        4032
+      ],
+      "resolucion_png": [
+        900,
+        1200
+      ],
+      "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\fotos_png\\IMG_7044.png",
+      "sha256_png": "05766f1bb1d69cdb05ae8df0b518a0b56c979048bca9c7be861136baecda9c8e",
+      "exif": {
+        "DateTime": "2026:11:21 16:58:22",
+        "Make": "iPhone 13",
+        "Model": "Apple",
+        "GPSLatitude": -54.834883,
+        "GPSLongitude": -68.447136,
+        "GPSAltitude": 130.94463431305536
+      }
+    }
+  },
+  "limitacion_visual": "Este modelo NO puede ver imágenes; las copias quedan para revisión humana.",
+  "montaje": {
+    "archivo": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\fotos_png\\_montaje_inspeccion_v3.png",
+    "sha256": "2986cc07a617334fa7c3bb60ca3b0f3f6bf2bf414ed41fd359fa60313c4a26f5"
+  }
+}

@@ -4,7 +4,7 @@
 // Mientras se arrastra solo se mueven los vértices del camino que cambian; al soltar se ajusta el terreno
 // únicamente alrededor de la zona editada. El perfil del panel y el de la vista 3D muestran lo mismo.
 
-const ED = { prec: 0.01, cpSel: null, cpSpacing: 10, cpInterp: 'pchip', rasType: 'cresta', tool: 'height', active: null, undo: [], redo: [], drag: null, pending: false, gz: [], hover: null, anchor: null, keys: new Set(), commitT: null };
+var ED = { prec: 0.01, cpSel: null, cpSpacing: 10, cpInterp: 'pchip', rasType: 'cresta', tool: 'height', active: null, undo: [], redo: [], drag: null, pending: false, gz: [], hover: null, anchor: null, keys: new Set(), commitT: null };
 const ED_KIND = { place: 'place', profile: 'profile', rasante: 'rasante', height: 'raise', bank: 'bank', jump: 'jump', bump: 'bump', pothole: 'pothole', cattle: 'cattle', width: 'width', curve: 'shape', smooth: 'smooth', ruts: 'ruts' };
 const ED_TOOLS = [
   ['place', '🏠 Objetos y árboles', 'Poné árboles (de a uno o con pincel), casas, personas, piedras, puentes y lagos donde quieras. La goma borra.'],
@@ -306,7 +306,7 @@ function liveCommit() {
   if (ED.pending) { ED.pending = false; liveRoute(); }
   const r = R.res, B = S.base, routeSegs = r.segs.slice(0, r.segs.length - L.sideSegs.length);
   const q0 = L.dirty; L.dirty = null; const xy = L.dirtyXY; L.dirtyXY = false;
-  if (q0 && r.sideBands && isFinite(q0.d0) && typeof paintSideBands === 'function') { const only = new Set(); for (let p = Math.floor((q0.d0 - 10) / 80); p <= Math.floor((q0.d1 + 10) / 80); p++) { only.add('sb_L_' + p); only.add('sb_R_' + p); } paintSideBands(r, only); }
+  if (q0 && r.sideBands && isFinite(q0.d0) && typeof paintSideBands === 'function') { const SB = r.SB || {}, SP = isFinite(SB.P) && SB.P > 0 ? SB.P : 100; const only = new Set(); for (let p = Math.floor((q0.d0 - 10) / SP); p <= Math.floor((q0.d1 + 10) / SP); p++) { only.add('sb_L_' + p); only.add('sb_R_' + p); } paintSideBands(r, only); }
   if (q0) {
     const touched = new Set();
     // caminos laterales: se vuelven a pegar al camino
@@ -716,6 +716,7 @@ function edPickRoad(ev) {
 // ---------- panel de la vista 3D ----------
 function edRefresh(light) {
   if (!PV.scene) return;
+  if (PV.invalidate) PV.invalidate(2);
   const route = !!edR();
   $('#vpanel').style.display = route && ED.panelOn ? '' : 'none'; $('#vprof').style.display = route && ED.panelOn ? '' : 'none';
   $('#editCurves').classList.toggle('on', !!ED.panelOn);
@@ -1070,7 +1071,7 @@ function edHookViewer() {
     if (OB.active()) { OB.onMove(ev); return; }
     if (edOn() && ED.tool === 'place' && !ev.buttons) { OB.hover(ev); return; }
     if (!edOn() || ev.buttons) return;
-    const g = edPickGizmo(ev); if (g !== ED.hover) { ED.hover = g; el.style.cursor = g ? 'grab' : ''; edHint(g ? g.tip : ''); }
+    const g = edPickGizmo(ev); if (g !== ED.hover) { ED.hover = g; el.style.cursor = g ? 'grab' : ''; edHint(g ? g.tip : ''); if (PV.invalidate) PV.invalidate(2); }
   });
   el.addEventListener('pointerup', ev => {
     if (ED.drag && ED.drag.src === '3d') { edEndDrag(); el.style.cursor = ''; edHint(''); return; }

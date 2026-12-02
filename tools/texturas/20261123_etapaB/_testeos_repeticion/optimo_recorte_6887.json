@@ -1,0 +1,130 @@
+[
+  {
+    "tag": "opt_6887_x0_y1996",
+    "xy": [
+      0,
+      1996
+    ],
+    "score": 0.207,
+    "seam": {
+      "seam_x_mae": 10.97,
+      "seam_y_mae": 11.99,
+      "interior_neighbour_mae": 13.35,
+      "seam_x_over_interior": 0.82,
+      "seam_y_over_interior": 0.9
+    },
+    "pasa": true
+  },
+  {
+    "tag": "opt_6887_x0_y1764",
+    "xy": [
+      0,
+      1764
+    ],
+    "score": 0.205,
+    "seam": {
+      "seam_x_mae": 11.5,
+      "seam_y_mae": 11.24,
+      "interior_neighbour_mae": 13.94,
+      "seam_x_over_interior": 0.82,
+      "seam_y_over_interior": 0.81
+    },
+    "pasa": true
+  },
+  {
+    "tag": "opt_6887_x312_y1996",
+    "xy": [
+      312,
+      1996
+    ],
+    "score": 0.196,
+    "seam": {
+      "seam_x_mae": 8.75,
+      "seam_y_mae": 14.23,
+      "interior_neighbour_mae": 12.87,
+      "seam_x_over_interior": 0.68,
+      "seam_y_over_interior": 1.11
+    },
+    "pasa": true
+  },
+  {
+    "tag": "opt_6887_x0_y1532",
+    "xy": [
+      0,
+      1532
+    ],
+    "score": 0.191,
+    "seam": {
+      "seam_x_mae": 10.44,
+      "seam_y_mae": 9.56,
+      "interior_neighbour_mae": 13.92,
+      "seam_x_over_interior": 0.75,
+      "seam_y_over_interior": 0.69
+    },
+    "pasa": true
+  },
+  {
+    "tag": "opt_6887_x624_y1996",
+    "xy": [
+      624,
+      1996
+    ],
+    "score": 0.189,
+    "seam": {
+      "seam_x_mae": 9.36,
+      "seam_y_mae": 16.9,
+      "interior_neighbour_mae": 12.73,
+      "seam_x_over_interior": 0.74,
+      "seam_y_over_interior": 1.33
+    },
+    "pasa": true
+  },
+  {
+    "tag": "opt_6887_x936_y1996",
+    "xy": [
+      936,
+      1996
+    ],
+    "score": 0.189,
+    "seam": {
+      "seam_x_mae": 11.26,
+      "seam_y_mae": 17.1,
+      "interior_neighbour_mae": 12.98,
+      "seam_x_over_interior": 0.87,
+      "seam_y_over_interior": 1.32
+    },
+    "pasa": true
+  },
+  {
+    "tag": "opt_6887_x312_y1764",
+    "xy": [
+      312,
+      1764
+    ],
+    "score": 0.179,
+    "seam": {
+      "seam_x_mae": 8.72,
+      "seam_y_mae": 11.83,
+      "interior_neighbour_mae": 13.47,
+      "seam_x_over_interior": 0.65,
+      "seam_y_over_interior": 0.88
+    },
+    "pasa": true
+  },
+  {
+    "tag": "opt_6887_x624_y1764",
+    "xy": [
+      624,
+      1764
+    ],
+    "score": 0.149,
+    "seam": {
+      "seam_x_mae": 9.4,
+      "seam_y_mae": 14.98,
+      "interior_neighbour_mae": 13.26,
+      "seam_x_over_interior": 0.71,
+      "seam_y_over_interior": 1.13
+    },
+    "pasa": true
+  }
+]

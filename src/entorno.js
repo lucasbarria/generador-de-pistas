@@ -1,20 +1,45 @@
 // ============================================================================================================
 // Etapa 7 · ENTORNO: horizonte real, referencias del lugar (OSM) y chequeos automáticos
 // ------------------------------------------------------------------------------------------------------------
-// Horizonte: terreno lejano desde el modelo de elevación (Copernicus GLO-30 / Terrarium a z11 ≈ 45 m) hasta HZ.R m del
-// centro del tramo, en una grilla con celdas que crecen con la distancia (niveles de detalle por geometría). Cerca del tramo
-// usa la MISMA elevación fina que el terreno detallado (sin escalón); adentro del terreno detallado queda escondido 0,4 m
-// abajo. Curvatura de la Tierra con refracción (k = 0,13). Textura propia (estepa con manchas secas, tierra, caminos y
-// lagunas de OSM con fondo rojizo y barranca), más el detalle del pasto de cerca. Sin choque: solo se ve.
-// Valores marcados PROVISIONAL / ESTIMADO_DE_FOTOS (6872, 6891, 6893): no son medidas del lugar.
+// Tarea J (24/11/2026): el campo lejano usa la MACRO DE ESTEPA OCRE de Claude
+// (docs/arboles/claude_v1/estepa_lejana_macro_v1_2k.png, incrustada como JPEG 1k): manchas grandes de ocre,
+// paja y verde apagado, con coirón como puntos. El canvas procedural anterior (pasto de primer plano) fue
+// RECHAZADO en REVISION_CLAUDE_ENTORNO_Y_HORIZONTE_20261124. Se conservan el sombreado del relieve, los
+// caminos/lagunas de OSM y el fundido del borde con el terreno detallado. Sin choque: solo se ve.
 // ============================================================================================================
-const HZ = { R: 15000, S0: 30, G: 1.17, PAD: 1300, TEX: 2048, SINK: 0.4,
-  COL: { // ESTIMADO_DE_FOTOS (tonos medios de la estepa en 6872 / 6891 / 6893, vistos de lejos con cielo nublado)
-    verde: [112, 118, 76], seco: [158, 148, 104], tierra: [126, 108, 86], laguna: [172, 124, 110], orilla: [196, 186, 164], barranca: [140, 96, 80], agua: [150, 158, 162], camino: [168, 160, 146] } };
-
 const DEMF = Object.assign(Object.create(DEM), { tiles: new Map(), custom: [] }); // segundo modelo de elevación, grueso, para lo lejano
 
+// Tarea J (20261124): macro de estepa ocre de Claude (docs/arboles/claude_v1/estepa_lejana_macro_v1_2k.png,
+// revisión REVISION_CLAUDE_ENTORNO_Y_HORIZONTE: el canvas procedural era pasto verde de primer plano).
+// build.py incrusta el JPEG 1k (base64, ~105 KB) en /*MACRO_ESTEPA*/; el lienzo se decodifica UNA vez.
+const MACRO_ESTEPA = /*MACRO_ESTEPA*/null;
+const HZ = Object.assign({ }, { R: 15000, S0: 30, G: 1.17, PAD: 1300, TEX: 2048, SINK: 0.4, macroCv: null,
+  COL: { // CALIBRADO_TAREA_F + ESTIMADO_DE_FOTOS (6872/6891/6893): ocre seco ANTES de SOIL_GAIN=0,44 de AC.
+    // tf_pasto_ralo [97,98,92] y tf_coiron [85,86,78] son solo referencia de tono (medianas neutrales y oscuras);
+    // el campo lejano se levanta a [150-175,140-160,95-120] para que, gradeado, se lea como paja y no como tierra.
+    pasto: [152, 144, 104], coiron: [168, 158, 114], paja: [176, 166, 124],
+    borde: [112, 112, 99], tierra: [152, 141, 110], barranca: [158, 142, 108],
+    laguna: [166, 142, 112], orilla: [184, 172, 136], agua: [142, 150, 152], camino: [168, 160, 140] } });
+
+// decodifica el JPEG de la macro a canvas (1024) una sola vez; null si no hay asset.
+function macroCanvas() {
+  if (HZ.macroCv !== null) return Promise.resolve(HZ.macroCv);
+  if (!MACRO_ESTEPA) return Promise.resolve(null);
+  return new Promise(res => { const im = new Image();
+    im.onload = () => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
+      c.getContext('2d').drawImage(im, 0, 0); HZ.macroCv = c; res(c); };
+    im.onerror = () => res(null); im.src = MACRO_ESTEPA; });
+}
+
 function hzSmooth(a, b, x) { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
+// Distancia al bbox del terreno detallado (0 adentro). La usan el relieve lejano y el fundido de color: así ninguno
+// introduce un escalon justo donde empieza/termina la malla fina. El hundimiento de HZ.SINK sigue en buildHorizon.
+function hzEdge(x, y, bb) { const dx = Math.max(bb.minx - x, 0, x - bb.maxx), dy = Math.max(bb.miny - y, 0, y - bb.maxy); return Math.hypot(dx, dy); }
+// Lomadas suaves de la estepa: 1-3 m en cientos de metros, sin el micro-ruido de 170 m que parecia tierra removida.
+// Se apagan en los primeros 700 m fuera del terreno detallado para no tocar alturas cerca del camino ni su costura.
+function hzLomas(x, y, bb) { const fade = hzSmooth(0, 700, hzEdge(x, y, bb)); if (!fade) return 0;
+  const ancho = vn2(x / 780, y / 780, 991) - 0.5, medio = vn2(x / 320, y / 320, 992) - 0.5;
+  return (ancho * 3.2 + medio * 1.1) * fade; }
 
 async function overpassFar(B, ext) {
   const P = B.P, cx = (B.bbox.minx + B.bbox.maxx) / 2, cy = (B.bbox.miny + B.bbox.maxy) / 2, [n, w] = P.inv(cx - ext, cy + ext), [s, e] = P.inv(cx + ext, cy - ext), bb = `${s},${w},${n},${e}`;
@@ -34,18 +59,37 @@ async function overpassFar(B, ext) {
   return null;
 }
 
-// textura del campo lejano: estepa con manchas (dos escalas), tierra, sombreado suave del relieve, caminos y lagunas de OSM
-function paintFarland(ext, cx, cy, hAt, osm) {
+// textura del campo lejano: base = MACRO DE ESTEPA OCRE de Claude (manchas grandes de ocre/paja/verde apagado,
+// Tarea J) multiplicada por el sombreado suave del relieve y el grano tenue; caminos y lagunas de OSM encima.
+// El borde del terreno detallado se funde con el tono neutro del pasto detallado (sin corte marrón|verde).
+// Si la macro no cargó, cae al lienzo procedural anterior (HZ.COL) para no frenar la generación.
+function paintFarland(ext, cx, cy, hAt, osm, bb) {
   const N = HZ.TEX, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d'), im = x.createImageData(N, N), o = im.data, C = HZ.COL, mpp = 2 * ext / N;
   const SH = 256, hs = new Float32Array(SH * SH); for (let j = 0; j < SH; j++) for (let i = 0; i < SH; i++) hs[j * SH + i] = hAt(cx - ext + (i + 0.5) / SH * 2 * ext, cy + ext - (j + 0.5) / SH * 2 * ext);
   const cell = 2 * ext / SH;
+  const mc = HZ.macroCv, md = mc ? mc.getContext('2d').getImageData(0, 0, mc.width, mc.height).data : null, MW = mc ? mc.width : 0;
   for (let py = 0; py < N; py++) { const wy = cy + ext - (py + 0.5) * mpp, gj = Math.min(SH - 2, Math.max(0, Math.floor((py + 0.5) / N * SH - 0.5)));
     for (let px = 0; px < N; px++) { const wx = cx - ext + (px + 0.5) * mpp, gi = Math.min(SH - 2, Math.max(0, Math.floor((px + 0.5) / N * SH - 0.5)));
-      const k = gj * SH + gi, gx = (hs[k + 1] - hs[k]) / cell, gy = (hs[k] - hs[k + SH]) / cell, slope = Math.hypot(gx, gy), shade = 1 + Math.max(-0.12, Math.min(0.12, (-gx * 0.5 + gy * 0.8) * 6));
-      const dry = hzSmooth(0.45, 0.75, vn2(wx / 900, wy / 900, 901) * 0.6 + vn2(wx / 210, wy / 210, 902) * 0.4), dirt = hzSmooth(0.78, 0.92, vn2(wx / 140, wy / 140, 903)) * 0.7, tex = 0.94 + 0.12 * vn2(wx / 37, wy / 37, 904);
-      let r = C.verde[0] * (1 - dry) + C.seco[0] * dry, g = C.verde[1] * (1 - dry) + C.seco[1] * dry, b = C.verde[2] * (1 - dry) + C.seco[2] * dry;
-      r = r * (1 - dirt) + C.tierra[0] * dirt; g = g * (1 - dirt) + C.tierra[1] * dirt; b = b * (1 - dirt) + C.tierra[2] * dirt;
-      const bar = hzSmooth(0.12, 0.3, slope); r = r * (1 - bar) + C.barranca[0] * bar; g = g * (1 - bar) + C.barranca[1] * bar; b = b * (1 - bar) + C.barranca[2] * bar; // barrancas: tierra rojiza en las pendientes fuertes
+      const k = gj * SH + gi, gx = (hs[k + 1] - hs[k]) / cell, gy = (hs[k] - hs[k + SH]) / cell, slope = Math.hypot(gx, gy), shade = 1 + Math.max(-0.06, Math.min(0.06, (-gx * 0.5 + gy * 0.8) * 3.2));
+      // Fundido difuso con ruido de baja frecuencia (420 m): en la costura manda el tono neutro del pasto detallado.
+      const borde = 1 - hzSmooth(0, 900, hzEdge(wx, wy, bb) + (vn2(wx / 420, wy / 420, 909) - 0.5) * 260);
+      const tex = 0.97 + 0.06 * vn2(wx / 37, wy / 37, 904);
+      let r, g, b;
+      if (md) {
+        // macro de Claude estirada UNA vez sobre el lienzo (manchas grandes); muestra por celda.
+        const mi = Math.min(MW - 1, Math.floor(px / N * MW)), mj = Math.min(MW - 1, Math.floor(py / N * MW)), q4 = (mj * MW + mi) * 4;
+        r = md[q4]; g = md[q4 + 1]; b = md[q4 + 2];
+      } else {
+        const dry = hzSmooth(0.3, 0.72, vn2(wx / 1200, wy / 1200, 901) * 0.65 + vn2(wx / 420, wy / 420, 902) * 0.35);
+        const paj = hzSmooth(0.56, 0.78, vn2(wx / 140, wy / 140, 907) * 0.7 + vn2(wx / 48, wy / 48, 908) * 0.3) * 0.5;
+        const dirt = hzSmooth(0.8, 0.94, vn2(wx / 320, wy / 320, 903)) * 0.28;
+        r = C.pasto[0] * (1 - dry) + C.coiron[0] * dry; g = C.pasto[1] * (1 - dry) + C.coiron[1] * dry; b = C.pasto[2] * (1 - dry) + C.coiron[2] * dry;
+        r = r * (1 - paj) + C.paja[0] * paj; g = g * (1 - paj) + C.paja[1] * paj; b = b * (1 - paj) + C.paja[2] * paj;
+        r = r * (1 - dirt) + C.tierra[0] * dirt; g = g * (1 - dirt) + C.tierra[1] * dirt; b = b * (1 - dirt) + C.tierra[2] * dirt;
+        const bar = hzSmooth(0.25, 0.55, slope) * 0.35; // talud ocre, nunca ladrillo: solo en pendientes verdaderas
+        r = r * (1 - bar) + C.barranca[0] * bar; g = g * (1 - bar) + C.barranca[1] * bar; b = b * (1 - bar) + C.barranca[2] * bar;
+      }
+      r = r * (1 - borde) + C.borde[0] * borde; g = g * (1 - borde) + C.borde[1] * borde; b = b * (1 - borde) + C.borde[2] * borde;
       const q = (py * N + px) * 4; o[q] = Math.min(255, r * shade * tex); o[q + 1] = Math.min(255, g * shade * tex); o[q + 2] = Math.min(255, b * shade * tex); o[q + 3] = 255; } }
   x.putImageData(im, 0, 0);
   const tp = p => [(p[0] - (cx - ext)) / mpp, ((cy + ext) - p[1]) / mpp];
@@ -53,8 +97,8 @@ function paintFarland(ext, cx, cy, hAt, osm) {
     x.lineCap = x.lineJoin = 'round';
     for (const rd of osm.roads) { x.strokeStyle = `rgb(${C.camino})`; x.lineWidth = Math.max(1, (rd.k === 'track' ? 4 : 8) / mpp); x.beginPath(); rd.pts.forEach((p, i) => { const [u, v] = tp(p); i ? x.lineTo(u, v) : x.moveTo(u, v); }); x.stroke(); }
     for (const w of osm.water) { if (w.pts.length < 3) continue; const path = () => { x.beginPath(); w.pts.forEach((p, i) => { const [u, v] = tp(p); i ? x.lineTo(u, v) : x.moveTo(u, v); }); x.closePath(); };
-      // laguna seca (fondo rojizo) con orilla clara; las permanentes con un centro gris de agua baja. Mojadales: solo más verde y oscuro.
-      if (w.wet) { path(); x.fillStyle = 'rgba(70,92,52,0.45)'; x.fill(); continue; }
+      // Laguna seca: fondo arcilloso ocre con orilla clara; las permanentes con centro gris. Mallines: solo un poco mas oscuros.
+      if (w.wet) { path(); x.fillStyle = `rgba(${C.borde},0.35)`; x.fill(); continue; }
       path(); x.strokeStyle = `rgba(${C.orilla},0.9)`; x.lineWidth = Math.max(2, 14 / mpp); x.stroke(); x.fillStyle = `rgb(${C.laguna})`; x.fill();
       if (!w.int) { x.save(); path(); x.clip(); x.strokeStyle = `rgba(${C.laguna},1)`; x.lineWidth = Math.max(3, 60 / mpp); path(); x.fillStyle = `rgba(${C.agua},0.55)`; x.fill(); x.stroke(); x.restore(); } }
   }
@@ -69,9 +113,11 @@ function hzAxis(half) { const inner = [], n = Math.ceil(2 * half / HZ.S0); for (
 async function buildHorizon(B, o, res, ter, meshes) {
   if (B.mode !== 'route') return null; const t0 = performance.now(), P = B.P, bb = B.bbox, cx = (bb.minx + bb.maxx) / 2, cy = (bb.miny + bb.maxy) / 2;
   const hx = (bb.maxx - bb.minx) / 2 + HZ.PAD, hy = (bb.maxy - bb.miny) / 2 + HZ.PAD, ext = HZ.R + Math.max(hx, hy);
+  // Tarea J: macro de estepa de Claude decodificada UNA vez (null => lienzo procedural de respaldo).
+  await macroCanvas();
   // elevación gruesa del área lejana (una vez por recorrido)
   if (!B.farDem) { const [n, w] = P.inv(cx - ext, cy + ext), [s, e] = P.inv(cx + ext, cy - ext); log(`Horizonte: bajando elevación de ${(2 * ext / 1000).toFixed(0)} × ${(2 * ext / 1000).toFixed(0)} km…`);
-    DEMF.lat0 = B.lat0; DEMF.smoothM = 60; await DEMF.load(s, w, n, e, 11); B.farDem = { tiles: DEMF.tiles, z: 11 }; }
+    DEMF.lat0 = B.lat0; DEMF.smoothM = 120; await DEMF.load(s, w, n, e, 11); B.farDem = { tiles: DEMF.tiles, z: 11 }; } // suavizado solo del modelo lejano (nunca del terreno detallado)
   else { DEMF.tiles = B.farDem.tiles; DEMF.z = B.farDem.z; }
   if (B.farOsm === undefined) { try { B.farOsm = await overpassFar(B, ext); } catch (e) { B.farOsm = null; } } // null = no respondió (no se reintenta en cada regeneración)
   const osm = B.farOsm, hT = Core.terrainHeightFn(ter, bb, o.res), off = B.demOff || 0;
@@ -81,15 +127,15 @@ async function buildHorizon(B, o, res, ter, meshes) {
   const hAt = (x, y) => { const [la, lo] = P.inv(x, y), coarse = DEMF.sample(la, lo) - B.h0 - off; let h = coarse;
     if (DEM.tiles.size) { const [fx, fy] = DEM.px(la, lo), dIn = Math.min(fx - tx0 * 256, (tx1 + 1) * 256 - fx, fy - ty0 * 256, (ty1 + 1) * 256 - fy) * mppF;
       if (dIn > 0) { const wf = hzSmooth(0, 500, dIn); h = coarse * (1 - wf) + B.height(x, y) * wf; } }
-    const dc = Math.hypot(x - cx, y - cy), micro = (vn2(x / 170, y / 170, 991) - 0.5) * 1.6 * (1 - hzSmooth(1500, 4500, dc)); // lomitas que el modelo de 30 m no tiene (PROVISIONAL)
-    return h + micro - dc * dc * Kc; };
+    const dc = Math.hypot(x - cx, y - cy);
+    return h + hzLomas(x, y, bb) - dc * dc * Kc; }; // lomas suaves, apagadas en el bbox: la malla cercana sigue con t - HZ.SINK
   const xs = hzAxis(hx), ys = hzAxis(hy), NX = xs.length, NY = ys.length, V = [], UV = [], inside = new Uint8Array(NX * NY);
   for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) { const x = cx + xs[i], y = cy + ys[j], t = hT(x, y); let h;
     if (t != null) { h = t - HZ.SINK; inside[j * NX + i] = 1; } else h = hAt(x, y);
     V.push([x, y, h]); UV.push([(x - (cx - ext)) / (2 * ext), (y - (cy - ext)) / (2 * ext)]); }
   const F = []; for (let j = 0; j < NY - 1; j++) for (let i = 0; i < NX - 1; i++) { const a = j * NX + i, b = a + 1, c = a + NX + 1, d = a + NX;
     if (inside[a] && inside[b] && inside[c] && inside[d]) continue; F.push([a, b, c], [a, c, d]); }
-  TEX.farland = paintFarland(ext, cx, cy, hAt, osm); TEX.farland.__ext = ext; TEX_DEFAULT.farland = TEX.farland; if (PV.mats && PV.mats.farland) { try { PV.mats.farland.map.dispose(); } catch (e) { } delete PV.mats.farland; }
+  TEX.farland = paintFarland(ext, cx, cy, hAt, osm, bb); TEX.farland.__ext = ext; TEX_DEFAULT.farland = TEX.farland; if (PV.mats && PV.mats.farland) { try { PV.mats.farland.map.dispose(); } catch (e) { } delete PV.mats.farland; }
   const m = { name: 'far_terreno', mat: 'farland', v: V, uv: UV, f: F, far: true, ext }; m.n = Core.computeNormals ? Core.computeNormals(m) : undefined; if (!m.n || m.n.length !== V.length) delete m.n;
   meshes.push(m);
   const land = await buildLandmarks(B, o, res, hAt, hT, osm, cx, cy); meshes.push(...land.meshes);
@@ -183,21 +229,25 @@ const CHEQ = {
 // (WeatherFX: Sol / Pure): la pista no puede imponerlos; se recomienda clima nublado ("heavy clouds"/"overcast").
 function cspExtConfig(R) {
   const mats = [...new Set(R.meshes.filter(m => !m.physOnly && !m.pvHide).map(m => m.mat))], has = re => mats.filter(k => re.test(k));
-  const grass = [...new Set([...has(/^tc_/).length ? ['tc_?'] : [], ...has(/^(grass|side_[a-d])$/)])], occ = [...new Set([...has(/^rs_/).length ? ['rs_?'] : [], ...has(/^sb_/).length ? ['sb_?'] : [], ...has(/^(gravel|loose|clay|asphalt|ditch\w*|verge|mud|water|bank)$/)])];
+  const grass = [...new Set([...has(/^tc_/).length ? ['tc_?'] : [], ...has(/^(grass|side_[a-d])$/)])];
+  const occAlpha = [...new Set([...has(/^sb_/).length ? ['sb_?'] : [], ...has(/^verge$/) ? ['verge'] : []])];
+  const occ = [...new Set([...has(/^rs_/).length ? ['rs_?'] : [], ...has(/^sb_/).length ? ['sb_?'] : [], ...has(/^(asphalt|water)$/) /* test75: ripio/cuneta ya no tapan el pasto 3D vecino (quedaba una franja plana junto a la cuneta) */])].filter(k => !occAlpha.includes(k));
   return [`; ext_config.ini generado por el Generador de Pistas (Etapa 7). Requiere Custom Shaders Patch (CSP) ≥ 0.1.79.`, ``,
     `[INCLUDE: common/materials_track.ini]`, ``,
-    `[GRASS_FX]`, `; pasto corto de estepa: verde con manchas secas (ESTIMADO_DE_FOTOS 6870, 6873, 6891). Denso cerca, más ralo lejos (lo maneja CSP).`,
-    `GRASS_MATERIALS = ${grass.join(', ')}`, `OCCLUDING_MATERIALS = ${occ.join(', ')}`, `ORIGINAL_GRASS_MATERIALS = tuft`,
-    `MASK_MAIN_THRESHOLD = -1`, `MASK_RED_THRESHOLD = 0`, `SHAPE_SIZE = 0.55`, `SHAPE_TIDY = 0.15`, `SHAPE_CUT = 0.3`, `SHAPE_WIDTH = 1.0`, ``,
+    `[GRASS_FX]`, /* test64 (Claude, Lucas: "el pasto tiene que salir para arriba"): vuelve el pasto 3D de CSP; lo azulado era el normal map del suelo (test58) */ `; estepa: el color lo toma del suelo ocre (tf_pasto_ralo/tf_coiron). Mascara con sesgo rojo para evitar tonos saturados;`,
+    `; coiron corto y ralo; los materiales alfa suavizan el paso ripio/pasto. Sin texturas ni materiales nuevos.`,
+    `GRASS_MATERIALS = ${grass.join(', ')}`, `OCCLUDING_MATERIALS = ${occ.join(', ')}`, `OCCLUDING_MATERIALS_ALPHA = ${occAlpha.join(', ')}`, // v17: sin ORIGINAL_GRASS_MATERIALS = tuft (ocultaba las matas de coirón 3D)
+    `MASK_MAIN_THRESHOLD = 0`, `MASK_RED_THRESHOLD = 1`, `MASK_MIN_LUMINANCE = 0`, `MASK_MAX_LUMINANCE = 1`, `MASK_BLUR = 2`, /* test64: suelo oliva (test59) → que crezca en todo el pasto */
+    `SHAPE_SIZE = 1.3`, `SHAPE_TIDY = 0.35`, `SHAPE_CUT = 0.2`, `SHAPE_WIDTH = 1.0`, ``, // v17 (Claude 30/11, Lucas: 'el pasto es chato'): pasto de estepa más alto y desprolijo
     `[Material_DistantGeometry]`, `Meshes = far_terreno?`, ``,
     `[LIGHTING]`, `LIT_MULT = 1`, `SPECULAR_MULT = 0.6`, ``].join('\r\n');
 }
 
 // ---------- Vista web: pasto con volumen instanciado alrededor de la cámara (equivalente a GrassFX de CSP) ----------
-// Matas de 5 hojas (5–14 cm), manchas secas con el mismo ruido que el terreno, flores amarillas (diente de león), rosetas planas con
-// centro rojizo y yuyos más altos (20–45 cm) en el borde del camino donde el costado es de pasto (tipos C y D). Denso cerca, ralo lejos:
-// 14 matas/m² hasta 10 m, 5 hasta 25 m, 1,2 hasta 45 m y 0,3 hasta 70 m. Se rearma cuando la cámara se mueve más de 8 m.
-// Densidades y tamaños ESTIMADO_DE_FOTOS (6870, 6873, 6891).
+// Matas de 5 hojas (5–14 cm) en ocre seco, coirón disperso (yuyos más altos, 20–45 cm) y rosetas pajizas. El borde del camino
+// se funde con ruido de baja frecuencia (no hay corte verde/ocre). Denso cerca, ralo lejos: 14 matas/m2 hasta 10 m,
+// 5 hasta 25 m, 1,2 hasta 45 m y 0,3 hasta 70 m. Se rearma cuando la cámara se mueve más de 8 m.
+// Densidades ESTIMADO_DE_FOTOS (6870, 6873, 6891); tono CALIBRADO_TAREA_F contra tf_pasto_ralo / tf_coiron.
 const PVGRASS = { on: true, last: null, objs: [],
   geo() { if (this.G) return this.G; const mk = (nb, w, lean) => { const pos = []; for (let k = 0; k < nb; k++) { const a = k / nb * 6.283 + 0.4 * Math.sin(k * 7.1), ca = Math.cos(a), sa = Math.sin(a), l = lean * (0.6 + 0.4 * Math.sin(k * 3.3));
         pos.push(-sa * w, 0, ca * w, sa * w, 0, -ca * w, ca * l, 1, sa * l); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); const n = g.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0); return g; };
@@ -225,18 +275,22 @@ const PVGRASS = { on: true, last: null, objs: [],
           if (Math.abs(ss) < hw + 0.05) continue; const x = C[0] - Tt[1] * ss + Tt[0] * (dd - d), y = C[1] + Tt[0] * ss + Tt[1] * (dd - d), r = Math.hypot(x - cx, y - cy); if (r < rmin || r >= rmax) continue;
           const arc = Math.abs(ss) - hw, tag = ss > 0 ? 'L' : 'R', mt = arc < 6.6 ? this.bandMat(tag, dd, arc) : 'grass'; if (mt !== 'grass' && mt !== 'weed') continue;
           let z = arc < 6.6 ? this.hB(x, y) : null; if (z == null) z = this.hT(x, y); if (z == null) continue;
-          const u = hashU(Math.round(x * 7), Math.round(y * 7), 21), dry = vn2(x / 7, y / 7, 905) * 0.7 + vn2(x / 1.9, y / 1.9, 906) * 0.3;
-          if (mt === 'weed' || (arc < 0.9 && arc > 0.05 && u < 0.35)) T.weed.push([x, y, z, 0.2 + 0.25 * u, dry]);
+          // Fundido del borde con ruido de 55 m: la densidad cae de forma difusa antes de tocar el ripio/banquina.
+          const borde = hzSmooth(0.1, 3.2, arc + (vn2(x / 55, y / 55, 909) - 0.5) * 4.5);
+          if (hashU(Math.round(x * 3), Math.round(y * 3), 29) > borde) continue;
+          const u = hashU(Math.round(x * 7), Math.round(y * 7), 21), dry = vn2(x / 7, y / 7, 905) * 0.7 + vn2(x / 1.9, y / 1.9, 906) * 0.3, coiron = u > 0.82 && dry > 0.5;
+          if (mt === 'weed' || coiron || (arc < 0.9 && arc > 0.05 && u < 0.35)) T.weed.push([x, y, z, 0.2 + 0.25 * u, dry]);
           else if (u < 0.05) T.flw.push([x, y, z, 0.07 + 0.05 * u * 20, dry]); else if (u < 0.12) T.ros.push([x, y, z, 0.06 + 0.06 * (u - 0.05) * 14, dry]); else T.tuft.push([x, y, z, 0.06 + 0.11 * u, dry]); } }
       rmin = rmax; }
     const mat = (col) => new THREE.MeshLambertMaterial({ color: col, side: THREE.DoubleSide }), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), Sc = new THREE.Vector3(), cl = new THREE.Color();
     const put = (geo, list, base, colFn, flat) => { if (!list.length) return; const im = new THREE.InstancedMesh(geo, mat(0xffffff), list.length);
       list.forEach((p, k) => { E.set(flat ? 0 : (hashU(k, 1, 31) - 0.5) * 0.3, hashU(k, 2, 31) * 6.283, flat ? 0 : (hashU(k, 3, 31) - 0.5) * 0.3); Q.setFromEuler(E); V.set(p[0], p[2] - 0.01, -p[1]); const sc = p[3]; Sc.set(flat ? sc : sc * 0.9, flat ? 1 : sc, flat ? sc : sc * 0.9); M.compose(V, Q, Sc); im.setMatrixAt(k, M); colFn(cl, p, k); im.setColorAt(k, cl); });
       im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.frustumCulled = false; im.receiveShadow = true; PV.scene.add(im); this.objs.push(im); };
-    const green = [0.33, 0.40, 0.19], dryc = [0.62, 0.56, 0.36];
-    put(G.tuft, T.tuft, null, (c, p, k) => { const w = Math.max(0, Math.min(1, (p[4] - 0.42) / 0.3)), v = 0.85 + 0.3 * hashU(k, 5, 7); c.setRGB((green[0] * (1 - w) + dryc[0] * w) * v, (green[1] * (1 - w) + dryc[1] * w) * v, (green[2] * (1 - w) + dryc[2] * w) * v); });
-    put(G.weed, T.weed, null, (c, p, k) => { const v = 0.8 + 0.35 * hashU(k, 6, 7), w = 0.35 + 0.4 * p[4]; c.setRGB((0.30 * (1 - w) + 0.58 * w) * v, (0.36 * (1 - w) + 0.52 * w) * v, (0.18 * (1 - w) + 0.32 * w) * v); });
-    put(G.ros, T.ros, null, (c, p, k) => { const red = hashU(k, 8, 7) < 0.4; c.setRGB(red ? 0.42 : 0.24, red ? 0.30 : 0.36, red ? 0.20 : 0.16); }, true);
+    // Paja seca y coiron: R >= G > B en todos los tonos (nada de verde lima). Valores lineales previos al material.
+    const seco = [0.58, 0.54, 0.38], paja = [0.72, 0.66, 0.48];
+    put(G.tuft, T.tuft, null, (c, p, k) => { const w = Math.max(0, Math.min(1, (p[4] - 0.3) / 0.45)), v = 0.86 + 0.26 * hashU(k, 5, 7); c.setRGB((seco[0] * (1 - w) + paja[0] * w) * v, (seco[1] * (1 - w) + paja[1] * w) * v, (seco[2] * (1 - w) + paja[2] * w) * v); });
+    put(G.weed, T.weed, null, (c, p, k) => { const v = 0.82 + 0.3 * hashU(k, 6, 7), w = 0.3 + 0.45 * p[4]; c.setRGB((0.62 * (1 - w) + 0.74 * w) * v, (0.57 * (1 - w) + 0.68 * w) * v, (0.40 * (1 - w) + 0.50 * w) * v); });
+    put(G.ros, T.ros, null, (c, p, k) => { const red = hashU(k, 8, 7) < 0.4; c.setRGB(red ? 0.54 : 0.60, red ? 0.44 : 0.56, red ? 0.31 : 0.40); }, true);
     put(G.flw, T.flw, null, (c) => c.setRGB(0.95, 0.80, 0.12));
     this.count = T.tuft.length + T.weed.length + T.ros.length + T.flw.length; },
 };

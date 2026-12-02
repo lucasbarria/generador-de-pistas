@@ -1,0 +1,10 @@
+TRAMO 7007 - PAQUETE PREPARADO (NO EXPORTADO A RBR TODAVIA)
+Origen: C:\Users\Lucas\generador-de-pistas\tools\rbr\ejecucion_v5
+Particulas: ps_usa (PS_USA.ini confirmado en D:\RBR\Maps)
+Materiales: capa suelta/deep en calzada y bordes; sin TARMAC en el camino
+Baches nuevos: 49 depresiones suaves (13021 vertices de calzada, max 0.074 m)
+Texturas vinculadas por hardlink (no se modifican): 145
+Varios: variacion de brillo en coordenadas de mundo; detalle tileado en talud
+Scripts y .bat: copias independientes de la carpeta padre.
+chequeo_previo.py ya corrido: 6+2 escalones y 10.69% cobertura son IGUALES que en 7006 (baseline del paquete, no regressions).
+Falta (con autorizacion): ejecutar CREAR_TRAMO_RBR.bat 7007 desde esta carpeta.

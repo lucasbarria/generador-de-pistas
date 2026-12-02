@@ -1,0 +1,1204 @@
+{
+  "revision": "v2 — correcciones obligatorias de REVISIÓN_CLAUDE_ETAPAB_Y_D.md:23-26",
+  "modelos_rehechos": [
+    "puente_bailey_v2",
+    "puente_hormigon_v2",
+    "alcantarilla_cano_simple_v2",
+    "alcantarilla_cano_doble_v2",
+    "alcantarilla_cajon_v2",
+    "galpon_chapa_v2"
+  ],
+  "modelos_no_tocados": [
+    "tranquera",
+    "guardaganado",
+    "mojon_km",
+    "cartel_ripio",
+    "poste_alambrado"
+  ],
+  "convencion_exportacion": {
+    "axis_forward": "-Z",
+    "axis_up": "Y",
+    "apply_unit_scale": true,
+    "apply_scale_options": "FBX_SCALE_ALL",
+    "mesh_smooth_type": "FACE",
+    "path_mode": "COPY",
+    "embed_textures": false,
+    "fuente": "src/app.js:6197-6200 (blenderScript, sin modificar)"
+  },
+  "orientacion": "+X ancho del camino, +Y sentido de circulación, -Y frente, +Z arriba; pivote en suelo",
+  "unidades": "metros, escala 1:1",
+  "limitacion": "Este modelo NO ve imágenes. Las formas se toman de descripciones del índice y de la revisión; no se extrajeron medidas lineales. Las cotas son SUPUESTO salvo el RGB del hormigón, que es COLOR MUESTRADO.",
+  "escala_declarada_no_verificada": "IMG_7047 tiene celular de funda ~149,5x74,5 mm según el índice. No se usó para calcular cotas: requiere medición humana.",
+  "modelos": {
+    "puente_bailey_v2": {
+      "titulo": "Puente metálico tipo Bailey reconstruido (reticulado rojo)",
+      "lod": {
+        "lod0": {
+          "triangulos": 1840,
+          "objetos_malla": 154,
+          "bbox_min_m": [
+            -4.149,
+            -10.0,
+            0.0
+          ],
+          "bbox_max_m": [
+            4.149,
+            10.0,
+            3.14
+          ],
+          "dimensiones_m": [
+            8.298,
+            20.0,
+            3.14
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\revision_v2\\modelos_v2\\puente_bailey_v2\\puente_bailey_v2_lod0.fbx",
+          "renders": [
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\revision_v2\\_renders_modelos_v2\\puente_bailey_v2\\puente_bailey_v2_lod0_frente.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\revision_v2\\_renders_modelos_v2\\puente_bailey_v2\\puente_bailey_v2_lod0_tres_cuartos.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\revision_v2\\_renders_modelos_v2\\puente_bailey_v2\\puente_bailey_v2_lod0_cenital.png"
+          ],
+          "fotos": [
+            "IMG_6985",
+            "IMG_6986",
+            "IMG_6989",
+            "IMG_6990"
+          ],
+          "forma": "por describir, requiere revisión visual: reticulados rojos altos, marcos con X, tablones con dos huellas, defensas rojo/blanco a 45°, estribos con rampa de tierra.",
+          "parametros": {
+            "largo_m": {
+              "valor": 12.0,
+              "foto": "IMG_6985,IMG_6986,IMG_6989,IMG_6990",
+              "clasificacion": "SUPUESTO",
+              "nota": "sin cota lineal extraída"
+            },
+            "ancho_calzada_m": {
+              "valor": 4.2,
+              "foto": "IMG_6985,IMG_6986,IMG_6989,IMG_6990",
+              "clasificacion": "SUPUESTO",
+              "nota": "índice dice '≈ 1 carril'"
+            },
+            "alto_panel_m": {
+              "valor": 1.5,
+              "foto": "IMG_6985,IMG_6986,IMG_6989,IMG_6990",
+              "clasificacion": "SUPUESTO",
+              "nota": "revisión dice '~1,5 m', no medido por este modelo"
+            },
+            "altura_tablero_m": {
+              "valor": 1.7200000000000002,
+              "foto": "IMG_6985,IMG_6986,IMG_6989,IMG_6990",
+              "clasificacion": "SUPUESTO",
+              "nota": ""
+            },
+            "defensas": {
+              "valor": "rojo/blanco 45° ambas entradas",
+              "foto": "IMG_6985,IMG_6986,IMG_6989,IMG_6990",
+              "clasificacion": "DESCRITO (sin cota)",
+              "nota": ""
+            }
+          }
+        },
+        "lod1": {
+          "triangulos": 784,
+          "objetos_malla": 66,
+          "bbox_min_m": [
+            -4.149,
+            -10.0,
+            0.0
+          ],
+          "bbox_max_m": [
+            4.149,
+            10.0,
+            3.14
+          ],
+          "dimensiones_m": [
+            8.298,
+            20.0,
+            3.14
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\revision_v2\\modelos_v2\\puente_bailey_v2\\puente_bailey_v2_lod1.fbx",
+          "renders": [
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\revision_v2\\_renders_modelos_v2\\puente_bailey_v2\\puente_bailey_v2_lod1_frente.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\revision_v2\\_renders_modelos_v2\\puente_bailey_v2\\puente_bailey_v2_lod1_tres_cuartos.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\revision_v2\\_renders_modelos_v2\\puente_bailey_v2\\puente_bailey_v2_lod1_cenital.png"
+          ],
+          "fotos": [
+            "IMG_6985",
+            "IMG_6986",
+            "IMG_6989",
+            "IMG_6990"
+          ],
+          "forma": "por describir, requiere revisión visual: reticulados rojos altos, marcos con X, tablones con dos huellas, defensas rojo/blanco a 45°, estribos con rampa de tierra.",
+          "parametros": {
+            "largo_m": {
+              "valor": 12.0,
+              "foto": "IMG_6985,IMG_6986,IMG_6989,IMG_6990",
+              "clasificacion": "SUPUESTO",
+              "nota": "sin cota lineal extraída"
+            },
+            "ancho_calzada_m": {
+              "valor": 4.2,
+              "foto": "IMG_6985,IMG_6986,IMG_6989,IMG_6990",
+              "clasificacion": "SUPUESTO",
+              "nota": "índice dice '≈ 1 carril'"
+            },
+            "alto_panel_m": {
+              "valor": 1.5,
+              "foto": "IMG_6985,IMG_6986,IMG_6989,IMG_6990",
+              "clasificacion": "SUPUESTO",
+              "nota": "revisión dice '~1,5 m', no medido por este modelo"
+            },
+            "altura_tablero_m": {
+              "valor": 1.7200000000000002,
+              "foto": "IMG_6985,IMG_6986,IMG_6989,IMG_6990",
+              "clasificacion": "SUPUESTO",
+              "nota": ""
+            },
+            "defensas": {
+              "valor": "rojo/blanco 45° ambas entradas",
+              "foto": "IMG_6985,IMG_6986,IMG_6989,IMG_6990",
+              "clasificacion": "DESCRITO (sin cota)",
+              "nota": ""
+            }
+          }
+        },
+        "lod2": {
+          "triangulos": 148,
+          "objetos_malla": 13,
+          "bbox_min_m": [
+            -4.149,
+            -10.0,
+            0.0
+          ],
+          "bbox_max_m": [
+            4.149,
+            10.0,
+            2.975
+          ],
+          "dimensiones_m": [
+            8.298,
+            20.0,
+            2.975
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\revision_v2\\modelos_v2\\puente_bailey_v2\\puente_bailey_v2_lod2.fbx",
+          "renders": [
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\revision_v2\\_renders_modelos_v2\\puente_bailey_v2\\puente_bailey_v2_lod2_frente.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\revision_v2\\_renders_modelos_v2\\puente_bailey_v2\\puente_bailey_v2_lod2_tres_cuartos.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\revision_v2\\_renders_modelos_v2\\puente_bailey_v2\\puente_bailey_v2_lod2_cenital.png"
+          ],
+          "fotos": [
+            "IMG_6985",
+            "IMG_6986",
+            "IMG_6989",
+            "IMG_6990"
+          ],
+          "forma": "por describir, requiere revisión visual: reticulados rojos altos, marcos con X, tablones con dos huellas, defensas rojo/blanco a 45°, estribos con rampa de tierra.",
+          "parametros": {
+            "largo_m": {
+              "valor": 12.0,
+              "foto": "IMG_6985,IMG_6986,IMG_6989,IMG_6990",
+              "clasificacion": "SUPUESTO",
+              "nota": "sin cota lineal extraída"
+            },
+            "ancho_calzada_m": {
+              "valor": 4.2,
+              "foto": "IMG_6985,IMG_6986,IMG_6989,IMG_6990",
+              "clasificacion": "SUPUESTO",
+              "nota": "índice dice '≈ 1 carril'"
+            },
+            "alto_panel_m": {
+              "valor": 1.5,
+              "foto": "IMG_6985,IMG_6986,IMG_6989,IMG_6990",
+              "clasificacion": "SUPUESTO",
+              "nota": "revisión dice '~1,5 m', no medido por este modelo"
+            },
+            "altura_tablero_m": {
+              "valor": 1.7200000000000002,
+              "foto": "IMG_6985,IMG_6986,IMG_6989,IMG_6990",
+              "clasificacion": "SUPUESTO",
+              "nota": ""
+            },
+            "defensas": {
+              "valor": "rojo/blanco 45° ambas entradas",
+              "foto": "IMG_6985,IMG_6986,IMG_6989,IMG_6990",
+              "clasificacion": "DESCRITO (sin cota)",
+              "nota": ""
+            }
+          }
+        }
+      }
+    },
+    "puente_hormigon_v2": {
+      "titulo": "Puente de hormigón con baranda naranja y hormigón gris uniforme",
+      "lod": {
+        "lod0": {
+          "triangulos": 348,
+          "objetos_malla": 29,
+          "bbox_min_m": [
+            -3.35,
+            -6.0,
+            0.0
+          ],
+          "bbox_max_m": [
+            3.35,
+            6.0,
+            3.86
+          ],
+          "dimensiones_m": [
+            6.7,
+            12.0,
+            3.86
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\revision_v2\\modelos_v2\\puente_hormigon_v2\\puente_hormigon_v2_lod0.fbx",
+          "renders": [
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\revision_v2\\_renders_modelos_v2\\puente_hormigon_v2\\puente_hormigon_v2_lod0_frente.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\revision_v2\\_renders_modelos_v2\\puente_hormigon_v2\\puente_hormigon_v2_lod0_tres_cuartos.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\revision_v2\\_renders_modelos_v2\\puente_hormigon_v2\\puente_hormigon_v2_lod0_cenital.png"
+          ],
+          "fotos": [
+            "IMG_6973",
+            "IMG_7046",
+            "IMG_7048"
+          ],
+          "forma": "por describir, requiere revisión visual: tablero ancho, baranda metálica naranja de IMG_7048, hormigón gris uniforme de IMG_6973/IMG_7046 (sin camuflaje).",
+          "parametros": {
+            "largo_m": {
+              "valor": 12.0,
+              "foto": "IMG_7048",
+              "clasificacion": "SUPUESTO",
+              "nota": "sin cota lineal extraída"
+            },
+            "ancho_calzada_m": {
+              "valor": 6.0,
+              "foto": "IMG_7048",
+              "clasificacion": "SUPUESTO",
+              "nota": "índice: 'carril más ancho', sin número"
+            },
+            "altura_tablero_m": {
+              "valor": 2.6,
+              "foto": "IMG_7048",
+              "clasificacion": "SUPUESTO",
+              "nota": ""
+            },
+            "alto_baranda_m": {
+              "valor": 1.1,
+              "foto": "IMG_7048",
+              "clasificacion": "SUPUESTO",
+              "nota": "color naranja DESCRITO por foto"
+            },
+            "color_hormigon": {
+              "valor": [
+                160.5,
+                158.5,
+                153.5
+              ],
+              "foto": "IMG_6973, IMG_7046",
+              "clasificacion": "COLOR MUESTRADO",
+              "nota": "mediana de píxeles grises; no es cota"
+            }
+          }
+        },
+        "lod1": {
+          "triangulos": 252,
+          "objetos_malla": 21,
+          "bbox_min_m": [
+            -3.35,
+            -6.0,
+            0.0
+          ],
+          "bbox_max_m": [
+            3.35,
+            6.0,
+            3.86
+          ],
+          "dimensiones_m": [
+            6.7,
+            12.0,
+            3.86
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\revision_v2\\modelos_v2\\puente_hormigon_v2\\puente_hormigon_v2_lod1.fbx",
+          "renders": [
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\revision_v2\\_renders_modelos_v2\\puente_hormigon_v2\\puente_hormigon_v2_lod1_frente.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\revision_v2\\_renders_modelos_v2\\puente_hormigon_v2\\puente_hormigon_v2_lod1_tres_cuartos.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\revision_v2\\_renders_modelos_v2\\puente_hormigon_v2\\puente_hormigon_v2_lod1_cenital.png"
+          ],
+          "fotos": [
+            "IMG_6973",
+            "IMG_7046",
+            "IMG_7048"
+          ],
+          "forma": "por describir, requiere revisión visual: tablero ancho, baranda metálica naranja de IMG_7048, hormigón gris uniforme de IMG_6973/IMG_7046 (sin camuflaje).",
+          "parametros": {
+            "largo_m": {
+              "valor": 12.0,
+              "foto": "IMG_7048",
+              "clasificacion": "SUPUESTO",
+              "nota": "sin cota lineal extraída"
+            },
+            "ancho_calzada_m": {
+              "valor": 6.0,
+              "foto": "IMG_7048",
+              "clasificacion": "SUPUESTO",
+              "nota": "índice: 'carril más ancho', sin número"
+            },
+            "altura_tablero_m": {
+              "valor": 2.6,
+              "foto": "IMG_7048",
+              "clasificacion": "SUPUESTO",
+              "nota": ""
+            },
+            "alto_baranda_m": {
+              "valor": 1.1,
+              "foto": "IMG_7048",
+              "clasificacion": "SUPUESTO",
+              "nota": "color naranja DESCRITO por foto"
+            },
+            "color_hormigon": {
+              "valor": [
+                160.5,
+                158.5,
+                153.5
+              ],
+              "foto": "IMG_6973, IMG_7046",
+              "clasificacion": "COLOR MUESTRADO",
+              "nota": "mediana de píxeles grises; no es cota"
+            }
+          }
+        },
+        "lod2": {
+          "triangulos": 132,
+          "objetos_malla": 11,
+          "bbox_min_m": [
+            -3.35,
+            -6.0,
+            0.0
+          ],
+          "bbox_max_m": [
+            3.35,
+            6.0,
+            3.86
+          ],
+          "dimensiones_m": [
+            6.7,
+            12.0,
+            3.86
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\revision_v2\\modelos_v2\\puente_hormigon_v2\\puente_hormigon_v2_lod2.fbx",
+          "renders": [
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\revision_v2\\_renders_modelos_v2\\puente_hormigon_v2\\puente_hormigon_v2_lod2_frente.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\revision_v2\\_renders_modelos_v2\\puente_hormigon_v2\\puente_hormigon_v2_lod2_tres_cuartos.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\revision_v2\\_renders_modelos_v2\\puente_hormigon_v2\\puente_hormigon_v2_lod2_cenital.png"
+          ],
+          "fotos": [
+            "IMG_6973",
+            "IMG_7046",
+            "IMG_7048"
+          ],
+          "forma": "por describir, requiere revisión visual: tablero ancho, baranda metálica naranja de IMG_7048, hormigón gris uniforme de IMG_6973/IMG_7046 (sin camuflaje).",
+          "parametros": {
+            "largo_m": {
+              "valor": 12.0,
+              "foto": "IMG_7048",
+              "clasificacion": "SUPUESTO",
+              "nota": "sin cota lineal extraída"
+            },
+            "ancho_calzada_m": {
+              "valor": 6.0,
+              "foto": "IMG_7048",
+              "clasificacion": "SUPUESTO",
+              "nota": "índice: 'carril más ancho', sin número"
+            },
+            "altura_tablero_m": {
+              "valor": 2.6,
+              "foto": "IMG_7048",
+              "clasificacion": "SUPUESTO",
+              "nota": ""
+            },
+            "alto_baranda_m": {
+              "valor": 1.1,
+              "foto": "IMG_7048",
+              "clasificacion": "SUPUESTO",
+              "nota": "color naranja DESCRITO por foto"
+            },
+            "color_hormigon": {
+              "valor": [
+                160.5,
+                158.5,
+                153.5
+              ],
+              "foto": "IMG_6973, IMG_7046",
+              "clasificacion": "COLOR MUESTRADO",
+              "nota": "mediana de píxeles grises; no es cota"
+            }
+          }
+        }
+      }
+    },
+    "alcantarilla_cano_simple_v2": {
+      "titulo": "Cabezal de caño simple enterrado (solo boca visible)",
+      "lod": {
+        "lod0": {
+          "triangulos": 320,
+          "objetos_malla": 13,
+          "bbox_min_m": [
+            -1.9,
+            -3.6,
+            0.0
+          ],
+          "bbox_max_m": [
+            1.9,
+            3.6,
+            1.8
+          ],
+          "dimensiones_m": [
+            3.8,
+            7.2,
+            1.8
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\revision_v2\\modelos_v2\\alcantarilla_cano_simple_v2\\alcantarilla_cano_simple_v2_lod0.fbx",
+          "renders": [
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\revision_v2\\_renders_modelos_v2\\alcantarilla_cano_simple_v2\\alcantarilla_cano_simple_v2_lod0_frente.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\revision_v2\\_renders_modelos_v2\\alcantarilla_cano_simple_v2\\alcantarilla_cano_simple_v2_lod0_tres_cuartos.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\revision_v2\\_renders_modelos_v2\\alcantarilla_cano_simple_v2\\alcantarilla_cano_simple_v2_lod0_cenital.png"
+          ],
+          "fotos": [
+            "IMG_6973"
+          ],
+          "forma": "por describir, requiere revisión visual: solo cabezal de hormigón y boca con tramo corto visible; caño enterrado bajo el camino (IMG_6973).",
+          "parametros": {
+            "ancho_calzada_m": {
+              "valor": 4.0,
+              "foto": "IMG_6973",
+              "clasificacion": "SUPUESTO",
+              "nota": ""
+            },
+            "diametro_m": {
+              "valor": [
+                0.9
+              ],
+              "foto": "IMG_6973",
+              "clasificacion": "SUPUESTO",
+              "nota": "sin cota lineal extraída"
+            },
+            "alto_boca_m": {
+              "valor": 0.9,
+              "foto": "IMG_6973",
+              "clasificacion": "SUPUESTO",
+              "nota": ""
+            },
+            "tramo_visible_m": {
+              "valor": 0.45,
+              "foto": "IMG_6973",
+              "clasificacion": "SUPUESTO",
+              "nota": "solo boca; resto enterrado"
+            },
+            "lomo_m": {
+              "valor": 0.22,
+              "foto": "IMG_6973",
+              "clasificacion": "SUPUESTO",
+              "nota": ""
+            }
+          }
+        },
+        "lod1": {
+          "triangulos": 256,
+          "objetos_malla": 13,
+          "bbox_min_m": [
+            -1.9,
+            -3.6,
+            0.0
+          ],
+          "bbox_max_m": [
+            1.9,
+            3.6,
+            1.8
+          ],
+          "dimensiones_m": [
+            3.8,
+            7.2,
+            1.8
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\revision_v2\\modelos_v2\\alcantarilla_cano_simple_v2\\alcantarilla_cano_simple_v2_lod1.fbx",
+          "renders": [
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\revision_v2\\_renders_modelos_v2\\alcantarilla_cano_simple_v2\\alcantarilla_cano_simple_v2_lod1_frente.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\revision_v2\\_renders_modelos_v2\\alcantarilla_cano_simple_v2\\alcantarilla_cano_simple_v2_lod1_tres_cuartos.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\revision_v2\\_renders_modelos_v2\\alcantarilla_cano_simple_v2\\alcantarilla_cano_simple_v2_lod1_cenital.png"
+          ],
+          "fotos": [
+            "IMG_6973"
+          ],
+          "forma": "por describir, requiere revisión visual: solo cabezal de hormigón y boca con tramo corto visible; caño enterrado bajo el camino (IMG_6973).",
+          "parametros": {
+            "ancho_calzada_m": {
+              "valor": 4.0,
+              "foto": "IMG_6973",
+              "clasificacion": "SUPUESTO",
+              "nota": ""
+            },
+            "diametro_m": {
+              "valor": [
+                0.9
+              ],
+              "foto": "IMG_6973",
+              "clasificacion": "SUPUESTO",
+              "nota": "sin cota lineal extraída"
+            },
+            "alto_boca_m": {
+              "valor": 0.9,
+              "foto": "IMG_6973",
+              "clasificacion": "SUPUESTO",
+              "nota": ""
+            },
+            "tramo_visible_m": {
+              "valor": 0.45,
+              "foto": "IMG_6973",
+              "clasificacion": "SUPUESTO",
+              "nota": "solo boca; resto enterrado"
+            },
+            "lomo_m": {
+              "valor": 0.22,
+              "foto": "IMG_6973",
+              "clasificacion": "SUPUESTO",
+              "nota": ""
+            }
+          }
+        },
+        "lod2": {
+          "triangulos": 128,
+          "objetos_malla": 11,
+          "bbox_min_m": [
+            -1.9,
+            -3.6,
+            0.0
+          ],
+          "bbox_max_m": [
+            1.9,
+            3.6,
+            1.8
+          ],
+          "dimensiones_m": [
+            3.8,
+            7.2,
+            1.8
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\revision_v2\\modelos_v2\\alcantarilla_cano_simple_v2\\alcantarilla_cano_simple_v2_lod2.fbx",
+          "renders": [
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\revision_v2\\_renders_modelos_v2\\alcantarilla_cano_simple_v2\\alcantarilla_cano_simple_v2_lod2_frente.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\revision_v2\\_renders_modelos_v2\\alcantarilla_cano_simple_v2\\alcantarilla_cano_simple_v2_lod2_tres_cuartos.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\revision_v2\\_renders_modelos_v2\\alcantarilla_cano_simple_v2\\alcantarilla_cano_simple_v2_lod2_cenital.png"
+          ],
+          "fotos": [
+            "IMG_6973"
+          ],
+          "forma": "por describir, requiere revisión visual: solo cabezal de hormigón y boca con tramo corto visible; caño enterrado bajo el camino (IMG_6973).",
+          "parametros": {
+            "ancho_calzada_m": {
+              "valor": 4.0,
+              "foto": "IMG_6973",
+              "clasificacion": "SUPUESTO",
+              "nota": ""
+            },
+            "diametro_m": {
+              "valor": [
+                0.9
+              ],
+              "foto": "IMG_6973",
+              "clasificacion": "SUPUESTO",
+              "nota": "sin cota lineal extraída"
+            },
+            "alto_boca_m": {
+              "valor": 0.9,
+              "foto": "IMG_6973",
+              "clasificacion": "SUPUESTO",
+              "nota": ""
+            },
+            "tramo_visible_m": {
+              "valor": 0.45,
+              "foto": "IMG_6973",
+              "clasificacion": "SUPUESTO",
+              "nota": "solo boca; resto enterrado"
+            },
+            "lomo_m": {
+              "valor": 0.22,
+              "foto": "IMG_6973",
+              "clasificacion": "SUPUESTO",
+              "nota": ""
+            }
+          }
+        }
+      }
+    },
+    "alcantarilla_cano_doble_v2": {
+      "titulo": "Cabezal de caño doble enterrado (solo bocas visibles)",
+      "lod": {
+        "lod0": {
+          "triangulos": 560,
+          "objetos_malla": 19,
+          "bbox_min_m": [
+            -2.2,
+            -3.6,
+            0.0
+          ],
+          "bbox_max_m": [
+            2.2,
+            3.6,
+            1.7
+          ],
+          "dimensiones_m": [
+            4.4,
+            7.2,
+            1.7
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\revision_v2\\modelos_v2\\alcantarilla_cano_doble_v2\\alcantarilla_cano_doble_v2_lod0.fbx",
+          "renders": [
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\revision_v2\\_renders_modelos_v2\\alcantarilla_cano_doble_v2\\alcantarilla_cano_doble_v2_lod0_frente.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\revision_v2\\_renders_modelos_v2\\alcantarilla_cano_doble_v2\\alcantarilla_cano_doble_v2_lod0_tres_cuartos.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\revision_v2\\_renders_modelos_v2\\alcantarilla_cano_doble_v2\\alcantarilla_cano_doble_v2_lod0_cenital.png"
+          ],
+          "fotos": [
+            "IMG_6973"
+          ],
+          "forma": "por describir, requiere revisión visual: solo cabezal de hormigón y boca con tramo corto visible; caño enterrado bajo el camino (IMG_6973).",
+          "parametros": {
+            "ancho_calzada_m": {
+              "valor": 4.4,
+              "foto": "IMG_6973",
+              "clasificacion": "SUPUESTO",
+              "nota": ""
+            },
+            "diametro_m": {
+              "valor": [
+                0.75,
+                0.75
+              ],
+              "foto": "IMG_6973",
+              "clasificacion": "SUPUESTO",
+              "nota": "sin cota lineal extraída"
+            },
+            "alto_boca_m": {
+              "valor": 0.75,
+              "foto": "IMG_6973",
+              "clasificacion": "SUPUESTO",
+              "nota": ""
+            },
+            "tramo_visible_m": {
+              "valor": 0.45,
+              "foto": "IMG_6973",
+              "clasificacion": "SUPUESTO",
+              "nota": "solo boca; resto enterrado"
+            },
+            "lomo_m": {
+              "valor": 0.22,
+              "foto": "IMG_6973",
+              "clasificacion": "SUPUESTO",
+              "nota": ""
+            }
+          }
+        },
+        "lod1": {
+          "triangulos": 432,
+          "objetos_malla": 19,
+          "bbox_min_m": [
+            -2.2,
+            -3.6,
+            0.0
+          ],
+          "bbox_max_m": [
+            2.2,
+            3.6,
+            1.7
+          ],
+          "dimensiones_m": [
+            4.4,
+            7.2,
+            1.7
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\revision_v2\\modelos_v2\\alcantarilla_cano_doble_v2\\alcantarilla_cano_doble_v2_lod1.fbx",
+          "renders": [
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\revision_v2\\_renders_modelos_v2\\alcantarilla_cano_doble_v2\\alcantarilla_cano_doble_v2_lod1_frente.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\revision_v2\\_renders_modelos_v2\\alcantarilla_cano_doble_v2\\alcantarilla_cano_doble_v2_lod1_tres_cuartos.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\revision_v2\\_renders_modelos_v2\\alcantarilla_cano_doble_v2\\alcantarilla_cano_doble_v2_lod1_cenital.png"
+          ],
+          "fotos": [
+            "IMG_6973"
+          ],
+          "forma": "por describir, requiere revisión visual: solo cabezal de hormigón y boca con tramo corto visible; caño enterrado bajo el camino (IMG_6973).",
+          "parametros": {
+            "ancho_calzada_m": {
+              "valor": 4.4,
+              "foto": "IMG_6973",
+              "clasificacion": "SUPUESTO",
+              "nota": ""
+            },
+            "diametro_m": {
+              "valor": [
+                0.75,
+                0.75
+              ],
+              "foto": "IMG_6973",
+              "clasificacion": "SUPUESTO",
+              "nota": "sin cota lineal extraída"
+            },
+            "alto_boca_m": {
+              "valor": 0.75,
+              "foto": "IMG_6973",
+              "clasificacion": "SUPUESTO",
+              "nota": ""
+            },
+            "tramo_visible_m": {
+              "valor": 0.45,
+              "foto": "IMG_6973",
+              "clasificacion": "SUPUESTO",
+              "nota": "solo boca; resto enterrado"
+            },
+            "lomo_m": {
+              "valor": 0.22,
+              "foto": "IMG_6973",
+              "clasificacion": "SUPUESTO",
+              "nota": ""
+            }
+          }
+        },
+        "lod2": {
+          "triangulos": 176,
+          "objetos_malla": 15,
+          "bbox_min_m": [
+            -2.2,
+            -3.6,
+            0.0
+          ],
+          "bbox_max_m": [
+            2.2,
+            3.6,
+            1.7
+          ],
+          "dimensiones_m": [
+            4.4,
+            7.2,
+            1.7
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\revision_v2\\modelos_v2\\alcantarilla_cano_doble_v2\\alcantarilla_cano_doble_v2_lod2.fbx",
+          "renders": [
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\revision_v2\\_renders_modelos_v2\\alcantarilla_cano_doble_v2\\alcantarilla_cano_doble_v2_lod2_frente.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\revision_v2\\_renders_modelos_v2\\alcantarilla_cano_doble_v2\\alcantarilla_cano_doble_v2_lod2_tres_cuartos.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\revision_v2\\_renders_modelos_v2\\alcantarilla_cano_doble_v2\\alcantarilla_cano_doble_v2_lod2_cenital.png"
+          ],
+          "fotos": [
+            "IMG_6973"
+          ],
+          "forma": "por describir, requiere revisión visual: solo cabezal de hormigón y boca con tramo corto visible; caño enterrado bajo el camino (IMG_6973).",
+          "parametros": {
+            "ancho_calzada_m": {
+              "valor": 4.4,
+              "foto": "IMG_6973",
+              "clasificacion": "SUPUESTO",
+              "nota": ""
+            },
+            "diametro_m": {
+              "valor": [
+                0.75,
+                0.75
+              ],
+              "foto": "IMG_6973",
+              "clasificacion": "SUPUESTO",
+              "nota": "sin cota lineal extraída"
+            },
+            "alto_boca_m": {
+              "valor": 0.75,
+              "foto": "IMG_6973",
+              "clasificacion": "SUPUESTO",
+              "nota": ""
+            },
+            "tramo_visible_m": {
+              "valor": 0.45,
+              "foto": "IMG_6973",
+              "clasificacion": "SUPUESTO",
+              "nota": "solo boca; resto enterrado"
+            },
+            "lomo_m": {
+              "valor": 0.22,
+              "foto": "IMG_6973",
+              "clasificacion": "SUPUESTO",
+              "nota": ""
+            }
+          }
+        }
+      }
+    },
+    "alcantarilla_cajon_v2": {
+      "titulo": "Cabezal de cajón enterrado (solo boca visible)",
+      "lod": {
+        "lod0": {
+          "triangulos": 128,
+          "objetos_malla": 11,
+          "bbox_min_m": [
+            -1.8,
+            -3.6,
+            0.0
+          ],
+          "bbox_max_m": [
+            1.8,
+            3.6,
+            2.0
+          ],
+          "dimensiones_m": [
+            3.6,
+            7.2,
+            2.0
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\revision_v2\\modelos_v2\\alcantarilla_cajon_v2\\alcantarilla_cajon_v2_lod0.fbx",
+          "renders": [
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\revision_v2\\_renders_modelos_v2\\alcantarilla_cajon_v2\\alcantarilla_cajon_v2_lod0_frente.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\revision_v2\\_renders_modelos_v2\\alcantarilla_cajon_v2\\alcantarilla_cajon_v2_lod0_tres_cuartos.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\revision_v2\\_renders_modelos_v2\\alcantarilla_cajon_v2\\alcantarilla_cajon_v2_lod0_cenital.png"
+          ],
+          "fotos": [
+            "IMG_6973"
+          ],
+          "forma": "por describir, requiere revisión visual: solo cabezal de hormigón y boca con tramo corto visible; caño enterrado bajo el camino (IMG_6973).",
+          "parametros": {
+            "ancho_calzada_m": {
+              "valor": 4.0,
+              "foto": "IMG_6973",
+              "clasificacion": "SUPUESTO",
+              "nota": ""
+            },
+            "diametro_m": {
+              "valor": [
+                1.6
+              ],
+              "foto": "IMG_6973",
+              "clasificacion": "SUPUESTO",
+              "nota": "sin cota lineal extraída"
+            },
+            "alto_boca_m": {
+              "valor": 1.2,
+              "foto": "IMG_6973",
+              "clasificacion": "SUPUESTO",
+              "nota": ""
+            },
+            "tramo_visible_m": {
+              "valor": 0.45,
+              "foto": "IMG_6973",
+              "clasificacion": "SUPUESTO",
+              "nota": "solo boca; resto enterrado"
+            },
+            "lomo_m": {
+              "valor": 0.22,
+              "foto": "IMG_6973",
+              "clasificacion": "SUPUESTO",
+              "nota": ""
+            }
+          }
+        },
+        "lod1": {
+          "triangulos": 56,
+          "objetos_malla": 5,
+          "bbox_min_m": [
+            -1.8,
+            -3.6,
+            0.0
+          ],
+          "bbox_max_m": [
+            1.8,
+            3.6,
+            2.0
+          ],
+          "dimensiones_m": [
+            3.6,
+            7.2,
+            2.0
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\revision_v2\\modelos_v2\\alcantarilla_cajon_v2\\alcantarilla_cajon_v2_lod1.fbx",
+          "renders": [
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\revision_v2\\_renders_modelos_v2\\alcantarilla_cajon_v2\\alcantarilla_cajon_v2_lod1_frente.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\revision_v2\\_renders_modelos_v2\\alcantarilla_cajon_v2\\alcantarilla_cajon_v2_lod1_tres_cuartos.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\revision_v2\\_renders_modelos_v2\\alcantarilla_cajon_v2\\alcantarilla_cajon_v2_lod1_cenital.png"
+          ],
+          "fotos": [
+            "IMG_6973"
+          ],
+          "forma": "por describir, requiere revisión visual: solo cabezal de hormigón y boca con tramo corto visible; caño enterrado bajo el camino (IMG_6973).",
+          "parametros": {
+            "ancho_calzada_m": {
+              "valor": 4.0,
+              "foto": "IMG_6973",
+              "clasificacion": "SUPUESTO",
+              "nota": ""
+            },
+            "diametro_m": {
+              "valor": [
+                1.6
+              ],
+              "foto": "IMG_6973",
+              "clasificacion": "SUPUESTO",
+              "nota": "sin cota lineal extraída"
+            },
+            "alto_boca_m": {
+              "valor": 1.2,
+              "foto": "IMG_6973",
+              "clasificacion": "SUPUESTO",
+              "nota": ""
+            },
+            "tramo_visible_m": {
+              "valor": 0.45,
+              "foto": "IMG_6973",
+              "clasificacion": "SUPUESTO",
+              "nota": "solo boca; resto enterrado"
+            },
+            "lomo_m": {
+              "valor": 0.22,
+              "foto": "IMG_6973",
+              "clasificacion": "SUPUESTO",
+              "nota": ""
+            }
+          }
+        },
+        "lod2": {
+          "triangulos": 56,
+          "objetos_malla": 5,
+          "bbox_min_m": [
+            -1.8,
+            -3.6,
+            0.0
+          ],
+          "bbox_max_m": [
+            1.8,
+            3.6,
+            2.0
+          ],
+          "dimensiones_m": [
+            3.6,
+            7.2,
+            2.0
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\revision_v2\\modelos_v2\\alcantarilla_cajon_v2\\alcantarilla_cajon_v2_lod2.fbx",
+          "renders": [
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\revision_v2\\_renders_modelos_v2\\alcantarilla_cajon_v2\\alcantarilla_cajon_v2_lod2_frente.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\revision_v2\\_renders_modelos_v2\\alcantarilla_cajon_v2\\alcantarilla_cajon_v2_lod2_tres_cuartos.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\revision_v2\\_renders_modelos_v2\\alcantarilla_cajon_v2\\alcantarilla_cajon_v2_lod2_cenital.png"
+          ],
+          "fotos": [
+            "IMG_6973"
+          ],
+          "forma": "por describir, requiere revisión visual: solo cabezal de hormigón y boca con tramo corto visible; caño enterrado bajo el camino (IMG_6973).",
+          "parametros": {
+            "ancho_calzada_m": {
+              "valor": 4.0,
+              "foto": "IMG_6973",
+              "clasificacion": "SUPUESTO",
+              "nota": ""
+            },
+            "diametro_m": {
+              "valor": [
+                1.6
+              ],
+              "foto": "IMG_6973",
+              "clasificacion": "SUPUESTO",
+              "nota": "sin cota lineal extraída"
+            },
+            "alto_boca_m": {
+              "valor": 1.2,
+              "foto": "IMG_6973",
+              "clasificacion": "SUPUESTO",
+              "nota": ""
+            },
+            "tramo_visible_m": {
+              "valor": 0.45,
+              "foto": "IMG_6973",
+              "clasificacion": "SUPUESTO",
+              "nota": "solo boca; resto enterrado"
+            },
+            "lomo_m": {
+              "valor": 0.22,
+              "foto": "IMG_6973",
+              "clasificacion": "SUPUESTO",
+              "nota": ""
+            }
+          }
+        }
+      }
+    },
+    "galpon_chapa_v2": {
+      "titulo": "Galpón de chapa con cumbrera continua y chapa acanalada",
+      "lod": {
+        "lod0": {
+          "triangulos": 496,
+          "objetos_malla": 43,
+          "bbox_min_m": [
+            -9.0,
+            -4.25,
+            0.0
+          ],
+          "bbox_max_m": [
+            9.0,
+            4.25,
+            4.65
+          ],
+          "dimensiones_m": [
+            18.0,
+            8.5,
+            4.65
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\revision_v2\\modelos_v2\\galpon_chapa_v2\\galpon_chapa_v2_lod0.fbx",
+          "renders": [
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\revision_v2\\_renders_modelos_v2\\galpon_chapa_v2\\galpon_chapa_v2_lod0_frente.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\revision_v2\\_renders_modelos_v2\\galpon_chapa_v2\\galpon_chapa_v2_lod0_tres_cuartos.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\revision_v2\\_renders_modelos_v2\\galpon_chapa_v2\\galpon_chapa_v2_lod0_cenital.png"
+          ],
+          "fotos": [],
+          "forma": "por describir, requiere revisión visual: techo a dos aguas continuo con cumbrera, chapa acanalada, paredes de chapa, gris galvanizado.",
+          "parametros": {
+            "ancho_m": {
+              "valor": 12.0,
+              "foto": "-",
+              "clasificacion": "SUPUESTO",
+              "nota": "sin foto ID verificable"
+            },
+            "largo_m": {
+              "valor": 8.0,
+              "foto": "-",
+              "clasificacion": "SUPUESTO",
+              "nota": ""
+            },
+            "alto_alero_m": {
+              "valor": 3.2,
+              "foto": "-",
+              "clasificacion": "SUPUESTO",
+              "nota": ""
+            },
+            "altura_cumbrera_m": {
+              "valor": 4.6,
+              "foto": "-",
+              "clasificacion": "SUPUESTO",
+              "nota": ""
+            },
+            "color": {
+              "valor": "gris galvanizado",
+              "foto": "-",
+              "clasificacion": "SUPUESTO",
+              "nota": "permitido por revisión; sin foto ID"
+            }
+          }
+        },
+        "lod1": {
+          "triangulos": 304,
+          "objetos_malla": 27,
+          "bbox_min_m": [
+            -9.0,
+            -4.25,
+            0.0
+          ],
+          "bbox_max_m": [
+            9.0,
+            4.25,
+            4.65
+          ],
+          "dimensiones_m": [
+            18.0,
+            8.5,
+            4.65
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\revision_v2\\modelos_v2\\galpon_chapa_v2\\galpon_chapa_v2_lod1.fbx",
+          "renders": [
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\revision_v2\\_renders_modelos_v2\\galpon_chapa_v2\\galpon_chapa_v2_lod1_frente.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\revision_v2\\_renders_modelos_v2\\galpon_chapa_v2\\galpon_chapa_v2_lod1_tres_cuartos.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\revision_v2\\_renders_modelos_v2\\galpon_chapa_v2\\galpon_chapa_v2_lod1_cenital.png"
+          ],
+          "fotos": [],
+          "forma": "por describir, requiere revisión visual: techo a dos aguas continuo con cumbrera, chapa acanalada, paredes de chapa, gris galvanizado.",
+          "parametros": {
+            "ancho_m": {
+              "valor": 12.0,
+              "foto": "-",
+              "clasificacion": "SUPUESTO",
+              "nota": "sin foto ID verificable"
+            },
+            "largo_m": {
+              "valor": 8.0,
+              "foto": "-",
+              "clasificacion": "SUPUESTO",
+              "nota": ""
+            },
+            "alto_alero_m": {
+              "valor": 3.2,
+              "foto": "-",
+              "clasificacion": "SUPUESTO",
+              "nota": ""
+            },
+            "altura_cumbrera_m": {
+              "valor": 4.6,
+              "foto": "-",
+              "clasificacion": "SUPUESTO",
+              "nota": ""
+            },
+            "color": {
+              "valor": "gris galvanizado",
+              "foto": "-",
+              "clasificacion": "SUPUESTO",
+              "nota": "permitido por revisión; sin foto ID"
+            }
+          }
+        },
+        "lod2": {
+          "triangulos": 112,
+          "objetos_malla": 11,
+          "bbox_min_m": [
+            -9.0,
+            -4.25,
+            0.0
+          ],
+          "bbox_max_m": [
+            9.0,
+            4.25,
+            4.65
+          ],
+          "dimensiones_m": [
+            18.0,
+            8.5,
+            4.65
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\revision_v2\\modelos_v2\\galpon_chapa_v2\\galpon_chapa_v2_lod2.fbx",
+          "renders": [
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\revision_v2\\_renders_modelos_v2\\galpon_chapa_v2\\galpon_chapa_v2_lod2_frente.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\revision_v2\\_renders_modelos_v2\\galpon_chapa_v2\\galpon_chapa_v2_lod2_tres_cuartos.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\revision_v2\\_renders_modelos_v2\\galpon_chapa_v2\\galpon_chapa_v2_lod2_cenital.png"
+          ],
+          "fotos": [],
+          "forma": "por describir, requiere revisión visual: techo a dos aguas continuo con cumbrera, chapa acanalada, paredes de chapa, gris galvanizado.",
+          "parametros": {
+            "ancho_m": {
+              "valor": 12.0,
+              "foto": "-",
+              "clasificacion": "SUPUESTO",
+              "nota": "sin foto ID verificable"
+            },
+            "largo_m": {
+              "valor": 8.0,
+              "foto": "-",
+              "clasificacion": "SUPUESTO",
+              "nota": ""
+            },
+            "alto_alero_m": {
+              "valor": 3.2,
+              "foto": "-",
+              "clasificacion": "SUPUESTO",
+              "nota": ""
+            },
+            "altura_cumbrera_m": {
+              "valor": 4.6,
+              "foto": "-",
+              "clasificacion": "SUPUESTO",
+              "nota": ""
+            },
+            "color": {
+              "valor": "gris galvanizado",
+              "foto": "-",
+              "clasificacion": "SUPUESTO",
+              "nota": "permitido por revisión; sin foto ID"
+            }
+          }
+        }
+      }
+    }
+  }
+}

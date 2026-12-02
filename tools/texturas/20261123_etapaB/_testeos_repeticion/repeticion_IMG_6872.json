@@ -1,0 +1,34 @@
+{
+  "imagen": "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_testeos_repeticion\\tile_IMG_6872.png",
+  "lado_original_px": 2048,
+  "lado_analizado_px": 256,
+  "periodo_tile_excluido_px": 2048,
+  "autocorrelacion_2d": {
+    "pico": 0.1555,
+    "desplazamiento_px": [
+      6,
+      -1
+    ],
+    "radio_px": 6.08,
+    "umbral_pico": 0.23,
+    "grilla_media": 0.01,
+    "grilla_periodo_px": 21,
+    "umbral_grilla": 0.33,
+    "multiplos_tile_excluidos": [
+      "retícula de tiles (múltiplos en ambos ejes, ±3 px)"
+    ],
+    "pasa": true
+  },
+  "parches_desplazados": {
+    "mae": 0.0857,
+    "desplazamiento_px": 8,
+    "eje": "x",
+    "umbral": 0.115,
+    "multiplos_tile_excluidos": [],
+    "pasa": false
+  },
+  "pasa": false,
+  "razones": [
+    "MAE de parche desplazado 0.0857 < 0.115"
+  ]
+}

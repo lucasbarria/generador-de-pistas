@@ -1,0 +1,116 @@
+{
+ "origen": "src/app.js (constantes base64 embebidas)",
+ "fecha": "2026-11-23T15:37:42.144Z",
+ "nota": "Bytes idénticos al base64 original. CORRECCIÓN 23/11/2026: cada imagen se reemite como assets_ui/js/<clave>.js con window.__UI_ASSETS[clave] = data:URL, cargado con <script> dinámico. Funciona por file:// y por http, sin ensuciar el canvas; no hay fallback procedural silencioso: si falta un archivo, aparece un error visible y generate()/runExportZip() se bloquean. Los binarios originales se conservan como fuente (tools/ui_perf/generar_assets_ui_js.py).",
+ "archivos": [
+  {
+   "archivo": "assets_ui/foto_gravel.webp",
+   "mime": "image/webp",
+   "bytes": 182270,
+   "sha256": "918f5cf99ba8a2c1c4b4df129eba2055df514788b28e451eadfc92e40e185cf0",
+   "origen": "PHOTO_TEX.gravel"
+  },
+  {
+   "archivo": "assets_ui/foto_loose.webp",
+   "mime": "image/webp",
+   "bytes": 74206,
+   "sha256": "ee202bfbd2547c2081fddd1481b54912ec3c972ed5951bbef98de6422215c1ff",
+   "origen": "PHOTO_TEX.loose"
+  },
+  {
+   "archivo": "assets_ui/foto_wet.webp",
+   "mime": "image/webp",
+   "bytes": 238110,
+   "sha256": "6a02a7bf023d5ff33ef881385ad8049936e8a95c0d7ec4c914820ff925e848e6",
+   "origen": "PHOTO_TEX.wet"
+  },
+  {
+   "archivo": "assets_ui/foto_mud.webp",
+   "mime": "image/webp",
+   "bytes": 218618,
+   "sha256": "8a59beb338a78b6063063e8dde5e3417df27ff2df5e6005dfdb88b9081ed0145",
+   "origen": "PHOTO_TEX.mud"
+  },
+  {
+   "archivo": "assets_ui/foto_snow.webp",
+   "mime": "image/webp",
+   "bytes": 46678,
+   "sha256": "ea38ff65eca5cf0251e07029d81edb604c01253b60892cf6b22b4f0b85c2c2e7",
+   "origen": "PHOTO_TEX.snow"
+  },
+  {
+   "archivo": "assets_ui/foto_grass.webp",
+   "mime": "image/webp",
+   "bytes": 175322,
+   "sha256": "e1ba20d5224ae173b2600f9265d957aafcb3dd1c966c35b1eabf403f65488788",
+   "origen": "PHOTO_TEX.grass"
+  },
+  {
+   "archivo": "assets_ui/foto_forest.webp",
+   "mime": "image/webp",
+   "bytes": 112504,
+   "sha256": "abbc28642d60ce1f174bd2a386963f1b3ed86c8f773b07ac8b9ae8770f12c1f7",
+   "origen": "PHOTO_TEX.forest"
+  },
+  {
+   "archivo": "assets_ui/foto_ditch.webp",
+   "mime": "image/webp",
+   "bytes": 78740,
+   "sha256": "83d7d3bc262a385767a8d2d8a2974eb9264ac2aa815f0c389e4e23384034accd",
+   "origen": "PHOTO_TEX.ditch"
+  },
+  {
+   "archivo": "assets_ui/foto_tree_sA.webp",
+   "mime": "image/webp",
+   "bytes": 122798,
+   "sha256": "2c71f8ca722596048f4a4098293bc51552e9842ab3ecd0341ef7a1025f38a092",
+   "origen": "PHOTO_TEX.tree_sA"
+  },
+  {
+   "archivo": "assets_ui/foto_tree_sB.webp",
+   "mime": "image/webp",
+   "bytes": 105216,
+   "sha256": "40eb97d08e42eec9325302cb8b18af707191acdfbc98e5573c36e36569a94e65",
+   "origen": "PHOTO_TEX.tree_sB"
+  },
+  {
+   "archivo": "assets_ui/foto_tree_w1.webp",
+   "mime": "image/webp",
+   "bytes": 69086,
+   "sha256": "cd9221d10a3c8c6523da9fd67f8eb4bf7a8ae2550040d0102e52550fa0614dce",
+   "origen": "PHOTO_TEX.tree_w1"
+  },
+  {
+   "archivo": "assets_ui/foto_tree_w2.webp",
+   "mime": "image/webp",
+   "bytes": 72900,
+   "sha256": "f54542059eed2c435a4b1e488ff57b66847335b7bde543ac9dc54143c03736d5",
+   "origen": "PHOTO_TEX.tree_w2"
+  },
+  {
+   "archivo": "assets_ui/foto_steppe.webp",
+   "mime": "image/webp",
+   "bytes": 466946,
+   "sha256": "5b7760453ca57295116893ae84ff44586b7d843760b3419fac32b3c2651e2b0c",
+   "origen": "PHOTO_TEX.steppe"
+  },
+  {
+   "archivo": "assets_ui/apitur_emblema.png",
+   "mime": "image/png",
+   "bytes": 34863,
+   "sha256": "cffbf6a0f0d0e54c30f398a24ab2dcf1117cb791d754839b93babaa8c646aec9",
+   "origen": "APITUR_EMBLEM"
+  },
+  {
+   "archivo": "assets_ui/ripio_aguas_blancas.jpg",
+   "mime": "image/jpeg",
+   "bytes": 145058,
+   "sha256": "a32020bbd098936f285842221365943167d4eb25148144e71f5b6d0fdcd048bd",
+   "origen": "RIPIO_AB"
+  }
+ ],
+ "src_app_js": {
+  "bytes_antes": 3570292,
+  "bytes_despues": 712659
+ }
+}

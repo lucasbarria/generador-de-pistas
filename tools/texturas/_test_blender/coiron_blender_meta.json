@@ -1,0 +1,47 @@
+{
+  "tipo": "procedural",
+  "blender_version": "5.3.0",
+  "comando": "C:\\Program Files\\Blender Foundation\\Blender 5.3\\blender.exe --background --python C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\blender_coiron.py -- --out C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\_test_blender --palette C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\coiron_palette.json --count 2 --seed 41",
+  "semilla": 41,
+  "paleta": [
+    [
+      0.3529,
+      0.3255,
+      0.2118
+    ],
+    [
+      0.3961,
+      0.3804,
+      0.2667
+    ],
+    [
+      0.4353,
+      0.4118,
+      0.3647
+    ],
+    [
+      0.5176,
+      0.5216,
+      0.3961
+    ],
+    [
+      0.6196,
+      0.5922,
+      0.5294
+    ],
+    [
+      0.7294,
+      0.6941,
+      0.6353
+    ]
+  ],
+  "tarjetas": [
+    "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\_test_blender\\coiron_card_01.png",
+    "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\_test_blender\\coiron_card_02.png"
+  ],
+  "triangulos_por_tarjeta": [
+    600,
+    600
+  ],
+  "nota": "Mallas procedurales; ninguna foto ni asset de terceros. Sin iluminación horneada."
+}

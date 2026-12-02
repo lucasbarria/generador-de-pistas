@@ -1,0 +1,1267 @@
+{
+  "id": "objetos_final_contextos",
+  "convencion_exportacion": {
+    "axis_forward": "-Z",
+    "axis_up": "Y",
+    "apply_unit_scale": true,
+    "apply_scale_options": "FBX_SCALE_ALL",
+    "mesh_smooth_type": "FACE",
+    "path_mode": "COPY",
+    "embed_textures": false,
+    "fuente": "src/app.js blenderScript (sin modificar)"
+  },
+  "orientacion": "+X ancho del camino, +Y circulación, -Y frente, +Z arriba; pivote en suelo (z=0)",
+  "unidades": "metros, escala 1:1",
+  "contexto": {
+    "ripio": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\sets_pbr\\piso_ripio_pedregoso_este_v3\\piso_ripio_pedregoso_este_v3_albedo_1k.png",
+    "pasto": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\pasto_estepa_seca_etapaB\\pasto_estepa_seca_etapaB_albedo_2k.png",
+    "declaracion": "ripio y pasto REALES del repo (solo lectura); sin exposición especial; sol + cielo; dos cámaras por objeto (1,2 m y 3/4 cercana)",
+    "limitacion": "no se agregaron tarjetas de coirón al contexto por tiempo de render; el pasto es textura de suelo"
+  },
+  "limitacion_visual": "Este modelo NO puede ver imágenes; las formas se reconstruyen de descripciones del índice/revisión y se corrigen según REVISIÓN_CLAUDE_ETAPAB_Y_D.md. Todas las cotas lineales son SUPUESTO; IMG_7047 no fue medida.",
+  "objetos": {
+    "guardaganado": {
+      "lod": {
+        "lod0": {
+          "triangulos": 784,
+          "objetos_malla": 32,
+          "bbox_min_m": [
+            -8.055,
+            -1.56,
+            -0.001
+          ],
+          "bbox_max_m": [
+            8.055,
+            1.56,
+            1.9
+          ],
+          "dimensiones_m": [
+            16.11,
+            3.12,
+            1.901
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_objetos_final\\modelos\\guardaganado\\guardaganado_lod0.fbx"
+        },
+        "lod1": {
+          "triangulos": 376,
+          "objetos_malla": 24,
+          "bbox_min_m": [
+            -8.055,
+            -1.56,
+            -0.001
+          ],
+          "bbox_max_m": [
+            8.055,
+            1.56,
+            1.9
+          ],
+          "dimensiones_m": [
+            16.11,
+            3.12,
+            1.901
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_objetos_final\\modelos\\guardaganado\\guardaganado_lod1.fbx"
+        },
+        "lod2": {
+          "triangulos": 192,
+          "objetos_malla": 16,
+          "bbox_min_m": [
+            -8.055,
+            -1.56,
+            -0.001
+          ],
+          "bbox_max_m": [
+            8.055,
+            1.56,
+            1.9
+          ],
+          "dimensiones_m": [
+            16.11,
+            3.12,
+            1.901
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_objetos_final\\modelos\\guardaganado\\guardaganado_lod2.fbx"
+        }
+      },
+      "renders": {
+        "auto": "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_objetos_final\\_renders_contextos\\guardaganado\\guardaganado_auto.png",
+        "tres_cuartos": "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_objetos_final\\_renders_contextos\\guardaganado\\guardaganado_tres_cuartos.png"
+      },
+      "fotos": [
+        "IMG_7045",
+        "IMG_7047"
+      ],
+      "forma": "rejilla de caños sobre fosa, postes de madera y alambrado lateral",
+      "parametros": {
+        "diametro_cano_m": {
+          "valor": 0.056,
+          "foto": "IMG_7045,IMG_7047",
+          "clasificacion": "SUPUESTO",
+          "nota": "IMG_7047 tiene funda declarada ~149,5x74,5 mm; este modelo NO ve imágenes, no midió"
+        },
+        "separacion_canos_m": {
+          "valor": 0.188,
+          "foto": "IMG_7045,IMG_7047",
+          "clasificacion": "SUPUESTO",
+          "nota": "sin medición lineal"
+        },
+        "ancho_rejilla_m": {
+          "valor": 4.0,
+          "foto": "IMG_7045,IMG_7047",
+          "clasificacion": "SUPUESTO",
+          "nota": ""
+        },
+        "postes_y_baranda": {
+          "valor": "postes madera 1,2 m + alambre",
+          "foto": "IMG_7045",
+          "clasificacion": "DESCRITO / cotas SUPUESTO",
+          "nota": ""
+        }
+      },
+      "road_x_m": 0.0
+    },
+    "puente_bailey": {
+      "lod": {
+        "lod0": {
+          "triangulos": 1840,
+          "objetos_malla": 154,
+          "bbox_min_m": [
+            -4.149,
+            -10.0,
+            0.0
+          ],
+          "bbox_max_m": [
+            4.149,
+            10.0,
+            3.14
+          ],
+          "dimensiones_m": [
+            8.298,
+            20.0,
+            3.14
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_objetos_final\\modelos\\puente_bailey\\puente_bailey_lod0.fbx"
+        },
+        "lod1": {
+          "triangulos": 784,
+          "objetos_malla": 66,
+          "bbox_min_m": [
+            -4.149,
+            -10.0,
+            0.0
+          ],
+          "bbox_max_m": [
+            4.149,
+            10.0,
+            3.14
+          ],
+          "dimensiones_m": [
+            8.298,
+            20.0,
+            3.14
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_objetos_final\\modelos\\puente_bailey\\puente_bailey_lod1.fbx"
+        },
+        "lod2": {
+          "triangulos": 148,
+          "objetos_malla": 13,
+          "bbox_min_m": [
+            -4.149,
+            -10.0,
+            0.0
+          ],
+          "bbox_max_m": [
+            4.149,
+            10.0,
+            2.975
+          ],
+          "dimensiones_m": [
+            8.298,
+            20.0,
+            2.975
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_objetos_final\\modelos\\puente_bailey\\puente_bailey_lod2.fbx"
+        }
+      },
+      "renders": {
+        "auto": "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_objetos_final\\_renders_contextos\\puente_bailey\\puente_bailey_auto.png",
+        "tres_cuartos": "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_objetos_final\\_renders_contextos\\puente_bailey\\puente_bailey_tres_cuartos.png"
+      },
+      "fotos": [
+        "IMG_6985",
+        "IMG_6986",
+        "IMG_6989",
+        "IMG_6990",
+        "IMG_6987",
+        "IMG_6988"
+      ],
+      "forma": "reticulados rojos altos con marco y X, tablones con dos huellas, defensas rojo/blanco a 45° en ambas entradas, estribos con rampa de tierra",
+      "parametros": {
+        "largo_m": {
+          "valor": 12.0,
+          "foto": "IMG_6985,IMG_6986,IMG_6989,IMG_6990,IMG_6987,IMG_6988",
+          "clasificacion": "SUPUESTO",
+          "nota": ""
+        },
+        "ancho_calzada_m": {
+          "valor": 4.2,
+          "foto": "IMG_6985,IMG_6986,IMG_6989,IMG_6990,IMG_6987,IMG_6988",
+          "clasificacion": "SUPUESTO",
+          "nota": "índice: ≈1 carril"
+        },
+        "alto_panel_m": {
+          "valor": 1.5,
+          "foto": "IMG_6985,IMG_6986,IMG_6989,IMG_6990,IMG_6987,IMG_6988",
+          "clasificacion": "SUPUESTO",
+          "nota": "revisión dice ~1,5 m, no medido"
+        },
+        "altura_tablero_m": {
+          "valor": 1.7200000000000002,
+          "foto": "IMG_6985,IMG_6986,IMG_6989,IMG_6990,IMG_6987,IMG_6988",
+          "clasificacion": "SUPUESTO",
+          "nota": ""
+        },
+        "defensas_rojo_blanco": {
+          "valor": "45° ambas entradas",
+          "foto": "IMG_6985,IMG_6986,IMG_6989,IMG_6990,IMG_6987,IMG_6988",
+          "clasificacion": "DESCRITO (sin cota)",
+          "nota": ""
+        },
+        "tablero": {
+          "valor": "tablones + dos huellas longitudinales",
+          "foto": "IMG_6985,IMG_6986,IMG_6989,IMG_6990,IMG_6987,IMG_6988",
+          "clasificacion": "DESCRITO (sin cota)",
+          "nota": ""
+        }
+      },
+      "road_x_m": 0.0
+    },
+    "puente_hormigon": {
+      "lod": {
+        "lod0": {
+          "triangulos": 348,
+          "objetos_malla": 29,
+          "bbox_min_m": [
+            -3.35,
+            -6.0,
+            0.0
+          ],
+          "bbox_max_m": [
+            3.35,
+            6.0,
+            3.86
+          ],
+          "dimensiones_m": [
+            6.7,
+            12.0,
+            3.86
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_objetos_final\\modelos\\puente_hormigon\\puente_hormigon_lod0.fbx"
+        },
+        "lod1": {
+          "triangulos": 252,
+          "objetos_malla": 21,
+          "bbox_min_m": [
+            -3.35,
+            -6.0,
+            0.0
+          ],
+          "bbox_max_m": [
+            3.35,
+            6.0,
+            3.86
+          ],
+          "dimensiones_m": [
+            6.7,
+            12.0,
+            3.86
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_objetos_final\\modelos\\puente_hormigon\\puente_hormigon_lod1.fbx"
+        },
+        "lod2": {
+          "triangulos": 132,
+          "objetos_malla": 11,
+          "bbox_min_m": [
+            -3.35,
+            -6.0,
+            0.0
+          ],
+          "bbox_max_m": [
+            3.35,
+            6.0,
+            3.86
+          ],
+          "dimensiones_m": [
+            6.7,
+            12.0,
+            3.86
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_objetos_final\\modelos\\puente_hormigon\\puente_hormigon_lod2.fbx"
+        }
+      },
+      "renders": {
+        "auto": "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_objetos_final\\_renders_contextos\\puente_hormigon\\puente_hormigon_auto.png",
+        "tres_cuartos": "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_objetos_final\\_renders_contextos\\puente_hormigon\\puente_hormigon_tres_cuartos.png"
+      },
+      "fotos": [
+        "IMG_6973",
+        "IMG_7046",
+        "IMG_7048"
+      ],
+      "forma": "hormigón gris uniforme sin camuflaje; baranda metálica naranja",
+      "parametros": {
+        "largo_m": {
+          "valor": 12.0,
+          "foto": "IMG_7048",
+          "clasificacion": "SUPUESTO",
+          "nota": ""
+        },
+        "ancho_calzada_m": {
+          "valor": 6.0,
+          "foto": "IMG_7048",
+          "clasificacion": "SUPUESTO",
+          "nota": "índice: carril más ancho, sin número"
+        },
+        "altura_tablero_m": {
+          "valor": 2.6,
+          "foto": "IMG_7048",
+          "clasificacion": "SUPUESTO",
+          "nota": ""
+        },
+        "alto_baranda_m": {
+          "valor": 1.1,
+          "foto": "IMG_7048",
+          "clasificacion": "SUPUESTO",
+          "nota": "naranja DESCRITO por foto"
+        },
+        "color_hormigon": {
+          "valor": [
+            164.0,
+            162.5,
+            157.0
+          ],
+          "foto": "IMG_6973, IMG_7046",
+          "clasificacion": "COLOR MUESTRADO",
+          "nota": "mediana de píxeles grises; no es cota"
+        }
+      },
+      "road_x_m": 0.0
+    },
+    "puente_madera": {
+      "lod": {
+        "lod0": {
+          "triangulos": 588,
+          "objetos_malla": 49,
+          "bbox_min_m": [
+            -2.6,
+            -5.0,
+            0.0
+          ],
+          "bbox_max_m": [
+            2.6,
+            5.0,
+            2.02
+          ],
+          "dimensiones_m": [
+            5.2,
+            10.0,
+            2.02
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_objetos_final\\modelos\\puente_madera\\puente_madera_lod0.fbx"
+        },
+        "lod1": {
+          "triangulos": 324,
+          "objetos_malla": 27,
+          "bbox_min_m": [
+            -2.6,
+            -5.0,
+            0.0
+          ],
+          "bbox_max_m": [
+            2.6,
+            5.0,
+            2.02
+          ],
+          "dimensiones_m": [
+            5.2,
+            10.0,
+            2.02
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_objetos_final\\modelos\\puente_madera\\puente_madera_lod1.fbx"
+        },
+        "lod2": {
+          "triangulos": 108,
+          "objetos_malla": 9,
+          "bbox_min_m": [
+            -2.6,
+            -5.0,
+            0.0
+          ],
+          "bbox_max_m": [
+            2.6,
+            5.0,
+            2.02
+          ],
+          "dimensiones_m": [
+            5.2,
+            10.0,
+            2.02
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_objetos_final\\modelos\\puente_madera\\puente_madera_lod2.fbx"
+        }
+      },
+      "renders": {
+        "auto": "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_objetos_final\\_renders_contextos\\puente_madera\\puente_madera_auto.png",
+        "tres_cuartos": "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_objetos_final\\_renders_contextos\\puente_madera\\puente_madera_tres_cuartos.png"
+      },
+      "fotos": [],
+      "fuente_forma": "blender_modelos_etapaB.build_puente_madera (v1, sin foto ID propia)",
+      "forma": "tablero de tablones de madera, vigas y barandas de madera, estribos de hormigón",
+      "parametros": {
+        "largo_m": {
+          "valor": 10.0,
+          "foto": "-",
+          "clasificacion": "SUPUESTO",
+          "nota": ""
+        },
+        "ancho_calzada_m": {
+          "valor": 4.6,
+          "foto": "-",
+          "clasificacion": "SUPUESTO",
+          "nota": ""
+        },
+        "altura_tablero_m": {
+          "valor": 2.02,
+          "foto": "-",
+          "clasificacion": "SUPUESTO",
+          "nota": ""
+        },
+        "estado": {
+          "valor": "texturizado y en escala 1:1; requiere juicio en AC",
+          "foto": "-",
+          "clasificacion": "SUPUESTO",
+          "nota": ""
+        }
+      },
+      "road_x_m": 0.0
+    },
+    "tranquera": {
+      "lod": {
+        "lod0": {
+          "triangulos": 312,
+          "objetos_malla": 24,
+          "bbox_min_m": [
+            -1.8,
+            -8.055,
+            0.0
+          ],
+          "bbox_max_m": [
+            8.0,
+            8.055,
+            1.9
+          ],
+          "dimensiones_m": [
+            9.8,
+            16.11,
+            1.9
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_objetos_final\\modelos\\tranquera\\tranquera_lod0.fbx"
+        },
+        "lod1": {
+          "triangulos": 276,
+          "objetos_malla": 21,
+          "bbox_min_m": [
+            -1.8,
+            -8.055,
+            0.0
+          ],
+          "bbox_max_m": [
+            8.0,
+            8.055,
+            1.9
+          ],
+          "dimensiones_m": [
+            9.8,
+            16.11,
+            1.9
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_objetos_final\\modelos\\tranquera\\tranquera_lod1.fbx"
+        },
+        "lod2": {
+          "triangulos": 144,
+          "objetos_malla": 12,
+          "bbox_min_m": [
+            -1.8,
+            -8.055,
+            0.0
+          ],
+          "bbox_max_m": [
+            8.0,
+            8.055,
+            1.9
+          ],
+          "dimensiones_m": [
+            9.8,
+            16.11,
+            1.9
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_objetos_final\\modelos\\tranquera\\tranquera_lod2.fbx"
+        }
+      },
+      "renders": {
+        "auto": "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_objetos_final\\_renders_contextos\\tranquera\\tranquera_auto.png",
+        "tres_cuartos": "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_objetos_final\\_renders_contextos\\tranquera\\tranquera_tres_cuartos.png"
+      },
+      "fotos": [],
+      "fuente_forma": "revisión: tranquera aprobada (v1); alambrado a los lados",
+      "forma": "hoja de madera con alambrado a ambos lados, girada para quedar paralela al camino",
+      "parametros": {
+        "ancho_estructura_m": {
+          "valor": 3.6,
+          "foto": "-",
+          "clasificacion": "SUPUESTO",
+          "nota": ""
+        },
+        "alto_m": {
+          "valor": 1.45,
+          "foto": "-",
+          "clasificacion": "SUPUESTO",
+          "nota": ""
+        },
+        "alambrado_por_lado_m": {
+          "valor": 8.0,
+          "foto": "-",
+          "clasificacion": "SUPUESTO",
+          "nota": ""
+        },
+        "estado": {
+          "valor": "aprobada en 1ª pasada; escala a verificar en AC",
+          "foto": "-",
+          "clasificacion": "PENDIENTE AC",
+          "nota": ""
+        }
+      },
+      "road_x_m": -4.6
+    },
+    "alcantarilla_cano_simple": {
+      "lod": {
+        "lod0": {
+          "triangulos": 448,
+          "objetos_malla": 14,
+          "bbox_min_m": [
+            -4.05,
+            -1.4,
+            0.0
+          ],
+          "bbox_max_m": [
+            4.05,
+            1.4,
+            1.45
+          ],
+          "dimensiones_m": [
+            8.1,
+            2.8,
+            1.45
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_objetos_final\\modelos\\alcantarilla_cano_simple\\alcantarilla_cano_simple_lod0.fbx"
+        },
+        "lod1": {
+          "triangulos": 304,
+          "objetos_malla": 14,
+          "bbox_min_m": [
+            -4.05,
+            -1.4,
+            0.0
+          ],
+          "bbox_max_m": [
+            4.05,
+            1.4,
+            1.45
+          ],
+          "dimensiones_m": [
+            8.1,
+            2.8,
+            1.45
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_objetos_final\\modelos\\alcantarilla_cano_simple\\alcantarilla_cano_simple_lod1.fbx"
+        },
+        "lod2": {
+          "triangulos": 120,
+          "objetos_malla": 10,
+          "bbox_min_m": [
+            -4.05,
+            -1.4,
+            0.0
+          ],
+          "bbox_max_m": [
+            4.05,
+            1.4,
+            1.45
+          ],
+          "dimensiones_m": [
+            8.1,
+            2.8,
+            1.45
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_objetos_final\\modelos\\alcantarilla_cano_simple\\alcantarilla_cano_simple_lod2.fbx"
+        }
+      },
+      "renders": {
+        "auto": "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_objetos_final\\_renders_contextos\\alcantarilla_cano_simple\\alcantarilla_cano_simple_auto.png",
+        "tres_cuartos": "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_objetos_final\\_renders_contextos\\alcantarilla_cano_simple\\alcantarilla_cano_simple_tres_cuartos.png"
+      },
+      "fotos": [
+        "IMG_6973"
+      ],
+      "forma": "solo cabezal de hormigón y boca con tramo corto visible; el caño va enterrado bajo el camino (IMG_6973)",
+      "parametros": {
+        "diametro_o_boca_m": {
+          "valor": [
+            0.9
+          ],
+          "foto": "IMG_6973",
+          "clasificacion": "SUPUESTO",
+          "nota": ""
+        },
+        "alto_boca_m": {
+          "valor": [
+            0.9
+          ],
+          "foto": "IMG_6973",
+          "clasificacion": "SUPUESTO",
+          "nota": ""
+        },
+        "tramo_visible_m": {
+          "valor": 0.45,
+          "foto": "IMG_6973",
+          "clasificacion": "SUPUESTO",
+          "nota": "resto enterrado por el generador"
+        },
+        "cabezal_x_m": {
+          "valor": 3.9,
+          "foto": "IMG_6973",
+          "clasificacion": "SUPUESTO",
+          "nota": ""
+        },
+        "color_hormigon": {
+          "valor": "gris uniforme muestreado",
+          "foto": "IMG_6973, IMG_7046",
+          "clasificacion": "COLOR MUESTRADO",
+          "nota": ""
+        }
+      },
+      "road_x_m": 0.0
+    },
+    "alcantarilla_cano_doble": {
+      "lod": {
+        "lod0": {
+          "triangulos": 824,
+          "objetos_malla": 22,
+          "bbox_min_m": [
+            -4.05,
+            -2.05,
+            0.0
+          ],
+          "bbox_max_m": [
+            4.05,
+            2.05,
+            1.35
+          ],
+          "dimensiones_m": [
+            8.1,
+            4.1,
+            1.35
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_objetos_final\\modelos\\alcantarilla_cano_doble\\alcantarilla_cano_doble_lod0.fbx"
+        },
+        "lod1": {
+          "triangulos": 536,
+          "objetos_malla": 22,
+          "bbox_min_m": [
+            -4.05,
+            -2.05,
+            0.0
+          ],
+          "bbox_max_m": [
+            4.05,
+            2.05,
+            1.35
+          ],
+          "dimensiones_m": [
+            8.1,
+            4.1,
+            1.35
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_objetos_final\\modelos\\alcantarilla_cano_doble\\alcantarilla_cano_doble_lod1.fbx"
+        },
+        "lod2": {
+          "triangulos": 168,
+          "objetos_malla": 14,
+          "bbox_min_m": [
+            -4.05,
+            -2.05,
+            0.0
+          ],
+          "bbox_max_m": [
+            4.05,
+            2.05,
+            1.35
+          ],
+          "dimensiones_m": [
+            8.1,
+            4.1,
+            1.35
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_objetos_final\\modelos\\alcantarilla_cano_doble\\alcantarilla_cano_doble_lod2.fbx"
+        }
+      },
+      "renders": {
+        "auto": "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_objetos_final\\_renders_contextos\\alcantarilla_cano_doble\\alcantarilla_cano_doble_auto.png",
+        "tres_cuartos": "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_objetos_final\\_renders_contextos\\alcantarilla_cano_doble\\alcantarilla_cano_doble_tres_cuartos.png"
+      },
+      "fotos": [
+        "IMG_6973"
+      ],
+      "forma": "solo cabezal de hormigón y boca con tramo corto visible; el caño va enterrado bajo el camino (IMG_6973)",
+      "parametros": {
+        "diametro_o_boca_m": {
+          "valor": [
+            0.75,
+            0.75
+          ],
+          "foto": "IMG_6973",
+          "clasificacion": "SUPUESTO",
+          "nota": ""
+        },
+        "alto_boca_m": {
+          "valor": [
+            0.75,
+            0.75
+          ],
+          "foto": "IMG_6973",
+          "clasificacion": "SUPUESTO",
+          "nota": ""
+        },
+        "tramo_visible_m": {
+          "valor": 0.45,
+          "foto": "IMG_6973",
+          "clasificacion": "SUPUESTO",
+          "nota": "resto enterrado por el generador"
+        },
+        "cabezal_x_m": {
+          "valor": 3.9,
+          "foto": "IMG_6973",
+          "clasificacion": "SUPUESTO",
+          "nota": ""
+        },
+        "color_hormigon": {
+          "valor": "gris uniforme muestreado",
+          "foto": "IMG_6973, IMG_7046",
+          "clasificacion": "COLOR MUESTRADO",
+          "nota": ""
+        }
+      },
+      "road_x_m": 0.0
+    },
+    "alcantarilla_cajon": {
+      "lod": {
+        "lod0": {
+          "triangulos": 120,
+          "objetos_malla": 10,
+          "bbox_min_m": [
+            -4.05,
+            -1.4,
+            0.0
+          ],
+          "bbox_max_m": [
+            4.05,
+            1.4,
+            1.5
+          ],
+          "dimensiones_m": [
+            8.1,
+            2.8,
+            1.5
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_objetos_final\\modelos\\alcantarilla_cajon\\alcantarilla_cajon_lod0.fbx"
+        },
+        "lod1": {
+          "triangulos": 120,
+          "objetos_malla": 10,
+          "bbox_min_m": [
+            -4.05,
+            -1.4,
+            0.0
+          ],
+          "bbox_max_m": [
+            4.05,
+            1.4,
+            1.5
+          ],
+          "dimensiones_m": [
+            8.1,
+            2.8,
+            1.5
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_objetos_final\\modelos\\alcantarilla_cajon\\alcantarilla_cajon_lod1.fbx"
+        },
+        "lod2": {
+          "triangulos": 120,
+          "objetos_malla": 10,
+          "bbox_min_m": [
+            -4.05,
+            -1.4,
+            0.0
+          ],
+          "bbox_max_m": [
+            4.05,
+            1.4,
+            1.5
+          ],
+          "dimensiones_m": [
+            8.1,
+            2.8,
+            1.5
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_objetos_final\\modelos\\alcantarilla_cajon\\alcantarilla_cajon_lod2.fbx"
+        }
+      },
+      "renders": {
+        "auto": "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_objetos_final\\_renders_contextos\\alcantarilla_cajon\\alcantarilla_cajon_auto.png",
+        "tres_cuartos": "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_objetos_final\\_renders_contextos\\alcantarilla_cajon\\alcantarilla_cajon_tres_cuartos.png"
+      },
+      "fotos": [
+        "IMG_6973"
+      ],
+      "forma": "solo cabezal de hormigón y boca con tramo corto visible; el caño va enterrado bajo el camino (IMG_6973)",
+      "parametros": {
+        "diametro_o_boca_m": {
+          "valor": [
+            1.6
+          ],
+          "foto": "IMG_6973",
+          "clasificacion": "SUPUESTO",
+          "nota": ""
+        },
+        "alto_boca_m": {
+          "valor": [
+            1.1
+          ],
+          "foto": "IMG_6973",
+          "clasificacion": "SUPUESTO",
+          "nota": ""
+        },
+        "tramo_visible_m": {
+          "valor": 0.45,
+          "foto": "IMG_6973",
+          "clasificacion": "SUPUESTO",
+          "nota": "resto enterrado por el generador"
+        },
+        "cabezal_x_m": {
+          "valor": 3.9,
+          "foto": "IMG_6973",
+          "clasificacion": "SUPUESTO",
+          "nota": ""
+        },
+        "color_hormigon": {
+          "valor": "gris uniforme muestreado",
+          "foto": "IMG_6973, IMG_7046",
+          "clasificacion": "COLOR MUESTRADO",
+          "nota": ""
+        }
+      },
+      "road_x_m": 0.0
+    },
+    "galpon": {
+      "lod": {
+        "lod0": {
+          "triangulos": 496,
+          "objetos_malla": 43,
+          "bbox_min_m": [
+            -6.06,
+            -4.25,
+            0.0
+          ],
+          "bbox_max_m": [
+            6.06,
+            4.25,
+            4.65
+          ],
+          "dimensiones_m": [
+            12.12,
+            8.5,
+            4.65
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_objetos_final\\modelos\\galpon\\galpon_lod0.fbx"
+        },
+        "lod1": {
+          "triangulos": 304,
+          "objetos_malla": 27,
+          "bbox_min_m": [
+            -6.06,
+            -4.25,
+            0.0
+          ],
+          "bbox_max_m": [
+            6.06,
+            4.25,
+            4.65
+          ],
+          "dimensiones_m": [
+            12.12,
+            8.5,
+            4.65
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_objetos_final\\modelos\\galpon\\galpon_lod1.fbx"
+        },
+        "lod2": {
+          "triangulos": 112,
+          "objetos_malla": 11,
+          "bbox_min_m": [
+            -6.06,
+            -4.25,
+            0.0
+          ],
+          "bbox_max_m": [
+            6.06,
+            4.25,
+            4.65
+          ],
+          "dimensiones_m": [
+            12.12,
+            8.5,
+            4.65
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_objetos_final\\modelos\\galpon\\galpon_lod2.fbx"
+        }
+      },
+      "renders": {
+        "auto": "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_objetos_final\\_renders_contextos\\galpon\\galpon_auto.png",
+        "tres_cuartos": "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_objetos_final\\_renders_contextos\\galpon\\galpon_tres_cuartos.png"
+      },
+      "fotos": [],
+      "fuente_forma": "REVISIÓN_CLAUDE_ETAPAB_Y_D.md:26",
+      "forma": "techo a dos aguas CONTINUO con cumbrera, chapa acanalada, paredes de chapa; sin canaleta negra",
+      "parametros": {
+        "ancho_m": {
+          "valor": 12.0,
+          "foto": "-",
+          "clasificacion": "SUPUESTO",
+          "nota": "sin ID de foto de galpón"
+        },
+        "largo_m": {
+          "valor": 8.0,
+          "foto": "-",
+          "clasificacion": "SUPUESTO",
+          "nota": ""
+        },
+        "alto_alero_m": {
+          "valor": 3.2,
+          "foto": "-",
+          "clasificacion": "SUPUESTO",
+          "nota": ""
+        },
+        "altura_cumbrera_m": {
+          "valor": 4.6,
+          "foto": "-",
+          "clasificacion": "SUPUESTO",
+          "nota": ""
+        },
+        "color": {
+          "valor": "gris galvanizado",
+          "foto": "-",
+          "clasificacion": "SUPUESTO",
+          "nota": "permitido por revisión"
+        }
+      },
+      "road_x_m": -4.6
+    },
+    "mojon": {
+      "lod": {
+        "lod0": {
+          "triangulos": 48,
+          "objetos_malla": 4,
+          "bbox_min_m": [
+            -0.19,
+            -0.19,
+            0.0
+          ],
+          "bbox_max_m": [
+            0.19,
+            0.19,
+            1.12
+          ],
+          "dimensiones_m": [
+            0.38,
+            0.38,
+            1.12
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_objetos_final\\modelos\\mojon\\mojon_lod0.fbx"
+        },
+        "lod1": {
+          "triangulos": 36,
+          "objetos_malla": 3,
+          "bbox_min_m": [
+            -0.19,
+            -0.19,
+            0.0
+          ],
+          "bbox_max_m": [
+            0.19,
+            0.19,
+            1.12
+          ],
+          "dimensiones_m": [
+            0.38,
+            0.38,
+            1.12
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_objetos_final\\modelos\\mojon\\mojon_lod1.fbx"
+        },
+        "lod2": {
+          "triangulos": 36,
+          "objetos_malla": 3,
+          "bbox_min_m": [
+            -0.19,
+            -0.19,
+            0.0
+          ],
+          "bbox_max_m": [
+            0.19,
+            0.19,
+            1.12
+          ],
+          "dimensiones_m": [
+            0.38,
+            0.38,
+            1.12
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_objetos_final\\modelos\\mojon\\mojon_lod2.fbx"
+        }
+      },
+      "renders": {
+        "auto": "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_objetos_final\\_renders_contextos\\mojon\\mojon_auto.png",
+        "tres_cuartos": "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_objetos_final\\_renders_contextos\\mojon\\mojon_tres_cuartos.png"
+      },
+      "fotos": [],
+      "fuente_forma": "v1 (mojón genérico KM 12)",
+      "forma": "mojón de hormigón con placa clara y franja negra",
+      "parametros": {
+        "alto_m": {
+          "valor": 1.12,
+          "foto": "-",
+          "clasificacion": "SUPUESTO",
+          "nota": ""
+        },
+        "base_m": {
+          "valor": [
+            0.38,
+            0.38
+          ],
+          "foto": "-",
+          "clasificacion": "SUPUESTO",
+          "nota": ""
+        },
+        "estado": {
+          "valor": "texturizado; escala 1:1 a verificar en AC",
+          "foto": "-",
+          "clasificacion": "PENDIENTE AC",
+          "nota": ""
+        }
+      },
+      "road_x_m": -4.6
+    },
+    "cartel": {
+      "lod": {
+        "lod0": {
+          "triangulos": 36,
+          "objetos_malla": 3,
+          "bbox_min_m": [
+            -0.043,
+            -0.043,
+            0.0
+          ],
+          "bbox_max_m": [
+            1.902,
+            0.068,
+            2.1
+          ],
+          "dimensiones_m": [
+            1.945,
+            0.111,
+            2.1
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_objetos_final\\modelos\\cartel\\cartel_lod0.fbx"
+        },
+        "lod1": {
+          "triangulos": 24,
+          "objetos_malla": 2,
+          "bbox_min_m": [
+            -0.043,
+            -0.043,
+            0.0
+          ],
+          "bbox_max_m": [
+            1.86,
+            0.068,
+            2.1
+          ],
+          "dimensiones_m": [
+            1.903,
+            0.111,
+            2.1
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_objetos_final\\modelos\\cartel\\cartel_lod1.fbx"
+        },
+        "lod2": {
+          "triangulos": 24,
+          "objetos_malla": 2,
+          "bbox_min_m": [
+            -0.043,
+            -0.043,
+            0.0
+          ],
+          "bbox_max_m": [
+            1.86,
+            0.068,
+            2.1
+          ],
+          "dimensiones_m": [
+            1.903,
+            0.111,
+            2.1
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_objetos_final\\modelos\\cartel\\cartel_lod2.fbx"
+        }
+      },
+      "renders": {
+        "auto": "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_objetos_final\\_renders_contextos\\cartel\\cartel_auto.png",
+        "tres_cuartos": "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_objetos_final\\_renders_contextos\\cartel\\cartel_tres_cuartos.png"
+      },
+      "fotos": [
+        "IMG_6997"
+      ],
+      "fuente_forma": "índice: cartel vial amarillo (IMG_6997, no en este lote de fotos)",
+      "forma": "cartel amarillo rombo sobre poste metálico",
+      "parametros": {
+        "alto_m": {
+          "valor": 2.1,
+          "foto": "IMG_6997",
+          "clasificacion": "SUPUESTO",
+          "nota": ""
+        },
+        "placa_m": {
+          "valor": 0.78,
+          "foto": "IMG_6997",
+          "clasificacion": "SUPUESTO",
+          "nota": ""
+        },
+        "estado": {
+          "valor": "texturizado; escala a verificar en AC",
+          "foto": "-",
+          "clasificacion": "PENDIENTE AC",
+          "nota": ""
+        }
+      },
+      "road_x_m": -4.6
+    },
+    "poste": {
+      "lod": {
+        "lod0": {
+          "triangulos": 104,
+          "objetos_malla": 7,
+          "bbox_min_m": [
+            -0.065,
+            -0.065,
+            0.0
+          ],
+          "bbox_max_m": [
+            0.065,
+            3.065,
+            2.35
+          ],
+          "dimensiones_m": [
+            0.13,
+            3.13,
+            2.35
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_objetos_final\\modelos\\poste\\poste_lod0.fbx"
+        },
+        "lod1": {
+          "triangulos": 72,
+          "objetos_malla": 5,
+          "bbox_min_m": [
+            -0.065,
+            -0.065,
+            0.0
+          ],
+          "bbox_max_m": [
+            0.065,
+            3.065,
+            2.35
+          ],
+          "dimensiones_m": [
+            0.13,
+            3.13,
+            2.35
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_objetos_final\\modelos\\poste\\poste_lod1.fbx"
+        },
+        "lod2": {
+          "triangulos": 36,
+          "objetos_malla": 3,
+          "bbox_min_m": [
+            -0.065,
+            -0.065,
+            0.0
+          ],
+          "bbox_max_m": [
+            0.065,
+            3.065,
+            2.35
+          ],
+          "dimensiones_m": [
+            0.13,
+            3.13,
+            2.35
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_objetos_final\\modelos\\poste\\poste_lod2.fbx"
+        }
+      },
+      "renders": {
+        "auto": "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_objetos_final\\_renders_contextos\\poste\\poste_auto.png",
+        "tres_cuartos": "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_objetos_final\\_renders_contextos\\poste\\poste_tres_cuartos.png"
+      },
+      "fotos": [],
+      "fuente_forma": "v1 poste de alambrado",
+      "forma": "poste de madera con hilos de alambre, vano repetible",
+      "parametros": {
+        "vano_m": {
+          "valor": 3.0,
+          "foto": "-",
+          "clasificacion": "SUPUESTO",
+          "nota": ""
+        },
+        "alto_m": {
+          "valor": 2.35,
+          "foto": "-",
+          "clasificacion": "SUPUESTO",
+          "nota": ""
+        },
+        "hilos": {
+          "valor": 5,
+          "foto": "-",
+          "clasificacion": "SUPUESTO",
+          "nota": ""
+        },
+        "estado": {
+          "valor": "texturizado; escala a verificar en AC",
+          "foto": "-",
+          "clasificacion": "PENDIENTE AC",
+          "nota": ""
+        }
+      },
+      "road_x_m": -4.6
+    }
+  }
+}

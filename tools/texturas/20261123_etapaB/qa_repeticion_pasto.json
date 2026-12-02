@@ -1,0 +1,33 @@
+﻿{
+  "imagen": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\pasto_estepa_seca_etapaB\\pasto_estepa_seca_etapaB_albedo_2k.png",
+  "lado_original_px": 2048,
+  "lado_analizado_px": 256,
+  "periodo_tile_excluido_px": 2048,
+  "autocorrelacion_2d": {
+    "pico": 0.0516,
+    "desplazamiento_px": [
+      4,
+      -5
+    ],
+    "radio_px": 6.4,
+    "umbral_pico": 0.23,
+    "grilla_media": 0.0099,
+    "grilla_periodo_px": 84,
+    "umbral_grilla": 0.33,
+    "multiplos_tile_excluidos": [
+      "retφcula de tiles (m·ltiplos en ambos ejes, ▒3 px)"
+    ],
+    "pasa": true
+  },
+  "parches_desplazados": {
+    "mae": 0.1225,
+    "desplazamiento_px": 8,
+    "eje": "x",
+    "umbral": 0.115,
+    "multiplos_tile_excluidos": [],
+    "pasa": true
+  },
+  "pasa": true,
+  "razones": []
+}
+

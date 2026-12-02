@@ -1,0 +1,380 @@
+14:47:08 Generador de Pistas -> RBR / RSF
+14:47:08 Paquete: C:\Users\Lucas\generador-de-pistas\tools\rbr\ejecucion_v5\rbr_datos.json
+14:47:08 Tramo: rio_grande_visual_v5_rbr · 2.67 km · generado 2026-11-23T17:45:51.140Z
+14:47:08 
+14:47:08 ======================================================================
+14:47:08 1. Complemento RBR Track Addon
+14:47:08 ======================================================================
+14:47:08 Blender 4.5.16 LTS
+14:47:08 Carpeta de exportación 'RSF' -> D:\RBR\Maps (guardada en las preferencias)
+14:47:08 
+14:47:08 ======================================================================
+14:47:08 2. Identificador del tramo
+14:47:08 ======================================================================
+14:47:08 502 identificadores ocupados en Maps (máximo 7011)
+14:47:08 
+14:47:08 ======================================================================
+14:47:08 0. Chequeo previo del paquete (superficie continua, solapes, normales, escalones, colisión, texturas)
+14:47:08 ======================================================================
+14:47:22   cobertura 10.69 % · huecos 29640 · solapes 275 · normales mal 4938 · escalones 6+2 · texturas faltantes 0
+14:47:22 AVISO: chequeo previo: 5119 puntos de la driveline sin calzada debajo (medio ancho < 1 m)
+14:47:22 AVISO: chequeo previo: 29640 puntos sin superficie de manejo (huecos)
+14:47:22 AVISO: chequeo previo: 275 puntos con dos superficies de manejo superpuestas
+14:47:22 AVISO: chequeo previo: 4938 puntos con la normal de la calzada invertida o muy inclinada
+14:47:22 AVISO: chequeo previo: 6 escalones a lo largo y 2 a lo ancho (> 0.12 m)
+14:47:22 
+14:47:22 ======================================================================
+14:47:22 3. Importación del modelo
+14:47:22 ======================================================================
+14:47:22   importando track_01.obj (1/3)
+14:47:23   importando track_02.obj (2/3)
+14:47:26   importando track_03.obj (3/3)
+14:47:27 895 mallas, 1,703,604 vértices importados en 6 s
+14:47:27 Control: eje vs. calzada a mitad del tramo: 0.41 m en planta, 0.06 m en altura
+14:47:27 
+14:47:27 ======================================================================
+14:47:27 4. Clasificación y unión de mallas
+14:47:27 ======================================================================
+14:47:27 0 mallas omitidas (niveles de detalle repetidos: RBR no los usa así)
+14:47:33 271 objetos después de unir por superficie y material
+14:47:33 
+14:47:33 ======================================================================
+14:47:33 5. Materiales RBR (texturas DDS + material físico por superficie)
+14:47:33 ======================================================================
+14:47:33   nota: Blender devuelve blend_method='HASHED' aunque se pidió OPAQUE; la opacidad de cada textura se corrige en el .ini después de exportar (paso 9b)
+14:47:33   stone + LOOSE -> DXT1, agarre GRAVEL_MEDIUM_DEEP_DRY
+14:47:34   stone + STONY -> DXT1, agarre GRAVEL_MEDIUM_SHALLOW_DRY
+14:47:34   stone + GRAVEL -> DXT1, agarre GRAVEL_FINE_SHALLOW_DRY
+14:47:34   stone -> DXT1, sólo visual
+14:47:34   verge + BANQ -> DXT5 con alfa, agarre DIRT_HARD_DRY
+14:47:34   loose + BLOOSE -> DXT5 con alfa, agarre GRAVEL_COARSE_DEEP_DRY
+14:47:34   ditchwall + CORDON -> DXT1, agarre DIRT_SOFT_DRY
+14:47:34   ditchbot + DBOT -> DXT1, agarre DIRT_SOFT_DRY
+14:47:34   loose + DSLOPE -> DXT5 con alfa, agarre GRAVEL_FINE_DEEP_DRY
+14:47:34   ditchwall + DWALL -> DXT1, agarre DIRT_HARD_DRY
+14:47:34   gravel + GRAVEL -> DXT1, agarre GRAVEL_FINE_SHALLOW_DRY
+14:47:34   bank + VERGELOOSE -> DXT1, agarre GRAVEL_MEDIUM_DEEP_DRY
+14:47:34   bank + VERGESTONY -> DXT1, agarre GRAVEL_MEDIUM_SHALLOW_DRY
+14:47:34   bank + VERGEGRAVEL -> DXT1, agarre GRAVEL_FINE_SHALLOW_DRY
+14:47:34   tc_600_180 + CORDON -> DXT1, agarre DIRT_SOFT_DRY
+14:47:34   tc_600_180 + GRASS -> DXT1, agarre GRASS_MEDIUM_DRY
+14:47:34   tc_540_180 + CORDON -> DXT1, agarre DIRT_SOFT_DRY
+14:47:34   tc_540_180 + GRASS -> DXT1, agarre GRASS_MEDIUM_DRY
+14:47:34   tc_540_120 + CORDON -> DXT1, agarre DIRT_SOFT_DRY
+14:47:34   tc_540_120 + GRASS -> DXT1, agarre GRASS_MEDIUM_DRY
+14:47:34   tc_480_120 + GRASS -> DXT1, agarre GRASS_MEDIUM_DRY
+14:47:34   tc_480_120 + CORDON -> DXT1, agarre DIRT_SOFT_DRY
+14:47:34   tc_420_120 + CORDON -> DXT1, agarre DIRT_SOFT_DRY
+14:47:34   tc_420_120 + GRASS -> DXT1, agarre GRASS_MEDIUM_DRY
+14:47:34   tc_420_60 + GRASS -> DXT1, agarre GRASS_MEDIUM_DRY
+14:47:34   tc_420_60 + CORDON -> DXT1, agarre DIRT_SOFT_DRY
+14:47:34   tc_360_60 + GRASS -> DXT1, agarre GRASS_MEDIUM_DRY
+14:47:34   tc_360_60 + CORDON -> DXT1, agarre DIRT_SOFT_DRY
+14:47:34   tc_300_60 + CORDON -> DXT1, agarre DIRT_SOFT_DRY
+14:47:34   tc_300_60 + GRASS -> DXT1, agarre GRASS_MEDIUM_DRY
+14:47:34   tc_240_60 + GRASS -> DXT1, agarre GRASS_MEDIUM_DRY
+14:47:34   tc_240_60 + CORDON -> DXT1, agarre DIRT_SOFT_DRY
+14:47:34   tc_240_120 + GRASS -> DXT1, agarre GRASS_MEDIUM_DRY
+14:47:34   tc_240_120 + CORDON -> DXT1, agarre DIRT_SOFT_DRY
+14:47:34   tc_180_60 + GRASS -> DXT1, agarre GRASS_MEDIUM_DRY
+14:47:34   tc_180_120 + GRASS -> DXT1, agarre GRASS_MEDIUM_DRY
+14:47:34   tc_180_120 + CORDON -> DXT1, agarre DIRT_SOFT_DRY
+14:47:34   tc_180_60 + CORDON -> DXT1, agarre DIRT_SOFT_DRY
+14:47:34   tc_120_60 + CORDON -> DXT1, agarre DIRT_SOFT_DRY
+14:47:34   tc_120_60 + GRASS -> DXT1, agarre GRASS_MEDIUM_DRY
+14:47:34   tc_60_60 + GRASS -> DXT1, agarre GRASS_MEDIUM_DRY
+14:47:34   tc_60_60 + CORDON -> DXT1, agarre DIRT_SOFT_DRY
+14:47:34   tc_60_0 + GRASS -> DXT1, agarre GRASS_MEDIUM_DRY
+14:47:34   tc_60_0 + CORDON -> DXT1, agarre DIRT_SOFT_DRY
+14:47:34   tc_0_0 + GRASS -> DXT1, agarre GRASS_MEDIUM_DRY
+14:47:34   tc_300_120 + GRASS -> DXT1, agarre GRASS_MEDIUM_DRY
+14:47:34   tc_0_0 + CORDON -> DXT1, agarre DIRT_SOFT_DRY
+14:47:34   rs_0 + STONY -> DXT1, agarre GRAVEL_MEDIUM_SHALLOW_DRY
+14:47:34   rs_1 + STONY -> DXT1, agarre GRAVEL_MEDIUM_SHALLOW_DRY
+14:47:34   rs_2 + STONY -> DXT1, agarre GRAVEL_MEDIUM_SHALLOW_DRY
+14:47:34   rs_3 + STONY -> DXT1, agarre GRAVEL_MEDIUM_SHALLOW_DRY
+14:47:34   rs_4 + STONY -> DXT1, agarre GRAVEL_MEDIUM_SHALLOW_DRY
+14:47:34   rs_5 + STONY -> DXT1, agarre GRAVEL_MEDIUM_SHALLOW_DRY
+14:47:34   rs_6 + STONY -> DXT1, agarre GRAVEL_MEDIUM_SHALLOW_DRY
+14:47:34   rs_7 + STONY -> DXT1, agarre GRAVEL_MEDIUM_SHALLOW_DRY
+14:47:34   rs_8 + STONY -> DXT1, agarre GRAVEL_MEDIUM_SHALLOW_DRY
+14:47:34   rs_9 + STONY -> DXT1, agarre GRAVEL_MEDIUM_SHALLOW_DRY
+14:47:34   rs_10 + STONY -> DXT1, agarre GRAVEL_MEDIUM_SHALLOW_DRY
+14:47:34   rs_11 + STONY -> DXT1, agarre GRAVEL_MEDIUM_SHALLOW_DRY
+14:47:34   rs_12 + STONY -> DXT1, agarre GRAVEL_MEDIUM_SHALLOW_DRY
+14:47:34   rs_0 + STONYN -> DXT1, agarre GRAVEL_COARSE_SHALLOW_DRY
+14:47:34   rs_1 + STONYN -> DXT1, agarre GRAVEL_COARSE_SHALLOW_DRY
+14:47:34   rs_2 + STONYN -> DXT1, agarre GRAVEL_COARSE_SHALLOW_DRY
+14:47:34   rs_3 + STONYN -> DXT1, agarre GRAVEL_COARSE_SHALLOW_DRY
+14:47:34   rs_4 + STONYN -> DXT1, agarre GRAVEL_COARSE_SHALLOW_DRY
+14:47:34   rs_5 + STONYN -> DXT1, agarre GRAVEL_COARSE_SHALLOW_DRY
+14:47:34   rs_6 + STONYN -> DXT1, agarre GRAVEL_COARSE_SHALLOW_DRY
+14:47:34   rs_7 + STONYN -> DXT1, agarre GRAVEL_COARSE_SHALLOW_DRY
+14:47:34   rs_8 + STONYN -> DXT1, agarre GRAVEL_COARSE_SHALLOW_DRY
+14:47:34   rs_9 + STONYN -> DXT1, agarre GRAVEL_COARSE_SHALLOW_DRY
+14:47:34   rs_10 + STONYN -> DXT1, agarre GRAVEL_COARSE_SHALLOW_DRY
+14:47:34   rs_11 + STONYN -> DXT1, agarre GRAVEL_COARSE_SHALLOW_DRY
+14:47:34   rs_12 + STONYN -> DXT1, agarre GRAVEL_COARSE_SHALLOW_DRY
+14:47:34   rs_0 + STONYL -> DXT1, agarre GRAVEL_COARSE_DEEP_DRY
+14:47:34   rs_1 + STONYL -> DXT1, agarre GRAVEL_COARSE_DEEP_DRY
+14:47:35   rs_2 + STONYL -> DXT1, agarre GRAVEL_COARSE_DEEP_DRY
+14:47:35   rs_3 + STONYL -> DXT1, agarre GRAVEL_COARSE_DEEP_DRY
+14:47:35   rs_4 + STONYL -> DXT1, agarre GRAVEL_COARSE_DEEP_DRY
+14:47:35   rs_5 + STONYL -> DXT1, agarre GRAVEL_COARSE_DEEP_DRY
+14:47:35   rs_6 + STONYL -> DXT1, agarre GRAVEL_COARSE_DEEP_DRY
+14:47:35   rs_7 + STONYL -> DXT1, agarre GRAVEL_COARSE_DEEP_DRY
+14:47:35   rs_8 + STONYL -> DXT1, agarre GRAVEL_COARSE_DEEP_DRY
+14:47:35   rs_9 + STONYL -> DXT1, agarre GRAVEL_COARSE_DEEP_DRY
+14:47:35   rs_10 + STONYL -> DXT1, agarre GRAVEL_COARSE_DEEP_DRY
+14:47:35   rs_11 + STONYL -> DXT1, agarre GRAVEL_COARSE_DEEP_DRY
+14:47:35   rs_12 + STONYL -> DXT1, agarre GRAVEL_COARSE_DEEP_DRY
+14:47:35   rs_2 + STONYB -> DXT1, agarre GRAVEL_COARSE_DEEPER_DRY
+14:47:35   rs_3 + STONYB -> DXT1, agarre GRAVEL_COARSE_DEEPER_DRY
+14:47:35   rs_4 + STONYB -> DXT1, agarre GRAVEL_COARSE_DEEPER_DRY
+14:47:35   rs_5 + STONYB -> DXT1, agarre GRAVEL_COARSE_DEEPER_DRY
+14:47:35   rs_6 + STONYB -> DXT1, agarre GRAVEL_COARSE_DEEPER_DRY
+14:47:35   rs_12 + GRAVEL -> DXT1, agarre GRAVEL_FINE_SHALLOW_DRY
+14:47:35   rs_12 + GRAVELN -> DXT1, agarre GRAVEL_MEDIUM_SHALLOW_DRY
+14:47:35   rs_12 + LOOSE -> DXT1, agarre GRAVEL_MEDIUM_DEEP_DRY
+14:47:35   rs_13 + STONY -> DXT1, agarre GRAVEL_MEDIUM_SHALLOW_DRY
+14:47:35   rs_13 + STONYN -> DXT1, agarre GRAVEL_COARSE_SHALLOW_DRY
+14:47:35   sb_L_0 -> DXT1, sólo visual
+14:47:35   sb_L_1 -> DXT1, sólo visual
+14:47:35   sb_L_10 -> DXT1, sólo visual
+14:47:35   sb_L_11 -> DXT1, sólo visual
+14:47:35   sb_L_12 -> DXT1, sólo visual
+14:47:35   sb_L_13 -> DXT1, sólo visual
+14:47:35   sb_L_14 -> DXT1, sólo visual
+14:47:35   sb_L_15 -> DXT1, sólo visual
+14:47:35   sb_L_16 -> DXT1, sólo visual
+14:47:35   sb_L_17 -> DXT1, sólo visual
+14:47:35   sb_L_18 -> DXT1, sólo visual
+14:47:35   sb_L_19 -> DXT1, sólo visual
+14:47:35   sb_L_2 -> DXT1, sólo visual
+14:47:35   sb_L_20 -> DXT1, sólo visual
+14:47:35   sb_L_21 -> DXT1, sólo visual
+14:47:35   sb_L_22 -> DXT1, sólo visual
+14:47:35   sb_L_23 -> DXT1, sólo visual
+14:47:35   sb_L_24 -> DXT1, sólo visual
+14:47:35   sb_L_25 -> DXT1, sólo visual
+14:47:35   sb_L_26 -> DXT1, sólo visual
+14:47:35   sb_L_3 -> DXT1, sólo visual
+14:47:35   sb_L_4 -> DXT1, sólo visual
+14:47:35   sb_L_5 -> DXT1, sólo visual
+14:47:35   sb_L_6 -> DXT1, sólo visual
+14:47:35   sb_L_7 -> DXT1, sólo visual
+14:47:35   sb_L_8 -> DXT1, sólo visual
+14:47:35   sb_L_9 -> DXT1, sólo visual
+14:47:35   sb_R_0 -> DXT1, sólo visual
+14:47:35   sb_R_1 -> DXT1, sólo visual
+14:47:35   sb_R_10 -> DXT1, sólo visual
+14:47:35   sb_R_11 -> DXT1, sólo visual
+14:47:35   sb_R_12 -> DXT1, sólo visual
+14:47:35   sb_R_13 -> DXT1, sólo visual
+14:47:35   sb_R_14 -> DXT1, sólo visual
+14:47:35   sb_R_15 -> DXT1, sólo visual
+14:47:35   sb_R_16 -> DXT1, sólo visual
+14:47:35   sb_R_17 -> DXT1, sólo visual
+14:47:35   sb_R_18 -> DXT1, sólo visual
+14:47:35   sb_R_19 -> DXT1, sólo visual
+14:47:35   sb_R_2 -> DXT1, sólo visual
+14:47:35   sb_R_20 -> DXT1, sólo visual
+14:47:35   sb_R_21 -> DXT1, sólo visual
+14:47:35   sb_R_22 -> DXT1, sólo visual
+14:47:35   sb_R_23 -> DXT1, sólo visual
+14:47:35   sb_R_24 -> DXT1, sólo visual
+14:47:35   sb_R_25 -> DXT1, sólo visual
+14:47:35   sb_R_26 -> DXT1, sólo visual
+14:47:35   sb_R_3 -> DXT1, sólo visual
+14:47:35   sb_R_4 -> DXT1, sólo visual
+14:47:35   sb_R_5 -> DXT1, sólo visual
+14:47:35   sb_R_6 -> DXT1, sólo visual
+14:47:35   sb_R_7 -> DXT1, sólo visual
+14:47:35   sb_R_8 -> DXT1, sólo visual
+14:47:35   sb_R_9 -> DXT1, sólo visual
+14:47:35   tc_180_120 + WATER -> DXT1, agarre ?
+14:47:35   tc_240_120 + WATER -> DXT1, agarre ?
+14:47:35   tc_300_120 + WATER -> DXT1, agarre ?
+14:47:35   tc_360_120 + WATER -> DXT1, agarre ?
+14:47:35   tc_420_120 + WATER -> DXT1, agarre ?
+14:47:35   tc_600_120 + WATER -> DXT1, agarre ?
+14:47:35   tc_660_120 + WATER -> DXT1, agarre ?
+14:47:35   tc_420_180 + WATER -> DXT1, agarre ?
+14:47:35   tc_480_180 + WATER -> DXT1, agarre ?
+14:47:35   tc_540_180 + WATER -> DXT1, agarre ?
+14:47:35   boulder + WALL -> DXT1, agarre TRUNK_MEDIUM
+14:47:35   tc_0_60 + WATER -> DXT1, agarre ?
+14:47:35   tc_600_180 + WATER -> DXT1, agarre ?
+14:47:35   tc_660_180 + WATER -> DXT1, agarre ?
+14:47:35   tc_480_60 + GRASS -> DXT1, agarre GRASS_MEDIUM_DRY
+14:47:35   tc_480_240 + WATER -> DXT1, agarre ?
+14:47:35   tc_120_120 + GRASS -> DXT1, agarre GRASS_MEDIUM_DRY
+14:47:35   tc_540_240 + WATER -> DXT1, agarre ?
+14:47:35   tc_600_240 + WATER -> DXT1, agarre ?
+14:47:35   tc_660_240 + WATER -> DXT1, agarre ?
+14:47:35   fwire + WALL -> DXT5 con alfa, agarre TRUNK_MEDIUM
+14:47:35   tc_60_60 + WATER -> DXT1, agarre ?
+14:47:35   tc_600_120 + GRASS -> DXT1, agarre GRASS_MEDIUM_DRY
+14:47:35   tc_420_180 + GRASS -> DXT1, agarre GRASS_MEDIUM_DRY
+14:47:35   tc_480_180 + GRASS -> DXT1, agarre GRASS_MEDIUM_DRY
+14:47:35   tc_660_180 + GRASS -> DXT1, agarre GRASS_MEDIUM_DRY
+14:47:35   fgate + WALL -> DXT5 con alfa, agarre TRUNK_MEDIUM
+14:47:35   tc_120_60 + WATER -> DXT1, agarre ?
+14:47:35   banner + WALL -> DXT5 con alfa, agarre TRUNK_MEDIUM
+14:47:35   tc_300_60 + WATER -> DXT1, agarre ?
+14:47:35   tc_120_0 + GRASS -> DXT1, agarre GRASS_MEDIUM_DRY
+14:47:35   tc_360_60 + WATER -> DXT1, agarre ?
+14:47:35   tc_300_0 + GRASS -> DXT1, agarre GRASS_MEDIUM_DRY
+14:47:35   tc_420_60 + WATER -> DXT1, agarre ?
+14:47:35   tc_360_0 + GRASS -> DXT1, agarre GRASS_MEDIUM_DRY
+14:47:35   tc_480_60 + WATER -> DXT1, agarre ?
+14:47:35   tc_420_0 + GRASS -> DXT1, agarre GRASS_MEDIUM_DRY
+14:47:35   tc_60_120 + WATER -> DXT1, agarre ?
+14:47:35   rs_13 + STONYL -> DXT1, agarre GRAVEL_COARSE_DEEP_DRY
+14:47:35   rs_13 + GRAVEL -> DXT1, agarre GRAVEL_FINE_SHALLOW_DRY
+14:47:35   rs_13 + GRAVELN -> DXT1, agarre GRAVEL_MEDIUM_SHALLOW_DRY
+14:47:35   rs_13 + LOOSE -> DXT1, agarre GRAVEL_MEDIUM_DEEP_DRY
+14:47:35   rs_13 + BANK -> DXT1, agarre GRAVEL_MEDIUM_DEEPER_DRY
+14:47:35   rs_13 + STONYB -> DXT1, agarre GRAVEL_COARSE_DEEPER_DRY
+14:47:35   rs_14 + GRAVEL -> DXT1, agarre GRAVEL_FINE_SHALLOW_DRY
+14:47:35   rs_15 + GRAVEL -> DXT1, agarre GRAVEL_FINE_SHALLOW_DRY
+14:47:35   rs_16 + GRAVEL -> DXT1, agarre GRAVEL_FINE_SHALLOW_DRY
+14:47:35   rs_17 + GRAVEL -> DXT1, agarre GRAVEL_FINE_SHALLOW_DRY
+14:47:35   rs_18 + GRAVEL -> DXT1, agarre GRAVEL_FINE_SHALLOW_DRY
+14:47:35   rs_19 + GRAVEL -> DXT1, agarre GRAVEL_FINE_SHALLOW_DRY
+14:47:35   rs_20 + GRAVEL -> DXT1, agarre GRAVEL_FINE_SHALLOW_DRY
+14:47:35   rs_21 + GRAVEL -> DXT1, agarre GRAVEL_FINE_SHALLOW_DRY
+14:47:35   rs_22 + GRAVEL -> DXT1, agarre GRAVEL_FINE_SHALLOW_DRY
+14:47:35   rs_23 + GRAVEL -> DXT1, agarre GRAVEL_FINE_SHALLOW_DRY
+14:47:35   rs_24 + GRAVEL -> DXT1, agarre GRAVEL_FINE_SHALLOW_DRY
+14:47:35   rs_25 + GRAVEL -> DXT1, agarre GRAVEL_FINE_SHALLOW_DRY
+14:47:35   rs_26 + GRAVEL -> DXT1, agarre GRAVEL_FINE_SHALLOW_DRY
+14:47:35   rs_27 + GRAVEL -> DXT1, agarre GRAVEL_FINE_SHALLOW_DRY
+14:47:35   rs_28 + GRAVEL -> DXT1, agarre GRAVEL_FINE_SHALLOW_DRY
+14:47:35   rs_29 + GRAVEL -> DXT1, agarre GRAVEL_FINE_SHALLOW_DRY
+14:47:35   rs_30 + GRAVEL -> DXT1, agarre GRAVEL_FINE_SHALLOW_DRY
+14:47:35   rs_31 + GRAVEL -> DXT1, agarre GRAVEL_FINE_SHALLOW_DRY
+14:47:35   rs_32 + GRAVEL -> DXT1, agarre GRAVEL_FINE_SHALLOW_DRY
+14:47:35   rs_33 + GRAVEL -> DXT1, agarre GRAVEL_FINE_SHALLOW_DRY
+14:47:35   rs_14 + GRAVELN -> DXT1, agarre GRAVEL_MEDIUM_SHALLOW_DRY
+14:47:35   rs_15 + GRAVELN -> DXT1, agarre GRAVEL_MEDIUM_SHALLOW_DRY
+14:47:35   rs_16 + GRAVELN -> DXT1, agarre GRAVEL_MEDIUM_SHALLOW_DRY
+14:47:35   rs_17 + GRAVELN -> DXT1, agarre GRAVEL_MEDIUM_SHALLOW_DRY
+14:47:35   rs_18 + GRAVELN -> DXT1, agarre GRAVEL_MEDIUM_SHALLOW_DRY
+14:47:35   rs_19 + GRAVELN -> DXT1, agarre GRAVEL_MEDIUM_SHALLOW_DRY
+14:47:36   rs_20 + GRAVELN -> DXT1, agarre GRAVEL_MEDIUM_SHALLOW_DRY
+14:47:36   rs_21 + GRAVELN -> DXT1, agarre GRAVEL_MEDIUM_SHALLOW_DRY
+14:47:36   rs_22 + GRAVELN -> DXT1, agarre GRAVEL_MEDIUM_SHALLOW_DRY
+14:47:36   rs_23 + GRAVELN -> DXT1, agarre GRAVEL_MEDIUM_SHALLOW_DRY
+14:47:36   rs_24 + GRAVELN -> DXT1, agarre GRAVEL_MEDIUM_SHALLOW_DRY
+14:47:36   rs_25 + GRAVELN -> DXT1, agarre GRAVEL_MEDIUM_SHALLOW_DRY
+14:47:36   rs_26 + GRAVELN -> DXT1, agarre GRAVEL_MEDIUM_SHALLOW_DRY
+14:47:36   rs_27 + GRAVELN -> DXT1, agarre GRAVEL_MEDIUM_SHALLOW_DRY
+14:47:36   rs_28 + GRAVELN -> DXT1, agarre GRAVEL_MEDIUM_SHALLOW_DRY
+14:47:36   rs_29 + GRAVELN -> DXT1, agarre GRAVEL_MEDIUM_SHALLOW_DRY
+14:47:36   rs_30 + GRAVELN -> DXT1, agarre GRAVEL_MEDIUM_SHALLOW_DRY
+14:47:36   rs_31 + GRAVELN -> DXT1, agarre GRAVEL_MEDIUM_SHALLOW_DRY
+14:47:36   rs_32 + GRAVELN -> DXT1, agarre GRAVEL_MEDIUM_SHALLOW_DRY
+14:47:36   rs_33 + GRAVELN -> DXT1, agarre GRAVEL_MEDIUM_SHALLOW_DRY
+14:47:36   rs_14 + LOOSE -> DXT1, agarre GRAVEL_MEDIUM_DEEP_DRY
+14:47:36   rs_15 + LOOSE -> DXT1, agarre GRAVEL_MEDIUM_DEEP_DRY
+14:47:36   rs_16 + LOOSE -> DXT1, agarre GRAVEL_MEDIUM_DEEP_DRY
+14:47:36   rs_17 + LOOSE -> DXT1, agarre GRAVEL_MEDIUM_DEEP_DRY
+14:47:36   rs_18 + LOOSE -> DXT1, agarre GRAVEL_MEDIUM_DEEP_DRY
+14:47:36   rs_19 + LOOSE -> DXT1, agarre GRAVEL_MEDIUM_DEEP_DRY
+14:47:36   rs_20 + LOOSE -> DXT1, agarre GRAVEL_MEDIUM_DEEP_DRY
+14:47:36   rs_21 + LOOSE -> DXT1, agarre GRAVEL_MEDIUM_DEEP_DRY
+14:47:36   rs_22 + LOOSE -> DXT1, agarre GRAVEL_MEDIUM_DEEP_DRY
+14:47:36   rs_23 + LOOSE -> DXT1, agarre GRAVEL_MEDIUM_DEEP_DRY
+14:47:36   rs_24 + LOOSE -> DXT1, agarre GRAVEL_MEDIUM_DEEP_DRY
+14:47:36   rs_25 + LOOSE -> DXT1, agarre GRAVEL_MEDIUM_DEEP_DRY
+14:47:36   rs_26 + LOOSE -> DXT1, agarre GRAVEL_MEDIUM_DEEP_DRY
+14:47:36   rs_27 + LOOSE -> DXT1, agarre GRAVEL_MEDIUM_DEEP_DRY
+14:47:36   rs_28 + LOOSE -> DXT1, agarre GRAVEL_MEDIUM_DEEP_DRY
+14:47:36   rs_29 + LOOSE -> DXT1, agarre GRAVEL_MEDIUM_DEEP_DRY
+14:47:36   rs_30 + LOOSE -> DXT1, agarre GRAVEL_MEDIUM_DEEP_DRY
+14:47:36   rs_31 + LOOSE -> DXT1, agarre GRAVEL_MEDIUM_DEEP_DRY
+14:47:36   rs_32 + LOOSE -> DXT1, agarre GRAVEL_MEDIUM_DEEP_DRY
+14:47:36   rs_33 + LOOSE -> DXT1, agarre GRAVEL_MEDIUM_DEEP_DRY
+14:47:36   rs_14 + BANK -> DXT1, agarre GRAVEL_MEDIUM_DEEPER_DRY
+14:47:36   rs_31 + BANK -> DXT1, agarre GRAVEL_MEDIUM_DEEPER_DRY
+14:47:36   rs_32 + BANK -> DXT1, agarre GRAVEL_MEDIUM_DEEPER_DRY
+14:47:36   tc_0_60 + GRASS -> DXT1, agarre GRASS_MEDIUM_DRY
+14:47:36   tc_120_120 + WATER -> DXT1, agarre ?
+14:47:36   banner -> DXT5 con alfa, sólo visual
+14:47:36   bconc -> DXT1, sólo visual
+14:47:36   brail -> DXT1, sólo visual
+14:47:36   broofr -> DXT1, sólo visual
+14:47:36   broofs -> DXT1, sólo visual
+14:47:36   bwall -> DXT1, sólo visual
+14:47:36   fpost -> DXT1, sólo visual
+14:47:36   farland -> DXT1, sólo visual
+14:47:36   senal -> DXT1, sólo visual
+14:47:36   boulder -> DXT1, sólo visual
+14:47:36   tuft -> DXT5 con alfa, sólo visual
+14:47:36 AVISO: Superficies sin equivalente directo en RBR (se usó pasto): WATER
+14:47:36 270 materiales RBR, 145 texturas DDS, detalle fino (doble textura) en 122 mallas de la calzada
+14:47:36 
+14:47:36 ======================================================================
+14:47:36 6. Colisiones y tipos de objeto
+14:47:36 ======================================================================
+14:47:36 8 objetos con transparencia como Object Blocks (matas, alambrado, tranqueras, carteles); 6 copias invisibles con colisión
+14:47:36 204 objetos con colisión (camino, cunetas, banquinas, terreno, troncos y piedras que se tocan); 67 sólo visuales (copas, gravilla fina, líneas)
+14:47:36 
+14:47:36 ======================================================================
+14:47:36 7. Driveline, largada, parciales, llegada y notas de ruta
+14:47:36 ======================================================================
+14:47:36 Driveline: 447 puntos, 2673 m (eje del camino del generador, con su altimetría)
+14:47:36   Largada: 40 m
+14:47:36   Parcial 1 (a 1/3 del tramo: no hay parciales reales cargados): 898 m
+14:47:36   Parcial 2 (a 2/3 del tramo): 1755 m
+14:47:36   Llegada: 2613 m
+14:47:36   Fin del tramo: 2665 m
+14:47:36   10 notas de copiloto
+14:47:36 
+14:47:36 ======================================================================
+14:47:36 8. Posición del auto, sol y clima
+14:47:36 ======================================================================
+14:47:36 Auto en (1172.6, 332.7, 4.1), 18 m antes de la largada, mirando el sentido del tramo
+14:47:37 Superficies: seco, húmedo y mojado. Clima: despejado (mañana)
+14:47:37 
+14:47:37 ======================================================================
+14:47:37 9. Exportación a RSF
+14:47:37 ======================================================================
+14:47:37 Proyecto guardado: C:\Users\Lucas\generador-de-pistas\tools\rbr\ejecucion_v5\rbr_rio_grande_visual_v5_rbr.blend
+14:51:00 Exportado en 204 s
+14:51:00 
+14:51:00 ======================================================================
+14:51:00 9b. Opacidad de las texturas en el .ini del tramo
+14:51:00 ======================================================================
+14:51:00   track-7006_M.ini: 8 texturas con transparencia, 264 opacas (OpacityMap=false)
+14:51:00 
+14:51:00 ======================================================================
+14:51:00 10. Validación de archivos exportados
+14:51:00 ======================================================================
+14:51:00   OK  track-7006_M.lbs  (71.01 MB)
+14:51:00   OK  track-7006_M.trk  (0.01 MB)
+14:51:00   OK  track-7006_M.ini  (0.06 MB)
+14:51:00   OK  track-7006_M_textures.rbz  (350.97 MB)
+14:51:00   OK  track-7006_M.col  (15.30 MB)
+14:51:00   OK  track-7006_M.mat  (0.03 MB)
+14:51:00   OK  track-7006_M.dls  (0.00 MB)
+14:51:00   OK  track-7006_M.fnc  (0.00 MB)
+14:51:00   OK  Tracks7006.ini  (0.00 MB)
+14:51:00   OK  TrackSettings7006.ini  (0.00 MB)
+14:51:00   Otros archivos: generador_de_pistas.txt
+14:51:00 
+14:51:00 ======================================================================
+14:51:00 RESUMEN
+14:51:00 ======================================================================
+14:51:00 Identificador: 7006
+14:51:00 Carpeta del tramo: D:\RBR\Maps\7006-rio-grande-visual-v5-rbr
+14:51:00 En RSF el tramo aparece en la categoría 'Test stages' (no hace falta tocar Tracks.ini).
+14:51:00 Avisos: 6  ·  Errores: 0  ·  232 s
+14:51:00   aviso: chequeo previo: 5119 puntos de la driveline sin calzada debajo (medio ancho < 1 m)
+14:51:00   aviso: chequeo previo: 29640 puntos sin superficie de manejo (huecos)
+14:51:00   aviso: chequeo previo: 275 puntos con dos superficies de manejo superpuestas
+14:51:00   aviso: chequeo previo: 4938 puntos con la normal de la calzada invertida o muy inclinada
+14:51:00   aviso: chequeo previo: 6 escalones a lo largo y 2 a lo ancho (> 0.12 m)
+14:51:00   aviso: Superficies sin equivalente directo en RBR (se usó pasto): WATER
+14:51:00 NOTA: esto comprueba los archivos, no la conducción. La prueba real es cargar el tramo en RBR.

@@ -4,7 +4,7 @@
 // como mallas aparte (m.placed): agregar o mover algo no rehace el camino ni el terreno (salvo los lagos, que
 // cavan el terreno solo en su zona). La goma también saca árboles automáticos y deja la zona marcada sin árboles.
 
-const OB = {
+var OB = {
   type: 'select', species: 'selva', hMin: 9, hMax: 20, radius: 12, density: 6, sel: null,
   paint: null, move: null, pending: false, ring: null, selRing: null, lastPaint: 0, clearXY: [],
 };
@@ -130,7 +130,7 @@ function obRefresh() {
   R.meshes.filter(m => m.placed).forEach(pvRemove);
   R.meshes = R.meshes.filter(m => !m.placed);
   const nm = obMeshes(S.base, R.ter); R.meshes.push(...nm); nm.forEach(pvAdd);
-  obRings(); obDrawMini();
+  obRings(); obDrawMini(); if (PV.invalidate) PV.invalidate(2);
 }
 function obSchedule() { if (OB.pending) return; OB.pending = true; requestAnimationFrame(() => { OB.pending = false; obRefresh(); obPanel(true); }); }
 // el lago cambió: recalcular el terreno solo alrededor de él
@@ -282,6 +282,7 @@ function obRings(p) {
     const o = OB.sel, [x, y] = obXY(o), r = o.k === 'lake' ? o.r : o.k === 'bridge' ? (o.len || 20) / 2 : o.k === 'shed' ? 9 * (o.s || 1) : o.k === 'house' ? 5.5 * (o.s || 1) : o.k === 'crowd' ? (o.r || 4) + 1 : 1.5;
     OB.selRing = obCircle(r, 0x00e5ff); OB.selRing.position.set(x, (o.k === 'bridge' ? o._top : obGround()(x, y)) + 0.3, -y); PV.scene.add(OB.selRing);
   }
+  if (PV.invalidate) PV.invalidate(2);
 }
 
 // ---------- panel ----------

@@ -1,0 +1,1010 @@
+{
+  "app_sha256": "31454E253C4D348F2AF162283BF021864C428D42A4053E8B61DCDB1EC9AEBBF9",
+  "captures": [
+    {
+      "capture": {
+        "accepted": false,
+        "attempt": 4,
+        "audit": {
+          "metrics": {
+            "ahash": "0000000000000011000000000000011100000000000111110000000001111111000000001111111100000011111111110000011111111111000110011111111100010011111111110000011111111111000011111111111100011111111111110111111011111111111111111111111111110000000011111111000000001111",
+            "black_cluster_area_px": 0,
+            "black_cluster_area_ratio": 0.0,
+            "height": 1080,
+            "seam_columns": 0,
+            "sharpness": 240.6036834716797,
+            "tiles": 510,
+            "toast_dark_ratio": 0.0,
+            "toast_edge_mean": 0.012035875581204891,
+            "uniform_bright_ratio": 0.0,
+            "uniform_dark_ratio": 0.0,
+            "width": 1920
+          },
+          "ocr_border_words": [
+            "9:39"
+          ],
+          "ocr_hud_words": [],
+          "ok": false,
+          "reasons": [
+            "texto en bordes: 1 palabras > 0"
+          ]
+        },
+        "meta": {
+          "crop": {
+            "height": 1080,
+            "left": 0,
+            "top": 0,
+            "width": 1920
+          },
+          "size": [
+            1920,
+            1080
+          ],
+          "window_rect": [
+            0,
+            0,
+            1920,
+            1080
+          ]
+        },
+        "ocr_words": [
+          {
+            "h": 21,
+            "text": "9:39",
+            "w": 31,
+            "x": 1161,
+            "y": 47
+          }
+        ]
+      },
+      "focus": {
+        "foreground": true,
+        "foreground_hwnd": 2426138,
+        "ok": true,
+        "overlaps": []
+      },
+      "label": "cuneta a 1,2 m del borde (de costado)",
+      "name": "cuneta_borde_120",
+      "overrides": {
+        "ahead_m": 1.2,
+        "fov": 66,
+        "height_m": 0.6,
+        "look_ahead_m": 1.0,
+        "look_down_m": 1.4,
+        "look_right_m": 1.3,
+        "right_m": 3.2
+      },
+      "png": "C:\\Users\\Lucas\\generador-de-pistas\\tools\\pipeline\\runs\\run_20261202_160144_054212_cuneta_test02_live\\capturas\\cuneta_borde_120.png",
+      "png_sha256": "54DF224D262E64B9DF6583A23A49EB933FB91652C4C618F23120035F4F6FFB29",
+      "status": "AUDIT_NO_APROBADO",
+      "view": "window",
+      "view_camera": {
+        "applied": [
+          "position",
+          "direction",
+          "fov"
+        ],
+        "camera_direction_actual": [
+          -0.38697385787963867,
+          -0.6492344737052917,
+          0.6547868847846985
+        ],
+        "camera_direction_requested": [
+          -0.38697460632191805,
+          -0.6492344540642336,
+          0.6547864367241529
+        ],
+        "camera_position_actual": [
+          159.17156982421875,
+          4.845768451690674,
+          -77.98592376708984
+        ],
+        "camera_position_requested": [
+          159.17156668092005,
+          4.845767593383789,
+          -77.98592118004677
+        ],
+        "camera_up": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "car_forward_used": [
+          -0.992576376694616,
+          0.0,
+          0.1216229272291529
+        ],
+        "car_position": [
+          159.9734649658203,
+          4.245767593383789,
+          -81.30811309814453
+        ],
+        "direction_cos": 0.9999999999996196,
+        "direction_cos_abs": 0.9999999999996196,
+        "direction_sign_convention": "ext_getCameraDirection devuelve el eje con signo invertido; el gate usa |cos| y el sentido se confirma por contenido del PNG",
+        "logged_at": 1796238122.548988,
+        "mode_actual": 6,
+        "mode_methods": [
+          "ext_setCurrentCamera",
+          "setCameraMode"
+        ],
+        "mode_requested": 6,
+        "ok": true,
+        "position_error_m": 4.16050589067332e-06,
+        "right_vector": [
+          0.1216229272291529,
+          0.0,
+          0.992576376694616
+        ],
+        "stable_frames": 6,
+        "token": "cuneta_borde_120.png_window_20261202T160202_1796238122471507800",
+        "view": "window"
+      },
+      "window": {
+        "class_name": "acsW",
+        "cloaked": false,
+        "hwnd": 2426138,
+        "pid": 35916,
+        "process_path": "D:\\steam\\steamapps\\common\\assettocorsa\\acs.exe",
+        "rect": {
+          "bottom": 1080,
+          "height": 1080,
+          "left": 0,
+          "right": 1920,
+          "top": 0,
+          "width": 1920
+        },
+        "title": "Assetto Corsa",
+        "visible": true
+      }
+    },
+    {
+      "capture": {
+        "accepted": true,
+        "attempt": 3,
+        "audit": {
+          "metrics": {
+            "ahash": "0011111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111101111111111000000000000000000000000001110000000000000101110000000000001101100000000000111000000000000000111000000000010001100000000000011110000000000001111",
+            "black_cluster_area_px": 0,
+            "black_cluster_area_ratio": 0.0,
+            "height": 1080,
+            "seam_columns": 0,
+            "sharpness": 267.76483154296875,
+            "tiles": 510,
+            "toast_dark_ratio": 0.0,
+            "toast_edge_mean": 0.014379500411450863,
+            "uniform_bright_ratio": 0.0,
+            "uniform_dark_ratio": 0.0,
+            "width": 1920
+          },
+          "ocr_border_words": [],
+          "ocr_hud_words": [],
+          "ok": true,
+          "reasons": []
+        },
+        "meta": {
+          "crop": {
+            "height": 1080,
+            "left": 0,
+            "top": 0,
+            "width": 1920
+          },
+          "size": [
+            1920,
+            1080
+          ],
+          "window_rect": [
+            0,
+            0,
+            1920,
+            1080
+          ]
+        },
+        "ocr_words": []
+      },
+      "focus": {
+        "foreground": true,
+        "foreground_hwnd": 2426138,
+        "ok": true,
+        "overlaps": []
+      },
+      "label": "cuneta a 1,2 m del borde (a lo largo)",
+      "name": "cuneta_borde_120_largo",
+      "overrides": {
+        "ahead_m": 0.0,
+        "fov": 68,
+        "height_m": 0.6,
+        "look_ahead_m": 9.0,
+        "look_down_m": 0.8,
+        "look_right_m": 1.3,
+        "right_m": 3.2
+      },
+      "png": "C:\\Users\\Lucas\\generador-de-pistas\\tools\\pipeline\\runs\\run_20261202_160144_054212_cuneta_test02_live\\capturas\\cuneta_borde_120_largo.png",
+      "png_sha256": "9ADFD67398DB0154F023B63AEC2E7324B8BC3BA698452F45DA2BEBAAA888BDBB",
+      "status": "PASS",
+      "view": "window",
+      "view_camera": {
+        "applied": [
+          "position",
+          "direction",
+          "fov"
+        ],
+        "camera_direction_actual": [
+          -0.9612130522727966,
+          -0.08763736486434937,
+          0.26151323318481445
+        ],
+        "camera_direction_requested": [
+          -0.9612129502516064,
+          -0.08763736196559382,
+          0.2615135886647465
+        ],
+        "camera_position_actual": [
+          160.37046813964844,
+          4.845425128936768,
+          -78.13179779052734
+        ],
+        "camera_position_requested": [
+          160.37048673529426,
+          4.845425224304199,
+          -78.13179436787868
+        ],
+        "camera_up": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "car_forward_used": [
+          -0.9925447669348844,
+          0.0,
+          0.1218806204044595
+        ],
+        "car_position": [
+          159.98046875,
+          4.245425224304199,
+          -81.30793762207031
+        ],
+        "direction_cos": 0.9999999999999316,
+        "direction_cos_abs": 0.9999999999999316,
+        "direction_sign_convention": "ext_getCameraDirection devuelve el eje con signo invertido; el gate usa |cos| y el sentido se confirma por contenido del PNG",
+        "logged_at": 1796238131.344419,
+        "mode_actual": 6,
+        "mode_methods": [
+          "ext_setCurrentCamera",
+          "setCameraMode"
+        ],
+        "mode_requested": 6,
+        "ok": true,
+        "position_error_m": 1.890824324239265e-05,
+        "right_vector": [
+          0.12188062040445952,
+          0.0,
+          0.9925447669348845
+        ],
+        "stable_frames": 6,
+        "token": "cuneta_borde_120_largo.png_window_20261202T160211_1796238131256031700",
+        "view": "window"
+      },
+      "window": {
+        "class_name": "acsW",
+        "cloaked": false,
+        "hwnd": 2426138,
+        "pid": 35916,
+        "process_path": "D:\\steam\\steamapps\\common\\assettocorsa\\acs.exe",
+        "rect": {
+          "bottom": 1080,
+          "height": 1080,
+          "left": 0,
+          "right": 1920,
+          "top": 0,
+          "width": 1920
+        },
+        "title": "Assetto Corsa",
+        "visible": true
+      }
+    },
+    {
+      "capture": {
+        "accepted": true,
+        "attempt": 2,
+        "audit": {
+          "metrics": {
+            "ahash": "1111110010011111011111110101111111111111111111111111111111111111111111111111111111111111111111111111111111111111101001001111111100000000000010000000000000000111000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+            "black_cluster_area_px": 0,
+            "black_cluster_area_ratio": 0.0,
+            "height": 1080,
+            "seam_columns": 0,
+            "sharpness": 271.0587463378906,
+            "tiles": 510,
+            "toast_dark_ratio": 0.0,
+            "toast_edge_mean": 0.01056772843003273,
+            "uniform_bright_ratio": 0.00196078431372549,
+            "uniform_dark_ratio": 0.0,
+            "width": 1920
+          },
+          "ocr_border_words": [],
+          "ocr_hud_words": [],
+          "ok": true,
+          "reasons": []
+        },
+        "meta": {
+          "crop": {
+            "height": 1080,
+            "left": 0,
+            "top": 0,
+            "width": 1920
+          },
+          "size": [
+            1920,
+            1080
+          ],
+          "window_rect": [
+            0,
+            0,
+            1920,
+            1080
+          ]
+        },
+        "ocr_words": []
+      },
+      "focus": {
+        "foreground": true,
+        "foreground_hwnd": 2426138,
+        "ok": true,
+        "overlaps": []
+      },
+      "label": "desde adentro de la cuneta (a lo largo)",
+      "name": "cuneta_dentro_largo",
+      "overrides": {
+        "fov": 76,
+        "height_m": -0.12,
+        "look_ahead_m": 10.0,
+        "look_down_m": 0.15,
+        "look_right_m": 0.0,
+        "right_m": 4.55
+      },
+      "png": "C:\\Users\\Lucas\\generador-de-pistas\\tools\\pipeline\\runs\\run_20261202_160144_054212_cuneta_test02_live\\capturas\\cuneta_dentro_largo.png",
+      "png_sha256": "EE5FC71AA39EEF3B7CCB161C54C4BFF6A237317BA6E67FE3948FA811B1D86CA6",
+      "status": "PASS",
+      "view": "window",
+      "view_camera": {
+        "applied": [
+          "position",
+          "direction",
+          "fov"
+        ],
+        "camera_direction_actual": [
+          -0.9924218058586121,
+          -0.014998313039541245,
+          0.12195906043052673
+        ],
+        "camera_direction_requested": [
+          -0.9924220390438275,
+          -0.014998312784712234,
+          0.12195715244996386
+        ],
+        "camera_position_actual": [
+          160.39186096191406,
+          4.125232696533203,
+          -76.77360534667969
+        ],
+        "camera_position_requested": [
+          160.39186622351082,
+          4.125232105255127,
+          -76.773606116788
+        ],
+        "camera_up": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "car_forward_used": [
+          -0.9925336802437555,
+          0.0,
+          0.12197087185794132
+        ],
+        "car_position": [
+          159.98577880859375,
+          4.245232105255127,
+          -81.30792999267578
+        ],
+        "direction_cos": 0.9999999999981527,
+        "direction_cos_abs": 0.9999999999981527,
+        "direction_sign_convention": "ext_getCameraDirection devuelve el eje con signo invertido; el gate usa |cos| y el sentido se confirma por contenido del PNG",
+        "logged_at": 1796238138.035478,
+        "mode_actual": 6,
+        "mode_methods": [
+          "ext_setCurrentCamera",
+          "setCameraMode"
+        ],
+        "mode_requested": 6,
+        "ok": true,
+        "position_error_m": 5.350427738938359e-06,
+        "right_vector": [
+          0.12197087185794134,
+          0.0,
+          0.9925336802437557
+        ],
+        "stable_frames": 6,
+        "token": "cuneta_dentro_largo.png_window_20261202T160217_1796238137912443300",
+        "view": "window"
+      },
+      "window": {
+        "class_name": "acsW",
+        "cloaked": false,
+        "hwnd": 2426138,
+        "pid": 35916,
+        "process_path": "D:\\steam\\steamapps\\common\\assettocorsa\\acs.exe",
+        "rect": {
+          "bottom": 1080,
+          "height": 1080,
+          "left": 0,
+          "right": 1920,
+          "top": 0,
+          "width": 1920
+        },
+        "title": "Assetto Corsa",
+        "visible": true
+      }
+    },
+    {
+      "capture": {
+        "accepted": false,
+        "attempt": 4,
+        "audit": {
+          "metrics": {
+            "ahash": "1111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111000000000000100000000000000000000000000111000000000000011110000000000001111000000000001011000000000011111110010000010000000001000001000000000000",
+            "black_cluster_area_px": 16024,
+            "black_cluster_area_ratio": 0.007727623456790123,
+            "height": 1080,
+            "seam_columns": 0,
+            "sharpness": 245.27122497558594,
+            "tiles": 510,
+            "toast_dark_ratio": 0.10965095257961341,
+            "toast_edge_mean": 0.01268848218023777,
+            "uniform_bright_ratio": 0.0,
+            "uniform_dark_ratio": 0.0058823529411764705,
+            "width": 1920
+          },
+          "ocr_border_words": [
+            "Essentials",
+            "LEFT",
+            "LAST",
+            "GEAR",
+            "KMH"
+          ],
+          "ocr_hud_words": [
+            "GEAR"
+          ],
+          "ok": false,
+          "reasons": [
+            "HUD detectado por OCR: GEAR",
+            "texto en bordes: 5 palabras > 0",
+            "cluster casi negro S2: 16024 px > 500 px"
+          ]
+        },
+        "meta": {
+          "crop": {
+            "height": 1080,
+            "left": 0,
+            "top": 0,
+            "width": 1920
+          },
+          "size": [
+            1920,
+            1080
+          ],
+          "window_rect": [
+            0,
+            0,
+            1920,
+            1080
+          ]
+        },
+        "ocr_words": [
+          {
+            "h": 14,
+            "text": "Essentials",
+            "w": 63,
+            "x": 952,
+            "y": 977
+          },
+          {
+            "h": 13,
+            "text": "LEFT",
+            "w": 29,
+            "x": 1114,
+            "y": 1055
+          },
+          {
+            "h": 13,
+            "text": "LAST",
+            "w": 32,
+            "x": 1240,
+            "y": 1049
+          },
+          {
+            "h": 13,
+            "text": "GEAR",
+            "w": 37,
+            "x": 919,
+            "y": 1065
+          },
+          {
+            "h": 13,
+            "text": "KMH",
+            "w": 32,
+            "x": 1007,
+            "y": 1061
+          }
+        ]
+      },
+      "focus": {
+        "foreground": true,
+        "foreground_hwnd": 2426138,
+        "ok": true,
+        "overlaps": []
+      },
+      "label": "camino adelante (piso)",
+      "name": "camino_adelante",
+      "overrides": {
+        "ahead_m": 0.0,
+        "fov": 60,
+        "height_m": 2.2,
+        "look_ahead_m": 25.0,
+        "look_down_m": 1.0,
+        "look_right_m": 0.0,
+        "right_m": 0.0
+      },
+      "png": "C:\\Users\\Lucas\\generador-de-pistas\\tools\\pipeline\\runs\\run_20261202_160144_054212_cuneta_test02_live\\capturas\\camino_adelante.png",
+      "png_sha256": "C84B0999A093E23971DAC90C2D919091181A896CABDD2AB20193689D231962FC",
+      "status": "AUDIT_NO_APROBADO",
+      "view": "window",
+      "view_camera": {
+        "applied": [
+          "position",
+          "direction",
+          "fov"
+        ],
+        "camera_direction_actual": [
+          -0.9917357563972473,
+          -0.039968039840459824,
+          0.12191274762153625
+        ],
+        "camera_direction_requested": [
+          -0.9917357236950656,
+          -0.039968038348871596,
+          0.12191312586250792
+        ],
+        "camera_position_actual": [
+          159.98944091796875,
+          6.445122241973877,
+          -81.30791473388672
+        ],
+        "camera_position_requested": [
+          159.98944091796875,
+          6.445121955871582,
+          -81.30791473388672
+        ],
+        "camera_up": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "car_forward_used": [
+          -0.9925287951722207,
+          0.0,
+          0.12201061738217643
+        ],
+        "car_position": [
+          159.98944091796875,
+          4.245121955871582,
+          -81.30791473388672
+        ],
+        "direction_cos": 0.9999999999999281,
+        "direction_cos_abs": 0.9999999999999281,
+        "direction_sign_convention": "ext_getCameraDirection devuelve el eje con signo invertido; el gate usa |cos| y el sentido se confirma por contenido del PNG",
+        "logged_at": 1796238142.66761,
+        "mode_actual": 6,
+        "mode_methods": [
+          "ext_setCurrentCamera",
+          "setCameraMode"
+        ],
+        "mode_requested": 6,
+        "ok": true,
+        "position_error_m": 2.861022947442393e-07,
+        "right_vector": [
+          0.12201061738217645,
+          0.0,
+          0.9925287951722208
+        ],
+        "stable_frames": 6,
+        "token": "camino_adelante.png_window_20261202T160222_1796238142569126600",
+        "view": "window"
+      },
+      "window": {
+        "class_name": "acsW",
+        "cloaked": false,
+        "hwnd": 2426138,
+        "pid": 35916,
+        "process_path": "D:\\steam\\steamapps\\common\\assettocorsa\\acs.exe",
+        "rect": {
+          "bottom": 1080,
+          "height": 1080,
+          "left": 0,
+          "right": 1920,
+          "top": 0,
+          "width": 1920
+        },
+        "title": "Assetto Corsa",
+        "visible": true
+      }
+    }
+  ],
+  "ok": true,
+  "personal_race_after": "0568CC65B137735350AE4507E98DEEBD74E73CA26195A1E287B15CA2DB567CB2",
+  "personal_race_before": "0568CC65B137735350AE4507E98DEEBD74E73CA26195A1E287B15CA2DB567CB2",
+  "personal_race_intact": true,
+  "run_dir": "C:\\Users\\Lucas\\generador-de-pistas\\tools\\pipeline\\runs\\run_20261202_160144_054212_cuneta_test02_live",
+  "session_screen": {
+    "attempts": [
+      {
+        "click_resume": {
+          "ok": true,
+          "screen_x": 30,
+          "screen_y": 176
+        },
+        "idx": 1
+      }
+    ],
+    "initial": {
+      "clean": false,
+      "height": 1080,
+      "hud_words": [
+        "SESSION",
+        "remaining:",
+        "DRIVER",
+        "TYRE",
+        "LAPTIME",
+        "air:",
+        "asphalt:",
+        "session",
+        "SESSION",
+        "wind:",
+        "km/h"
+      ],
+      "meta": {
+        "crop": {
+          "height": 1080,
+          "left": 0,
+          "top": 0,
+          "width": 1920
+        },
+        "size": [
+          1920,
+          1080
+        ],
+        "window_rect": [
+          0,
+          0,
+          1920,
+          1080
+        ]
+      },
+      "ocr_words": [
+        "PRACTICE",
+        "le",
+        "'ee\"",
+        "SESSION",
+        "INFC*MATION",
+        "O",
+        "remaining:",
+        "PRACTICE",
+        "-",
+        "9:53",
+        "DRIVER",
+        "Lucas",
+        "Practice",
+        "TYRE",
+        "eRa11y2'",
+        "NI",
+        "Volksw",
+        "LAPTIME",
+        "A",
+        "track",
+        "grip:",
+        "86",
+        "%",
+        "time:",
+        "16:45",
+        "air:",
+        "90c",
+        "A",
+        "asphalt:",
+        "110c",
+        "single",
+        "session",
+        "SESSION",
+        "CONTROL",
+        "Skip",
+        "wind:",
+        "21",
+        "km/h"
+      ],
+      "png": "C:\\Users\\Lucas\\generador-de-pistas\\tools\\pipeline\\runs\\run_20261202_160144_054212_cuneta_test02_live\\probes\\probe_00.png",
+      "width": 1920,
+      "words": [
+        {
+          "h": 16,
+          "text": "PRACTICE",
+          "w": 110,
+          "x": 162,
+          "y": 15
+        },
+        {
+          "h": 16,
+          "text": "le",
+          "w": 26,
+          "x": 287,
+          "y": 15
+        },
+        {
+          "h": 17,
+          "text": "'ee\"",
+          "w": 47,
+          "x": 320,
+          "y": 14
+        },
+        {
+          "h": 9,
+          "text": "SESSION",
+          "w": 54,
+          "x": 130,
+          "y": 60
+        },
+        {
+          "h": 9,
+          "text": "INFC*MATION",
+          "w": 85,
+          "x": 192,
+          "y": 60
+        },
+        {
+          "h": 18,
+          "text": "O",
+          "w": 18,
+          "x": 125,
+          "y": 83
+        },
+        {
+          "h": 13,
+          "text": "remaining:",
+          "w": 69,
+          "x": 151,
+          "y": 86
+        },
+        {
+          "h": 10,
+          "text": "PRACTICE",
+          "w": 63,
+          "x": 226,
+          "y": 86
+        },
+        {
+          "h": 2,
+          "text": "-",
+          "w": 4,
+          "x": 294,
+          "y": 92
+        },
+        {
+          "h": 10,
+          "text": "9:53",
+          "w": 27,
+          "x": 303,
+          "y": 86
+        },
+        {
+          "h": 9,
+          "text": "DRIVER",
+          "w": 46,
+          "x": 435,
+          "y": 60
+        },
+        {
+          "h": 9,
+          "text": "Lucas",
+          "w": 37,
+          "x": 482,
+          "y": 84
+        },
+        {
+          "h": 10,
+          "text": "Practice",
+          "w": 60,
+          "x": 436,
+          "y": 118
+        },
+        {
+          "h": 9,
+          "text": "TYRE",
+          "w": 30,
+          "x": 806,
+          "y": 60
+        },
+        {
+          "h": 13,
+          "text": "eRa11y2'",
+          "w": 61,
+          "x": 645,
+          "y": 83
+        },
+        {
+          "h": 9,
+          "text": "NI",
+          "w": 15,
+          "x": 714,
+          "y": 84
+        },
+        {
+          "h": 10,
+          "text": "Volksw",
+          "w": 47,
+          "x": 737,
+          "y": 83
+        },
+        {
+          "h": 9,
+          "text": "LAPTIME",
+          "w": 53,
+          "x": 992,
+          "y": 60
+        },
+        {
+          "h": 17,
+          "text": "A",
+          "w": 15,
+          "x": 126,
+          "y": 114
+        },
+        {
+          "h": 10,
+          "text": "track",
+          "w": 33,
+          "x": 150,
+          "y": 117
+        },
+        {
+          "h": 13,
+          "text": "grip:",
+          "w": 30,
+          "x": 187,
+          "y": 117
+        },
+        {
+          "h": 10,
+          "text": "86",
+          "w": 16,
+          "x": 222,
+          "y": 117
+        },
+        {
+          "h": 10,
+          "text": "%",
+          "w": 12,
+          "x": 242,
+          "y": 117
+        },
+        {
+          "h": 10,
+          "text": "time:",
+          "w": 33,
+          "x": 150,
+          "y": 147
+        },
+        {
+          "h": 10,
+          "text": "16:45",
+          "w": 35,
+          "x": 188,
+          "y": 147
+        },
+        {
+          "h": 10,
+          "text": "air:",
+          "w": 21,
+          "x": 150,
+          "y": 178
+        },
+        {
+          "h": 10,
+          "text": "90c",
+          "w": 23,
+          "x": 175,
+          "y": 178
+        },
+        {
+          "h": 15,
+          "text": "A",
+          "w": 11,
+          "x": 132,
+          "y": 207
+        },
+        {
+          "h": 13,
+          "text": "asphalt:",
+          "w": 51,
+          "x": 150,
+          "y": 208
+        },
+        {
+          "h": 10,
+          "text": "110c",
+          "w": 30,
+          "x": 206,
+          "y": 208
+        },
+        {
+          "h": 13,
+          "text": "single",
+          "w": 38,
+          "x": 150,
+          "y": 239
+        },
+        {
+          "h": 10,
+          "text": "session",
+          "w": 46,
+          "x": 193,
+          "y": 239
+        },
+        {
+          "h": 9,
+          "text": "SESSION",
+          "w": 54,
+          "x": 130,
+          "y": 278
+        },
+        {
+          "h": 9,
+          "text": "CONTROL",
+          "w": 53,
+          "x": 192,
+          "y": 278
+        },
+        {
+          "h": 9,
+          "text": "Skip",
+          "w": 19,
+          "x": 243,
+          "y": 347
+        },
+        {
+          "h": 10,
+          "text": "wind:",
+          "w": 35,
+          "x": 290,
+          "y": 178
+        },
+        {
+          "h": 10,
+          "text": "21",
+          "w": 14,
+          "x": 330,
+          "y": 178
+        },
+        {
+          "h": 11,
+          "text": "km/h",
+          "w": 34,
+          "x": 351,
+          "y": 178
+        }
+      ]
+    },
+    "resumed": true
+  },
+  "track": "rio_grande_cuneta_test98",
+  "view_errors": [],
+  "weather": "8_rio_grande_nublado_v3"
+}

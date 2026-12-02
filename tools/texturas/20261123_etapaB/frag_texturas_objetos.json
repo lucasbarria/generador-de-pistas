@@ -1,0 +1,343 @@
+{
+  "origen": "procedural (ruido determinista + paletas declaradas); textos genéricos dibujados con fuentes de Windows",
+  "semilla": 20261123,
+  "color_tierra_muestreado_de_fotos_propias": [
+    0.404,
+    0.395,
+    0.304
+  ],
+  "fotos_referencia": [
+    "IMG_6887.jpg",
+    "IMG_6891.jpg",
+    "IMG_6872.jpg"
+  ],
+  "supuestos": "madera/hormigón/chapa/acero/piedra: colores base supuestos de diseño, SIN foto verificable en el inventario (declarado, no medido)",
+  "textos": "RIPIO / CAMINO DE RIPIO / DESPACIO / KM 12 / RIO GRANDE — genéricos, sin marcas registradas",
+  "convencion_dds": "DXT1 albedo y normal; BGRA sin comprimir ORM (R=AO, G=rugosidad, B=altura relativa)",
+  "archivos": [
+    {
+      "nombre": "obj_madera_albedo",
+      "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\texturas_objetos\\obj_madera_albedo.png",
+      "sha256_png": "990a0eef027714f424802caccfea44ebee4534bc2384dc0164413968017de673",
+      "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\texturas_objetos\\obj_madera_albedo.dds",
+      "sha256_dds": "297644d2ce748c07a0fe448f3d53fd3f88166f79204955df3b73b416c33083fb",
+      "formato": "dxt1",
+      "resolucion": [
+        512,
+        512
+      ],
+      "info": {
+        "format": "DXT1",
+        "width": 512,
+        "height": 512,
+        "mips": 10,
+        "bytes": 174904
+      }
+    },
+    {
+      "nombre": "obj_madera_normal",
+      "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\texturas_objetos\\obj_madera_normal.png",
+      "sha256_png": "91900af61320cd19c54457daf11e6e9dabfb7a651cb8a6cf892ac166e7f577e7",
+      "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\texturas_objetos\\obj_madera_normal.dds",
+      "sha256_dds": "550e3ca6b8dc62d29bb689dd93af7a773529fa8549f254fe7f9082895c80920a",
+      "formato": "dxt1",
+      "resolucion": [
+        512,
+        512
+      ],
+      "info": {
+        "format": "DXT1",
+        "width": 512,
+        "height": 512,
+        "mips": 10,
+        "bytes": 174904
+      }
+    },
+    {
+      "nombre": "obj_madera_orm",
+      "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\texturas_objetos\\obj_madera_orm.png",
+      "sha256_png": "55ae6694dc18d2bdebd1b32713e1222a7b3cc7e1eca43eb4610e7019da5927b4",
+      "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\texturas_objetos\\obj_madera_orm.dds",
+      "sha256_dds": "9f73c00093c4291e8a775dce2e54875ded314c4396835af0ba27f7cbcaa25e67",
+      "formato": "bgra",
+      "resolucion": [
+        512,
+        512
+      ],
+      "info": {
+        "format": "BGRA",
+        "width": 512,
+        "height": 512,
+        "mips": 10,
+        "bytes": 1398228
+      }
+    },
+    {
+      "nombre": "obj_hormigon_albedo",
+      "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\texturas_objetos\\obj_hormigon_albedo.png",
+      "sha256_png": "438b0c47aebc9990cfe779c2a91720ab14dff2e50dcf0ff98c1c66f79974067d",
+      "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\texturas_objetos\\obj_hormigon_albedo.dds",
+      "sha256_dds": "8b2b6abc2c952e527d8bac1a4cbb91901f7be932d9d0700c57017e2e685b264b",
+      "formato": "dxt1",
+      "resolucion": [
+        512,
+        512
+      ],
+      "info": {
+        "format": "DXT1",
+        "width": 512,
+        "height": 512,
+        "mips": 10,
+        "bytes": 174904
+      }
+    },
+    {
+      "nombre": "obj_hormigon_normal",
+      "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\texturas_objetos\\obj_hormigon_normal.png",
+      "sha256_png": "70d3812168a9295cb3e370e29b121d90e4a6acca19322f70de3adca2729f1eb8",
+      "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\texturas_objetos\\obj_hormigon_normal.dds",
+      "sha256_dds": "ce0ae6877829f2b6961b289e1170a8434625917c7663028e132725fceee3bbf2",
+      "formato": "dxt1",
+      "resolucion": [
+        512,
+        512
+      ],
+      "info": {
+        "format": "DXT1",
+        "width": 512,
+        "height": 512,
+        "mips": 10,
+        "bytes": 174904
+      }
+    },
+    {
+      "nombre": "obj_hormigon_orm",
+      "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\texturas_objetos\\obj_hormigon_orm.png",
+      "sha256_png": "08c5c98df8e3067975c76f95e5fbe8865c9567000865510427b7ce4a82557dbb",
+      "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\texturas_objetos\\obj_hormigon_orm.dds",
+      "sha256_dds": "22687d846473b62fcece6cf3db54a36925b5f07b5b9b234e62a8e2c74d9af50d",
+      "formato": "bgra",
+      "resolucion": [
+        512,
+        512
+      ],
+      "info": {
+        "format": "BGRA",
+        "width": 512,
+        "height": 512,
+        "mips": 10,
+        "bytes": 1398228
+      }
+    },
+    {
+      "nombre": "obj_chapa_albedo",
+      "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\texturas_objetos\\obj_chapa_albedo.png",
+      "sha256_png": "bff7dacd3cf068c2175f88c87965c0fd2433a2890251d39191c317f4d72b0fdc",
+      "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\texturas_objetos\\obj_chapa_albedo.dds",
+      "sha256_dds": "009fe3df0543e09a0565d2d6611a3b51eeab1c9ca658d5c8a88892c11833c7ef",
+      "formato": "dxt1",
+      "resolucion": [
+        512,
+        512
+      ],
+      "info": {
+        "format": "DXT1",
+        "width": 512,
+        "height": 512,
+        "mips": 10,
+        "bytes": 174904
+      }
+    },
+    {
+      "nombre": "obj_chapa_normal",
+      "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\texturas_objetos\\obj_chapa_normal.png",
+      "sha256_png": "f85a1459390a50f66fd52549417c5824203a81d3651e1d89126b6777bd4a5e15",
+      "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\texturas_objetos\\obj_chapa_normal.dds",
+      "sha256_dds": "f8e3d1dae44060282f3857e8282dfdfe33255039d008f76017a04dd6fcc5973a",
+      "formato": "dxt1",
+      "resolucion": [
+        512,
+        512
+      ],
+      "info": {
+        "format": "DXT1",
+        "width": 512,
+        "height": 512,
+        "mips": 10,
+        "bytes": 174904
+      }
+    },
+    {
+      "nombre": "obj_chapa_orm",
+      "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\texturas_objetos\\obj_chapa_orm.png",
+      "sha256_png": "2e0b56b93abd5d580b999a49e1101929f9efe9c2afe46d45144d0f6992a7a6e9",
+      "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\texturas_objetos\\obj_chapa_orm.dds",
+      "sha256_dds": "cc526a2c38a450bfe05e58ca09855ab211c778af51deac612280d59f53bf41c4",
+      "formato": "bgra",
+      "resolucion": [
+        512,
+        512
+      ],
+      "info": {
+        "format": "BGRA",
+        "width": 512,
+        "height": 512,
+        "mips": 10,
+        "bytes": 1398228
+      }
+    },
+    {
+      "nombre": "obj_acero_albedo",
+      "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\texturas_objetos\\obj_acero_albedo.png",
+      "sha256_png": "3694e14989b814a79264d146ce246b744a8f147a1c9135d98b87a35b64d0e47b",
+      "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\texturas_objetos\\obj_acero_albedo.dds",
+      "sha256_dds": "f073d5c6fa53077f685a2e9e668f5265b20ed2fb11f7a4472be33f15ddc606f2",
+      "formato": "dxt1",
+      "resolucion": [
+        512,
+        512
+      ],
+      "info": {
+        "format": "DXT1",
+        "width": 512,
+        "height": 512,
+        "mips": 10,
+        "bytes": 174904
+      }
+    },
+    {
+      "nombre": "obj_acero_normal",
+      "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\texturas_objetos\\obj_acero_normal.png",
+      "sha256_png": "c29f3e92786fb03a6e88d88e2dfb43e7c9975d94871d1fd0b0d8ad975701e4f3",
+      "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\texturas_objetos\\obj_acero_normal.dds",
+      "sha256_dds": "b80a36d88367742ceb2fef970ad45f364fe25dac90ecdee30c3e0b1cfbf17afe",
+      "formato": "dxt1",
+      "resolucion": [
+        512,
+        512
+      ],
+      "info": {
+        "format": "DXT1",
+        "width": 512,
+        "height": 512,
+        "mips": 10,
+        "bytes": 174904
+      }
+    },
+    {
+      "nombre": "obj_acero_orm",
+      "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\texturas_objetos\\obj_acero_orm.png",
+      "sha256_png": "e700543541b8623e477dfb445459fe67d8f9dedb6000b9f315983a622bd4d3c3",
+      "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\texturas_objetos\\obj_acero_orm.dds",
+      "sha256_dds": "a84f94b53d456071686ce9a56a48296776aa366ede6a3e9ba5c16df5614155b6",
+      "formato": "bgra",
+      "resolucion": [
+        512,
+        512
+      ],
+      "info": {
+        "format": "BGRA",
+        "width": 512,
+        "height": 512,
+        "mips": 10,
+        "bytes": 1398228
+      }
+    },
+    {
+      "nombre": "obj_piedra_albedo",
+      "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\texturas_objetos\\obj_piedra_albedo.png",
+      "sha256_png": "af58bf0ccb07f3abbdbb3e92140522487b66b448dfe0e15c591c3d88d115800c",
+      "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\texturas_objetos\\obj_piedra_albedo.dds",
+      "sha256_dds": "ade15d84b236efa9cc939930f3d1e0926777cafebda5f1bd15adb4562395b502",
+      "formato": "dxt1",
+      "resolucion": [
+        512,
+        512
+      ],
+      "info": {
+        "format": "DXT1",
+        "width": 512,
+        "height": 512,
+        "mips": 10,
+        "bytes": 174904
+      }
+    },
+    {
+      "nombre": "obj_piedra_normal",
+      "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\texturas_objetos\\obj_piedra_normal.png",
+      "sha256_png": "f020a11b0b644c5bdc2d1df0704848335b0aa4e4398132aa67c031c855ad2cf0",
+      "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\texturas_objetos\\obj_piedra_normal.dds",
+      "sha256_dds": "eda9675ca5475932342d5e3fb3a6edd5dd9d12627dcea8437f87924abd41ac11",
+      "formato": "dxt1",
+      "resolucion": [
+        512,
+        512
+      ],
+      "info": {
+        "format": "DXT1",
+        "width": 512,
+        "height": 512,
+        "mips": 10,
+        "bytes": 174904
+      }
+    },
+    {
+      "nombre": "obj_piedra_orm",
+      "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\texturas_objetos\\obj_piedra_orm.png",
+      "sha256_png": "b8b05e271edd9cd74dbc75467c6ef1ef4e054463f167ebeb87ec3d6416280045",
+      "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\texturas_objetos\\obj_piedra_orm.dds",
+      "sha256_dds": "0bfb34a095263b052c5788331311dc69e147a7af8c3f41691ebdfb6d03d9ec2a",
+      "formato": "bgra",
+      "resolucion": [
+        512,
+        512
+      ],
+      "info": {
+        "format": "BGRA",
+        "width": 512,
+        "height": 512,
+        "mips": 10,
+        "bytes": 1398228
+      }
+    },
+    {
+      "nombre": "obj_cartel_ripio_albedo",
+      "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\texturas_objetos\\obj_cartel_ripio_albedo.png",
+      "sha256_png": "56a90c811cc6c48389e708edb3e072f8fdcd785ec4cdd65516f49c419dccceea",
+      "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\texturas_objetos\\obj_cartel_ripio_albedo.dds",
+      "sha256_dds": "a4d91461ca6881ed28f26bc77ac37d9bc33fff6575f3e2e781ef5efad48ee1b9",
+      "formato": "dxt1",
+      "resolucion": [
+        512,
+        512
+      ],
+      "info": {
+        "format": "DXT1",
+        "width": 512,
+        "height": 512,
+        "mips": 10,
+        "bytes": 174904
+      }
+    },
+    {
+      "nombre": "obj_mojon_km_albedo",
+      "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\texturas_objetos\\obj_mojon_km_albedo.png",
+      "sha256_png": "242d635900228fcf72b7ee421ce7f097d3aebaa599d8502629535738c31d2fe6",
+      "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\texturas_objetos\\obj_mojon_km_albedo.dds",
+      "sha256_dds": "17564c926fe9183140a536091ac5697a59b1b45b9ea2f2c2ccf8203fa2b4d3f8",
+      "formato": "dxt1",
+      "resolucion": [
+        512,
+        512
+      ],
+      "info": {
+        "format": "DXT1",
+        "width": 512,
+        "height": 512,
+        "mips": 10,
+        "bytes": 174904
+      }
+    }
+  ],
+  "licencia": "propia — Lucas Barria (generadas por script del proyecto, sin assets de terceros)"
+}

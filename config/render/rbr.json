@@ -1,0 +1,90 @@
+{
+  "version": 1,
+  "destino": "rbr",
+  "fecha": "2026-11-23",
+  "estado": "referencia_7006_aprobada",
+  "descripcion": "Perfil de render de Richard Burns Rally. No agrega ganancia: el exportador RBR ya aplica su propio albedo y horneado. Referencia aprobada track 7006, ROI mediana [141,135,125], Y≈136.",
+  "referencia": {
+    "track": "7006",
+    "roi_mediana": [141, 135, 125],
+    "Y": 136,
+    "foto": "assets_fuente/texturas_rbr/det_ripio_T.dds",
+    "sha256": "bd2c834ffd63819d9478aff1fe92713186ddbf091ad47bdce72870847dc0d190",
+    "factor_juego_simulado": 0.854,
+    "nota_factor": "Solo para el modo --simular: reproduce la luminancia Y~136 del ROI 7006 con ganancia 1 (sin ajuste real). NO es evidencia de captura.",
+    "fuente": "docs/PRUEBA_LUCAS_RBR_7006.md, docs/PISO_ALEATORIO_RBR_AC.md"
+  },
+  "global": {
+    "exposure": 1.0,
+    "aplicarPP": false,
+    "brightness": 1.0,
+    "contrast": 0.0,
+    "saturation": 1.0,
+    "warmth": 0.0,
+    "nota": "RBR no tiene postproceso de pista en este exportador; no escribir ext_config.ini ni tocar configuracion personal."
+  },
+  "restricciones": {
+    "ksDiffuseMin": 0.3,
+    "toleranciaLuminancia": 8,
+    "nota": "Nunca bajar ksDiffuse de 0.30; objetivo de calibracion +/-8 de luminancia."
+  },
+  "default": {
+    "_documentacion": "Clase fallback documentada. Toda clase/material sin entrada explicita en 'clases' ni patron en 'materialMap' cae aqui. Ganancia 1 = el export queda tal cual lo deja el exportador RBR.",
+    "albedoGain": 1.0,
+    "contrast": 1.0,
+    "pivot": 128,
+    "tint": [1.0, 1.0, 1.0],
+    "brightness": 1.0,
+    "saturation": 1.0,
+    "warmth": 0.0,
+    "ksAmbient": 0.26,
+    "ksDiffuse": 0.4,
+    "ksSpecular": 0.04,
+    "ksSpecularEXP": 12,
+    "tileScale": 1.0,
+    "detailIntensity": 1.0,
+    "photo": false,
+    "shader": null,
+    "aplicarKs": false
+  },
+  "clases": {
+    "calzada": {
+      "albedoGain": 1.0,
+      "contrast": 1.0,
+      "pivot": 128,
+      "tint": [1.0, 1.0, 1.0],
+      "roi_mediana": [141, 135, 125]
+    },
+    "banquina": { "albedoGain": 1.0, "contrast": 1.0, "pivot": 128, "tint": [1.0, 1.0, 1.0] },
+    "cordon": { "albedoGain": 1.0, "contrast": 1.0, "pivot": 128, "tint": [1.0, 1.0, 1.0] },
+    "cuneta": { "albedoGain": 1.0, "contrast": 1.0, "pivot": 128, "tint": [1.0, 1.0, 1.0] },
+    "talud": { "albedoGain": 1.0, "contrast": 1.0, "pivot": 128, "tint": [1.0, 1.0, 1.0] },
+    "pasto": { "albedoGain": 1.0, "contrast": 1.0, "pivot": 128, "tint": [1.0, 1.0, 1.0] },
+    "campo_lejano": { "albedoGain": 1.0, "contrast": 1.0, "pivot": 128, "tint": [1.0, 1.0, 1.0] },
+    "objeto_madera": { "albedoGain": 1.0, "contrast": 1.0, "pivot": 128, "tint": [1.0, 1.0, 1.0] },
+    "objeto_metal": { "albedoGain": 1.0, "contrast": 1.0, "pivot": 128, "tint": [1.0, 1.0, 1.0] },
+    "vegetation": { "albedoGain": 1.0, "contrast": 1.0, "pivot": 128, "tint": [1.0, 1.0, 1.0], "ksAmbient": 0.32, "ksDiffuse": 0.42 },
+    "wet": { "albedoGain": 1.0, "contrast": 1.0, "pivot": 128, "tint": [1.0, 1.0, 1.0], "ksSpecular": 0.25, "ksSpecularEXP": 40 }
+  },
+  "materialMap": [
+    { "match": "^(wet|ice|water)$", "clase": "wet" },
+    { "match": "^(tree|lenga|leaves|tuft|forest|people)$", "clase": "vegetation" },
+    { "match": "^rs_", "clase": "calzada" },
+    { "match": "^(road|asphalt|clay|surface|line)$", "clase": "calzada" },
+    { "match": "^sb_", "clase": "banquina" },
+    { "match": "^(verge|side_[ab])$", "clase": "banquina" },
+    { "match": "^(loose|stone|gravel|gravel2)$", "clase": "cordon" },
+    { "match": "^(ditch|ditchwall|ditchbot|ditchside|ditchmud|ditchrock|mud)$", "clase": "cuneta" },
+    { "match": "^(bank|talud|berm|rock)$", "clase": "talud" },
+    { "match": "^(grass|tf_pasto_ralo|tf_coiron|past)$", "clase": "pasto" },
+    { "match": "^(farland|far_terreno|side_[cd]|tf_transicion)$", "clase": "campo_lejano" },
+    { "match": "^(bark|wood|fence|post|fwire)$", "clase": "objeto_madera" },
+    { "match": "^(metal|rail|fgate)$", "clase": "objeto_metal" }
+  ],
+  "extConfig": {
+    "prefijo": "TAREA_G",
+    "incluirGlobal": false,
+    "nota": "RBR no usa extension/ext_config.ini; RenderProfiles.extConfig('rbr') devuelve cadena vacia."
+  },
+  "overrides": {}
+}
