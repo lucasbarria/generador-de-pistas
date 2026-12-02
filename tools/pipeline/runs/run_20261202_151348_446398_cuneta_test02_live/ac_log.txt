@@ -1,0 +1,393 @@
+Hello there! This is Custom Shaders Patch, v0.2.11. All hooks are set and ready to work.
+Steam Name:LucksSSJGOD
+Steam ID: 1038975849
+Steam Community ID: 76561198999241577
+LOADING AC VERSION : 1.16.4 -----------PRINTING VIDEO INI-----------
+CURRENT LOCALE en
+TagDocumentReader:: couldn't load system/locales/tutorial/en.tag
+QueryPerformanceFrequency: 10000.000000
+[DX11] MAXIMUM_FRAME_LATENCY: 0
+Display mode 0: 640x480 @ 60.00 [60/1] 28
+Could not initialize DirectX11 subsystem, trying safe mode with desktop res 1920 1080
+WM_SIZE 1920 1080
+Display mode 0: 640x480 @ 60.00 [60/1] 28
+
+SWAP CHAIN DESC
+KGL CREATE FONT Segoe UI with locale 
+KGL CREATE FONT Consolas with locale 
+[SETTINGS] LIVE_UPDATE: 0
+FMOD running @48000 speaker mode:0 speakers: 0
+----- Listing FMOD audio drivers -----
+Id: 0
+Audio log (AudioEngine.cpp:939): Audio DSP buffer size: bufferLength 1024, numBuffers 4
+Audio log (AudioEngine.cpp:1198): Loading bank content/sfx/common.bank
+Audio log (AudioEngine.cpp:1198): Loading bank extension/sfx/csp_base.bank
+Audio log (AudioEngine.cpp:1198): Loading bank extension/sfx/csp_extras.bank
+[ASSETTO_CORSA] SLEEP_TIME: -1
+KGL CREATE FONT Segoe UI with locale 
+[OPTIONS] AUTOFLIP_RECOVERY: 1.000000
+CREATING YEBIS CAMERA
+Creating render target 1920 1080
+LOADING PP SET:default
+Loading PP set from: system/cfg/ppfilters/default.ini
+Default PP filter:default
+Loading PP set from: system/cfg/ppfilters/default.ini
+Creating render target 1920 1080
+RE-INSTANTIATE g_pPfxContext 0x0000000000000000
+Numbersofparticles: 10
+******** Kunos Simulazioni Physics Engine ********
+USING FF LOW SPEED VALUES: 3.000000 kmh MIN_VALUE:0.010000
+Update Clouds Generation to 8_rio_grande_nublado_v3 
+Creating render target 512 128
+[MIRRORS] FOV: 10.000000
+KGL CREATE FONT Segoe UI with locale 
+KGL CREATE FONT Segoe UI with locale 
+KGL CREATE FONT Orbitron with locale 
+[BENCHMARK] ACTIVE: 0
+[BENCHMARK]
+AI_LEVEL=96
+MODEL_CONFIG=
+__CM_DRIVEN_DISTANCE=60872.442472689
+LAP_GAIN=30
+
+ENABLED=0
+SECONDS_ADVANTAGE=0
+STARTING_LAPS=0
+__CM_FEATURE_SET=2
+CLOUD_SPEED=0.200
+__CM_WEATHER_TYPE=18
+__TRACK_TIMEZONE_BASE_OFFSET=-10800
+[OPTIONS]
+AI_LEVEL=100
+JUMP_START_PENALTY=0
+SKIN=00_sepang_blue_pearl_effect_br
+ACTIVE=0
+SERVER_IP=
+ACTIVE=0
+DURATION_MINUTES=10
+TYPE=1
+
+[WIND]
+SPEED_KMH_MAX=40
+[SESSION_0] TYPE: 1
+Creating physics track: rio_grande_cuneta_test95 []
+ADDED TRACK SKIN OVERRIDE: default
+DEBUG TIMER: TrackAvatar::init3D():89.119300
+LOOKING FOR: content/tracks/rio_grande_cuneta_test95/ai/fast_lane.ai
+LOADING SPLINE: content/tracks/rio_grande_cuneta_test95/ai/fast_lane.ai
+Loading AI Spline: content/tracks/rio_grande_cuneta_test95/ai/fast_lane.ai
+Calculating radius
+Straight 0, start: 0.207150, length: 85.999969
+Spline is at last version
+DEBUG TIMER: AISpline::calculateNormals:3.854300
+LOOKING FOR: content/tracks/rio_grande_cuneta_test95/ai/pit_lane.ai
+NO PIT LANE FOUND: content/tracks/rio_grande_cuneta_test95/ai/pit_lane.ai
+Hint file :content/tracks/rio_grande_cuneta_test95/data/ai_hints.ini not available
+DEBUG TIMER: INIT TRACK SPLINES:45.053000
+TRACK IS AN OPENTRACK
+WARNING: TRACK :: NO POSITION DATA FOUND
+[RACE] FIXED_SETUP: 0
+[WIND] SPEED_KMH_MIN: 2.000000
+[WIND] DIRECTION_DEG: -1.000000
+[RACE] CARS: 1
+Audio log (AudioEngine.cpp:1198): Loading bank extension/sfx/csp_surface_gravel.bank
+ERROR: INIReader: content/cars/gol_power_n7/data/car.ini > KEY_NOT_FOUND: [INFO] SHORT_NAME
+USING DEFAULT DRIVER SYSTEM
+ERROR: Variable type cannot be found
+ERROR: Variable type cannot be found
+LOADING ANIMATION: content/cars/gol_power_n7/animations/steer.ksanim
+VERSION: 2
+LOADING ANIMATION: content/cars/gol_power_n7/animations/shift.ksanim
+VERSION: 2
+USING DEFAULT DRIVER SYSTEM
+LOADING ANIMATION: content/cars/gol_power_n7/animations/steer.ksanim
+VERSION: 2
+LOADING ANIMATION: content/cars/gol_power_n7/animations/shift.ksanim
+VERSION: 2
+USING PHYSICS DRIVEN SUSPENSIONS
+INIT LOD:0
+ERROR: INIReader: content/cars/gol_power_n7/data/proview_nodes.ini > KEY_NOT_FOUND: [NODES] tub￯﾿ﾯ￯ﾾ﾿￯ﾾﾯ￯﾿ﾯ￯ﾾﾾ￯ﾾ﾿￯﾿ﾯ￯ﾾﾾ￯ﾾﾯ￯﾿ﾯ￯ﾾ﾿￯ﾾﾯ￯﾿ﾯ￯ﾾﾾ￯ﾾﾾ￯﾿ﾯ￯ﾾﾾ_a848481
+ERROR: INIReader: content/cars/gol_power_n7/data/proview_nodes.ini > KEY_NOT_FOUND: [NODES] WHEEL_LR
+ERROR: INIReader: content/cars/gol_power_n7/data/proview_nodes.ini > KEY_NOT_FOUND: [NODES] ____RIM_LR
+ERROR: INIReader: content/cars/gol_power_n7/data/proview_nodes.ini > KEY_NOT_FOUND: [NODES] ________rim_innerF003
+ERROR: INIReader: content/cars/gol_power_n7/data/proview_nodes.ini > KEY_NOT_FOUND: [NODES] ________alloy_lf_SUB3
+ERROR: INIReader: content/cars/gol_power_n7/data/proview_nodes.ini > KEY_NOT_FOUND: [NODES] ________alloy_lf_SUB2
+ERROR: INIReader: content/cars/gol_power_n7/data/proview_nodes.ini > KEY_NOT_FOUND: [NODES] ________alloy_lf_SUB1
+ERROR: INIReader: content/cars/gol_power_n7/data/proview_nodes.ini > KEY_NOT_FOUND: [NODES] ________alloy_lf_SUB0
+ERROR: INIReader: content/cars/gol_power_n7/data/proview_nodes.ini > KEY_NOT_FOUND: [NODES] WHEEL_RF
+ERROR: INIReader: content/cars/gol_power_n7/data/proview_nodes.ini > KEY_NOT_FOUND: [NODES] ____disk_rf_1
+ERROR: INIReader: content/cars/gol_power_n7/data/proview_nodes.ini > KEY_NOT_FOUND: [NODES] ____RIM_RF
+ERROR: INIReader: content/cars/gol_power_n7/data/proview_nodes.ini > KEY_NOT_FOUND: [NODES] ____________rim_innerF003_002_001
+ERROR: INIReader: content/cars/gol_power_n7/data/proview_nodes.ini > KEY_NOT_FOUND: [NODES] ________alloy_lf_SUB3_002
+ERROR: INIReader: content/cars/gol_power_n7/data/proview_nodes.ini > KEY_NOT_FOUND: [NODES] ________alloy_lf_SUB2_002
+ERROR: INIReader: content/cars/gol_power_n7/data/proview_nodes.ini > KEY_NOT_FOUND: [NODES] ________alloy_lf_SUB1_002
+ERROR: INIReader: content/cars/gol_power_n7/data/proview_nodes.ini > KEY_NOT_FOUND: [NODES] ________alloy_lf_SUB0_002
+ERROR: INIReader: content/cars/gol_power_n7/data/proview_nodes.ini > KEY_NOT_FOUND: [NODES] WHEEL_LF
+ERROR: INIReader: content/cars/gol_power_n7/data/proview_nodes.ini > KEY_NOT_FOUND: [NODES] ____RIM_LF
+ERROR: INIReader: content/cars/gol_power_n7/data/proview_nodes.ini > KEY_NOT_FOUND: [NODES] ____________alloy_lf_SUB0_001_001
+ERROR: INIReader: content/cars/gol_power_n7/data/proview_nodes.ini > KEY_NOT_FOUND: [NODES] ________alloy_lf_SUB1_001
+ERROR: INIReader: content/cars/gol_power_n7/data/proview_nodes.ini > KEY_NOT_FOUND: [NODES] ____________alloy_lf_SUB1_001_001
+ERROR: INIReader: content/cars/gol_power_n7/data/proview_nodes.ini > KEY_NOT_FOUND: [NODES] ________alloy_lf_SUB2_001
+ERROR: INIReader: content/cars/gol_power_n7/data/proview_nodes.ini > KEY_NOT_FOUND: [NODES] ________alloy_lf_SUB3_001
+ERROR: INIReader: content/cars/gol_power_n7/data/proview_nodes.ini > KEY_NOT_FOUND: [NODES] ________rim_innerF003_001
+ERROR: INIReader: content/cars/gol_power_n7/data/proview_nodes.ini > KEY_NOT_FOUND: [NODES] ____TYRE_lf
+ERROR: INIReader: content/cars/gol_power_n7/data/proview_nodes.ini > KEY_NOT_FOUND: [NODES] door_rf_ok_SUB0
+ERROR: INIReader: content/cars/gol_power_n7/data/proview_nodes.ini > KEY_NOT_FOUND: [NODES] ____G_SWHEEL_HR
+ERROR: INIReader: content/cars/gol_power_n7/data/proview_nodes.ini > KEY_NOT_FOUND: [NODES] ________G_SWHEEL_HR_01
+ERROR: INIReader: content/cars/gol_power_n7/data/proview_nodes.ini > KEY_NOT_FOUND: [NODES] body02
+ERROR: INIReader: content/cars/gol_power_n7/data/proview_nodes.ini > KEY_NOT_FOUND: [NODES] Seat
+ERROR: INIReader: content/cars/gol_power_n7/data/proview_nodes.ini > KEY_NOT_FOUND: [NODES] Seat_belt
+|1.018052 -0.002046 -0.001837 0.300639|
+GRAPHICS RADIUS: 0.000000 0.000000
+INIT LOD:1
+CAR LOADED IN 531
+Creating car: gol_power_n7 []
+Brake bias limits set to (0.520000 , 0.780000)
+APPLYING RIM OFFSET:-0.020000
+LOADING TYRE COMPOUND Fate (G)
+TEST MAX, LOAD:1200.0 1.00 @ 15.91 D:1.65
+TEST MAX, LOAD:4800.0 1.00 @ 16.12 D:1.09
+TEST MAX, LOAD:9600.0 1.00 @ 16.44 D:0.88
+COOL FACTOR FINAL:0.000648
+Loading lut content/cars/gol_power_n7/data/tyre_gravel.lut
+MAX WEAR AT: 20.000000 vKM , mult 0.700000
+APPLYING RIM OFFSET:-0.020000
+LOADING TYRE COMPOUND Fate (G)
+SOFTNESS INDEX: 0.253233
+cback: 0
+ERROR: INIReader: content/cars/gol_power_n7/data/suspensions.ini > KEY_NOT_FOUND: [REAR] RIM_OFFSET
+LOADING TYRE COMPOUND Fate (G)
+TEST MAX, LOAD:1200.0 1.00 @ 15.91 D:1.65
+TEST MAX, LOAD:4800.0 1.00 @ 16.12 D:1.09
+TEST MAX, LOAD:9600.0 1.00 @ 16.44 D:0.88
+COOL FACTOR FINAL:0.000648
+Loading lut content/cars/gol_power_n7/data/tyre_gravel.lut
+MAX WEAR AT: 20.000000 vKM , mult 0.700000
+ERROR: INIReader: content/cars/gol_power_n7/data/suspensions.ini > KEY_NOT_FOUND: [REAR] RIM_OFFSET
+LOADING TYRE COMPOUND Fate (G)
+TEST MAX, LOAD:1200.0 1.00 @ 15.91 D:1.65
+TEST MAX, LOAD:2400.0 1.00 @ 15.96 D:1.34
+TEST MAX, LOAD:4800.0 1.00 @ 16.12 D:1.09
+TEST MAX, LOAD:9600.0 1.00 @ 16.44 D:0.88
+COOL FACTOR FINAL:0.000648
+Loading lut content/cars/gol_power_n7/data/tyre_gravel.lut
+MAX WEAR AT: 20.000000 vKM , mult 0.700000
+TYRE COMPOUND: Fate (G)
+Loading lut content/cars/gol_power_n7/data/wing_body_AOA_CL.lut
+Loading lut content/cars/gol_power_n7/data/wing_body_AOA_CD.lut
+Loading lut content/cars/gol_power_n7/data/wing_front_AOA_CL.lut
+Loading lut content/cars/gol_power_n7/data/wing_front_AOA_CD.lut
+Loading lut content/cars/gol_power_n7/data/wing_rear_AOA_CL.lut
+Loading lut content/cars/gol_power_n7/data/wing_rear_AOA_CD.lut
+LOADING DRS
+Loading engine file content/cars/gol_power_n7/data/engine.ini
+VERSION=1
+GENERATING COAST CURVE PARAMETERS for section COAST_REF
+LOADING THROTTLE LUT
+ADDING GEAR:R
+ADDING GEAR:5
+ERROR: INIReader: content/cars/gol_power_n7/data/electronics.ini > KEY_NOT_FOUND: [ABS] SLIP_RATIO_LIMIT
+ERROR: INIReader: content/cars/gol_power_n7/data/electronics.ini > KEY_NOT_FOUND: [TRACTION_CONTROL] MIN_SPEED_KMH
+ERROR: INIReader: content/cars/gol_power_n7/data/electronics.ini > KEY_NOT_FOUND: [TRACTION_CONTROL] CURVE
+ERROR: INIReader: content/cars/gol_power_n7/data/electronics.ini > KEY_NOT_FOUND: [TRACTION_CONTROL] RATE_HZ
+RaceEngineer :: NO IDEAL LINE FOUND
+[KEYBOARD] GAS: 38
+[ACTION_HEADLIGHTS_FLASH] KEY: 71
+[BALANCEDN] KEY: -1
+[ENGINE_BRAKE_UP] KEY: -1
+[MGUK_DELIVERY_UP] KEY: -1
+[MGUK_RECOVERY_UP] KEY: -1
+[MGUH_MODE] KEY: -1
+LOADING COLLIDER MESH FILE: content/cars/gol_power_n7/collider.kn5
+Car bounds L: 3.740102 W:1.800000 , front: 1.567220 rear: 2.172882
+DEBUG TIMER: Car::initColliderMesh:0.391100
+RADIUS FRONT, P:0.289000 , G:0.000000 , diff:0.289000
+SMOKE LEVEL AT 0:SMOKE LEVEL AT 0:SMOKE LEVEL AT 0:SMOKE LEVEL AT 0:eSmokeOff
+Audio log (AudioEngine.cpp:1198): Loading bank content/cars/gol_power_n7/sfx/gol_power_n7.bank
+LOADING ANIMATION: content/cars/gol_power_n7/animations/car_shift.ksanim
+VERSION: 2
+LOADING ANIMATION: content/cars/gol_power_n7/animations/car_door_L.ksanim
+VERSION: 2
+[HEADER] VERSION: 2
+ADDING BRAKE LIGHT: frenos
+[BRAKE_0] COLOR: (25.000,0.000,0.000)
+ADDING LIGHT OBJECT headlights_front01
+[LIGHT_0] COLOR: (500.000,500.000,500.000)
+DigitalInstruments::initInstruments()
+e92_big MONOSPACE SIZE:0.015625 (min -0.863770)
+e92_big MONOSPACE SIZE:0.015625 (min -0.863770)
+e92_big MONOSPACE SIZE:0.015625 (min -0.863770)
+e92_big MONOSPACE SIZE:0.015625 (min -0.863770)
+digital_big MONOSPACE SIZE:0.009033 (min -0.715576)
+ERROR: Digital Led target shift
+ERROR: CANNOT FIND DigitalLed mesh:RPM_BAR_0
+ERROR: CANNOT FIND DigitalLed mesh:RPM_BAR_1
+ERROR: CANNOT FIND DigitalLed mesh:RPM_BAR_2
+ERROR: CANNOT FIND DigitalLed mesh:RPM_BAR_3
+ERROR: CANNOT FIND DigitalLed mesh:RPM_BAR_4
+ERROR: CANNOT FIND DigitalLed mesh:RPM_BAR_5
+ERROR: CANNOT FIND DigitalLed mesh:RPM_BAR_6
+ERROR: CANNOT FIND DigitalLed mesh:RPM_BAR_7
+ERROR: CANNOT FIND DigitalLed mesh:RPM_BAR_8
+ERROR: CANNOT FIND DigitalLed mesh:RPM_BAR_9
+ERROR: CANNOT FIND DigitalLed mesh:RPM_BAR_10
+ERROR: CANNOT FIND DigitalLed mesh:RPM_BAR_11
+ERROR: CANNOT FIND DigitalLed mesh:RPM_BAR_12
+ERROR: CANNOT FIND DigitalLed mesh:RPM_BAR_13
+ERROR: CANNOT FIND DigitalLed mesh:RPM_BAR_14
+ERROR: CANNOT FIND DigitalLed mesh:RPM_BAR_15
+ERROR: CANNOT FIND DigitalLed mesh:RPM_BAR_16
+ERROR: CANNOT FIND DigitalLed mesh:RPM_BAR_17
+ERROR: CANNOT FIND DigitalLed mesh:RPM_BAR_18
+ERROR: CANNOT FIND DigitalLed mesh:RPM_BAR_19
+ERROR: CANNOT FIND DigitalLed mesh:RPM_BAR_20
+ERROR: CANNOT FIND DigitalLed mesh:RPM_BAR_21
+ERROR: CANNOT FIND DigitalLed mesh:RPM_BAR_22
+ERROR: CANNOT FIND DigitalLed mesh:RPM_BAR_23
+ERROR: CANNOT FIND DigitalLed mesh:RPM_BAR_24
+ERROR: CANNOT FIND DigitalLed mesh:RPM_BAR_25
+ERROR: CANNOT FIND DigitalLed mesh:RPM_BAR_26
+ERROR: CANNOT FIND DigitalLed mesh:RPM_BAR_27
+ERROR: CANNOT FIND DigitalLed mesh:RPM_BAR_28
+ERROR: CANNOT FIND DigitalLed mesh:RPM_BAR_29
+ERROR: CANNOT FIND DigitalLed mesh:Led_V_Neg_0
+ERROR: CANNOT FIND DigitalLed mesh:Led_V_Neg_1
+ERROR: CANNOT FIND DigitalLed mesh:Led_V_Pos_0
+ERROR: CANNOT FIND DigitalLed mesh:Led_V_Pos_1
+ERROR: CANNOT FIND DigitalLed mesh:Led_H_Neg_0
+ERROR: CANNOT FIND DigitalLed mesh:Led_H_Neg_1
+ERROR: CANNOT FIND DigitalLed mesh:Led_H_Pos_0
+ERROR: CANNOT FIND DigitalLed mesh:Led_H_Pos_1
+DigitalPanels::initPanel()
+FOUND 0 BRAKE DISCS MESHES FOR TYRE:0
+DEBUG TIMER: AUDIO LOAD:121.934300
+[CAR_0] BALLAST: 0.000000
+[GHOST_CAR] RECORDING: 0
+[RACE] JUMP_START_PENALTY: 0
+New session, resetting track dynamic objects
+LOADING ANIMATION: content/cars/gol_power_n7/animations/car_wiper.ksanim
+VERSION: 1
+REPLAY QUALITY AT 33.333333 Hz
+ReplayManager initialized current type 1
+WARNING: TaskBarIcon :: COULD NOT FIND TEXTURES FOR AUDIO_ICON
+WARNING: TaskBarIcon :: COULD NOT FIND TEXTURES FOR CHAT_ICON
+WARNING: TaskBarIcon :: COULD NOT FIND TEXTURES FOR CAMERA_PICTURE_MODE_ICON
+WARNING: TaskBarIcon :: COULD NOT FIND TEXTURES FOR CSPRSTATS_ICON
+WARNING: TaskBarIcon :: COULD NOT FIND TEXTURES FOR IMGUI_CSP_CAR_DEBUG_ICON
+WARNING: TaskBarIcon :: COULD NOT FIND TEXTURES FOR IMGUI_CSP_LIGHT_MAKER_ICON
+WARNING: TaskBarIcon :: COULD NOT FIND TEXTURES FOR IMGUI_CSP_LUA_DEBUG_ICON
+WARNING: TaskBarIcon :: COULD NOT FIND TEXTURES FOR IMGUI_CSP_OBJECTS_INSPECTOR_ICON
+WARNING: TaskBarIcon :: COULD NOT FIND TEXTURES FOR IMGUI_CSP_PYTHON_PROFILER_ICON
+WARNING: TaskBarIcon :: COULD NOT FIND TEXTURES FOR IMGUI_CSP_REFLECTIONSFX_DEBUG_ICON
+WARNING: TaskBarIcon :: COULD NOT FIND TEXTURES FOR IMGUI_CSP_WEATHERFX_DEBUG_ICON
+KGL CREATE FONT Consolas with locale 
+KGL CREATE FONT Consolas with locale 
+WARNING: TaskBarIcon :: COULD NOT FIND TEXTURES FOR FORM_MGU_ICON
+WARNING: TaskBarIcon :: COULD NOT FIND TEXTURES FOR FORM_BALLAST_ICON
+LOADING TYRE COMPOUND Fate (G)
+TEST MAX, LOAD:1200.0 1.00 @ 15.91 D:1.65
+TEST MAX, LOAD:9600.0 1.00 @ 16.44 D:0.88
+COOL FACTOR FINAL:0.000648
+Loading lut content/cars/gol_power_n7/data/tyre_gravel.lut
+MAX WEAR AT: 20.000000 vKM , mult 0.700000
+LOADING TYRE COMPOUND Fate (G)
+TEST MAX, LOAD:1200.0 1.00 @ 15.91 D:1.65
+TEST MAX, LOAD:9600.0 1.00 @ 16.44 D:0.88
+COOL FACTOR FINAL:0.000648
+Loading lut content/cars/gol_power_n7/data/tyre_gravel.lut
+MAX WEAR AT: 20.000000 vKM , mult 0.700000
+LOADING TYRE COMPOUND Fate (G)
+TEST MAX, LOAD:1200.0 1.00 @ 15.91 D:1.65
+TEST MAX, LOAD:9600.0 1.00 @ 16.44 D:0.88
+COOL FACTOR FINAL:0.000648
+Loading lut content/cars/gol_power_n7/data/tyre_gravel.lut
+MAX WEAR AT: 20.000000 vKM , mult 0.700000
+LOADING TYRE COMPOUND Fate (G)
+TEST MAX, LOAD:1200.0 1.00 @ 15.91 D:1.65
+TEST MAX, LOAD:9600.0 1.00 @ 16.44 D:0.88
+COOL FACTOR FINAL:0.000648
+Loading lut content/cars/gol_power_n7/data/tyre_gravel.lut
+MAX WEAR AT: 20.000000 vKM , mult 0.700000
+Initialising Python Interface
+Cleaning Python Cache in path apps/python/system/
+LOADING 7 PY APPS
+ERROR: Python [ERROR] File apps/python/Chat/Chat.py not found
+ERROR: Python [ERROR] File apps/python/delta/delta.py not found
+ERROR: Python [ERROR] File apps/python/drift/drift.py not found
+ERROR: Python [ERROR] File apps/python/fuel/fuel.py not found
+ERROR: Python [ERROR] File apps/python/gear/gear.py not found
+ERROR: Python [ERROR] File apps/python/gMeter/gMeter.py not found
+ERROR: Python [ERROR] File apps/python/lap_time/lap_time.py not found
+ERROR: Python [ERROR] File apps/python/penalties/penalties.py not found
+ERROR: Python [ERROR] File apps/python/position/position.py not found
+ERROR: Python [ERROR] File apps/python/rg_ai_telemetry/rg_ai_telemetry.py not found
+Cleaning Python Cache in path apps/python/rg_cal/
+Init PyPlugin:rg_cal
+WARNING: TaskBarIcon :: COULD NOT FIND TEXTURES FOR rg_cal_ICON
+Function acUpdate bind to module
+Cleaning Python Cache in path apps/python/rg_cam_views/
+Init PyPlugin:rg_cam_views
+ERROR: Python [ERROR] File apps/python/server_info/server_info.py not found
+Localized Setup I/O is NOT FOUND
+Localized GEARS is NOT FOUND
+Localized TYRES is TYRES
+Localized FUEL is FUEL
+Localized ELECTRONICS is NOT FOUND
+Loading setup.ini
+Localized SUSPENSION is SUSPENSION
+Localized DRIVETRAIN is DRIVETRAIN
+Localized GENERIC is GENERIC
+Localized DAMPERS is DAMPERS
+Localized ALIGNMENT is ALIGNMENT
+ERROR: GEAR COULD NOT FIND GEAR_1
+LOADING ANIMATION: content/objects3D/pitcrew.ksanim
+VERSION: 2
+LOADING ANIMATION: content/objects3D/pitcrew_idle_up.ksanim
+VERSION: 2
+LOADING ANIMATION: content/objects3D/pitcrew_idle_dw.ksanim
+VERSION: 2
+
+_________________________________________________________
+
+RemoteTelemetryUDP :: creating socket on port 9996
+ERROR BINDING LISTENER SOCKET
+Initializing TrackIR interface
+LoadLibrary failed
+ERROR: BINDING LISTENER SOCKET UdpCommandListener
+LOADING ANIMATION: content/objects3D/pitcrewtyre.ksanim
+VERSION: 2
+LOADING ANIMATION: content/objects3D/pitcrewtyre.ksanim
+VERSION: 2
+LOADING ANIMATION: content/objects3D/pitcrewtyre.ksanim
+VERSION: 2
+LOADING ANIMATION: content/objects3D/pitcrewtyre.ksanim
+VERSION: 2
+KGL CREATE FONT Orbitron with locale 
+Init Fanatec Updater...
+Loading Fanatec Updater...
+led_big MONOSPACE SIZE:0.010498 (min 0.010254)
+Car::setSlipStreamEffects: receive:1.000000 speed_factor:1.000000
+Steam Interface :: COULDN't FIND A TIME TO BEAT!
+STARTING PHYSICS ENGINE
+UNLOADING MESH RESOURCES
+DEBUG TIMER: Sim::Sim:2035.364700
+RESET PHYSICS TIMER
+Generating wind, base 2.044069 84.806053 -> 2.123381 78.397774
+PhysicsAvatar:: SESSION INFO RECEIVED
+Car::setRequestedFuel: 30.000000
+Changing Car:0  tyre:1  compoundindex:0
+Changing Car:0  tyre:3  compoundindex:0
+Car::setRequestedFuel: 30.000000
+Changing Car:0  tyre:0  compoundindex:0
+Changing Car:0  tyre:3  compoundindex:0
+TIME TO INIT: 2167.850300
+SplashScreen removed from evOnEndFrame that has 0 listeners
+Requested set is the same already in use, no actions
+ERROR: NO STAT FOR gol_power_n7
+ERROR: NO STAT FOR rio_grande_cuneta_test95
+Audio log (AudioEngine.cpp:1198): Loading bank D:\steam\steamapps\common\assettocorsa\extension\lua\fireworks\holidays\extra_fireworks.bank
+WARNING: TaskBarIcon :: COULD NOT FIND TEXTURES FOR IMGUI_CSP_LUA_App Shelf_main_ICON
+WARNING: TaskBarIcon :: COULD NOT FIND TEXTURES FOR IMGUI_CSP_LUA_CSP Debug_main_ICON
+WARNING: TaskBarIcon :: COULD NOT FIND TEXTURES FOR IMGUI_CSP_LUA_CSP Debug_settings_ICON
+Changing Car:0  tyre:0  compoundindex:0
+Car::setRequestedFuel: 30.000000

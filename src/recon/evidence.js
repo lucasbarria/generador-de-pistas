@@ -12,6 +12,11 @@
   const DEFAULT_CONFIDENCE = M.DEFAULT_CONFIDENCE || {
     measured: 0.9, observed: 0.7, estimated: 0.35, generated: 0.15,
   };
+  // Valor canónico del enum ampliado. Fallback documentado al literal 'procedural'
+  // si este módulo se carga sin la taxonomía de Fase 2.2 en model.js.
+  const PROCEDURAL_PROVENANCE = PROVENANCE.PROCEDURAL || 'procedural';
+  const PROCEDURAL_CONFIDENCE = DEFAULT_CONFIDENCE.procedural !== undefined
+    ? DEFAULT_CONFIDENCE.procedural : DEFAULT_CONFIDENCE.generated;
 
   const TEXTURE_DERIVATION = 'none-reviewed-assignment';
   const PRESET_ID = 'ripio_rio_grande';
@@ -34,6 +39,13 @@
       .replace(/[_-]+/g, ' ').replace(/\s+/g, ' ');
   }
   function escapeRegExp(s) { return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+  function clamp01(v) { return Math.min(1, Math.max(0, v)); }
+  function isHexSha256(v) { return typeof v === 'string' && /^[0-9a-f]{64}$/i.test(v); }
+
+  // Vocabulario cerrado del sub-esquema de evidencia (§3.2 y §3.4 de la propuesta).
+  const EVIDENCE_KINDS = Object.freeze(['photo', 'track', 'video', 'frame', 'raster', 'observation', 'derived']);
+  const CLAIM_SUBJECTS = Object.freeze(['material', 'vegetation', 'elevation', 'geometry', 'notes']);
+  const CONSTRAINT_NOTE = 'Una foto o una observación no habilita geometría ni elevación: sólo anotaciones de material/vegetación tras revisión humana.';
 
   // ---------------------------------------------------------------------------
   // 1) Clases de material. Todos los presetMaterial son archivos reales del repo.
@@ -131,7 +143,8 @@
 
   const VEGETATION_LEVELS = Object.freeze(['identified', 'estimated', 'procedural']);
   const VEGETATION_PROVENANCE = Object.freeze({
-    identified: PROVENANCE.OBSERVED, estimated: PROVENANCE.ESTIMATED, procedural: 'procedural',
+    identified: PROVENANCE.OBSERVED, estimated: PROVENANCE.ESTIMATED,
+    procedural: PROCEDURAL_PROVENANCE,
   });
 
   // Catálogo leído de src/objetos.js:OB_SPECIES. No se agregan especies nuevas.
@@ -293,6 +306,11 @@
     if (!Array.isArray(e.reviews)) e.reviews = [];
     if (!Array.isArray(e.materials)) e.materials = [];
     if (!Array.isArray(e.vegetation)) e.vegetation = [];
+    // Contenedores de la Fase 2.2 P1. Se crean vacíos: nunca se inventa contenido.
+    if (!Array.isArray(e.items)) e.items = [];
+    if (!Array.isArray(e.links)) e.links = [];
+    if (!Array.isArray(e.claims)) e.claims = [];
+    if (!e.policy || typeof e.policy !== 'object') e.policy = {};
     if (!e.config || typeof e.config !== 'object') e.config = {};
     if (!Array.isArray(e.config.allowedLicenses)) e.config.allowedLicenses = clone(DEFAULT_ALLOWED_LICENSES);
     if (!e.materialsMeta || typeof e.materialsMeta !== 'object') {
@@ -307,6 +325,134 @@
   function findPhoto(project, photoId) {
     const photos = Array.isArray(project.photos) ? project.photos : [];
     return photos.find(p => p && String(p.id) === String(photoId)) || null;
+  }
+
+  // ---------------------------------------------------------------------------
+  // 1b) Contrato EvidenceItem / claim (Fase 2.2 P1). Ninguna de estas funciones
+  //     promueve procedencia ni inventa precisión, hash ni coordenadas.
+  // ---------------------------------------------------------------------------
+  function recognizedProvenance(v) {
+    return Object.values(PROVENANCE).includes(v) ? v : PROVENANCE.UNKNOWN;
+  }
+
+  function normalizeSource(raw) {
+    const r = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    const out = clone(r);
+    out.kind = typeof r.kind === 'string' && r.kind.trim() ? r.kind : null;
+    out.id = r.id === undefined || r.id === null ? null : r.id;
+    out.url = typeof r.url === 'string' && r.url ? r.url : null;
+    out.license = typeof r.license === 'string' && r.license ? r.license : null;
+    out.attribution = typeof r.attribution === 'string' && r.attribution ? r.attribution : null;
+    out.retrievedAt = typeof r.retrievedAt === 'string' && r.retrievedAt ? r.retrievedAt : null;
+    return out;
+  }
+
+  function normalizeIntegrity(raw) {
+    const r = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    const out = clone(r);
+    // Un valor declarado inválido no se reinterpreta: pasa a null (desconocido).
+    out.sha256 = isHexSha256(r.sha256) ? r.sha256.toLowerCase() : null;
+    out.byteLength = toNumber(r.byteLength);
+    out.originalFilename = typeof r.originalFilename === 'string' && r.originalFilename ? r.originalFilename : null;
+    out.algorithm = typeof r.algorithm === 'string' && r.algorithm ? r.algorithm : 'SHA-256';
+    return out;
+  }
+
+  function normalizeFootprint(raw) {
+    const r = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    const out = clone(r);
+    out.geometry = typeof r.geometry === 'string' && r.geometry ? r.geometry : null;
+    out.coordinates = Array.isArray(r.coordinates) ? clone(r.coordinates) : [];
+    out.crs = typeof r.crs === 'string' && r.crs ? r.crs : 'EPSG:4326';
+    // Precisión: se conserva la declarada; si no hay, null. Nunca se estima.
+    out.accuracyMeters = toNumber(r.accuracyMeters);
+    out.basis = typeof r.basis === 'string' && r.basis ? r.basis : null;
+    return out;
+  }
+
+  function normalizeScope(raw) {
+    const r = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    const out = clone(r);
+    out.sector = r.sector && typeof r.sector === 'object' ? clone(r.sector) : null;
+    out.layer = typeof r.layer === 'string' && r.layer ? r.layer : null;
+    return out;
+  }
+
+  function normalizeConstraints(raw, kind) {
+    const r = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    const out = clone(r);
+    const visualOnly = kind === 'photo' || kind === 'observation';
+    out.mayDriveGeometry = visualOnly ? false : r.mayDriveGeometry === true;
+    out.mayDriveElevation = visualOnly ? false : r.mayDriveElevation === true;
+    out.mayDriveMaterial = r.mayDriveMaterial === true;
+    out.note = typeof r.note === 'string' && r.note ? r.note : CONSTRAINT_NOTE;
+    return out;
+  }
+
+  function normalizeValidation(raw) {
+    const r = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    return {
+      state: ['not-run', 'valid', 'issues'].includes(r.state) ? r.state : 'not-run',
+      issues: Array.isArray(r.issues) ? r.issues.map(v => String(v)) : [],
+    };
+  }
+
+  function normalizeEvidenceItem(raw) {
+    const r = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    // clone() conserva campos específicos por tipo (exif, visualVerified, reviewId,
+    // observer, statement, materialClass...), que no deben perderse al normalizar.
+    const out = clone(r);
+    const prov = recognizedProvenance(r.provenance);
+    const confidence = toNumber(r.confidence);
+    out.id = r.id !== undefined && r.id !== null && String(r.id).trim() ? String(r.id).trim() : uid('ev');
+    out.kind = EVIDENCE_KINDS.includes(r.kind) ? r.kind : 'derived';
+    out.mediaType = typeof r.mediaType === 'string' && r.mediaType.trim() ? r.mediaType : null;
+    out.provenance = prov;
+    out.confidence = confidence === null ? (DEFAULT_CONFIDENCE[prov] === undefined ? 0 : clamp01(DEFAULT_CONFIDENCE[prov])) : clamp01(confidence);
+    out.capturedAt = typeof r.capturedAt === 'string' && r.capturedAt ? r.capturedAt : null;
+    out.retrievedAt = typeof r.retrievedAt === 'string' && r.retrievedAt ? r.retrievedAt : now();
+    out.actor = r.actor ? String(r.actor) : null;
+    out.source = normalizeSource(r.source);
+    out.integrity = normalizeIntegrity(r.integrity);
+    out.footprint = normalizeFootprint(r.footprint);
+    out.scope = normalizeScope(r.scope);
+    out.constraints = normalizeConstraints(r.constraints, out.kind);
+    out.claims = Array.isArray(r.claims) ? clone(r.claims) : [];
+    out.derivedFrom = Array.isArray(r.derivedFrom) ? r.derivedFrom.map(v => String(v)) : [];
+    out.validation = normalizeValidation(r.validation);
+    out.notes = r.notes === undefined || r.notes === null ? null : String(r.notes);
+    if (out.kind === 'photo') {
+      out.visualVerified = r.visualVerified === true;
+      out.reviewId = r.reviewId || null;
+    }
+    return out;
+  }
+
+  function findEvidenceItem(project, id) {
+    if (!project || id === undefined || id === null) return null;
+    const items = project.evidence && Array.isArray(project.evidence.items) ? project.evidence.items : [];
+    return items.find(i => i && String(i.id) === String(id)) || null;
+  }
+
+  // Apéndice append-only: nunca reescribe entradas anteriores y reasigna seq
+  // a partir del máximo existente para no duplicarlo tras guardar/cargar.
+  function appendEvidenceIndex(project, action, fields) {
+    const list = Array.isArray(project.evidenceIndex) ? project.evidenceIndex : (project.evidenceIndex = []);
+    let max = 0;
+    for (const entry of list) {
+      const n = toNumber(entry && entry.seq);
+      if (n !== null && n > max) max = n;
+    }
+    const entry = Object.assign({ seq: max + 1, at: now(), actor: null, action, itemId: null }, fields || {});
+    list.push(entry);
+    return entry;
+  }
+
+  function inferClaimProvenance(project, evidenceIds) {
+    if (!evidenceIds.length) return PROVENANCE.UNKNOWN;
+    const items = evidenceIds.map(id => findEvidenceItem(project, id));
+    const allVisual = items.every(it => it && (it.kind === 'observation' || it.kind === 'photo'));
+    return allVisual ? PROVENANCE.OBSERVED : PROVENANCE.UNKNOWN;
   }
 
   // ---------------------------------------------------------------------------
@@ -410,6 +556,27 @@
     e.updatedAt = now();
     project.updatedAt = now();
 
+    // Toda conclusión observation-based pasa por un claim. La revisión aprobada
+    // nunca modifica la foto (visualVerified sigue siendo explícito) ni habilita
+    // geometría/altura: createClaim deriva mayDrive del subject.
+    if (approved && (d.materialClass || d.vegetationClass)) {
+      const photoId = photo.id ? String(photo.id) : null;
+      let evidenceId = photoId;
+      for (const candidate of ['ev:photo:' + photoId, photoId]) {
+        if (candidate && findEvidenceItem(project, candidate)) { evidenceId = candidate; break; }
+      }
+      const claimBase = {
+        sector: sector ? clone(sector) : null,
+        evidenceIds: evidenceId ? [evidenceId] : [],
+        rule: 'reviewPhoto → deriveMaterials',
+        actor: reviewer || null,
+        validatedBy: reviewer || null,
+        provenance: PROVENANCE.OBSERVED,
+      };
+      if (d.materialClass) createClaim(project, Object.assign({}, claimBase, { subject: 'material', value: d.materialClass }));
+      if (d.vegetationClass) createClaim(project, Object.assign({}, claimBase, { subject: 'vegetation', value: d.vegetationClass }));
+    }
+
     // Un intento de aprobación inválido queda registrado como rejected y además se informa.
     if (d.approved === true && reason) throw new Error(reason);
     if (typeof d.approved !== 'boolean') throw new Error(reason);
@@ -448,8 +615,8 @@
       generatorMaterial: null,
       sector,
       photoId: null,
-      provenance: 'procedural',
-      confidence: DEFAULT_CONFIDENCE.generated,
+      provenance: PROCEDURAL_PROVENANCE,
+      confidence: PROCEDURAL_CONFIDENCE,
       textureDerivation: TEXTURE_DERIVATION,
       generatedTextures: 0,
       fallback: 'generator-default-no-evidence',
@@ -457,7 +624,7 @@
       source: {
         kind: 'generator-fallback',
         label: 'Fallback procedural del generador',
-        provenance: PROVENANCE.GENERATED,
+        provenance: PROCEDURAL_PROVENANCE,
       },
     };
   }
@@ -474,10 +641,10 @@
       const hasPreset = !!cls.presetMaterial && cls.productionApproved !== false;
       const provenance = hasPreset
         ? (review.materialProvenance === 'estimated' ? 'estimated' : 'observed')
-        : 'procedural';
+        : PROCEDURAL_PROVENANCE;
       const confidence = toNumber(review.materialConfidence) === null
         ? (provenance === 'estimated' ? DEFAULT_CONFIDENCE.estimated
-          : provenance === 'observed' ? DEFAULT_CONFIDENCE.observed : DEFAULT_CONFIDENCE.generated)
+          : provenance === 'observed' ? DEFAULT_CONFIDENCE.observed : PROCEDURAL_CONFIDENCE)
         : toNumber(review.materialConfidence);
 
       assignments.push({
@@ -512,7 +679,7 @@
     return decorateArray(assignments, {
       textureDerivation: TEXTURE_DERIVATION,
       generatedTextures: 0,
-      fallback: assignments.length === 1 && assignments[0].provenance === 'procedural',
+      fallback: assignments.length === 1 && assignments[0].provenance === PROCEDURAL_PROVENANCE,
     });
   }
 
@@ -669,7 +836,7 @@
       label: null,
       species: null,
       speciesLabel: null,
-      confidence: type === 'procedural' ? DEFAULT_CONFIDENCE.generated : DEFAULT_CONFIDENCE.estimated,
+      confidence: type === 'procedural' ? PROCEDURAL_CONFIDENCE : DEFAULT_CONFIDENCE.estimated,
       density: dist.density,
       patchiness: dist.patchiness,
       measured: false,
@@ -679,7 +846,7 @@
       source: {
         kind: type === 'procedural' ? 'generator-fallback' : 'no-evidence',
         label: type === 'procedural' ? 'Fallback procedural del generador' : 'Ausencia de evidencia declarada',
-        provenance: type === 'procedural' ? PROVENANCE.GENERATED : PROVENANCE.ESTIMATED,
+        provenance: type === 'procedural' ? PROCEDURAL_PROVENANCE : PROVENANCE.ESTIMATED,
       },
     };
   }
@@ -781,6 +948,11 @@
     const out = {
       config: { allowedLicenses: resolveAllowedLicenses(src.config && src.config.allowedLicenses) },
       reviews: [],
+      // Sub-esquema P1: proyectos v1 sin estos campos quedan vacíos; nunca se inventa contenido.
+      items: Array.isArray(src.items) ? clone(src.items) : [],
+      links: Array.isArray(src.links) ? clone(src.links) : [],
+      policy: src.policy && typeof src.policy === 'object' && !Array.isArray(src.policy) ? clone(src.policy) : {},
+      claims: Array.isArray(src.claims) ? clone(src.claims) : [],
       materials: Array.isArray(src.materials) ? clone(src.materials) : [],
       vegetation: Array.isArray(src.vegetation) ? clone(src.vegetation) : [],
       materialsMeta: src.materialsMeta && typeof src.materialsMeta === 'object' ? clone(src.materialsMeta) : {
@@ -803,6 +975,204 @@
     return out;
   }
 
+  // ---------------------------------------------------------------------------
+  // 6) Claims, ítems e importación P1. Todas las funciones son explícitas:
+  //    una foto/observación jamás mueve geometría ni elevación.
+  // ---------------------------------------------------------------------------
+  function createClaim(project, d) {
+    const e = ensureEvidence(project);
+    const raw = d && typeof d === 'object' && !Array.isArray(d) ? d : {};
+    const subject = CLAIM_SUBJECTS.includes(raw.subject) ? raw.subject : 'notes';
+    const evidenceIds = Array.isArray(raw.evidenceIds) ? raw.evidenceIds.map(v => String(v)) : [];
+    const prov = raw.provenance !== undefined
+      ? recognizedProvenance(raw.provenance)
+      : inferClaimProvenance(project, evidenceIds);
+    const confidence = toNumber(raw.confidence);
+    const issues = [];
+
+    // Regla de no promoción: geometría/elevación requieren evidencia medida o
+    // calculada. Una observación o una procedencia no medida se rechaza de plano.
+    // Un item medido sin constraints se registra, pero queda marcado con issues:
+    // validateEvidence lo detecta en vez de aprobarlo silenciosamente.
+    if (subject === 'geometry' || subject === 'elevation') {
+      const label = subject === 'geometry' ? 'geometría' : 'elevación';
+      const constraintKey = subject === 'geometry' ? 'mayDriveGeometry' : 'mayDriveElevation';
+      if (!evidenceIds.length) issues.push('El claim de ' + label + ' no cita ninguna evidencia de medición.');
+      for (const id of evidenceIds) {
+        const item = findEvidenceItem(project, id);
+        const itemProv = item && item.provenance;
+        if (!item || item.kind === 'observation'
+          || (itemProv !== PROVENANCE.MEASURED && itemProv !== PROVENANCE.CALCULATED)) {
+          throw new Error('No se puede crear un claim de ' + label + ' a partir de '
+            + (item ? item.kind + '/' + itemProv : 'evidencia inexistente "' + id + '"')
+            + ': se requiere evidencia medida o calculada, nunca una observación ni una foto no medida.');
+        }
+        if (!item.constraints || item.constraints[constraintKey] !== true) {
+          issues.push('La evidencia "' + id + '" no permite ' + constraintKey + ': el claim no puede mover ' + label + '.');
+        }
+      }
+    }
+
+    let sector = null;
+    if (raw.sector !== undefined && raw.sector !== null) {
+      try { sector = normalizeSector(raw.sector); } catch (err) { sector = null; }
+    }
+    const claim = {
+      id: raw.id ? String(raw.id) : uid('cl'),
+      subject,
+      value: raw.value === undefined ? null : clone(raw.value),
+      sector,
+      provenance: prov,
+      confidence: confidence === null
+        ? (DEFAULT_CONFIDENCE[prov] === undefined ? 0 : clamp01(DEFAULT_CONFIDENCE[prov]))
+        : clamp01(confidence),
+      evidenceIds,
+      rule: typeof raw.rule === 'string' && raw.rule ? raw.rule : null,
+      mayDrive: [subject],
+      mayDriveGeometry: subject === 'geometry',
+      mayDriveElevation: subject === 'elevation',
+      createdAt: typeof raw.createdAt === 'string' && raw.createdAt ? raw.createdAt : now(),
+      actor: raw.actor ? String(raw.actor) : null,
+      validatedBy: raw.validatedBy ? String(raw.validatedBy) : null,
+      validation: { state: issues.length ? 'issues' : 'not-run', issues },
+    };
+    e.claims.push(claim);
+    appendEvidenceIndex(project, 'claim', {
+      actor: claim.actor || claim.validatedBy,
+      itemId: evidenceIds.length ? evidenceIds[0] : null,
+      claimId: claim.id,
+    });
+    project.updatedAt = now();
+    return claim;
+  }
+
+  function claimsOf(project) {
+    const claims = project && project.evidence && Array.isArray(project.evidence.claims) ? project.evidence.claims : [];
+    return clone(claims);
+  }
+
+  function upsertEvidenceItem(project, raw) {
+    const e = ensureEvidence(project);
+    const item = normalizeEvidenceItem(raw);
+    const idx = e.items.findIndex(i => i && String(i.id) === String(item.id));
+    if (idx >= 0) e.items[idx] = item; else e.items.push(item);
+    appendEvidenceIndex(project, 'ingest', {
+      at: item.retrievedAt || now(), actor: item.actor, itemId: item.id,
+    });
+    project.updatedAt = now();
+    return item;
+  }
+
+  // Puntos de foto derivados de un dataset EXIF/GPS. Sólo se ingiere evidencia:
+  // no se crean claims de altura/geometría ni se verifica visualmente la imagen.
+  function importPhotoPoints(project, geojson, opts) {
+    const o = opts && typeof opts === 'object' ? opts : {};
+    const actor = o.actor ? String(o.actor) : null;
+    const features = geojson && geojson.type === 'FeatureCollection' && Array.isArray(geojson.features)
+      ? geojson.features : [];
+    let skipped = 0;
+    const items = [];
+    for (const f of features) {
+      if (!f || !f.geometry || f.geometry.type !== 'Point' || !Array.isArray(f.geometry.coordinates)) { skipped++; continue; }
+      const lon = toNumber(f.geometry.coordinates[0]);
+      const lat = toNumber(f.geometry.coordinates[1]);
+      if (lon === null || lat === null || Math.abs(lon) > 180 || Math.abs(lat) > 90) { skipped++; continue; }
+      const props = f.properties && typeof f.properties === 'object' ? f.properties : {};
+      const file = typeof props.file === 'string' && props.file.trim() ? props.file.trim() : null;
+      const id = file ? 'ev:photo:' + file : null;
+      if (!id || findEvidenceItem(project, id)) { skipped++; continue; }
+      items.push(upsertEvidenceItem(project, {
+        id,
+        kind: 'photo',
+        mediaType: null,
+        provenance: PROVENANCE.MEASURED,
+        actor,
+        source: {
+          kind: 'derived-exif-dataset',
+          id: file,
+          url: null,
+          license: null,
+          attribution: null,
+          retrievedAt: now(),
+          correlation: props.correlation || null,
+          bestTrack: props.best_track || null,
+          distanceToTrackMeters: toNumber(props.distance_to_track_m),
+        },
+        integrity: {
+          sha256: isHexSha256(props.sha256) ? props.sha256.toLowerCase() : null,
+          byteLength: null,
+          originalFilename: file,
+          algorithm: 'SHA-256',
+        },
+        footprint: {
+          geometry: 'Point', coordinates: [lon, lat], crs: 'EPSG:4326',
+          accuracyMeters: null, basis: 'exif-gps',
+        },
+        exif: {
+          present: true,
+          gps: { lat, lon, altMeters: toNumber(props.altitude_m_original), accuracyMeters: null },
+          timestamp: props.utc_time || null,
+          camera: null,
+          orientation: null,
+          fieldsFound: ['GPSLatitude', 'GPSLongitude', 'DateTimeOriginal'],
+        },
+        visualVerified: false,
+        reviewId: null,
+        scope: { sector: null, layer: 'referencia' },
+        constraints: { mayDriveGeometry: false, mayDriveElevation: false, mayDriveMaterial: false },
+      }));
+    }
+    return { imported: items.length, skipped, items };
+  }
+
+  function addObservation(project, d) {
+    const raw = d && typeof d === 'object' && !Array.isArray(d) ? d : {};
+    const statement = typeof raw.statement === 'string' ? raw.statement.trim() : '';
+    if (!statement) throw new Error('addObservation: el statement no puede estar vacío.');
+    const observer = typeof raw.observer === 'string' ? raw.observer.trim() : '';
+    if (!observer) throw new Error('addObservation: hace falta un observer identificado.');
+    if (raw.subject === 'geometry' || raw.subject === 'elevation') {
+      throw new Error('Una observación no puede decidir geometría ni altura/elevación: sólo material o vegetación.');
+    }
+    if (raw.subject !== 'material' && raw.subject !== 'vegetation') {
+      throw new Error('addObservation: subject debe ser "material" o "vegetation".');
+    }
+    let sector;
+    try { sector = normalizeSector(raw.sector); } catch (err) { throw new Error('addObservation: ' + err.message); }
+    if (!sector) throw new Error('addObservation: hace falta un sector válido {d0,d1} o {bbox}.');
+
+    const subject = raw.subject;
+    const value = raw.value === undefined ? null : clone(raw.value);
+    const item = upsertEvidenceItem(project, {
+      id: raw.id ? String(raw.id) : uid('ev'),
+      kind: 'observation',
+      mediaType: 'text/plain',
+      provenance: PROVENANCE.OBSERVED,
+      actor: observer,
+      source: { kind: 'manual', id: null, url: null, license: null, attribution: null, retrievedAt: now() },
+      observer,
+      statement,
+      sector: clone(sector),
+      materialClass: subject === 'material' ? value : null,
+      vegetationClass: subject === 'vegetation' ? value : null,
+      statementSectorNote: raw.statementSectorNote || null,
+      reviewedPhotoId: raw.reviewedPhotoId || null,
+      visualVerified: raw.visualVerified === true,
+      scope: { sector: clone(sector), layer: subject === 'material' ? 'material' : 'vegetacion' },
+      constraints: { mayDriveGeometry: false, mayDriveElevation: false, mayDriveMaterial: false },
+      notes: raw.notes || null,
+    });
+    const claim = createClaim(project, {
+      subject, value, sector,
+      evidenceIds: [item.id],
+      rule: 'addObservation → claim',
+      actor: observer,
+      validatedBy: observer,
+      provenance: PROVENANCE.OBSERVED,
+    });
+    return { item, claim };
+  }
+
   function modelApi() {
     return (typeof module !== 'undefined' && module.exports) ? require('./model.js') : (root.Reconstruction || M);
   }
@@ -811,6 +1181,11 @@
     const model = modelApi();
     const p = model.normalizeProject(raw);
     p.evidence = normalizeEvidence(raw && raw.evidence);
+    // evidenceSchemaVersion vive a nivel proyecto: normalizeProject() ya lo copia;
+    // se reafirma aquí para que normalizeEvidence() no pueda pisarlo.
+    if (raw && typeof raw.evidenceSchemaVersion === 'number' && Number.isFinite(raw.evidenceSchemaVersion)) {
+      p.evidenceSchemaVersion = raw.evidenceSchemaVersion;
+    }
     return p;
   }
 
@@ -859,6 +1234,8 @@
     if (toNumber(meta.generatedTextures) !== 0 && toNumber(meta.generatedTextures) !== null) {
       issues.push('El sistema declara texturas generadas: este módulo no genera texturas.');
     }
+    // Procedencia declarada: 'procedural' y el alias legacy 'generated' son válidos;
+    // 'unknown' es información válida (sin confianza), no un error.
     for (const a of (Array.isArray(e.materials) ? e.materials : [])) {
       if (!a || typeof a !== 'object') continue;
       if (a.textureDerivation !== TEXTURE_DERIVATION || a.generatedTextures !== 0) {
@@ -876,6 +1253,47 @@
         issues.push('Faltan parámetros de distribución (density/patchiness) por sector.');
       }
     }
+
+    // P1: separación estructural de planos. Sólo se informan promociones
+    // prohibidas; 'unknown' declarado y el fallback procedural son válidos.
+    const items = Array.isArray(e.items) ? e.items : [];
+    const byId = new Map();
+    for (const item of items) {
+      if (!item || typeof item !== 'object') continue;
+      if (item.id !== undefined && item.id !== null) byId.set(String(item.id), item);
+      const c = item.constraints && typeof item.constraints === 'object' ? item.constraints : {};
+      if ((item.kind === 'photo' || item.kind === 'observation')
+        && (c.mayDriveGeometry === true || c.mayDriveElevation === true)) {
+        issues.push('La evidencia ' + (item.id || '?') + ' (' + item.kind + ') no puede habilitar geometría ni elevación: sus constraints deben ser false.');
+      }
+      const src = item.source && typeof item.source === 'object' ? item.source : {};
+      const integ = item.integrity && typeof item.integrity === 'object' ? item.integrity : {};
+      if (src.kind === 'file-local'
+        && (item.provenance === PROVENANCE.MEASURED || item.provenance === PROVENANCE.OBSERVED)
+        && !isHexSha256(integ.sha256)) {
+        issues.push('La evidencia local ' + (item.id || '?') + ' declara procedencia ' + item.provenance
+          + ' pero no tiene hash/sha256 de integridad: no se puede verificar el archivo original.');
+      }
+    }
+    const driveLabel = { geometry: 'geometría', elevation: 'elevación' };
+    for (const claim of (Array.isArray(e.claims) ? e.claims : [])) {
+      if (!claim || typeof claim !== 'object') continue;
+      const mayDrive = Array.isArray(claim.mayDrive) ? claim.mayDrive : [];
+      for (const subject of ['geometry', 'elevation']) {
+        if (!mayDrive.includes(subject)) continue;
+        const constraintKey = subject === 'geometry' ? 'mayDriveGeometry' : 'mayDriveElevation';
+        for (const id of (Array.isArray(claim.evidenceIds) ? claim.evidenceIds : [])) {
+          const item = byId.get(String(id));
+          const allows = item && item.constraints && item.constraints[constraintKey] === true
+            && (item.provenance === PROVENANCE.MEASURED || item.provenance === PROVENANCE.CALCULATED);
+          if (!allows) {
+            issues.push('El claim ' + (claim.id || '?') + ' quiere mover ' + driveLabel[subject]
+              + ' pero la evidencia "' + id + '" no lo permite (falta ' + constraintKey
+              + ' o procedencia medida/calculada).');
+          }
+        }
+      }
+    }
     return issues;
   }
 
@@ -884,8 +1302,17 @@
     const reviews = Array.isArray(e.reviews) ? e.reviews : [];
     const materials = Array.isArray(e.materials) ? e.materials : [];
     const vegetation = Array.isArray(e.vegetation) ? e.vegetation : [];
+    const items = Array.isArray(e.items) ? e.items : [];
+    const claims = Array.isArray(e.claims) ? e.claims : [];
+    const byKind = EVIDENCE_KINDS.reduce((acc, k) => { acc[k] = 0; return acc; }, {});
+    const bySubject = CLAIM_SUBJECTS.reduce((acc, k) => { acc[k] = 0; return acc; }, {});
+    for (const it of items) if (it && byKind[it.kind] !== undefined) byKind[it.kind]++;
+    for (const c of claims) if (c && bySubject[c.subject] !== undefined) bySubject[c.subject]++;
     const policy = resolveAllowedLicenses(e.config && e.config.allowedLicenses);
-    const byProvenance = { observed: 0, estimated: 0, procedural: 0 };
+    const byProvenance = {
+      measured: 0, observed: 0, calculated: 0, estimated: 0,
+      procedural: 0, generated: 0, unknown: 0,
+    };
     const byType = { identified: 0, estimated: 0, procedural: 0 };
     const presetMaterials = new Set();
     const species = new Set();
@@ -902,6 +1329,8 @@
 
     return {
       photos: Array.isArray(project && project.photos) ? project.photos.length : 0,
+      items: { total: items.length, byKind },
+      claims: { total: claims.length, bySubject },
       reviews: {
         total: reviews.length,
         approved: reviews.filter(r => r && r.status === 'approved').length,
@@ -936,11 +1365,14 @@
     MATERIAL_CLASSES, MATERIAL_CLASS_BY_ID,
     VEGETATION_CLASSES, VEGETATION_CLASS_BY_ID, VEGETATION_LEVELS, VEGETATION_PROVENANCE,
     DEFAULT_CATALOG, DEFAULT_CATALOG_BY_ID, DISTRIBUTION_NOTE, DISTRIBUTION_DEFAULTS,
-    DEFAULT_ALLOWED_LICENSES,
+    DEFAULT_ALLOWED_LICENSES, EVIDENCE_KINDS, CLAIM_SUBJECTS,
     // licencias y sectores
     resolveAllowedLicenses, licenseDecision, normalizeBBox, normalizeSector,
     // flujo de evidencia
     reviewPhoto, deriveMaterials, deriveVegetation,
+    // evidencia de primera clase y claims (P1)
+    normalizeEvidenceItem, upsertEvidenceItem, importPhotoPoints, addObservation,
+    createClaim, claimsOf,
     // persistencia y control
     ensureEvidence, normalizeEvidence, normalizeProjectWithEvidence, attachEvidence,
     validateEvidence, summaryEvidence,

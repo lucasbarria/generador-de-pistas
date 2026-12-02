@@ -1,0 +1,21 @@
+CHEQUEO PREVIO A RBR — CON PROBLEMAS
+  largo_driveline_m: 2673.0
+  muestras: 37422
+  cobertura_superficie_pct: 10.69
+  n_huecos: 29640
+  n_solapamientos: 262
+  n_normales_invertidas: 4938
+  n_escalones_largo: 6
+  n_escalones_ancho: 2
+  escalones_esperados: {'pozos': 57, 'a_lo_largo': [], 'a_lo_ancho': []}
+  max_salto_largo_m: 0.162
+  max_salto_ancho_m: 0.154
+  triangulos_con_fisica: 466602
+  triangulos_calzada: 213984
+  texturas faltantes: 0
+  cobertura por 100 m (%): [45.4, 64.6, 57.8, 18.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 51.5, 44.4, 3.7, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+  PROBLEMA: 5119 puntos de la driveline sin calzada debajo (medio ancho < 1 m)
+  PROBLEMA: 29640 puntos sin superficie de manejo (huecos)
+  PROBLEMA: 262 puntos con dos superficies de manejo superpuestas
+  PROBLEMA: 4938 puntos con la normal de la calzada invertida o muy inclinada
+  PROBLEMA: 6 escalones a lo largo y 2 a lo ancho (> 0.12 m)

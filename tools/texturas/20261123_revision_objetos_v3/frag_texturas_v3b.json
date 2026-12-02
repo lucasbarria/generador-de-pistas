@@ -1,0 +1,838 @@
+{
+  "id": "texturas_revision_objetos_v3b",
+  "metodo": "recorte fotográfico elegido por densidad de color en copias PNG de fotos propias → mosaico espejo 512² → normalización al color medido → desgaste/AO determinista",
+  "resolucion": [
+    512,
+    512
+  ],
+  "semilla": 20261123,
+  "convencion_dds": "DXT1 albedo/normal; BGRA sin comprimir ORM (R=AO, G=rugosidad, B=altura)",
+  "limitacion_visual": "Este modelo NO puede ver imágenes: el recorte se eligió por métrica de color, no por inspección. Claude debe revisar las hojas de contacto.",
+  "licencia": "propia — Lucas Barria; sin assets de terceros ni fuentes externas",
+  "texturas": [
+    {
+      "nombre": "hormigon_manchado",
+      "rgb_objetivo": [
+        164.0,
+        162.0,
+        157.0
+      ],
+      "fotos": [
+        "IMG_6973",
+        "IMG_7046"
+      ],
+      "parche_elegido": [
+        225,
+        225
+      ],
+      "densidad_color_parche": 0.984,
+      "clasificacion": "COLOR MUESTRADO + FOTO",
+      "nota": "Hormigón de 6973/7046 con manchas de agua y poros.",
+      "archivos": {
+        "albedo": {
+          "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_hormigon_manchado_albedo.png",
+          "sha256_png": "03c21d32ed26b0f6e3e99b9016399ae477ac2c6e0db47509a331a114995f20f0",
+          "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_hormigon_manchado_albedo.dds",
+          "sha256_dds": "99ec7b0f2d79e72f462e9c54eeef0cdd219123cb6aedfc931193a0e432d188fe",
+          "formato": "dxt1",
+          "info": {
+            "format": "DXT1",
+            "width": 512,
+            "height": 512,
+            "mips": 10,
+            "bytes": 174904
+          }
+        },
+        "normal": {
+          "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_hormigon_manchado_normal.png",
+          "sha256_png": "215ff65a3813de679e3307ef9799cc2a1646d2a2f9c400b0adb7996febd7bd44",
+          "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_hormigon_manchado_normal.dds",
+          "sha256_dds": "960904cebd3840e8d34a01eaf76281285c023b3abe6f26da446e2e17a27bee8c",
+          "formato": "dxt1",
+          "info": {
+            "format": "DXT1",
+            "width": 512,
+            "height": 512,
+            "mips": 10,
+            "bytes": 174904
+          }
+        },
+        "orm": {
+          "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_hormigon_manchado_orm.png",
+          "sha256_png": "9286fb72348467bcfb320b7348a1efa4beb43137e503c4e18ddedeeab12c1a6b",
+          "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_hormigon_manchado_orm.dds",
+          "sha256_dds": "3efae14716ee972435f0cfe52d2b39c1e91462c6b708e2d36eec33b7a5cff717",
+          "formato": "bgra",
+          "info": {
+            "format": "BGRA",
+            "width": 512,
+            "height": 512,
+            "mips": 10,
+            "bytes": 1398228
+          }
+        }
+      }
+    },
+    {
+      "nombre": "hormigon_cabezal",
+      "rgb_objetivo": [
+        158.0,
+        156.0,
+        148.0
+      ],
+      "fotos": [
+        "IMG_6973"
+      ],
+      "parche_elegido": [
+        225,
+        225
+      ],
+      "densidad_color_parche": 0.942,
+      "clasificacion": "COLOR MUESTRADO + FOTO",
+      "nota": "Cabezal de alcantarilla: mismo hormigón, más suciedad de talud.",
+      "archivos": {
+        "albedo": {
+          "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_hormigon_cabezal_albedo.png",
+          "sha256_png": "25ff02373f65befc31d6e1a03943bcbe9ad144202d9510dda6970343322a7fb1",
+          "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_hormigon_cabezal_albedo.dds",
+          "sha256_dds": "e3c496093400cf964f6c000eed433f1112ff6f2a524e74f36be5b519fbe8c671",
+          "formato": "dxt1",
+          "info": {
+            "format": "DXT1",
+            "width": 512,
+            "height": 512,
+            "mips": 10,
+            "bytes": 174904
+          }
+        },
+        "normal": {
+          "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_hormigon_cabezal_normal.png",
+          "sha256_png": "ac3c97518758c26e46ad73a111f52cf027d6a48fdae093d7927514b027a6333b",
+          "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_hormigon_cabezal_normal.dds",
+          "sha256_dds": "cd73d53c4301cfd74288f483b0a60151203682c6f5d515f2a00db8ff4e485391",
+          "formato": "dxt1",
+          "info": {
+            "format": "DXT1",
+            "width": 512,
+            "height": 512,
+            "mips": 10,
+            "bytes": 174904
+          }
+        },
+        "orm": {
+          "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_hormigon_cabezal_orm.png",
+          "sha256_png": "6f5aa4f2df4380f0b990b1bd577cf6b0e2da37281360d23e17e879bd77e97664",
+          "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_hormigon_cabezal_orm.dds",
+          "sha256_dds": "f2353b7fded9873bc96236501f2cfec93dcaffd165a43c442c549127af4ec0d2",
+          "formato": "bgra",
+          "info": {
+            "format": "BGRA",
+            "width": 512,
+            "height": 512,
+            "mips": 10,
+            "bytes": 1398228
+          }
+        }
+      }
+    },
+    {
+      "nombre": "madera_gris",
+      "rgb_objetivo": [
+        140.0,
+        134.0,
+        119.0
+      ],
+      "fotos": [
+        "IMG_6989",
+        "IMG_6990",
+        "IMG_6985",
+        "IMG_6986"
+      ],
+      "parche_elegido": [
+        225,
+        225
+      ],
+      "densidad_color_parche": 0.845,
+      "clasificacion": "COLOR MUESTRADO + FOTO",
+      "nota": "Tableros Bailey gris gastado por sol (revisión: no marrón rojizo uniforme).",
+      "archivos": {
+        "albedo": {
+          "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_madera_gris_albedo.png",
+          "sha256_png": "1f3c6e47c35d21af7e5197b7a0d05471cadf877a7cfe1dee2890349c4b00c37a",
+          "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_madera_gris_albedo.dds",
+          "sha256_dds": "77adbd271f6db76aba5c57b3e7e103dbe8b278a2d3d5cf68e04635061153235d",
+          "formato": "dxt1",
+          "info": {
+            "format": "DXT1",
+            "width": 512,
+            "height": 512,
+            "mips": 10,
+            "bytes": 174904
+          }
+        },
+        "normal": {
+          "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_madera_gris_normal.png",
+          "sha256_png": "10907d4227026c7e41af19d4f4cc5d8303807eb691d04add40bd49a1f6525e2b",
+          "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_madera_gris_normal.dds",
+          "sha256_dds": "2c2a76bde3c3df64955e066583b15e41813062989553d7c6aef1d58e76569f42",
+          "formato": "dxt1",
+          "info": {
+            "format": "DXT1",
+            "width": 512,
+            "height": 512,
+            "mips": 10,
+            "bytes": 174904
+          }
+        },
+        "orm": {
+          "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_madera_gris_orm.png",
+          "sha256_png": "f0de5214d410d3a9140f850bbb8b96ff6506fd165f7fd84af6bc3fe3a2db4a30",
+          "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_madera_gris_orm.dds",
+          "sha256_dds": "588ed77e5cce094a1c419a14f1524428558b04b69abf283db96fe86a9512d713",
+          "formato": "bgra",
+          "info": {
+            "format": "BGRA",
+            "width": 512,
+            "height": 512,
+            "mips": 10,
+            "bytes": 1398228
+          }
+        }
+      }
+    },
+    {
+      "nombre": "acero_oxido",
+      "rgb_objetivo": [
+        126.0,
+        131.0,
+        130.0
+      ],
+      "fotos": [
+        "IMG_7045",
+        "IMG_7047"
+      ],
+      "parche_elegido": [
+        225,
+        225
+      ],
+      "densidad_color_parche": 0.564,
+      "clasificacion": "COLOR MUESTRADO + FOTO",
+      "nota": "Caños metálicos del guardaganado con brillo y óxido.",
+      "archivos": {
+        "albedo": {
+          "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_acero_oxido_albedo.png",
+          "sha256_png": "f5067464bb27b6eb23e4e4dbc208a2894bf90bd5a4efa02310680bc3c96d3403",
+          "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_acero_oxido_albedo.dds",
+          "sha256_dds": "03e9e79796590aa45d6bba3c44b648a9b1d733c92c02a74a4901962d9a80c549",
+          "formato": "dxt1",
+          "info": {
+            "format": "DXT1",
+            "width": 512,
+            "height": 512,
+            "mips": 10,
+            "bytes": 174904
+          }
+        },
+        "normal": {
+          "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_acero_oxido_normal.png",
+          "sha256_png": "11f594fe91a3809b5a71a2ea75526ad041d36bee484d17870958551960996f10",
+          "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_acero_oxido_normal.dds",
+          "sha256_dds": "0cdf8641bba851ea37285da5377ff02bc07f5166bd85c72cc653f26d652cb116",
+          "formato": "dxt1",
+          "info": {
+            "format": "DXT1",
+            "width": 512,
+            "height": 512,
+            "mips": 10,
+            "bytes": 174904
+          }
+        },
+        "orm": {
+          "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_acero_oxido_orm.png",
+          "sha256_png": "d4b48c118a9e902ed8f28e378375c1b893afe9f15d4d3a2bbf40f17d34714ec5",
+          "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_acero_oxido_orm.dds",
+          "sha256_dds": "afeedce1a4afdbeb2b9285da3ee8d35fd9559d04f24816793e1246cf978be235",
+          "formato": "bgra",
+          "info": {
+            "format": "BGRA",
+            "width": 512,
+            "height": 512,
+            "mips": 10,
+            "bytes": 1398228
+          }
+        }
+      }
+    },
+    {
+      "nombre": "chapa_oxido",
+      "rgb_objetivo": [
+        150.0,
+        154.0,
+        153.0
+      ],
+      "fotos": [
+        "IMG_7045",
+        "IMG_7047",
+        "IMG_6989"
+      ],
+      "parche_elegido": [
+        225,
+        225
+      ],
+      "densidad_color_parche": 0.944,
+      "clasificacion": "FOTO PARCIAL",
+      "nota": "Sin foto propia de galpón: gris de estructuras metálicas propias + óxido de Bailey.",
+      "archivos": {
+        "albedo": {
+          "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_chapa_oxido_albedo.png",
+          "sha256_png": "718e6d3818de073d0f4d81c789de42d8e00d954be790df063cfdb794a971ce90",
+          "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_chapa_oxido_albedo.dds",
+          "sha256_dds": "7ab2291b384662370f1fe86996fa9f6d4de86e4cc5c5f64336673ba0e4e4c3a2",
+          "formato": "dxt1",
+          "info": {
+            "format": "DXT1",
+            "width": 512,
+            "height": 512,
+            "mips": 10,
+            "bytes": 174904
+          }
+        },
+        "normal": {
+          "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_chapa_oxido_normal.png",
+          "sha256_png": "915cdd790a150797b92ac160f288de4597b9849ecb3a703e19118c8e3830e281",
+          "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_chapa_oxido_normal.dds",
+          "sha256_dds": "7c680615a1d821ad2d4e6a40b68208036f3173cd48c53552f86c0df7e6699f71",
+          "formato": "dxt1",
+          "info": {
+            "format": "DXT1",
+            "width": 512,
+            "height": 512,
+            "mips": 10,
+            "bytes": 174904
+          }
+        },
+        "orm": {
+          "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_chapa_oxido_orm.png",
+          "sha256_png": "ef9dda6b37706d7e951324dca48dec54184a5fa8cd9e1efae6d2bde3fabe15ba",
+          "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_chapa_oxido_orm.dds",
+          "sha256_dds": "7b68402eb97365fd0bf1c924c8dbae102437eefbcbb798edcbe5d478c368f344",
+          "formato": "bgra",
+          "info": {
+            "format": "BGRA",
+            "width": 512,
+            "height": 512,
+            "mips": 10,
+            "bytes": 1398228
+          }
+        }
+      }
+    },
+    {
+      "nombre": "rojo_desgastado",
+      "rgb_objetivo": [
+        178.0,
+        52.0,
+        43.0
+      ],
+      "fotos": [
+        "IMG_6985",
+        "IMG_6986",
+        "IMG_6989",
+        "IMG_6990"
+      ],
+      "parche_elegido": [
+        225,
+        225
+      ],
+      "densidad_color_parche": 0.224,
+      "clasificacion": "COLOR MUESTRADO + FOTO",
+      "nota": "Reticulado Bailey: rojo con pintura gastada y tierra.",
+      "archivos": {
+        "albedo": {
+          "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_rojo_desgastado_albedo.png",
+          "sha256_png": "ddd36423dad9cfc6c55229de10f698526cbbe3be2aba7cf505a11ca5d7dbfd0b",
+          "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_rojo_desgastado_albedo.dds",
+          "sha256_dds": "b8bd494e09070131947f97154024ae0edb8e5ed6cd47e132a1e63253e46e7f78",
+          "formato": "dxt1",
+          "info": {
+            "format": "DXT1",
+            "width": 512,
+            "height": 512,
+            "mips": 10,
+            "bytes": 174904
+          }
+        },
+        "normal": {
+          "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_rojo_desgastado_normal.png",
+          "sha256_png": "a43d08e4a67ebf7699f842f815b43fd787f94f90d64485d72604feb65fb59169",
+          "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_rojo_desgastado_normal.dds",
+          "sha256_dds": "7928e5fa4c0de176d67a0161ab3763db84db72d669e5a914e8688880e83bf3db",
+          "formato": "dxt1",
+          "info": {
+            "format": "DXT1",
+            "width": 512,
+            "height": 512,
+            "mips": 10,
+            "bytes": 174904
+          }
+        },
+        "orm": {
+          "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_rojo_desgastado_orm.png",
+          "sha256_png": "c1a0be0ba2ba16f822823caf2002cfcdfffeec2524786dac34fafbdbda4b920f",
+          "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_rojo_desgastado_orm.dds",
+          "sha256_dds": "ed7b3cf385083e375466601f4bec1bdde1487134c83e36b807669adbc48a661e",
+          "formato": "bgra",
+          "info": {
+            "format": "BGRA",
+            "width": 512,
+            "height": 512,
+            "mips": 10,
+            "bytes": 1398228
+          }
+        }
+      }
+    },
+    {
+      "nombre": "naranja_desgastado",
+      "rgb_objetivo": [
+        220.0,
+        105.0,
+        35.0
+      ],
+      "fotos": [
+        "IMG_7048",
+        "IMG_6998",
+        "IMG_6999",
+        "IMG_7001"
+      ],
+      "parche_elegido": [
+        225,
+        225
+      ],
+      "densidad_color_parche": 0.0,
+      "clasificacion": "CATEGORÍA FOTOGRÁFICA",
+      "nota": "RGB exacto SUPUESTO; parche y desgaste de barandas/guardarraíles propios.",
+      "archivos": {
+        "albedo": {
+          "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_naranja_desgastado_albedo.png",
+          "sha256_png": "5aaec9407d2093b3242bae9f98143b542c5ca1a842e02aac1d732d3eb0ac088a",
+          "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_naranja_desgastado_albedo.dds",
+          "sha256_dds": "b33cb3280922daaab9302f28d87086c5dd7d3a5d9d4faec84f3ee0690ccc7e64",
+          "formato": "dxt1",
+          "info": {
+            "format": "DXT1",
+            "width": 512,
+            "height": 512,
+            "mips": 10,
+            "bytes": 174904
+          }
+        },
+        "normal": {
+          "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_naranja_desgastado_normal.png",
+          "sha256_png": "0f0951b0d78b3a2843f7c6b6f139627e1596140a606fde6e1736dba73165c193",
+          "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_naranja_desgastado_normal.dds",
+          "sha256_dds": "9c7a820406cace64e4a4aef25d6b0154b92dad75b2e39ab25fb2d34278d9a747",
+          "formato": "dxt1",
+          "info": {
+            "format": "DXT1",
+            "width": 512,
+            "height": 512,
+            "mips": 10,
+            "bytes": 174904
+          }
+        },
+        "orm": {
+          "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_naranja_desgastado_orm.png",
+          "sha256_png": "bc71a9437dfeeff5e58e6affbc6f42710c021a13a337afe6f293d914d5e40e0d",
+          "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_naranja_desgastado_orm.dds",
+          "sha256_dds": "08e179f083a4fcc9fa0ac15da3d1c606dc418a62049c11202172657aeb91ac3f",
+          "formato": "bgra",
+          "info": {
+            "format": "BGRA",
+            "width": 512,
+            "height": 512,
+            "mips": 10,
+            "bytes": 1398228
+          }
+        }
+      }
+    },
+    {
+      "nombre": "blanco_desgastado",
+      "rgb_objetivo": [
+        235.0,
+        234.0,
+        228.0
+      ],
+      "fotos": [
+        "IMG_6985",
+        "IMG_6986",
+        "IMG_6989",
+        "IMG_6990"
+      ],
+      "parche_elegido": [
+        225,
+        225
+      ],
+      "densidad_color_parche": 0.928,
+      "clasificacion": "CATEGORÍA FOTOGRÁFICA",
+      "nota": "Defensas rojo/blanco de las entradas Bailey; RGB exacto SUPUESTO.",
+      "archivos": {
+        "albedo": {
+          "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_blanco_desgastado_albedo.png",
+          "sha256_png": "edb9f96d1401f4c84763eb067603552210e8963138757612f82f1960e9320cea",
+          "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_blanco_desgastado_albedo.dds",
+          "sha256_dds": "19bfe87af9cc3cc9690c442a66f81348a1cfb47c08a10a4f5a2a90ed4983d45a",
+          "formato": "dxt1",
+          "info": {
+            "format": "DXT1",
+            "width": 512,
+            "height": 512,
+            "mips": 10,
+            "bytes": 174904
+          }
+        },
+        "normal": {
+          "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_blanco_desgastado_normal.png",
+          "sha256_png": "8b5eaf6a0735e16813bfce216aa9fdb7d45a669c118eaa5f7e96fb5374da0a26",
+          "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_blanco_desgastado_normal.dds",
+          "sha256_dds": "bdda36bf4870b172829a50c6ac23cc69cb3c0e5b5ed13abcc410af430f6f36ac",
+          "formato": "dxt1",
+          "info": {
+            "format": "DXT1",
+            "width": 512,
+            "height": 512,
+            "mips": 10,
+            "bytes": 174904
+          }
+        },
+        "orm": {
+          "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_blanco_desgastado_orm.png",
+          "sha256_png": "eadf9e0e2e099a28c464f535842eb2efc187a29cc78ec0fc1827f6b7cd012e89",
+          "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_blanco_desgastado_orm.dds",
+          "sha256_dds": "c1c50ed225ada15fade9d72992f7505b8d7252ed10dde75208d101ae6cd08cb6",
+          "formato": "bgra",
+          "info": {
+            "format": "BGRA",
+            "width": 512,
+            "height": 512,
+            "mips": 10,
+            "bytes": 1398228
+          }
+        }
+      }
+    },
+    {
+      "nombre": "amarillo_6997",
+      "rgb_objetivo": [
+        226.0,
+        186.0,
+        48.0
+      ],
+      "fotos": [
+        "IMG_6997"
+      ],
+      "parche_elegido": [
+        225,
+        225
+      ],
+      "densidad_color_parche": 0.199,
+      "clasificacion": "FOTO DIRECTA",
+      "nota": "Cartel vial amarillo de IMG_6997 (por fin convertida en este lote).",
+      "archivos": {
+        "albedo": {
+          "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_amarillo_6997_albedo.png",
+          "sha256_png": "47bc0adb102aeed18ba38eaa2e524693603c27ec11658d2bd4c83d57d0796bae",
+          "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_amarillo_6997_albedo.dds",
+          "sha256_dds": "a860092e8e6bf02c33254441fd68d7767c86dbcc41378c54c2bb6b0b94a527a9",
+          "formato": "dxt1",
+          "info": {
+            "format": "DXT1",
+            "width": 512,
+            "height": 512,
+            "mips": 10,
+            "bytes": 174904
+          }
+        },
+        "normal": {
+          "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_amarillo_6997_normal.png",
+          "sha256_png": "7243f350fc08abb692e8a1ac7afd2710cd9713eaed6c1f4a6bacc214e8f2cdf4",
+          "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_amarillo_6997_normal.dds",
+          "sha256_dds": "d8b5e85d73d92a2e78d6f59338263abc5985c1e3872ca0299b26cef1a224756f",
+          "formato": "dxt1",
+          "info": {
+            "format": "DXT1",
+            "width": 512,
+            "height": 512,
+            "mips": 10,
+            "bytes": 174904
+          }
+        },
+        "orm": {
+          "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_amarillo_6997_orm.png",
+          "sha256_png": "fa5320ac03eb8a12c1263e0a758295b7ef3882cc97aa1acdaf091e9ee2be0a71",
+          "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_amarillo_6997_orm.dds",
+          "sha256_dds": "6476dbe8dfbbf9fc27d5988de929be0d9202a34595830ac84f81bf7013b450f3",
+          "formato": "bgra",
+          "info": {
+            "format": "BGRA",
+            "width": 512,
+            "height": 512,
+            "mips": 10,
+            "bytes": 1398228
+          }
+        }
+      }
+    },
+    {
+      "nombre": "tierra_talud",
+      "rgb_objetivo": [
+        110.0,
+        102.0,
+        82.0
+      ],
+      "fotos": [
+        "IMG_6973",
+        "IMG_7045"
+      ],
+      "parche_elegido": [
+        225,
+        225
+      ],
+      "densidad_color_parche": 0.695,
+      "clasificacion": "COLOR MUESTRADO + FOTO",
+      "nota": "Talud y terraplén junto al cabezal.",
+      "archivos": {
+        "albedo": {
+          "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_tierra_talud_albedo.png",
+          "sha256_png": "786f367c0b082036b92b428c763488894aa2eba0978ac628b8c7bef4b25b5d19",
+          "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_tierra_talud_albedo.dds",
+          "sha256_dds": "c8016aa2015e7c64565fe45bda24e7c63b99035e3982ebd1132a3ab0446e6dad",
+          "formato": "dxt1",
+          "info": {
+            "format": "DXT1",
+            "width": 512,
+            "height": 512,
+            "mips": 10,
+            "bytes": 174904
+          }
+        },
+        "normal": {
+          "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_tierra_talud_normal.png",
+          "sha256_png": "f4685d72e6783ac4657228716b3d2e8eb23239032ee16f217478e25c2426ef42",
+          "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_tierra_talud_normal.dds",
+          "sha256_dds": "2cca18e83d660510eab075dab1cfcb24c8d33ee89c923a53b1b6aa20f5ae5483",
+          "formato": "dxt1",
+          "info": {
+            "format": "DXT1",
+            "width": 512,
+            "height": 512,
+            "mips": 10,
+            "bytes": 174904
+          }
+        },
+        "orm": {
+          "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_tierra_talud_orm.png",
+          "sha256_png": "e22b4974c40eb224c20e405cad6575a2d28310245dac38bd4afc1b7789c4019d",
+          "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_tierra_talud_orm.dds",
+          "sha256_dds": "de529a7127dbdf0fcfefb6ec8ee3a83bdc37f5e7fa47ddf1d0fa9cc8bf77cf06",
+          "formato": "bgra",
+          "info": {
+            "format": "BGRA",
+            "width": 512,
+            "height": 512,
+            "mips": 10,
+            "bytes": 1398228
+          }
+        }
+      }
+    },
+    {
+      "nombre": "alambre_oxido",
+      "rgb_objetivo": [
+        78.0,
+        74.0,
+        66.0
+      ],
+      "fotos": [
+        "IMG_7045",
+        "IMG_7047"
+      ],
+      "parche_elegido": [
+        225,
+        225
+      ],
+      "densidad_color_parche": 0.772,
+      "clasificacion": "COLOR MUESTRADO + FOTO",
+      "nota": "Alambre de las fotos de guardaganado.",
+      "archivos": {
+        "albedo": {
+          "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_alambre_oxido_albedo.png",
+          "sha256_png": "e7fad147bdc5855636a80df59818e79ae57c39550eaa29627ac6bbac58b43673",
+          "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_alambre_oxido_albedo.dds",
+          "sha256_dds": "285b38178eb9eb6882f33806a34560fce49df4d0076ca8c7f9ae6f219dc437c9",
+          "formato": "dxt1",
+          "info": {
+            "format": "DXT1",
+            "width": 512,
+            "height": 512,
+            "mips": 10,
+            "bytes": 174904
+          }
+        },
+        "normal": {
+          "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_alambre_oxido_normal.png",
+          "sha256_png": "ca33e74aaaf6104870f55d8124196e1ac5cefeb55d561a20fbd22dbe2b013c7a",
+          "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_alambre_oxido_normal.dds",
+          "sha256_dds": "7f2a57f92d6a467506d73d375b00bb5b6a0d858f384b30f75fe33dee1b0c3940",
+          "formato": "dxt1",
+          "info": {
+            "format": "DXT1",
+            "width": 512,
+            "height": 512,
+            "mips": 10,
+            "bytes": 174904
+          }
+        },
+        "orm": {
+          "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_alambre_oxido_orm.png",
+          "sha256_png": "5da772d783871618a70f3449cf7f2994d39feb243140864fed2e6515b222ce25",
+          "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_alambre_oxido_orm.dds",
+          "sha256_dds": "87c8abc72ea2d709d062e99a770168f49ecb2126e2ae88503293a1e6d339e9a8",
+          "formato": "bgra",
+          "info": {
+            "format": "BGRA",
+            "width": 512,
+            "height": 512,
+            "mips": 10,
+            "bytes": 1398228
+          }
+        }
+      }
+    },
+    {
+      "nombre": "boca_oscura",
+      "rgb_objetivo": [
+        42.0,
+        40.0,
+        35.0
+      ],
+      "fotos": [
+        "IMG_6973"
+      ],
+      "parche_elegido": [
+        225,
+        225
+      ],
+      "densidad_color_parche": 0.544,
+      "clasificacion": "COLOR MUESTRADO + FOTO",
+      "nota": "Interior de la boca de IMG_6973; NO es un rectángulo negro plano.",
+      "archivos": {
+        "albedo": {
+          "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_boca_oscura_albedo.png",
+          "sha256_png": "7ff93fcb03fab04ca72d8441bba406dbfb5b4e224c7db7ae114c95fe37c41ed6",
+          "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_boca_oscura_albedo.dds",
+          "sha256_dds": "fe6ea0241dba651d4e0765fcccf8b703ee2665f85186730e5b53730dfcff0774",
+          "formato": "dxt1",
+          "info": {
+            "format": "DXT1",
+            "width": 512,
+            "height": 512,
+            "mips": 10,
+            "bytes": 174904
+          }
+        },
+        "normal": {
+          "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_boca_oscura_normal.png",
+          "sha256_png": "4679896d301a841260e82781665528e8fb127f5a0341f0813b1cd6a6c7278046",
+          "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_boca_oscura_normal.dds",
+          "sha256_dds": "353adaf039c82b2ed5cc843240ddaeadc77dd2b38c90e09a4d9150345f0e822a",
+          "formato": "dxt1",
+          "info": {
+            "format": "DXT1",
+            "width": 512,
+            "height": 512,
+            "mips": 10,
+            "bytes": 174904
+          }
+        },
+        "orm": {
+          "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_boca_oscura_orm.png",
+          "sha256_png": "de23a6ba70ed31973208dd1f578f29e9805651cf015fc9d160aca1c23d769d94",
+          "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_boca_oscura_orm.dds",
+          "sha256_dds": "75a7ae2c731d751ab2a4d8181d6550f2673d4b7e84bf1b28dd2f5973d7bb8879",
+          "formato": "bgra",
+          "info": {
+            "format": "BGRA",
+            "width": 512,
+            "height": 512,
+            "mips": 10,
+            "bytes": 1398228
+          }
+        }
+      }
+    },
+    {
+      "nombre": "placa_mojon",
+      "rgb_objetivo": [
+        232.0,
+        231.0,
+        222.0
+      ],
+      "fotos": [
+        "IMG_7046"
+      ],
+      "parche_elegido": [
+        225,
+        225
+      ],
+      "densidad_color_parche": 0.942,
+      "clasificacion": "FOTO PARCIAL + TEXTO PROCEDURAL",
+      "nota": "Placa clara con 'KM 12' dibujado localmente (sin fuente de terceros).",
+      "archivos": {
+        "albedo": {
+          "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_placa_mojon_albedo.png",
+          "sha256_png": "882a0da4a436d0467356be7fe2603d0b920d328f7b6c3e0b7a8fa20db1e19944",
+          "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_placa_mojon_albedo.dds",
+          "sha256_dds": "897384b3610844e5154c2044921a62522c7e325a34ff16219767fc5655264ab6",
+          "formato": "dxt1",
+          "info": {
+            "format": "DXT1",
+            "width": 512,
+            "height": 512,
+            "mips": 10,
+            "bytes": 174904
+          }
+        },
+        "normal": {
+          "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_placa_mojon_normal.png",
+          "sha256_png": "6e979be5ef100ac434bdaf1f8e0cffbd09349446ca86a8a049a57bbbda37b1d9",
+          "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_placa_mojon_normal.dds",
+          "sha256_dds": "5b3649f06677927718050b993cae7a7f96fe6992d9e29d9b3705524493ba068d",
+          "formato": "dxt1",
+          "info": {
+            "format": "DXT1",
+            "width": 512,
+            "height": 512,
+            "mips": 10,
+            "bytes": 174904
+          }
+        },
+        "orm": {
+          "png": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_placa_mojon_orm.png",
+          "sha256_png": "195a5d18a01f0db315bc846cf37a98d3f23ee20a70a67ca5d506ad45f1a24492",
+          "dds": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_revision_objetos_v3\\texturas_v3b\\v3b_placa_mojon_orm.dds",
+          "sha256_dds": "2dfd27eab7fdf233b343ed1ad7edf09ee445894b13b09f3a5ef8d5a6455b7e24",
+          "formato": "bgra",
+          "info": {
+            "format": "BGRA",
+            "width": 512,
+            "height": 512,
+            "mips": 10,
+            "bytes": 1398228
+          }
+        }
+      }
+    }
+  ]
+}

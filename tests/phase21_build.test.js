@@ -14,13 +14,20 @@ function copyFixture(dest) {
   fs.mkdirSync(dest, { recursive: true });
   fs.mkdirSync(path.join(dest, 'src'), { recursive: true });
   fs.copyFileSync(path.join(root, 'build.py'), path.join(dest, 'build.py'));
-  for (const name of ['core.js', 'template.html', 'rgmask.js', 'app.js', 'editor3d.js', 'objetos.js', 'entorno.js']) {
+  for (const name of ['core.js', 'template.html', 'rgmask.js', 'exportkit.js', 'app.js', 'editor3d.js', 'objetos.js', 'entorno.js', 'render_profiles.js']) {
     fs.copyFileSync(path.join(root, 'src', name), path.join(dest, 'src', name));
   }
   for (const dir of ['vendor', 'recon']) {
     fs.cpSync(path.join(root, 'src', dir), path.join(dest, 'src', dir), { recursive: true });
   }
-  for (const rel of ['config/parametros_fisicos.json', 'docs/manifiesto_canales_ao_rough_h.json']) {
+  fs.cpSync(path.join(root, 'config', 'render'), path.join(dest, 'config', 'render'), { recursive: true });
+  const tfDir = 'assets_fuente/texturas_fotos/20261123_tarea_f_cunetas';
+  const assets = ['config/parametros_fisicos.json', 'docs/manifiesto_canales_ao_rough_h.json',
+    'assets_fuente/texturas_rbr/det_ripio_T.dds'];
+  for (const name of ['tf_cordon_ripio', 'tf_cuneta_fondo', 'tf_cuneta_pared', 'tf_pasto_ralo', 'tf_coiron', 'tf_transicion']) {
+    assets.push(`${tfDir}/${name}_1k.dds`);
+  }
+  for (const rel of assets) {
     const target = path.join(dest, rel);
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.copyFileSync(path.join(root, rel), target);

@@ -1,0 +1,424 @@
+{
+  "metodo": "mediana de píxeles por familia cromática en HEIC propios (768x768); sin medición lineal; este modelo no ve imágenes",
+  "advertencia": "Los colores son muestreados, NO verificados visualmente. Las cotas NO se miden: se clasifican como SUPUESTO o DECLARADO por el índice/revisión.",
+  "fotos": {
+    "IMG_6973.HEIC": {
+      "sha256": "2bb537e884cfbb9d6239ff4dfd1851e062e0dc11a31c440818a426fc8a09c212",
+      "resolucion": [
+        3024,
+        4032
+      ],
+      "colores": {
+        "gris": {
+          "n": 259542,
+          "mediana_rgb": [
+            162.0,
+            162.0,
+            154.0
+          ]
+        },
+        "naranja": {
+          "n": 9,
+          "mediana_rgb": null
+        },
+        "rojo": {
+          "n": 0,
+          "mediana_rgb": null
+        },
+        "madera": {
+          "n": 632,
+          "mediana_rgb": [
+            130.0,
+            118.0,
+            91.5
+          ]
+        }
+      }
+    },
+    "IMG_7046.HEIC": {
+      "sha256": "3f5feef5c532e5225f198358c86ee269db701a9e2d5073f095481fc525489002",
+      "resolucion": [
+        3024,
+        4032
+      ],
+      "colores": {
+        "gris": {
+          "n": 232859,
+          "mediana_rgb": [
+            159.0,
+            155.0,
+            153.0
+          ]
+        },
+        "naranja": {
+          "n": 8,
+          "mediana_rgb": null
+        },
+        "rojo": {
+          "n": 0,
+          "mediana_rgb": null
+        },
+        "madera": {
+          "n": 489,
+          "mediana_rgb": [
+            135.0,
+            122.0,
+            103.0
+          ]
+        }
+      }
+    },
+    "IMG_7048.HEIC": {
+      "sha256": "f512a2d8cd1fe44337860411d912f08f6c32fa065297adac0f8443fca9f4c53c",
+      "resolucion": [
+        3024,
+        4032
+      ],
+      "colores": {
+        "gris": {
+          "n": 203639,
+          "mediana_rgb": [
+            147.0,
+            150.0,
+            148.0
+          ]
+        },
+        "naranja": {
+          "n": 4133,
+          "mediana_rgb": [
+            135.0,
+            101.0,
+            81.0
+          ]
+        },
+        "rojo": {
+          "n": 5514,
+          "mediana_rgb": [
+            111.0,
+            60.0,
+            38.0
+          ]
+        },
+        "madera": {
+          "n": 11511,
+          "mediana_rgb": [
+            113.0,
+            69.0,
+            51.0
+          ]
+        }
+      }
+    },
+    "IMG_6985.HEIC": {
+      "sha256": "98faa6fd926283bcf107186847f34217e0cfaef2dd3f18f6f72adee9daba148e",
+      "resolucion": [
+        3024,
+        4032
+      ],
+      "colores": {
+        "gris": {
+          "n": 212308,
+          "mediana_rgb": [
+            174.0,
+            171.0,
+            156.0
+          ]
+        },
+        "naranja": {
+          "n": 39,
+          "mediana_rgb": null
+        },
+        "rojo": {
+          "n": 178,
+          "mediana_rgb": [
+            102.5,
+            49.0,
+            42.0
+          ]
+        },
+        "madera": {
+          "n": 2019,
+          "mediana_rgb": [
+            101.0,
+            70.0,
+            62.0
+          ]
+        }
+      }
+    },
+    "IMG_6986.HEIC": {
+      "sha256": "a7b879c7f57d5e230393082715ea135a453e12cc1bf05fd4eba2deb317a705a8",
+      "resolucion": [
+        3024,
+        4032
+      ],
+      "colores": {
+        "gris": {
+          "n": 187216,
+          "mediana_rgb": [
+            174.0,
+            170.0,
+            154.0
+          ]
+        },
+        "naranja": {
+          "n": 15,
+          "mediana_rgb": null
+        },
+        "rojo": {
+          "n": 78,
+          "mediana_rgb": [
+            101.5,
+            45.0,
+            40.5
+          ]
+        },
+        "madera": {
+          "n": 2807,
+          "mediana_rgb": [
+            90.0,
+            73.0,
+            56.0
+          ]
+        }
+      }
+    },
+    "IMG_6989.HEIC": {
+      "sha256": "c71bcd92994747d87f404b16bb4cd59aa3e5afaf3dd2982153399b96db764707",
+      "resolucion": [
+        3024,
+        4032
+      ],
+      "colores": {
+        "gris": {
+          "n": 249111,
+          "mediana_rgb": [
+            177.0,
+            176.0,
+            161.0
+          ]
+        },
+        "naranja": {
+          "n": 2578,
+          "mediana_rgb": [
+            133.0,
+            68.0,
+            59.0
+          ]
+        },
+        "rojo": {
+          "n": 5151,
+          "mediana_rgb": [
+            134.0,
+            65.0,
+            59.0
+          ]
+        },
+        "madera": {
+          "n": 9340,
+          "mediana_rgb": [
+            114.0,
+            67.0,
+            60.0
+          ]
+        }
+      }
+    },
+    "IMG_6990.HEIC": {
+      "sha256": "ed150c71574cafd0ace35cc5ae4c80d998be91eb02e0a93704c19946bb9eb45d",
+      "resolucion": [
+        3024,
+        4032
+      ],
+      "colores": {
+        "gris": {
+          "n": 161501,
+          "mediana_rgb": [
+            151.0,
+            148.0,
+            140.0
+          ]
+        },
+        "naranja": {
+          "n": 7897,
+          "mediana_rgb": [
+            165.0,
+            105.0,
+            94.0
+          ]
+        },
+        "rojo": {
+          "n": 30704,
+          "mediana_rgb": [
+            150.0,
+            87.0,
+            82.0
+          ]
+        },
+        "madera": {
+          "n": 23627,
+          "mediana_rgb": [
+            125.0,
+            78.0,
+            71.0
+          ]
+        }
+      }
+    },
+    "IMG_7045.HEIC": {
+      "sha256": "f328927c2f919676996887e20944f153b1adb6868d7d66ad09bf10f909d5811e",
+      "resolucion": [
+        3024,
+        4032
+      ],
+      "colores": {
+        "gris": {
+          "n": 255677,
+          "mediana_rgb": [
+            160.0,
+            160.0,
+            156.0
+          ]
+        },
+        "naranja": {
+          "n": 33,
+          "mediana_rgb": null
+        },
+        "rojo": {
+          "n": 32,
+          "mediana_rgb": null
+        },
+        "madera": {
+          "n": 202,
+          "mediana_rgb": [
+            133.5,
+            124.0,
+            74.0
+          ]
+        }
+      }
+    },
+    "IMG_7047.HEIC": {
+      "sha256": "97e27243f31f7e9cb2cf2f528e92df399b02b7b0826c76c6ff3c78e36d28d6e0",
+      "resolucion": [
+        3024,
+        4032
+      ],
+      "colores": {
+        "gris": {
+          "n": 230540,
+          "mediana_rgb": [
+            162.0,
+            158.0,
+            156.0
+          ]
+        },
+        "naranja": {
+          "n": 0,
+          "mediana_rgb": null
+        },
+        "rojo": {
+          "n": 0,
+          "mediana_rgb": null
+        },
+        "madera": {
+          "n": 916,
+          "mediana_rgb": [
+            132.5,
+            119.0,
+            104.5
+          ]
+        }
+      }
+    },
+    "IMG_7044.HEIC": {
+      "sha256": "f7016df62a28a9b6d79d0267aad5d79e9d7a24b8d712de0966428586bce502fc",
+      "resolucion": [
+        3024,
+        4032
+      ],
+      "colores": {
+        "gris": {
+          "n": 208436,
+          "mediana_rgb": [
+            167.0,
+            168.0,
+            161.0
+          ]
+        },
+        "naranja": {
+          "n": 10183,
+          "mediana_rgb": [
+            125.0,
+            86.0,
+            59.0
+          ]
+        },
+        "rojo": {
+          "n": 10501,
+          "mediana_rgb": [
+            127.0,
+            85.0,
+            57.0
+          ]
+        },
+        "madera": {
+          "n": 16712,
+          "mediana_rgb": [
+            118.0,
+            80.0,
+            57.0
+          ]
+        }
+      }
+    }
+  },
+  "paletas": {
+    "hormigon_gris": {
+      "rgb": [
+        160.5,
+        158.5,
+        153.5
+      ],
+      "fotos": [
+        "IMG_6973",
+        "IMG_7046"
+      ],
+      "clasificacion": "COLOR MUESTRADO (no lineal)"
+    },
+    "baranda_naranja": {
+      "rgb": [
+        135.0,
+        101.0,
+        81.0
+      ],
+      "fotos": [
+        "IMG_7048"
+      ],
+      "clasificacion": "COLOR MUESTRADO (no lineal)"
+    },
+    "reticulado_rojo": {
+      "rgb": [
+        146.7,
+        82.5,
+        77.3
+      ],
+      "fotos": [
+        "IMG_6985",
+        "IMG_6986",
+        "IMG_6989",
+        "IMG_6990"
+      ],
+      "clasificacion": "COLOR MUESTRADO (no lineal)"
+    },
+    "chapa_galvanizada": {
+      "rgb": [
+        150,
+        154,
+        153
+      ],
+      "fotos": [],
+      "clasificacion": "SUPUESTO (sin ID de foto de galpón en el índice; color permitido por REVISIÓN_CLAUDE_ETAPAB_Y_D.md:26)"
+    }
+  }
+}

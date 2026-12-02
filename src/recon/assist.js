@@ -5,7 +5,7 @@
 (function (root) {
   'use strict';
 
-  const EVIDENCE_TYPES = Object.freeze(['measured', 'observed', 'estimated']);
+  const EVIDENCE_TYPES = Object.freeze(['measured', 'observed', 'calculated', 'estimated', 'procedural', 'unknown']);
 
   // Umbrales explícitos y configurables. Los valores por defecto son reglas de
   // revisión, no mediciones: se pueden sobreescribir con opts.config.
@@ -22,7 +22,9 @@
   });
 
   const EPSILON = 1e-3;
-  const CONFIDENCE = Object.freeze({ measured: 0.9, observed: 0.7, estimated: 0.35 });
+  const CONFIDENCE = Object.freeze({
+    measured: 0.9, observed: 0.7, calculated: 0.6, estimated: 0.35, procedural: 0.15, unknown: 0,
+  });
   const tokens = new Map();
   let tokenSeq = 0;
 
@@ -101,17 +103,28 @@
     return String(rec.ref || rec.id || prefix + '[' + index + ']');
   }
 
-  // Un ref sin procedencia declarada se cita como `estimated`: es lo que el
-  // llamador inyectó, no una mediciónInventada por este módulo.
+  const EVIDENCE_TYPE_ALIASES = Object.freeze({
+    measured: 'measured', gpx: 'measured', dem: 'measured',
+    osm: 'observed', observed: 'observed', review: 'observed', photo: 'observed',
+    calculated: 'calculated', estimated: 'estimated',
+    procedural: 'procedural', generated: 'procedural', unknown: 'unknown',
+  });
+
+  // Normaliza la procedencia declarada por el llamador. OSM es una observación,
+  // no una medición; `generated` se conserva como alias legacy de `procedural`.
+  // Los valores no reconocidos usan el fallback y, si éste tampoco es válido,
+  // degradan a `estimated`: este módulo nunca inventa una procedencia.
+  function normalizeEvidenceType(raw, fallbackType) {
+    const key = String(raw === undefined || raw === null ? '' : raw).toLowerCase();
+    const mapped = EVIDENCE_TYPE_ALIASES[key];
+    const type = mapped === undefined ? fallbackType : mapped;
+    return EVIDENCE_TYPES.includes(type) ? type : 'estimated';
+  }
+
   function evidenceOf(rec, fallbackType, prefix, index) {
     if (!rec) return null;
-    const raw = String(rec.provenance || rec.evidenceType || rec.type || '').toLowerCase();
-    let type = fallbackType;
-    if (raw === 'measured' || raw === 'osm' || raw === 'gpx' || raw === 'dem') type = 'measured';
-    else if (raw === 'observed' || raw === 'review' || raw === 'photo') type = 'observed';
-    else if (raw === 'estimated' || raw === 'generated' || raw === 'procedural') type = 'estimated';
-    if (!EVIDENCE_TYPES.includes(type)) type = 'estimated';
-    return { type, ref: refOf(rec, prefix, index) };
+    const raw = rec.provenance || rec.evidenceType || rec.type || '';
+    return { type: normalizeEvidenceType(raw, fallbackType), ref: refOf(rec, prefix, index) };
   }
 
   function dOf(rec, prefix) {
@@ -219,7 +232,7 @@
         const a0 = Math.max(num(veg.d0), num(rec.d0)), a1 = Math.min(num(veg.d1), b1);
         out.emit('vegetation-mismatch', a0, a1, item.pool === 'osm' ? 'high' : 'medium', [
           evidenceOf(veg, 'estimated', 'vegetation', src.vegetation.indexOf(veg)),
-          evidenceOf(rec, item.pool === 'reviews' ? 'observed' : 'measured', item.pool, (item.pool === 'reviews' ? src.reviews : src.osm).indexOf(rec)),
+          evidenceOf(rec, 'observed', item.pool, (item.pool === 'reviews' ? src.reviews : src.osm).indexOf(rec)),
         ], 'La cobertura ' + rec.cover + ' señalada por ' + item.pool + ' no coincide con la vegetación procedural '
           + veg.value + '; conviene revisar la zona antes de cambiarla.');
       }
@@ -610,8 +623,8 @@
   }
 
   const api = {
-    EVIDENCE_TYPES, DEFAULT_CONFIG, detectIssues, planFix, applyFix, undoFix, compareFix, memoryEngine,
-    createAssistSession, resetAssistSession,
+    EVIDENCE_TYPES, CONFIDENCE, DEFAULT_CONFIG, normalizeEvidenceType, detectIssues, planFix,
+    applyFix, undoFix, compareFix, memoryEngine, createAssistSession, resetAssistSession,
   };
   root.Reconstruction = Object.assign(root.Reconstruction || {}, api);
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

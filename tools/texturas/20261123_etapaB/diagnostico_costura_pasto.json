@@ -1,0 +1,98 @@
+[
+  {
+    "archivo": "IMG_6891.HEIC",
+    "seam": {
+      "seam_x_mae": 10.24,
+      "seam_y_mae": 23.58,
+      "interior_neighbour_mae": 11.13,
+      "seam_x_over_interior": 0.92,
+      "seam_y_over_interior": 2.12
+    },
+    "recorte": {
+      "base_pct": 0.43434966031119876,
+      "pajizo_pct": 0.259916721455183,
+      "cielo_pct": 0.00010957703265395574,
+      "ripio_pct": 0.07323854920008765,
+      "score": 0.2911187815033969,
+      "nitidez": 8771.020982375767,
+      "total": 0.4411187815033969,
+      "xy": [
+        928,
+        2156,
+        1872
+      ]
+    }
+  },
+  {
+    "archivo": "IMG_6894.HEIC",
+    "seam": {
+      "seam_x_mae": 14.97,
+      "seam_y_mae": 21.6,
+      "interior_neighbour_mae": 14.84,
+      "seam_x_over_interior": 1.01,
+      "seam_y_over_interior": 1.46
+    },
+    "recorte": {
+      "base_pct": 0.38724523339907957,
+      "pajizo_pct": 0.37509587990357224,
+      "cielo_pct": 6.848564540872234e-05,
+      "ripio_pct": 0.1260409818102126,
+      "score": 0.2562075388998466,
+      "nitidez": 13147.347030338009,
+      "total": 0.4062075388998466,
+      "xy": [
+        928,
+        1532,
+        1872
+      ]
+    }
+  },
+  {
+    "archivo": "IMG_6887.HEIC",
+    "seam": {
+      "seam_x_mae": 9.72,
+      "seam_y_mae": 18.43,
+      "interior_neighbour_mae": 12.46,
+      "seam_x_over_interior": 0.78,
+      "seam_y_over_interior": 1.48
+    },
+    "recorte": {
+      "base_pct": 0.10665954415954416,
+      "pajizo_pct": 0.5001369712908175,
+      "cielo_pct": 0.0,
+      "ripio_pct": 0.05089853166776244,
+      "score": 0.21315198334429103,
+      "nitidez": 6407.441389789022,
+      "total": 0.363151983344291,
+      "xy": [
+        928,
+        2156,
+        1872
+      ]
+    }
+  },
+  {
+    "archivo": "IMG_6872.HEIC",
+    "seam": {
+      "seam_x_mae": 9.83,
+      "seam_y_mae": 8.94,
+      "interior_neighbour_mae": 10.61,
+      "seam_x_over_interior": 0.93,
+      "seam_y_over_interior": 0.84
+    },
+    "recorte": {
+      "base_pct": 0.0641025641025641,
+      "pajizo_pct": 0.32092373438527283,
+      "cielo_pct": 0.002766820074512382,
+      "ripio_pct": 0.0006437650668419899,
+      "score": 0.16065362699978084,
+      "nitidez": 4439.9810580051535,
+      "total": 0.31065362699978083,
+      "xy": [
+        0,
+        2156,
+        1872
+      ]
+    }
+  }
+]

@@ -1,0 +1,206 @@
+{
+  "metodo": "familias cromáticas de coiron_palette_v3 sobre el 55% inferior; nitidez Laplaciano; cielo = B>R, B>G, lum>0.55, sat<0.30",
+  "nota": "selección programática (el modelo no ve imágenes); revisión visual de Claude pendiente",
+  "candidatas": [
+    {
+      "archivo": "IMG_6903.jpg",
+      "resolucion": [
+        1200,
+        1600
+      ],
+      "region": "45-100% inferior",
+      "nitidez_laplaciano": 5887.8,
+      "color_medio_rgb": [
+        118.6,
+        108.9,
+        94.0
+      ],
+      "base_verde_gris_pct": 22.7,
+      "pajizo_dorado_pct": 0.9,
+      "ocre_pct": 0.1,
+      "vegetacion_seca_pct": 0.9,
+      "cielo_pct": 0.0,
+      "n_px": 262144
+    },
+    {
+      "archivo": "IMG_6904.jpg",
+      "resolucion": [
+        1200,
+        1600
+      ],
+      "region": "45-100% inferior",
+      "nitidez_laplaciano": 7104.0,
+      "color_medio_rgb": [
+        136.8,
+        125.3,
+        107.2
+      ],
+      "base_verde_gris_pct": 11.0,
+      "pajizo_dorado_pct": 0.9,
+      "ocre_pct": 0.0,
+      "vegetacion_seca_pct": 0.9,
+      "cielo_pct": 0.0,
+      "n_px": 262144
+    },
+    {
+      "archivo": "IMG_6887.jpg",
+      "resolucion": [
+        1200,
+        1600
+      ],
+      "region": "45-100% inferior",
+      "nitidez_laplaciano": 3917.8,
+      "color_medio_rgb": [
+        125.0,
+        122.2,
+        98.6
+      ],
+      "base_verde_gris_pct": 11.1,
+      "pajizo_dorado_pct": 0.3,
+      "ocre_pct": 0.1,
+      "vegetacion_seca_pct": 0.4,
+      "cielo_pct": 0.0,
+      "n_px": 262144
+    },
+    {
+      "archivo": "IMG_6872.jpg",
+      "resolucion": [
+        1200,
+        1600
+      ],
+      "region": "45-100% inferior",
+      "nitidez_laplaciano": 2254.4,
+      "color_medio_rgb": [
+        95.3,
+        97.6,
+        71.0
+      ],
+      "base_verde_gris_pct": 5.7,
+      "pajizo_dorado_pct": 0.2,
+      "ocre_pct": 0.2,
+      "vegetacion_seca_pct": 0.2,
+      "cielo_pct": 15.3,
+      "n_px": 262144
+    },
+    {
+      "archivo": "IMG_6894.jpg",
+      "resolucion": [
+        1200,
+        1600
+      ],
+      "region": "45-100% inferior",
+      "nitidez_laplaciano": 7511.7,
+      "color_medio_rgb": [
+        129.0,
+        124.6,
+        112.7
+      ],
+      "base_verde_gris_pct": 33.7,
+      "pajizo_dorado_pct": 0.2,
+      "ocre_pct": 0.0,
+      "vegetacion_seca_pct": 0.2,
+      "cielo_pct": 0.0,
+      "n_px": 262144
+    },
+    {
+      "archivo": "IMG_6891.jpg",
+      "resolucion": [
+        1200,
+        1600
+      ],
+      "region": "45-100% inferior",
+      "nitidez_laplaciano": 6456.6,
+      "color_medio_rgb": [
+        108.5,
+        104.0,
+        94.8
+      ],
+      "base_verde_gris_pct": 46.8,
+      "pajizo_dorado_pct": 0.1,
+      "ocre_pct": 0.0,
+      "vegetacion_seca_pct": 0.1,
+      "cielo_pct": 0.0,
+      "n_px": 262144
+    },
+    {
+      "archivo": "IMG_6880.jpg",
+      "resolucion": [
+        1200,
+        1600
+      ],
+      "region": "45-100% inferior",
+      "nitidez_laplaciano": 6900.4,
+      "color_medio_rgb": [
+        141.2,
+        138.0,
+        128.7
+      ],
+      "base_verde_gris_pct": 32.9,
+      "pajizo_dorado_pct": 0.1,
+      "ocre_pct": 0.0,
+      "vegetacion_seca_pct": 0.1,
+      "cielo_pct": 0.0,
+      "n_px": 262144
+    },
+    {
+      "archivo": "IMG_6881.jpg",
+      "resolucion": [
+        1200,
+        1600
+      ],
+      "region": "45-100% inferior",
+      "nitidez_laplaciano": 7562.7,
+      "color_medio_rgb": [
+        140.1,
+        137.0,
+        128.1
+      ],
+      "base_verde_gris_pct": 33.4,
+      "pajizo_dorado_pct": 0.1,
+      "ocre_pct": 0.0,
+      "vegetacion_seca_pct": 0.1,
+      "cielo_pct": 0.1,
+      "n_px": 262144
+    },
+    {
+      "archivo": "IMG_6897.jpg",
+      "resolucion": [
+        1200,
+        1600
+      ],
+      "region": "45-100% inferior",
+      "nitidez_laplaciano": 7324.9,
+      "color_medio_rgb": [
+        162.6,
+        159.2,
+        150.3
+      ],
+      "base_verde_gris_pct": 10.4,
+      "pajizo_dorado_pct": 0.0,
+      "ocre_pct": 0.0,
+      "vegetacion_seca_pct": 0.0,
+      "cielo_pct": 0.1,
+      "n_px": 262144
+    },
+    {
+      "archivo": "IMG_6896.jpg",
+      "resolucion": [
+        1200,
+        1600
+      ],
+      "region": "45-100% inferior",
+      "nitidez_laplaciano": 4968.7,
+      "color_medio_rgb": [
+        125.9,
+        118.2,
+        103.2
+      ],
+      "base_verde_gris_pct": 23.8,
+      "pajizo_dorado_pct": 0.0,
+      "ocre_pct": 0.0,
+      "vegetacion_seca_pct": 0.0,
+      "cielo_pct": 0.0,
+      "n_px": 262144
+    }
+  ]
+}

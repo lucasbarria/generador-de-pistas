@@ -1,0 +1,115 @@
+{
+  "fuente": [
+    "IMG_6887.jpg",
+    "IMG_6891.jpg",
+    "IMG_6872.jpg",
+    "derivado: coiron_palette_v3.json"
+  ],
+  "metodo": "selección de píxeles por familia cromática en fotos propias de estepa: base verde grisácea (G>=0.92R, B>=0.78G, sat<0.24), pajizo dorado (R>1.03G>1.08B, sat 0.20-0.58) y ocre (R>G>B, sat 0.26-0.62); cuantiles 25/50/75 de luminancia por familia v4: mismos grupos de fotos propias, multiplicados por 0.82 para reducer brillo",
+  "muestras": {
+    "base": 101303,
+    "oro": 930,
+    "ocre": 366
+  },
+  "grupos": {
+    "base_verde_gris": [
+      [
+        0.2444,
+        0.2701,
+        0.2766
+      ],
+      [
+        0.283,
+        0.3183,
+        0.3377
+      ],
+      [
+        0.3762,
+        0.3666,
+        0.3183
+      ]
+    ],
+    "pajizo_dorado": [
+      [
+        0.447,
+        0.4212,
+        0.2701
+      ],
+      [
+        0.611,
+        0.4888,
+        0.2604
+      ],
+      [
+        0.6528,
+        0.5788,
+        0.4759
+      ]
+    ],
+    "ocre": [
+      [
+        0.3794,
+        0.3698,
+        0.1414
+      ],
+      [
+        0.4791,
+        0.4244,
+        0.1608
+      ],
+      [
+        0.5273,
+        0.4727,
+        0.2508
+      ]
+    ]
+  },
+  "palette": [
+    [
+      0.2444,
+      0.2701,
+      0.2766
+    ],
+    [
+      0.283,
+      0.3183,
+      0.3377
+    ],
+    [
+      0.3762,
+      0.3666,
+      0.3183
+    ],
+    [
+      0.447,
+      0.4212,
+      0.2701
+    ],
+    [
+      0.611,
+      0.4888,
+      0.2604
+    ],
+    [
+      0.6528,
+      0.5788,
+      0.4759
+    ],
+    [
+      0.3794,
+      0.3698,
+      0.1414
+    ],
+    [
+      0.4791,
+      0.4244,
+      0.1608
+    ],
+    [
+      0.5273,
+      0.4727,
+      0.2508
+    ]
+  ],
+  "nota": "Solo fotos propias de Lucas. Sin assets de terceros."
+}

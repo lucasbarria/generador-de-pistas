@@ -1,0 +1,1238 @@
+{
+  "convencion_exportacion": {
+    "axis_forward": "-Z",
+    "axis_up": "Y",
+    "apply_unit_scale": true,
+    "apply_scale_options": "FBX_SCALE_ALL",
+    "mesh_smooth_type": "FACE",
+    "path_mode": "COPY",
+    "embed_textures": false,
+    "fuente": "src/app.js:6197-6200 (blenderScript, sin modificar)"
+  },
+  "orientacion": "+X ancho del camino, +Y sentido de circulación, -Y frente, +Z arriba; pivote en suelo (z=0)",
+  "unidades": "metros, escala 1:1",
+  "supuestos_medidas": "No se encontraron fotos con medidas verificables en RIO_GRANDE_ANALISIS ni en docs/evidence (búsqueda por nombre y contenido). Dimensiones declaradas como supuesto de diseño, fuente: docs/TAREA_ESTRUCTURAS_VIALES.md §E1 (parámetros) y práctica rural argentina; validar en AC.",
+  "modelos": {
+    "tranquera": {
+      "titulo": "Tranquera rural con alambrado a ambos lados",
+      "lod": {
+        "lod0": {
+          "triangulos": 312,
+          "objetos_malla": 24,
+          "bbox_min_m": [
+            -11.1,
+            -0.39,
+            0.0
+          ],
+          "bbox_max_m": [
+            11.1,
+            0.06,
+            1.9
+          ],
+          "dimensiones_m": [
+            22.2,
+            0.45,
+            1.9
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\modelos\\tranquera\\tranquera_lod0.fbx",
+          "renders": [
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\tranquera\\tranquera_lod0_frente.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\tranquera\\tranquera_lod0_tres_cuartos.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\tranquera\\tranquera_lod0_cenital.png"
+          ],
+          "parametros": {
+            "ancho_estructura_m": 3.6,
+            "alto_m": 1.45,
+            "alambrado_m_por_lado": 8.0,
+            "hoja": "cerrada (rotar pivote de bisagra para abrir)"
+          }
+        },
+        "lod1": {
+          "triangulos": 276,
+          "objetos_malla": 21,
+          "bbox_min_m": [
+            -11.1,
+            -0.39,
+            0.0
+          ],
+          "bbox_max_m": [
+            11.1,
+            0.06,
+            1.9
+          ],
+          "dimensiones_m": [
+            22.2,
+            0.45,
+            1.9
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\modelos\\tranquera\\tranquera_lod1.fbx",
+          "renders": [
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\tranquera\\tranquera_lod1_frente.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\tranquera\\tranquera_lod1_tres_cuartos.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\tranquera\\tranquera_lod1_cenital.png"
+          ],
+          "parametros": {
+            "ancho_estructura_m": 3.6,
+            "alto_m": 1.45,
+            "alambrado_m_por_lado": 8.0,
+            "hoja": "cerrada (rotar pivote de bisagra para abrir)"
+          }
+        },
+        "lod2": {
+          "triangulos": 144,
+          "objetos_malla": 12,
+          "bbox_min_m": [
+            -11.1,
+            -0.06,
+            0.0
+          ],
+          "bbox_max_m": [
+            11.1,
+            0.06,
+            1.9
+          ],
+          "dimensiones_m": [
+            22.2,
+            0.12,
+            1.9
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\modelos\\tranquera\\tranquera_lod2.fbx",
+          "renders": [
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\tranquera\\tranquera_lod2_frente.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\tranquera\\tranquera_lod2_tres_cuartos.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\tranquera\\tranquera_lod2_cenital.png"
+          ],
+          "parametros": {
+            "ancho_estructura_m": 3.6,
+            "alto_m": 1.45,
+            "alambrado_m_por_lado": 8.0,
+            "hoja": "cerrada (rotar pivote de bisagra para abrir)"
+          }
+        }
+      }
+    },
+    "poste_alambrado": {
+      "titulo": "Poste de alambrado con vano repetible de 3 m",
+      "lod": {
+        "lod0": {
+          "triangulos": 104,
+          "objetos_malla": 7,
+          "bbox_min_m": [
+            -0.065,
+            -0.065,
+            0.0
+          ],
+          "bbox_max_m": [
+            0.065,
+            4.5,
+            2.35
+          ],
+          "dimensiones_m": [
+            0.13,
+            4.565,
+            2.35
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\modelos\\poste_alambrado\\poste_alambrado_lod0.fbx",
+          "renders": [
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\poste_alambrado\\poste_alambrado_lod0_frente.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\poste_alambrado\\poste_alambrado_lod0_tres_cuartos.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\poste_alambrado\\poste_alambrado_lod0_cenital.png"
+          ],
+          "parametros": {
+            "vano_m": 3.0,
+            "alto_m": 2.35,
+            "hilos": 5,
+            "repetible": "sí: trasladar +3 m en Y para el vano siguiente"
+          }
+        },
+        "lod1": {
+          "triangulos": 72,
+          "objetos_malla": 5,
+          "bbox_min_m": [
+            -0.065,
+            -0.065,
+            0.0
+          ],
+          "bbox_max_m": [
+            0.065,
+            4.5,
+            2.35
+          ],
+          "dimensiones_m": [
+            0.13,
+            4.565,
+            2.35
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\modelos\\poste_alambrado\\poste_alambrado_lod1.fbx",
+          "renders": [
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\poste_alambrado\\poste_alambrado_lod1_frente.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\poste_alambrado\\poste_alambrado_lod1_tres_cuartos.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\poste_alambrado\\poste_alambrado_lod1_cenital.png"
+          ],
+          "parametros": {
+            "vano_m": 3.0,
+            "alto_m": 2.35,
+            "hilos": 3,
+            "repetible": "sí: trasladar +3 m en Y para el vano siguiente"
+          }
+        },
+        "lod2": {
+          "triangulos": 36,
+          "objetos_malla": 3,
+          "bbox_min_m": [
+            -0.065,
+            -0.065,
+            0.0
+          ],
+          "bbox_max_m": [
+            0.065,
+            4.5,
+            2.35
+          ],
+          "dimensiones_m": [
+            0.13,
+            4.565,
+            2.35
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\modelos\\poste_alambrado\\poste_alambrado_lod2.fbx",
+          "renders": [
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\poste_alambrado\\poste_alambrado_lod2_frente.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\poste_alambrado\\poste_alambrado_lod2_tres_cuartos.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\poste_alambrado\\poste_alambrado_lod2_cenital.png"
+          ],
+          "parametros": {
+            "vano_m": 3.0,
+            "alto_m": 2.35,
+            "hilos": 1,
+            "repetible": "sí: trasladar +3 m en Y para el vano siguiente"
+          }
+        }
+      }
+    },
+    "mojon_km": {
+      "titulo": "Mojón de kilómetro con número pintado propio",
+      "lod": {
+        "lod0": {
+          "triangulos": 48,
+          "objetos_malla": 4,
+          "bbox_min_m": [
+            -0.19,
+            -0.19,
+            0.0
+          ],
+          "bbox_max_m": [
+            0.19,
+            0.19,
+            1.12
+          ],
+          "dimensiones_m": [
+            0.38,
+            0.38,
+            1.12
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\modelos\\mojon_km\\mojon_km_lod0.fbx",
+          "renders": [
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\mojon_km\\mojon_km_lod0_frente.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\mojon_km\\mojon_km_lod0_tres_cuartos.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\mojon_km\\mojon_km_lod0_cenital.png"
+          ],
+          "parametros": {
+            "alto_m": 1.12,
+            "base_m": [
+              0.38,
+              0.38
+            ],
+            "texto": "KM 12 / RIO GRANDE (genérico)"
+          }
+        },
+        "lod1": {
+          "triangulos": 36,
+          "objetos_malla": 3,
+          "bbox_min_m": [
+            -0.19,
+            -0.19,
+            0.0
+          ],
+          "bbox_max_m": [
+            0.19,
+            0.19,
+            1.12
+          ],
+          "dimensiones_m": [
+            0.38,
+            0.38,
+            1.12
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\modelos\\mojon_km\\mojon_km_lod1.fbx",
+          "renders": [
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\mojon_km\\mojon_km_lod1_frente.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\mojon_km\\mojon_km_lod1_tres_cuartos.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\mojon_km\\mojon_km_lod1_cenital.png"
+          ],
+          "parametros": {
+            "alto_m": 1.12,
+            "base_m": [
+              0.38,
+              0.38
+            ],
+            "texto": "KM 12 / RIO GRANDE (genérico)"
+          }
+        },
+        "lod2": {
+          "triangulos": 36,
+          "objetos_malla": 3,
+          "bbox_min_m": [
+            -0.19,
+            -0.19,
+            0.0
+          ],
+          "bbox_max_m": [
+            0.19,
+            0.19,
+            1.12
+          ],
+          "dimensiones_m": [
+            0.38,
+            0.38,
+            1.12
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\modelos\\mojon_km\\mojon_km_lod2.fbx",
+          "renders": [
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\mojon_km\\mojon_km_lod2_frente.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\mojon_km\\mojon_km_lod2_tres_cuartos.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\mojon_km\\mojon_km_lod2_cenital.png"
+          ],
+          "parametros": {
+            "alto_m": 1.12,
+            "base_m": [
+              0.38,
+              0.38
+            ],
+            "texto": "KM 12 / RIO GRANDE (genérico)"
+          }
+        }
+      }
+    },
+    "cartel_ripio": {
+      "titulo": "Cartel vial de ripio, texto genérico",
+      "lod": {
+        "lod0": {
+          "triangulos": 36,
+          "objetos_malla": 3,
+          "bbox_min_m": [
+            -0.043,
+            -0.043,
+            0.0
+          ],
+          "bbox_max_m": [
+            1.902,
+            0.068,
+            2.1
+          ],
+          "dimensiones_m": [
+            1.945,
+            0.111,
+            2.1
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\modelos\\cartel_ripio\\cartel_ripio_lod0.fbx",
+          "renders": [
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\cartel_ripio\\cartel_ripio_lod0_frente.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\cartel_ripio\\cartel_ripio_lod0_tres_cuartos.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\cartel_ripio\\cartel_ripio_lod0_cenital.png"
+          ],
+          "parametros": {
+            "alto_m": 2.1,
+            "placa_m": 0.78,
+            "texto": "RIPIO / CAMINO DE RIPIO / DESPACIO (genérico)"
+          }
+        },
+        "lod1": {
+          "triangulos": 24,
+          "objetos_malla": 2,
+          "bbox_min_m": [
+            -0.043,
+            -0.043,
+            0.0
+          ],
+          "bbox_max_m": [
+            1.86,
+            0.068,
+            2.1
+          ],
+          "dimensiones_m": [
+            1.903,
+            0.111,
+            2.1
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\modelos\\cartel_ripio\\cartel_ripio_lod1.fbx",
+          "renders": [
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\cartel_ripio\\cartel_ripio_lod1_frente.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\cartel_ripio\\cartel_ripio_lod1_tres_cuartos.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\cartel_ripio\\cartel_ripio_lod1_cenital.png"
+          ],
+          "parametros": {
+            "alto_m": 2.1,
+            "placa_m": 0.78,
+            "texto": "RIPIO / CAMINO DE RIPIO / DESPACIO (genérico)"
+          }
+        },
+        "lod2": {
+          "triangulos": 24,
+          "objetos_malla": 2,
+          "bbox_min_m": [
+            -0.043,
+            -0.043,
+            0.0
+          ],
+          "bbox_max_m": [
+            1.86,
+            0.068,
+            2.1
+          ],
+          "dimensiones_m": [
+            1.903,
+            0.111,
+            2.1
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\modelos\\cartel_ripio\\cartel_ripio_lod2.fbx",
+          "renders": [
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\cartel_ripio\\cartel_ripio_lod2_frente.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\cartel_ripio\\cartel_ripio_lod2_tres_cuartos.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\cartel_ripio\\cartel_ripio_lod2_cenital.png"
+          ],
+          "parametros": {
+            "alto_m": 2.1,
+            "placa_m": 0.78,
+            "texto": "RIPIO / CAMINO DE RIPIO / DESPACIO (genérico)"
+          }
+        }
+      }
+    },
+    "galpon_chapa": {
+      "titulo": "Galpón de chapa para el fondo",
+      "lod": {
+        "lod0": {
+          "triangulos": 120,
+          "objetos_malla": 10,
+          "bbox_min_m": [
+            -9.0,
+            -4.25,
+            0.0
+          ],
+          "bbox_max_m": [
+            9.0,
+            4.25,
+            3.883
+          ],
+          "dimensiones_m": [
+            18.0,
+            8.5,
+            3.883
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\modelos\\galpon_chapa\\galpon_chapa_lod0.fbx",
+          "renders": [
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\galpon_chapa\\galpon_chapa_lod0_frente.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\galpon_chapa\\galpon_chapa_lod0_tres_cuartos.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\galpon_chapa\\galpon_chapa_lod0_cenital.png"
+          ],
+          "parametros": {
+            "ancho_m": 12.0,
+            "largo_m": 8.0,
+            "alto_m": 4.6,
+            "nota": "modelo de fondo; LOD2 = caja + cubierta"
+          }
+        },
+        "lod1": {
+          "triangulos": 120,
+          "objetos_malla": 10,
+          "bbox_min_m": [
+            -9.0,
+            -4.25,
+            0.0
+          ],
+          "bbox_max_m": [
+            9.0,
+            4.25,
+            3.883
+          ],
+          "dimensiones_m": [
+            18.0,
+            8.5,
+            3.883
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\modelos\\galpon_chapa\\galpon_chapa_lod1.fbx",
+          "renders": [
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\galpon_chapa\\galpon_chapa_lod1_frente.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\galpon_chapa\\galpon_chapa_lod1_tres_cuartos.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\galpon_chapa\\galpon_chapa_lod1_cenital.png"
+          ],
+          "parametros": {
+            "ancho_m": 12.0,
+            "largo_m": 8.0,
+            "alto_m": 4.6,
+            "nota": "modelo de fondo; LOD2 = caja + cubierta"
+          }
+        },
+        "lod2": {
+          "triangulos": 48,
+          "objetos_malla": 4,
+          "bbox_min_m": [
+            -6.915,
+            -4.25,
+            0.0
+          ],
+          "bbox_max_m": [
+            6.915,
+            4.25,
+            3.883
+          ],
+          "dimensiones_m": [
+            13.83,
+            8.5,
+            3.883
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\modelos\\galpon_chapa\\galpon_chapa_lod2.fbx",
+          "renders": [
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\galpon_chapa\\galpon_chapa_lod2_frente.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\galpon_chapa\\galpon_chapa_lod2_tres_cuartos.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\galpon_chapa\\galpon_chapa_lod2_cenital.png"
+          ],
+          "parametros": {
+            "ancho_m": 12.0,
+            "largo_m": 8.0,
+            "alto_m": 4.6,
+            "nota": "modelo de fondo; LOD2 = caja + cubierta"
+          }
+        }
+      }
+    },
+    "guardaganado": {
+      "titulo": "Guardaganado con rejilla de barras separadas y fosa",
+      "lod": {
+        "lod0": {
+          "triangulos": 784,
+          "objetos_malla": 32,
+          "bbox_min_m": [
+            -10.95,
+            -1.56,
+            -0.001
+          ],
+          "bbox_max_m": [
+            10.95,
+            1.56,
+            1.9
+          ],
+          "dimensiones_m": [
+            21.9,
+            3.12,
+            1.901
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\modelos\\guardaganado\\guardaganado_lod0.fbx",
+          "renders": [
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\guardaganado\\guardaganado_lod0_frente.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\guardaganado\\guardaganado_lod0_tres_cuartos.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\guardaganado\\guardaganado_lod0_cenital.png"
+          ],
+          "parametros": {
+            "ancho_rejilla_m": 4.0,
+            "largo_rejilla_m": 3.0,
+            "barras": 16,
+            "separacion_barras_m": 0.188,
+            "altura_barras_m": 0.15,
+            "fosa_profunda_m": 0.25,
+            "nota": "fosa la recorta el generador en el terreno; aquí se representa con superficie oscura. Barras separadas (no placa) para simular vibración en la física; LOD2 solo visual."
+          }
+        },
+        "lod1": {
+          "triangulos": 376,
+          "objetos_malla": 24,
+          "bbox_min_m": [
+            -10.95,
+            -1.56,
+            -0.001
+          ],
+          "bbox_max_m": [
+            10.95,
+            1.56,
+            1.9
+          ],
+          "dimensiones_m": [
+            21.9,
+            3.12,
+            1.901
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\modelos\\guardaganado\\guardaganado_lod1.fbx",
+          "renders": [
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\guardaganado\\guardaganado_lod1_frente.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\guardaganado\\guardaganado_lod1_tres_cuartos.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\guardaganado\\guardaganado_lod1_cenital.png"
+          ],
+          "parametros": {
+            "ancho_rejilla_m": 4.0,
+            "largo_rejilla_m": 3.0,
+            "barras": 9,
+            "separacion_barras_m": 0.333,
+            "altura_barras_m": 0.15,
+            "fosa_profunda_m": 0.25,
+            "nota": "fosa la recorta el generador en el terreno; aquí se representa con superficie oscura. Barras separadas (no placa) para simular vibración en la física; LOD2 solo visual."
+          }
+        },
+        "lod2": {
+          "triangulos": 192,
+          "objetos_malla": 16,
+          "bbox_min_m": [
+            -10.95,
+            -1.56,
+            -0.001
+          ],
+          "bbox_max_m": [
+            10.95,
+            1.56,
+            1.9
+          ],
+          "dimensiones_m": [
+            21.9,
+            3.12,
+            1.901
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\modelos\\guardaganado\\guardaganado_lod2.fbx",
+          "renders": [
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\guardaganado\\guardaganado_lod2_frente.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\guardaganado\\guardaganado_lod2_tres_cuartos.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\guardaganado\\guardaganado_lod2_cenital.png"
+          ],
+          "parametros": {
+            "ancho_rejilla_m": 4.0,
+            "largo_rejilla_m": 3.0,
+            "barras": 3,
+            "separacion_barras_m": 1.0,
+            "altura_barras_m": 0.15,
+            "fosa_profunda_m": 0.25,
+            "nota": "fosa la recorta el generador en el terreno; aquí se representa con superficie oscura. Barras separadas (no placa) para simular vibración en la física; LOD2 solo visual."
+          }
+        }
+      }
+    },
+    "alcantarilla_cano_simple": {
+      "titulo": "Cabezal de alcantarilla: caño simple",
+      "lod": {
+        "lod0": {
+          "triangulos": 204,
+          "objetos_malla": 9,
+          "bbox_min_m": [
+            -2.0,
+            -3.75,
+            -0.059
+          ],
+          "bbox_max_m": [
+            2.0,
+            6.005,
+            1.0
+          ],
+          "dimensiones_m": [
+            4.0,
+            9.755,
+            1.059
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\modelos\\alcantarilla_cano_simple\\alcantarilla_cano_simple_lod0.fbx",
+          "renders": [
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\alcantarilla_cano_simple\\alcantarilla_cano_simple_lod0_frente.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\alcantarilla_cano_simple\\alcantarilla_cano_simple_lod0_tres_cuartos.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\alcantarilla_cano_simple\\alcantarilla_cano_simple_lod0_cenital.png"
+          ],
+          "parametros": {
+            "largo_m": 6.0,
+            "hundimiento_salida_m": 0.08,
+            "lomo_alto_m": 0.22,
+            "cano_0_diametro_m": 0.84,
+            "nota": "bocas visibles; parámetros de diámetro/largo/lomo son supuestos de diseño verificables en AC"
+          }
+        },
+        "lod1": {
+          "triangulos": 144,
+          "objetos_malla": 8,
+          "bbox_min_m": [
+            -2.0,
+            -3.75,
+            -0.07
+          ],
+          "bbox_max_m": [
+            2.0,
+            6.006,
+            1.0
+          ],
+          "dimensiones_m": [
+            4.0,
+            9.756,
+            1.07
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\modelos\\alcantarilla_cano_simple\\alcantarilla_cano_simple_lod1.fbx",
+          "renders": [
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\alcantarilla_cano_simple\\alcantarilla_cano_simple_lod1_frente.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\alcantarilla_cano_simple\\alcantarilla_cano_simple_lod1_tres_cuartos.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\alcantarilla_cano_simple\\alcantarilla_cano_simple_lod1_cenital.png"
+          ],
+          "parametros": {
+            "largo_m": 6.0,
+            "hundimiento_salida_m": 0.08,
+            "lomo_alto_m": 0.22,
+            "cano_0_diametro_m": 0.84,
+            "nota": "bocas visibles; parámetros de diámetro/largo/lomo son supuestos de diseño verificables en AC"
+          }
+        },
+        "lod2": {
+          "triangulos": 56,
+          "objetos_malla": 2,
+          "bbox_min_m": [
+            -2.0,
+            -3.75,
+            -0.014
+          ],
+          "bbox_max_m": [
+            2.0,
+            6.005,
+            0.794
+          ],
+          "dimensiones_m": [
+            4.0,
+            9.755,
+            0.808
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\modelos\\alcantarilla_cano_simple\\alcantarilla_cano_simple_lod2.fbx",
+          "renders": [
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\alcantarilla_cano_simple\\alcantarilla_cano_simple_lod2_frente.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\alcantarilla_cano_simple\\alcantarilla_cano_simple_lod2_tres_cuartos.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\alcantarilla_cano_simple\\alcantarilla_cano_simple_lod2_cenital.png"
+          ],
+          "parametros": {
+            "largo_m": 6.0,
+            "hundimiento_salida_m": 0.08,
+            "lomo_alto_m": 0.22,
+            "cano_0_diametro_m": 0.84,
+            "nota": "bocas visibles; parámetros de diámetro/largo/lomo son supuestos de diseño verificables en AC"
+          }
+        }
+      }
+    },
+    "alcantarilla_cano_doble": {
+      "titulo": "Cabezal de alcantarilla: caño doble",
+      "lod": {
+        "lod0": {
+          "triangulos": 328,
+          "objetos_malla": 11,
+          "bbox_min_m": [
+            -2.2,
+            -3.75,
+            -0.061
+          ],
+          "bbox_max_m": [
+            2.2,
+            6.005,
+            1.0
+          ],
+          "dimensiones_m": [
+            4.4,
+            9.755,
+            1.061
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\modelos\\alcantarilla_cano_doble\\alcantarilla_cano_doble_lod0.fbx",
+          "renders": [
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\alcantarilla_cano_doble\\alcantarilla_cano_doble_lod0_frente.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\alcantarilla_cano_doble\\alcantarilla_cano_doble_lod0_tres_cuartos.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\alcantarilla_cano_doble\\alcantarilla_cano_doble_lod0_cenital.png"
+          ],
+          "parametros": {
+            "largo_m": 6.0,
+            "hundimiento_salida_m": 0.08,
+            "lomo_alto_m": 0.22,
+            "cano_0_diametro_m": 0.72,
+            "cano_1_diametro_m": 0.72,
+            "nota": "bocas visibles; parámetros de diámetro/largo/lomo son supuestos de diseño verificables en AC"
+          }
+        },
+        "lod1": {
+          "triangulos": 208,
+          "objetos_malla": 9,
+          "bbox_min_m": [
+            -2.2,
+            -3.75,
+            -0.07
+          ],
+          "bbox_max_m": [
+            2.2,
+            6.005,
+            1.0
+          ],
+          "dimensiones_m": [
+            4.4,
+            9.755,
+            1.07
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\modelos\\alcantarilla_cano_doble\\alcantarilla_cano_doble_lod1.fbx",
+          "renders": [
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\alcantarilla_cano_doble\\alcantarilla_cano_doble_lod1_frente.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\alcantarilla_cano_doble\\alcantarilla_cano_doble_lod1_tres_cuartos.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\alcantarilla_cano_doble\\alcantarilla_cano_doble_lod1_cenital.png"
+          ],
+          "parametros": {
+            "largo_m": 6.0,
+            "hundimiento_salida_m": 0.08,
+            "lomo_alto_m": 0.22,
+            "cano_0_diametro_m": 0.72,
+            "cano_1_diametro_m": 0.72,
+            "nota": "bocas visibles; parámetros de diámetro/largo/lomo son supuestos de diseño verificables en AC"
+          }
+        },
+        "lod2": {
+          "triangulos": 104,
+          "objetos_malla": 3,
+          "bbox_min_m": [
+            -2.2,
+            -3.75,
+            -0.022
+          ],
+          "bbox_max_m": [
+            2.2,
+            6.004,
+            0.682
+          ],
+          "dimensiones_m": [
+            4.4,
+            9.754,
+            0.704
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\modelos\\alcantarilla_cano_doble\\alcantarilla_cano_doble_lod2.fbx",
+          "renders": [
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\alcantarilla_cano_doble\\alcantarilla_cano_doble_lod2_frente.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\alcantarilla_cano_doble\\alcantarilla_cano_doble_lod2_tres_cuartos.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\alcantarilla_cano_doble\\alcantarilla_cano_doble_lod2_cenital.png"
+          ],
+          "parametros": {
+            "largo_m": 6.0,
+            "hundimiento_salida_m": 0.08,
+            "lomo_alto_m": 0.22,
+            "cano_0_diametro_m": 0.72,
+            "cano_1_diametro_m": 0.72,
+            "nota": "bocas visibles; parámetros de diámetro/largo/lomo son supuestos de diseño verificables en AC"
+          }
+        }
+      }
+    },
+    "alcantarilla_cajon": {
+      "titulo": "Cabezal de alcantarilla: cajón de hormigón",
+      "lod": {
+        "lod0": {
+          "triangulos": 164,
+          "objetos_malla": 14,
+          "bbox_min_m": [
+            -2.0,
+            -3.75,
+            0.0
+          ],
+          "bbox_max_m": [
+            2.0,
+            3.75,
+            1.8
+          ],
+          "dimensiones_m": [
+            4.0,
+            7.5,
+            1.8
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\modelos\\alcantarilla_cajon\\alcantarilla_cajon_lod0.fbx",
+          "renders": [
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\alcantarilla_cajon\\alcantarilla_cajon_lod0_frente.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\alcantarilla_cajon\\alcantarilla_cajon_lod0_tres_cuartos.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\alcantarilla_cajon\\alcantarilla_cajon_lod0_cenital.png"
+          ],
+          "parametros": {
+            "largo_m": 6.0,
+            "hundimiento_salida_m": 0.0,
+            "lomo_alto_m": 0.28,
+            "cajon_ancho_m": 1.6,
+            "cajon_alto_m": 1.2,
+            "cajon_espador_m": 0.2,
+            "nota": "bocas visibles; parámetros de diámetro/largo/lomo son supuestos de diseño verificables en AC"
+          }
+        },
+        "lod1": {
+          "triangulos": 152,
+          "objetos_malla": 13,
+          "bbox_min_m": [
+            -2.0,
+            -3.75,
+            0.0
+          ],
+          "bbox_max_m": [
+            2.0,
+            3.75,
+            1.8
+          ],
+          "dimensiones_m": [
+            4.0,
+            7.5,
+            1.8
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\modelos\\alcantarilla_cajon\\alcantarilla_cajon_lod1.fbx",
+          "renders": [
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\alcantarilla_cajon\\alcantarilla_cajon_lod1_frente.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\alcantarilla_cajon\\alcantarilla_cajon_lod1_tres_cuartos.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\alcantarilla_cajon\\alcantarilla_cajon_lod1_cenital.png"
+          ],
+          "parametros": {
+            "largo_m": 6.0,
+            "hundimiento_salida_m": 0.0,
+            "lomo_alto_m": 0.28,
+            "cajon_ancho_m": 1.6,
+            "cajon_alto_m": 1.2,
+            "cajon_espador_m": 0.2,
+            "nota": "bocas visibles; parámetros de diámetro/largo/lomo son supuestos de diseño verificables en AC"
+          }
+        },
+        "lod2": {
+          "triangulos": 56,
+          "objetos_malla": 5,
+          "bbox_min_m": [
+            -2.0,
+            -3.75,
+            0.0
+          ],
+          "bbox_max_m": [
+            2.0,
+            3.75,
+            1.2
+          ],
+          "dimensiones_m": [
+            4.0,
+            7.5,
+            1.2
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\modelos\\alcantarilla_cajon\\alcantarilla_cajon_lod2.fbx",
+          "renders": [
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\alcantarilla_cajon\\alcantarilla_cajon_lod2_frente.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\alcantarilla_cajon\\alcantarilla_cajon_lod2_tres_cuartos.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\alcantarilla_cajon\\alcantarilla_cajon_lod2_cenital.png"
+          ],
+          "parametros": {
+            "largo_m": 6.0,
+            "hundimiento_salida_m": 0.0,
+            "lomo_alto_m": 0.28,
+            "cajon_ancho_m": 1.6,
+            "cajon_alto_m": 1.2,
+            "cajon_espador_m": 0.2,
+            "nota": "bocas visibles; parámetros de diámetro/largo/lomo son supuestos de diseño verificables en AC"
+          }
+        }
+      }
+    },
+    "puente_hormigon": {
+      "titulo": "Puente de hormigón con guardarraíl",
+      "lod": {
+        "lod0": {
+          "triangulos": 228,
+          "objetos_malla": 19,
+          "bbox_min_m": [
+            -3.3,
+            -6.0,
+            0.0
+          ],
+          "bbox_max_m": [
+            3.3,
+            6.0,
+            2.736
+          ],
+          "dimensiones_m": [
+            6.6,
+            12.0,
+            2.736
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\modelos\\puente_hormigon\\puente_hormigon_lod0.fbx",
+          "renders": [
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\puente_hormigon\\puente_hormigon_lod0_frente.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\puente_hormigon\\puente_hormigon_lod0_tres_cuartos.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\puente_hormigon\\puente_hormigon_lod0_cenital.png"
+          ],
+          "parametros": {
+            "largo_m": 12.0,
+            "ancho_calzada_m": 6.0,
+            "altura_tablero_m": 2.72,
+            "pilas": 2,
+            "juntas_dilatacion": 2
+          }
+        },
+        "lod1": {
+          "triangulos": 180,
+          "objetos_malla": 15,
+          "bbox_min_m": [
+            -3.3,
+            -6.0,
+            0.0
+          ],
+          "bbox_max_m": [
+            3.3,
+            6.0,
+            2.736
+          ],
+          "dimensiones_m": [
+            6.6,
+            12.0,
+            2.736
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\modelos\\puente_hormigon\\puente_hormigon_lod1.fbx",
+          "renders": [
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\puente_hormigon\\puente_hormigon_lod1_frente.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\puente_hormigon\\puente_hormigon_lod1_tres_cuartos.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\puente_hormigon\\puente_hormigon_lod1_cenital.png"
+          ],
+          "parametros": {
+            "largo_m": 12.0,
+            "ancho_calzada_m": 6.0,
+            "altura_tablero_m": 2.72,
+            "pilas": 2,
+            "juntas_dilatacion": 2
+          }
+        },
+        "lod2": {
+          "triangulos": 108,
+          "objetos_malla": 9,
+          "bbox_min_m": [
+            -3.3,
+            -6.0,
+            0.0
+          ],
+          "bbox_max_m": [
+            3.3,
+            6.0,
+            2.75
+          ],
+          "dimensiones_m": [
+            6.6,
+            12.0,
+            2.75
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\modelos\\puente_hormigon\\puente_hormigon_lod2.fbx",
+          "renders": [
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\puente_hormigon\\puente_hormigon_lod2_frente.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\puente_hormigon\\puente_hormigon_lod2_tres_cuartos.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\puente_hormigon\\puente_hormigon_lod2_cenital.png"
+          ],
+          "parametros": {
+            "largo_m": 12.0,
+            "ancho_calzada_m": 6.0,
+            "altura_tablero_m": 2.72,
+            "pilas": 0,
+            "juntas_dilatacion": 0
+          }
+        }
+      }
+    },
+    "puente_madera": {
+      "titulo": "Puente de madera con barandas",
+      "lod": {
+        "lod0": {
+          "triangulos": 624,
+          "objetos_malla": 52,
+          "bbox_min_m": [
+            -2.6,
+            -5.0,
+            0.0
+          ],
+          "bbox_max_m": [
+            2.6,
+            5.0,
+            2.036
+          ],
+          "dimensiones_m": [
+            5.2,
+            10.0,
+            2.036
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\modelos\\puente_madera\\puente_madera_lod0.fbx",
+          "renders": [
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\puente_madera\\puente_madera_lod0_frente.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\puente_madera\\puente_madera_lod0_tres_cuartos.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\puente_madera\\puente_madera_lod0_cenital.png"
+          ],
+          "parametros": {
+            "largo_m": 10.0,
+            "ancho_calzada_m": 4.6,
+            "altura_tablero_m": 2.02,
+            "pilas": 2,
+            "juntas_dilatacion": 2
+          }
+        },
+        "lod1": {
+          "triangulos": 192,
+          "objetos_malla": 16,
+          "bbox_min_m": [
+            -2.6,
+            -5.0,
+            0.0
+          ],
+          "bbox_max_m": [
+            2.6,
+            5.0,
+            2.036
+          ],
+          "dimensiones_m": [
+            5.2,
+            10.0,
+            2.036
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\modelos\\puente_madera\\puente_madera_lod1.fbx",
+          "renders": [
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\puente_madera\\puente_madera_lod1_frente.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\puente_madera\\puente_madera_lod1_tres_cuartos.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\puente_madera\\puente_madera_lod1_cenital.png"
+          ],
+          "parametros": {
+            "largo_m": 10.0,
+            "ancho_calzada_m": 4.6,
+            "altura_tablero_m": 2.02,
+            "pilas": 2,
+            "juntas_dilatacion": 2
+          }
+        },
+        "lod2": {
+          "triangulos": 108,
+          "objetos_malla": 9,
+          "bbox_min_m": [
+            -2.6,
+            -5.0,
+            0.0
+          ],
+          "bbox_max_m": [
+            2.6,
+            5.0,
+            2.05
+          ],
+          "dimensiones_m": [
+            5.2,
+            10.0,
+            2.05
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\modelos\\puente_madera\\puente_madera_lod2.fbx",
+          "renders": [
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\puente_madera\\puente_madera_lod2_frente.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\puente_madera\\puente_madera_lod2_tres_cuartos.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\puente_madera\\puente_madera_lod2_cenital.png"
+          ],
+          "parametros": {
+            "largo_m": 10.0,
+            "ancho_calzada_m": 4.6,
+            "altura_tablero_m": 2.02,
+            "pilas": 0,
+            "juntas_dilatacion": 0
+          }
+        }
+      }
+    },
+    "puente_bailey": {
+      "titulo": "Puente metálico tipo Bailey",
+      "lod": {
+        "lod0": {
+          "triangulos": 1128,
+          "objetos_malla": 94,
+          "bbox_min_m": [
+            -2.4,
+            -6.045,
+            0.0
+          ],
+          "bbox_max_m": [
+            2.4,
+            6.045,
+            4.2
+          ],
+          "dimensiones_m": [
+            4.8,
+            12.09,
+            4.2
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\modelos\\puente_bailey\\puente_bailey_lod0.fbx",
+          "renders": [
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\puente_bailey\\puente_bailey_lod0_frente.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\puente_bailey\\puente_bailey_lod0_tres_cuartos.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\puente_bailey\\puente_bailey_lod0_cenital.png"
+          ],
+          "parametros": {
+            "largo_m": 12.0,
+            "ancho_calzada_m": 4.2,
+            "altura_tablero_m": 2.52,
+            "pilas": 2,
+            "juntas_dilatacion": 2
+          }
+        },
+        "lod1": {
+          "triangulos": 324,
+          "objetos_malla": 27,
+          "bbox_min_m": [
+            -2.4,
+            -6.045,
+            0.0
+          ],
+          "bbox_max_m": [
+            2.4,
+            6.045,
+            4.2
+          ],
+          "dimensiones_m": [
+            4.8,
+            12.09,
+            4.2
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\modelos\\puente_bailey\\puente_bailey_lod1.fbx",
+          "renders": [
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\puente_bailey\\puente_bailey_lod1_frente.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\puente_bailey\\puente_bailey_lod1_tres_cuartos.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\puente_bailey\\puente_bailey_lod1_cenital.png"
+          ],
+          "parametros": {
+            "largo_m": 12.0,
+            "ancho_calzada_m": 4.2,
+            "altura_tablero_m": 2.52,
+            "pilas": 2,
+            "juntas_dilatacion": 2
+          }
+        },
+        "lod2": {
+          "triangulos": 108,
+          "objetos_malla": 9,
+          "bbox_min_m": [
+            -2.4,
+            -6.0,
+            0.0
+          ],
+          "bbox_max_m": [
+            2.4,
+            6.0,
+            2.55
+          ],
+          "dimensiones_m": [
+            4.8,
+            12.0,
+            2.55
+          ],
+          "fbx": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\modelos\\puente_bailey\\puente_bailey_lod2.fbx",
+          "renders": [
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\puente_bailey\\puente_bailey_lod2_frente.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\puente_bailey\\puente_bailey_lod2_tres_cuartos.png",
+            "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\puente_bailey\\puente_bailey_lod2_cenital.png"
+          ],
+          "parametros": {
+            "largo_m": 12.0,
+            "ancho_calzada_m": 4.2,
+            "altura_tablero_m": 2.52,
+            "pilas": 0,
+            "juntas_dilatacion": 0
+          }
+        }
+      }
+    }
+  },
+  "renders": {
+    "pasto_en_plano": [
+      "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\pasto\\pasto_en_plano_cenital.png",
+      "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_etapaB\\_renders_modelos\\pasto\\pasto_en_plano_rasante.png"
+    ]
+  }
+}

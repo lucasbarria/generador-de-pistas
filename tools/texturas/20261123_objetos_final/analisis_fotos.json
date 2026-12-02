@@ -1,0 +1,780 @@
+{
+  "metodo": "mediana de píxeles por familia cromática en copias PNG (lado <=900 px) de fotos propias; sin medición lineal",
+  "limitacion_visual": "Este modelo NO puede ver imágenes. La herramienta de lectura de imágenes devolvió 'this model does not support image input' para el montaje y para IMG_7047. Las copias PNG se generaron igual y quedan disponibles para revisión humana; NO se declaró inspección visual.",
+  "escala_7047": {
+    "funda_declarada_mm": [
+      149.5,
+      74.5
+    ],
+    "fuente": "assets_fuente/fotos_parque_nacional/INDICE_FOTOS_PARQUE_NACIONAL.md:13",
+    "exif_focal_presente": false,
+    "clasificacion": "SUPUESTO",
+    "razon": "Sin visión de imagen y sin focal en EXIF; no se midieron píxeles de la funda ni de los caños. No se inventa ninguna cota. Queda para revisión humana."
+  },
+  "fotos": {
+    "IMG_6985": {
+      "color": "COLOR MUESTRADO (no lineal)",
+      "colores": {
+        "gris": {
+          "n": 20315,
+          "mediana_rgb": [
+            176.0,
+            172.0,
+            157.0
+          ],
+          "iqr_rgb": [
+            66.0,
+            63.0,
+            57.0
+          ]
+        },
+        "naranja": {
+          "n": 109,
+          "mediana_rgb": [
+            114.0,
+            64.0,
+            57.0
+          ],
+          "iqr_rgb": [
+            13.0,
+            13.0,
+            12.0
+          ]
+        },
+        "rojo": {
+          "n": 305,
+          "mediana_rgb": [
+            103.0,
+            49.0,
+            43.0
+          ],
+          "iqr_rgb": [
+            20.0,
+            26.0,
+            15.0
+          ]
+        },
+        "madera": {
+          "n": 3329,
+          "mediana_rgb": [
+            100.0,
+            81.0,
+            68.0
+          ],
+          "iqr_rgb": [
+            36.0,
+            56.0,
+            40.0
+          ]
+        },
+        "verde": {
+          "n": 24409,
+          "mediana_rgb": [
+            52.0,
+            60.0,
+            49.0
+          ],
+          "iqr_rgb": [
+            22.0,
+            22.0,
+            16.0
+          ]
+        }
+      }
+    },
+    "IMG_6986": {
+      "color": "COLOR MUESTRADO (no lineal)",
+      "colores": {
+        "gris": {
+          "n": 21236,
+          "mediana_rgb": [
+            175.0,
+            172.0,
+            156.0
+          ],
+          "iqr_rgb": [
+            54.0,
+            51.0,
+            44.0
+          ]
+        },
+        "naranja": {
+          "n": 44,
+          "mediana_rgb": [
+            115.0,
+            68.5,
+            60.5
+          ],
+          "iqr_rgb": [
+            20.3,
+            23.5,
+            23.5
+          ]
+        },
+        "rojo": {
+          "n": 231,
+          "mediana_rgb": [
+            97.0,
+            39.0,
+            36.0
+          ],
+          "iqr_rgb": [
+            14.0,
+            19.0,
+            16.0
+          ]
+        },
+        "madera": {
+          "n": 4209,
+          "mediana_rgb": [
+            88.0,
+            73.0,
+            56.0
+          ],
+          "iqr_rgb": [
+            36.0,
+            47.0,
+            35.0
+          ]
+        },
+        "verde": {
+          "n": 23955,
+          "mediana_rgb": [
+            49.0,
+            56.0,
+            46.0
+          ],
+          "iqr_rgb": [
+            18.0,
+            18.0,
+            14.0
+          ]
+        }
+      }
+    },
+    "IMG_6987": {
+      "color": "COLOR MUESTRADO (no lineal)",
+      "colores": {
+        "gris": {
+          "n": 24790,
+          "mediana_rgb": [
+            160.0,
+            161.0,
+            155.0
+          ],
+          "iqr_rgb": [
+            66.0,
+            61.0,
+            56.0
+          ]
+        },
+        "naranja": {
+          "n": 7,
+          "mediana_rgb": null
+        },
+        "rojo": {
+          "n": 30,
+          "mediana_rgb": null
+        },
+        "madera": {
+          "n": 11275,
+          "mediana_rgb": [
+            112.0,
+            105.0,
+            83.0
+          ],
+          "iqr_rgb": [
+            18.0,
+            18.0,
+            14.0
+          ]
+        },
+        "verde": {
+          "n": 19818,
+          "mediana_rgb": [
+            63.0,
+            70.0,
+            47.0
+          ],
+          "iqr_rgb": [
+            33.0,
+            34.0,
+            19.0
+          ]
+        }
+      }
+    },
+    "IMG_6988": {
+      "color": "COLOR MUESTRADO (no lineal)",
+      "colores": {
+        "gris": {
+          "n": 21199,
+          "mediana_rgb": [
+            180.0,
+            178.0,
+            166.0
+          ],
+          "iqr_rgb": [
+            84.0,
+            80.0,
+            72.0
+          ]
+        },
+        "naranja": {
+          "n": 0,
+          "mediana_rgb": null
+        },
+        "rojo": {
+          "n": 277,
+          "mediana_rgb": [
+            178.0,
+            94.0,
+            102.0
+          ],
+          "iqr_rgb": [
+            57.0,
+            46.0,
+            43.0
+          ]
+        },
+        "madera": {
+          "n": 13539,
+          "mediana_rgb": [
+            126.0,
+            119.0,
+            95.0
+          ],
+          "iqr_rgb": [
+            26.0,
+            25.0,
+            21.0
+          ]
+        },
+        "verde": {
+          "n": 19042,
+          "mediana_rgb": [
+            93.0,
+            100.0,
+            69.0
+          ],
+          "iqr_rgb": [
+            46.0,
+            47.0,
+            28.0
+          ]
+        }
+      }
+    },
+    "IMG_6989": {
+      "color": "COLOR MUESTRADO (no lineal)",
+      "colores": {
+        "gris": {
+          "n": 20956,
+          "mediana_rgb": [
+            178.0,
+            177.0,
+            163.0
+          ],
+          "iqr_rgb": [
+            43.0,
+            42.0,
+            39.0
+          ]
+        },
+        "naranja": {
+          "n": 4294,
+          "mediana_rgb": [
+            135.0,
+            75.0,
+            67.0
+          ],
+          "iqr_rgb": [
+            45.0,
+            47.0,
+            43.0
+          ]
+        },
+        "rojo": {
+          "n": 7879,
+          "mediana_rgb": [
+            124.0,
+            63.0,
+            58.0
+          ],
+          "iqr_rgb": [
+            43.0,
+            50.0,
+            46.0
+          ]
+        },
+        "madera": {
+          "n": 10755,
+          "mediana_rgb": [
+            112.0,
+            67.0,
+            60.0
+          ],
+          "iqr_rgb": [
+            38.0,
+            38.0,
+            32.0
+          ]
+        },
+        "verde": {
+          "n": 26350,
+          "mediana_rgb": [
+            59.0,
+            66.0,
+            53.0
+          ],
+          "iqr_rgb": [
+            22.0,
+            22.0,
+            17.0
+          ]
+        }
+      }
+    },
+    "IMG_6990": {
+      "color": "COLOR MUESTRADO (no lineal)",
+      "colores": {
+        "gris": {
+          "n": 21780,
+          "mediana_rgb": [
+            172.0,
+            170.0,
+            160.0
+          ],
+          "iqr_rgb": [
+            101.3,
+            96.0,
+            96.0
+          ]
+        },
+        "naranja": {
+          "n": 15050,
+          "mediana_rgb": [
+            170.0,
+            111.0,
+            100.0
+          ],
+          "iqr_rgb": [
+            77.0,
+            60.0,
+            54.0
+          ]
+        },
+        "rojo": {
+          "n": 37921,
+          "mediana_rgb": [
+            146.0,
+            85.0,
+            80.0
+          ],
+          "iqr_rgb": [
+            68.0,
+            78.0,
+            71.0
+          ]
+        },
+        "madera": {
+          "n": 28003,
+          "mediana_rgb": [
+            125.0,
+            80.0,
+            73.0
+          ],
+          "iqr_rgb": [
+            51.0,
+            53.0,
+            48.0
+          ]
+        },
+        "verde": {
+          "n": 25294,
+          "mediana_rgb": [
+            73.0,
+            81.0,
+            68.0
+          ],
+          "iqr_rgb": [
+            30.0,
+            30.0,
+            28.0
+          ]
+        }
+      }
+    },
+    "IMG_7048": {
+      "color": "COLOR MUESTRADO (no lineal)",
+      "colores": {
+        "gris": {
+          "n": 20882,
+          "mediana_rgb": [
+            148.0,
+            151.0,
+            148.0
+          ],
+          "iqr_rgb": [
+            32.0,
+            33.0,
+            35.0
+          ]
+        },
+        "naranja": {
+          "n": 5214,
+          "mediana_rgb": [
+            133.0,
+            100.0,
+            81.0
+          ],
+          "iqr_rgb": [
+            28.0,
+            24.0,
+            27.0
+          ]
+        },
+        "rojo": {
+          "n": 7519,
+          "mediana_rgb": [
+            111.0,
+            61.0,
+            40.0
+          ],
+          "iqr_rgb": [
+            30.0,
+            43.0,
+            48.0
+          ]
+        },
+        "madera": {
+          "n": 12510,
+          "mediana_rgb": [
+            112.0,
+            69.0,
+            52.0
+          ],
+          "iqr_rgb": [
+            33.0,
+            47.0,
+            54.0
+          ]
+        },
+        "verde": {
+          "n": 11802,
+          "mediana_rgb": [
+            46.0,
+            50.0,
+            42.0
+          ],
+          "iqr_rgb": [
+            13.0,
+            11.0,
+            10.0
+          ]
+        }
+      }
+    },
+    "IMG_6973": {
+      "color": "COLOR MUESTRADO (no lineal)",
+      "colores": {
+        "gris": {
+          "n": 21005,
+          "mediana_rgb": [
+            165.0,
+            165.0,
+            157.0
+          ],
+          "iqr_rgb": [
+            48.0,
+            47.0,
+            44.0
+          ]
+        },
+        "naranja": {
+          "n": 41,
+          "mediana_rgb": [
+            151.0,
+            121.0,
+            102.0
+          ],
+          "iqr_rgb": [
+            35.0,
+            28.0,
+            28.0
+          ]
+        },
+        "rojo": {
+          "n": 3,
+          "mediana_rgb": null
+        },
+        "madera": {
+          "n": 1289,
+          "mediana_rgb": [
+            134.0,
+            122.0,
+            100.0
+          ],
+          "iqr_rgb": [
+            44.0,
+            43.0,
+            49.0
+          ]
+        },
+        "verde": {
+          "n": 24261,
+          "mediana_rgb": [
+            113.0,
+            126.0,
+            96.0
+          ],
+          "iqr_rgb": [
+            92.0,
+            98.0,
+            88.0
+          ]
+        }
+      }
+    },
+    "IMG_7045": {
+      "color": "COLOR MUESTRADO (no lineal)",
+      "colores": {
+        "gris": {
+          "n": 20595,
+          "mediana_rgb": [
+            166.0,
+            166.0,
+            162.0
+          ],
+          "iqr_rgb": [
+            73.0,
+            69.0,
+            71.0
+          ]
+        },
+        "naranja": {
+          "n": 59,
+          "mediana_rgb": [
+            243.0,
+            200.0,
+            51.0
+          ],
+          "iqr_rgb": [
+            12.0,
+            15.0,
+            8.0
+          ]
+        },
+        "rojo": {
+          "n": 37,
+          "mediana_rgb": null
+        },
+        "madera": {
+          "n": 344,
+          "mediana_rgb": [
+            132.0,
+            121.0,
+            82.0
+          ],
+          "iqr_rgb": [
+            40.5,
+            41.0,
+            37.2
+          ]
+        },
+        "verde": {
+          "n": 20324,
+          "mediana_rgb": [
+            80.0,
+            96.0,
+            74.0
+          ],
+          "iqr_rgb": [
+            34.0,
+            35.0,
+            39.0
+          ]
+        }
+      }
+    },
+    "IMG_7046": {
+      "color": "COLOR MUESTRADO (no lineal)",
+      "colores": {
+        "gris": {
+          "n": 20758,
+          "mediana_rgb": [
+            163.0,
+            160.0,
+            157.0
+          ],
+          "iqr_rgb": [
+            56.0,
+            57.0,
+            59.8
+          ]
+        },
+        "naranja": {
+          "n": 19,
+          "mediana_rgb": null
+        },
+        "rojo": {
+          "n": 0,
+          "mediana_rgb": null
+        },
+        "madera": {
+          "n": 2351,
+          "mediana_rgb": [
+            127.0,
+            115.0,
+            100.0
+          ],
+          "iqr_rgb": [
+            35.0,
+            35.0,
+            34.0
+          ]
+        },
+        "verde": {
+          "n": 17958,
+          "mediana_rgb": [
+            93.0,
+            105.0,
+            80.0
+          ],
+          "iqr_rgb": [
+            47.0,
+            47.0,
+            53.0
+          ]
+        }
+      }
+    },
+    "IMG_7047": {
+      "color": "COLOR MUESTRADO (no lineal)",
+      "colores": {
+        "gris": {
+          "n": 20782,
+          "mediana_rgb": [
+            168.0,
+            164.0,
+            162.0
+          ],
+          "iqr_rgb": [
+            52.0,
+            56.0,
+            55.0
+          ]
+        },
+        "naranja": {
+          "n": 0,
+          "mediana_rgb": null
+        },
+        "rojo": {
+          "n": 0,
+          "mediana_rgb": null
+        },
+        "madera": {
+          "n": 3650,
+          "mediana_rgb": [
+            128.0,
+            115.0,
+            103.0
+          ],
+          "iqr_rgb": [
+            33.0,
+            34.0,
+            32.0
+          ]
+        },
+        "verde": {
+          "n": 1416,
+          "mediana_rgb": [
+            85.0,
+            95.0,
+            80.5
+          ],
+          "iqr_rgb": [
+            80.3,
+            83.0,
+            79.0
+          ]
+        }
+      }
+    }
+  },
+  "paletas": {
+    "hormigon_gris": {
+      "rgb": [
+        164.0,
+        162.5,
+        157.0
+      ],
+      "fotos": [
+        "IMG_6973",
+        "IMG_7046"
+      ],
+      "clasificacion": "COLOR MUESTRADO (no lineal); cotas SUPUESTO"
+    },
+    "baranda_naranja": {
+      "rgb": [
+        133.0,
+        100.0,
+        81.0
+      ],
+      "fotos": [
+        "IMG_7048"
+      ],
+      "clasificacion": "COLOR MUESTRADO (no lineal); RGB exacto con incertidumbre IQR"
+    },
+    "reticulado_rojo": {
+      "rgb": [
+        139.0,
+        78.1,
+        73.1
+      ],
+      "fotos": [
+        "IMG_6985",
+        "IMG_6986",
+        "IMG_6989",
+        "IMG_6990"
+      ],
+      "clasificacion": "COLOR MUESTRADO (no lineal)"
+    },
+    "madera": {
+      "rgb": [
+        115.1,
+        75.7,
+        67.0
+      ],
+      "fotos": [
+        "IMG_6985",
+        "IMG_6986",
+        "IMG_6989",
+        "IMG_6990"
+      ],
+      "clasificacion": "COLOR MUESTRADO (no lineal)"
+    },
+    "pasto_verde": {
+      "rgb": [
+        76.8,
+        88.7,
+        71.3
+      ],
+      "fotos": [
+        "IMG_6990",
+        "IMG_7045",
+        "IMG_7047"
+      ],
+      "clasificacion": "COLOR MUESTRADO (no lineal)"
+    },
+    "chapa_galvanizada": {
+      "rgb": [
+        150,
+        154,
+        153
+      ],
+      "fotos": [],
+      "clasificacion": "SUPUESTO (sin ID de foto de galpón en el índice)"
+    }
+  }
+}

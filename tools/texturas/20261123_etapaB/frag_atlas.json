@@ -1,0 +1,86 @@
+{
+  "id": "atlas_coiron_etapaB",
+  "titulo": "Atlas de coirón seco para GrassFX de CSP — Etapa B",
+  "origen": "procedural",
+  "paleta": {
+    "archivo": "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_piloto4\\coiron_palette_v4.json",
+    "sha256": "a09ba141a479084e6fcf23f8c2196ec4705f7b2e0d6ca796885ff8a796bd2505",
+    "fotos": [
+      "IMG_6887.jpg",
+      "IMG_6891.jpg",
+      "IMG_6872.jpg"
+    ],
+    "metodo": "familias cromáticas de estepa de Lucas; v4 = v3 ×0.82 (más oscuro)"
+  },
+  "blender": {
+    "ejecutable": "C:\\Program Files\\Blender Foundation\\Blender 5.3\\blender.exe",
+    "version": "5.3.0",
+    "script": "C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\blender_coiron_v3.py",
+    "comando": "C:\\Program Files\\Blender Foundation\\Blender 5.3\\blender.exe --background --python C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\blender_coiron_v3.py -- --out C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\atlas\\coiron_etapaB --palette C:\\Users\\Lucas\\generador-de-pistas\\tools\\texturas\\20261123_piloto4\\coiron_palette_v4.json --count 8 --seed 20261123 --size 512 --prefix coiron_etapaB_card --n-min 220 --n-max 260 --pesos 0.70,0.25,0.05 --ancho-min 0.0032 --ancho-max 0.0058 --refuerzo-corto 1.20",
+    "semilla": 20261123,
+    "meta": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\atlas\\coiron_etapaB\\coiron_etapaB_card_blender_meta.json",
+    "stdout": "atlas\\\\coiron_etapaB\\\\coiron_etapaB_card_06.png\", \"C:\\\\Users\\\\Lucas\\\\generador-de-pistas\\\\assets_fuente\\\\texturas_fotos\\\\20261123_etapaB\\\\atlas\\\\coiron_etapaB\\\\coiron_etapaB_card_07.png\", \"C:\\\\Users\\\\Lucas\\\\generador-de-pistas\\\\assets_fuente\\\\texturas_fotos\\\\20261123_etapaB\\\\atlas\\\\coiron_etapaB\\\\coiron_etapaB_card_08.png\"]}\nBlender 5.3.0 (hash 02f0899d78e3 built 2026-11-10 01:33:43)\n\nBlender quit",
+    "triangulos_por_tarjeta": [
+      3570,
+      3514,
+      3346,
+      3612,
+      3584,
+      3528,
+      3598,
+      3150
+    ]
+  },
+  "grid": "8x1",
+  "textura_grid_csp": "8, 1",
+  "celda_px": [
+    512,
+    512
+  ],
+  "canal_alfa": "A=yes (DXT5)",
+  "instalacion_prevista": "content/tracks/<pista>/extension/grass_fx/atlas_coiron_etapaB_1k.dds; TEXTURE = grass_fx/atlas_coiron_etapaB_1k.dds",
+  "nota_color": "Tarjetas a color completo según convención del repo (v3g/v4 aprobados para prueba en AC). Variante con R/B en negro para tomar color de superficie no generada; documentada en H4_ASSETS_PROPUESTA §2.1.",
+  "archivos": {
+    "png_2k": {
+      "path": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\atlas\\coiron_etapaB\\atlas_coiron_etapaB_2k.png",
+      "sha256": "acaf901024225bf31773bf4fbd700f07d9996062085c7d9035eb7337f9d9a842"
+    },
+    "png_1k": {
+      "path": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\atlas\\coiron_etapaB\\atlas_coiron_etapaB_1k.png",
+      "sha256": "b0208136b94001f401fdc0c651cd666c8222c32a2b6819907a29363caeb1926a"
+    },
+    "dds_2k": {
+      "path": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\atlas\\coiron_etapaB\\atlas_coiron_etapaB_2k.dds",
+      "sha256": "c2985bb1b20dbcf00a7bf62c97d0bf9b3e5f871004e6b8ec0b4fce0b8cc1a4e0",
+      "info": {
+        "format": "DXT5",
+        "width": 4096,
+        "height": 512,
+        "mips": 13,
+        "bytes": 2796432
+      }
+    },
+    "dds_1k": {
+      "path": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\atlas\\coiron_etapaB\\atlas_coiron_etapaB_1k.dds",
+      "sha256": "0d0f090cfbcfdccc664d1345b8981ca63e77a7de4be77ad15edd52fa82e937c3",
+      "info": {
+        "format": "DXT5",
+        "width": 2048,
+        "height": 256,
+        "mips": 12,
+        "bytes": 699280
+      }
+    },
+    "png_color_extendido_2k": {
+      "path": "C:\\Users\\Lucas\\generador-de-pistas\\assets_fuente\\texturas_fotos\\20261123_etapaB\\atlas\\coiron_etapaB\\atlas_coiron_etapaB_2k_color_extendido.png",
+      "sha256": "a9cc3339e0e723cdf0d26d9e2a77bb482f37ae40a09bdc3694857459f0d6c35c"
+    },
+    "contacto": "C:\\Users\\Lucas\\generador-de-pistas\\docs\\texturas\\contact_sheets\\20261123_etapaB\\contact_etapaB_coiron_atlas.png"
+  },
+  "qa": {
+    "cobertura_media_pct": 5.8,
+    "masa_tercio_inferior_pct": 65.6
+  },
+  "licencia": "propia — Lucas Barria (mallas procedurales generadas por script del proyecto; paleta de fotos propias; sin descargas)",
+  "estado": "LISTO PARA REVISIÓN — no aprobado; juicio final en AC"
+}

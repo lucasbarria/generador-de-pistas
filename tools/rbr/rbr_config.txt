@@ -1,0 +1,3 @@
+BLENDER=C:\Users\Lucas\Downloads\blender-4.5.16-windows-x64\blender.exe
+RBR_MAPS=D:\RBR\Maps
+ADDON=C:\Users\Lucas\Downloads\Tramo_RBR\09_AUTOMATION_SCRIPTS\rbr-track-exporter-v0.3.3.zip

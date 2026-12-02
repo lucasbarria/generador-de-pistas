@@ -1,0 +1,301 @@
+{
+  "metodo": "reimportación de cada FBX v2 en Blender 5.3 --background",
+  "umbral_cara_degenerada_m2": 1e-09,
+  "modelos": {
+    "puente_bailey_v2": {
+      "lod0": {
+        "triangulos_reimportados": 1840,
+        "triangulos_registrados": 1840,
+        "caras_degeneradas": 0,
+        "mallas_sin_uv": 0,
+        "normales_no_finitos": 0,
+        "z_min_m": -0.0,
+        "mallas": 154,
+        "texturas_referenciadas": [
+          "obj_v2_defensa_blanca_albedo.png",
+          "obj_v2_hormigon_gris_albedo.png",
+          "obj_v2_madera_tablero_albedo.png",
+          "obj_v2_reticulado_rojo_albedo.png",
+          "obj_v2_tierra_rampa_albedo.png"
+        ],
+        "texturas_faltantes": [],
+        "pasa": true
+      },
+      "lod1": {
+        "triangulos_reimportados": 784,
+        "triangulos_registrados": 784,
+        "caras_degeneradas": 0,
+        "mallas_sin_uv": 0,
+        "normales_no_finitos": 0,
+        "z_min_m": -0.0,
+        "mallas": 66,
+        "texturas_referenciadas": [
+          "obj_v2_defensa_blanca_albedo.png",
+          "obj_v2_hormigon_gris_albedo.png",
+          "obj_v2_madera_tablero_albedo.png",
+          "obj_v2_reticulado_rojo_albedo.png",
+          "obj_v2_tierra_rampa_albedo.png"
+        ],
+        "texturas_faltantes": [],
+        "pasa": true
+      },
+      "lod2": {
+        "triangulos_reimportados": 148,
+        "triangulos_registrados": 148,
+        "caras_degeneradas": 0,
+        "mallas_sin_uv": 0,
+        "normales_no_finitos": 0,
+        "z_min_m": -0.0,
+        "mallas": 13,
+        "texturas_referenciadas": [
+          "obj_v2_hormigon_gris_albedo.png",
+          "obj_v2_madera_tablero_albedo.png",
+          "obj_v2_reticulado_rojo_albedo.png",
+          "obj_v2_tierra_rampa_albedo.png"
+        ],
+        "texturas_faltantes": [],
+        "pasa": true
+      }
+    },
+    "puente_hormigon_v2": {
+      "lod0": {
+        "triangulos_reimportados": 348,
+        "triangulos_registrados": 348,
+        "caras_degeneradas": 0,
+        "mallas_sin_uv": 0,
+        "normales_no_finitos": 0,
+        "z_min_m": -0.0,
+        "mallas": 29,
+        "texturas_referenciadas": [
+          "obj_v2_baranda_naranja_albedo.png",
+          "obj_v2_hormigon_gris_albedo.png"
+        ],
+        "texturas_faltantes": [],
+        "pasa": true
+      },
+      "lod1": {
+        "triangulos_reimportados": 252,
+        "triangulos_registrados": 252,
+        "caras_degeneradas": 0,
+        "mallas_sin_uv": 0,
+        "normales_no_finitos": 0,
+        "z_min_m": -0.0,
+        "mallas": 21,
+        "texturas_referenciadas": [
+          "obj_v2_baranda_naranja_albedo.png",
+          "obj_v2_hormigon_gris_albedo.png"
+        ],
+        "texturas_faltantes": [],
+        "pasa": true
+      },
+      "lod2": {
+        "triangulos_reimportados": 132,
+        "triangulos_registrados": 132,
+        "caras_degeneradas": 0,
+        "mallas_sin_uv": 0,
+        "normales_no_finitos": 0,
+        "z_min_m": -0.0,
+        "mallas": 11,
+        "texturas_referenciadas": [
+          "obj_v2_baranda_naranja_albedo.png",
+          "obj_v2_hormigon_gris_albedo.png"
+        ],
+        "texturas_faltantes": [],
+        "pasa": true
+      }
+    },
+    "alcantarilla_cano_simple_v2": {
+      "lod0": {
+        "triangulos_reimportados": 320,
+        "triangulos_registrados": 320,
+        "caras_degeneradas": 0,
+        "mallas_sin_uv": 0,
+        "normales_no_finitos": 0,
+        "z_min_m": -0.0,
+        "mallas": 13,
+        "texturas_referenciadas": [
+          "obj_v2_hormigon_gris_albedo.png",
+          "obj_v2_tierra_rampa_albedo.png"
+        ],
+        "texturas_faltantes": [],
+        "pasa": true
+      },
+      "lod1": {
+        "triangulos_reimportados": 256,
+        "triangulos_registrados": 256,
+        "caras_degeneradas": 0,
+        "mallas_sin_uv": 0,
+        "normales_no_finitos": 0,
+        "z_min_m": -0.0,
+        "mallas": 13,
+        "texturas_referenciadas": [
+          "obj_v2_hormigon_gris_albedo.png",
+          "obj_v2_tierra_rampa_albedo.png"
+        ],
+        "texturas_faltantes": [],
+        "pasa": true
+      },
+      "lod2": {
+        "triangulos_reimportados": 128,
+        "triangulos_registrados": 128,
+        "caras_degeneradas": 0,
+        "mallas_sin_uv": 0,
+        "normales_no_finitos": 0,
+        "z_min_m": -0.0,
+        "mallas": 11,
+        "texturas_referenciadas": [
+          "obj_v2_hormigon_gris_albedo.png",
+          "obj_v2_tierra_rampa_albedo.png"
+        ],
+        "texturas_faltantes": [],
+        "pasa": true
+      }
+    },
+    "alcantarilla_cano_doble_v2": {
+      "lod0": {
+        "triangulos_reimportados": 560,
+        "triangulos_registrados": 560,
+        "caras_degeneradas": 0,
+        "mallas_sin_uv": 0,
+        "normales_no_finitos": 0,
+        "z_min_m": -0.0,
+        "mallas": 19,
+        "texturas_referenciadas": [
+          "obj_v2_hormigon_gris_albedo.png",
+          "obj_v2_tierra_rampa_albedo.png"
+        ],
+        "texturas_faltantes": [],
+        "pasa": true
+      },
+      "lod1": {
+        "triangulos_reimportados": 432,
+        "triangulos_registrados": 432,
+        "caras_degeneradas": 0,
+        "mallas_sin_uv": 0,
+        "normales_no_finitos": 0,
+        "z_min_m": -0.0,
+        "mallas": 19,
+        "texturas_referenciadas": [
+          "obj_v2_hormigon_gris_albedo.png",
+          "obj_v2_tierra_rampa_albedo.png"
+        ],
+        "texturas_faltantes": [],
+        "pasa": true
+      },
+      "lod2": {
+        "triangulos_reimportados": 176,
+        "triangulos_registrados": 176,
+        "caras_degeneradas": 0,
+        "mallas_sin_uv": 0,
+        "normales_no_finitos": 0,
+        "z_min_m": -0.0,
+        "mallas": 15,
+        "texturas_referenciadas": [
+          "obj_v2_hormigon_gris_albedo.png",
+          "obj_v2_tierra_rampa_albedo.png"
+        ],
+        "texturas_faltantes": [],
+        "pasa": true
+      }
+    },
+    "alcantarilla_cajon_v2": {
+      "lod0": {
+        "triangulos_reimportados": 128,
+        "triangulos_registrados": 128,
+        "caras_degeneradas": 0,
+        "mallas_sin_uv": 0,
+        "normales_no_finitos": 0,
+        "z_min_m": -0.0,
+        "mallas": 11,
+        "texturas_referenciadas": [
+          "obj_v2_hormigon_gris_albedo.png",
+          "obj_v2_tierra_rampa_albedo.png"
+        ],
+        "texturas_faltantes": [],
+        "pasa": true
+      },
+      "lod1": {
+        "triangulos_reimportados": 56,
+        "triangulos_registrados": 56,
+        "caras_degeneradas": 0,
+        "mallas_sin_uv": 0,
+        "normales_no_finitos": 0,
+        "z_min_m": -0.0,
+        "mallas": 5,
+        "texturas_referenciadas": [
+          "obj_v2_hormigon_gris_albedo.png",
+          "obj_v2_tierra_rampa_albedo.png"
+        ],
+        "texturas_faltantes": [],
+        "pasa": true
+      },
+      "lod2": {
+        "triangulos_reimportados": 56,
+        "triangulos_registrados": 56,
+        "caras_degeneradas": 0,
+        "mallas_sin_uv": 0,
+        "normales_no_finitos": 0,
+        "z_min_m": -0.0,
+        "mallas": 5,
+        "texturas_referenciadas": [
+          "obj_v2_hormigon_gris_albedo.png",
+          "obj_v2_tierra_rampa_albedo.png"
+        ],
+        "texturas_faltantes": [],
+        "pasa": true
+      }
+    },
+    "galpon_chapa_v2": {
+      "lod0": {
+        "triangulos_reimportados": 496,
+        "triangulos_registrados": 496,
+        "caras_degeneradas": 0,
+        "mallas_sin_uv": 0,
+        "normales_no_finitos": 0,
+        "z_min_m": -0.0,
+        "mallas": 43,
+        "texturas_referenciadas": [
+          "obj_v2_chapa_galvanizada_albedo.png",
+          "obj_v2_hormigon_gris_albedo.png",
+          "obj_v2_madera_tablero_albedo.png"
+        ],
+        "texturas_faltantes": [],
+        "pasa": true
+      },
+      "lod1": {
+        "triangulos_reimportados": 304,
+        "triangulos_registrados": 304,
+        "caras_degeneradas": 0,
+        "mallas_sin_uv": 0,
+        "normales_no_finitos": 0,
+        "z_min_m": -0.0,
+        "mallas": 27,
+        "texturas_referenciadas": [
+          "obj_v2_chapa_galvanizada_albedo.png",
+          "obj_v2_hormigon_gris_albedo.png",
+          "obj_v2_madera_tablero_albedo.png"
+        ],
+        "texturas_faltantes": [],
+        "pasa": true
+      },
+      "lod2": {
+        "triangulos_reimportados": 112,
+        "triangulos_registrados": 112,
+        "caras_degeneradas": 0,
+        "mallas_sin_uv": 0,
+        "normales_no_finitos": 0,
+        "z_min_m": -0.0,
+        "mallas": 11,
+        "texturas_referenciadas": [
+          "obj_v2_chapa_galvanizada_albedo.png",
+          "obj_v2_hormigon_gris_albedo.png",
+          "obj_v2_madera_tablero_albedo.png"
+        ],
+        "texturas_faltantes": [],
+        "pasa": true
+      }
+    }
+  },
+  "pasa": true,
+  "fallos": []
+}

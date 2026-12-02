@@ -1,0 +1,255 @@
+{
+  "version": "claude_v1_20261124",
+  "ubicacion": "docs/arboles/claude_v1/",
+  "regla_peso": "El generador solo guarda posición, tipo, variante, escala y giro. Las mallas se copian al ZIP al exportar.",
+  "vegetacion": {
+    "L_REN": {
+      "archivo": "L_REN_v5_10variantes.obj",
+      "script": "lren5.py",
+      "escena_ref": "L_REN_v5_vs_foto7011.jpg",
+      "texturas": {
+        "corteza": "lenga_corteza_v2_albedo.png",
+        "corteza_seca": "lenga_seca_corteza_albedo.png",
+        "hojas": "lenga_hojas_v2_atlas_2x2.png"
+      },
+      "lod2": "L_REN_impostor_LOD2_atlas.png",
+      "altura_m": [
+        6,
+        14
+      ],
+      "reglas": {
+        "matas_troncos": [
+          1,
+          5
+        ],
+        "dist_min_matas_m": 1.3,
+        "secas_pct": 12,
+        "ramas_hacia_camino": [
+          0,
+          3
+        ],
+        "ramas_largo_m": [
+          1.5,
+          3.2
+        ],
+        "ramas_altura_m": [
+          1,
+          3
+        ],
+        "ramas_colision": false,
+        "nota": "Decisión de Lucas 16:53: ramas sobre el camino SIN colisión ni golpe."
+      },
+      "stats": {
+        "vertices": 10328,
+        "triangulos": 9834
+      },
+      "variantes": "8 vivas (0-3 ramas hacia el camino) + 2 secas",
+      "version_anterior": "L_REN_v4_10variantes.obj",
+      "version": "v5"
+    },
+    "L_CAI": {
+      "generado_en": "lren4.py (caido)",
+      "cantidad_por_100m": 35,
+      "largo_m": [
+        2.5,
+        8
+      ],
+      "colision": "solo si R>0.1 y fuera del camino",
+      "archivo": "L_CAI_v1_4variantes.obj",
+      "stats": {
+        "vertices": 288,
+        "triangulos": 384
+      }
+    },
+    "L_ADU": {
+      "archivo": "L_ADU_v1_2variantes.obj",
+      "script": "adulta.py",
+      "altura_m": [
+        15,
+        22
+      ],
+      "uso": "claros y praderas, 10-15%",
+      "stats": {
+        "vertices": 10598,
+        "triangulos": 6994,
+        "objetos": [
+          "L_ADU_400_tronco",
+          "L_ADU_400_hojas",
+          "L_ADU_401_tronco",
+          "L_ADU_401_hojas"
+        ]
+      }
+    },
+    "NIRE": {
+      "archivo": "NIRE_v1_4variantes.obj",
+      "script": "nire.py",
+      "altura_m": [
+        2.2,
+        4.5
+      ],
+      "uso": "bordes abiertos y laderas",
+      "stats": {
+        "vertices": 12452,
+        "triangulos": 8960,
+        "objetos": [
+          "NIRE_300_tallos",
+          "NIRE_300_hojas",
+          "NIRE_301_tallos",
+          "NIRE_301_hojas",
+          "NIRE_302_tallos",
+          "NIRE_302_hojas",
+          "NIRE_303_tallos",
+          "NIRE_303_hojas"
+        ]
+      }
+    },
+    "ARB": {
+      "archivo": "ARB_v1_4variantes.obj",
+      "script": "adulta.py",
+      "altura_m": [
+        0.5,
+        1.5
+      ],
+      "uso": "calafate/mata negra en estepa y bordes",
+      "stats": {
+        "vertices": 2288,
+        "triangulos": 1256,
+        "objetos": [
+          "ARB_600_tallos",
+          "ARB_600_hojas",
+          "ARB_601_tallos",
+          "ARB_601_hojas",
+          "ARB_602_tallos",
+          "ARB_602_hojas",
+          "ARB_603_tallos",
+          "ARB_603_hojas"
+        ]
+      }
+    }
+  },
+  "rocas": {
+    "tipos": {
+      "P1_bloque_anguloso": {
+        "archivo": "ROCAS_P1_bloque_anguloso.obj",
+        "tam_m": [
+          0.4,
+          0.65
+        ],
+        "mezcla_pie_cordon": 0.05,
+        "solo": "cuneta/cordón",
+        "stats": {
+          "vertices": 486,
+          "triangulos": 960,
+          "objetos": [
+            "P1_bloque_anguloso_v1",
+            "P1_bloque_anguloso_v2",
+            "P1_bloque_anguloso_v3"
+          ]
+        }
+      },
+      "P2_canto_redondeado": {
+        "archivo": "ROCAS_P2_canto_redondeado.obj",
+        "tam_m": [
+          0.15,
+          0.28
+        ],
+        "mezcla_pie_cordon": 0.12,
+        "stats": {
+          "vertices": 486,
+          "triangulos": 960,
+          "objetos": [
+            "P2_canto_redondeado_v1",
+            "P2_canto_redondeado_v2",
+            "P2_canto_redondeado_v3"
+          ]
+        }
+      },
+      "P3_laja_plana": {
+        "archivo": "ROCAS_P3_laja_plana.obj",
+        "tam_m": [
+          0.3,
+          0.5
+        ],
+        "mezcla_pie_cordon": 0.08,
+        "solo": "cuneta/cordón",
+        "stats": {
+          "vertices": 486,
+          "triangulos": 960,
+          "objetos": [
+            "P3_laja_plana_v1",
+            "P3_laja_plana_v2",
+            "P3_laja_plana_v3"
+          ]
+        }
+      },
+      "P4_piedra_partida": {
+        "archivo": "ROCAS_P4_piedra_partida.obj",
+        "tam_m": [
+          0.12,
+          0.22
+        ],
+        "mezcla_pie_cordon": 0.25,
+        "stats": {
+          "vertices": 126,
+          "triangulos": 240,
+          "objetos": [
+            "P4_piedra_partida_v1",
+            "P4_piedra_partida_v2",
+            "P4_piedra_partida_v3"
+          ]
+        }
+      },
+      "P5_piedrita": {
+        "archivo": "ROCAS_P5_piedrita.obj",
+        "tam_m": [
+          0.05,
+          0.1
+        ],
+        "mezcla_pie_cordon": 0.5,
+        "stats": {
+          "vertices": 126,
+          "triangulos": 240,
+          "objetos": [
+            "P5_piedrita_v1",
+            "P5_piedrita_v2",
+            "P5_piedrita_v3"
+          ]
+        }
+      }
+    },
+    "sorteo_por_semilla": {
+      "giro_deg": [
+        0,
+        360
+      ],
+      "escala": [
+        0.7,
+        1.4
+      ],
+      "inclinacion_deg": [
+        -15,
+        15
+      ],
+      "enterrado_pct": 25
+    },
+    "texturas": [
+      "roca_piedra_grande_7006_albedo.png",
+      "roca_gris_7013_albedo.png"
+    ],
+    "mapeo": "triplanar (o UV caja) — no estirar"
+  },
+  "texturas_suelo": {
+    "cuneta": "cuneta_tierra_ramitas_7013_albedo.png",
+    "cordon": "cordon_ripio_7040_albedo.png",
+    "pasto_PN": "pasto_verde_7022_albedo.png",
+    "suelo_bosque": "suelo_bosque_hojarasca_albedo.png",
+    "estepa_lejana": "estepa_lejana_macro_v1_2k.png",
+    "nota": "Todas periódicas, con _normal.png. Pasar compuertas G0/G1/G2 y DDS en el export."
+  },
+  "maqueta_objetivo": {
+    "archivo": "MAQUETA_borde_v1.blend",
+    "script": "maqueta.py",
+    "aprobada_por_Lucas": "17:26 (la primera maqueta)",
+    "seccion": "docs/texturas/SPEC_CORDON_TRIANGULAR.md"
+  }
+}

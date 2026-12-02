@@ -1,0 +1,44 @@
+{
+  "foto": "C:\\Users\\Lucas\\Downloads\\RIO_GRANDE_ANALISIS\\ORIGINALES\\IMG_6902.HEIC",
+  "recorte": {
+    "lado_px": 3024,
+    "origen": "crop_square(im,1.0) de 3024x4032"
+  },
+  "ventana_busqueda_xyxy": [
+    1209,
+    1360,
+    2056,
+    2630
+  ],
+  "criterio": "V<0.28 y S>0.22, morfología close 21x21 / open 9x9, área>3000",
+  "candidatos": [
+    {
+      "bbox_xywh": [
+        1209,
+        1360,
+        847,
+        1270
+      ],
+      "area_px": 900493,
+      "relleno": 0.837,
+      "lados_poligono": 4,
+      "aspecto": 0.667,
+      "v_medio": 0.406,
+      "s_medio": 0.266
+    },
+    {
+      "bbox_xywh": [
+        1955,
+        2569,
+        101,
+        60
+      ],
+      "area_px": 3568,
+      "relleno": 0.589,
+      "lados_poligono": 5,
+      "aspecto": 1.683,
+      "v_medio": 0.498,
+      "s_medio": 0.169
+    }
+  ]
+}

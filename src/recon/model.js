@@ -5,25 +5,35 @@
 
   const SCHEMA = 'recon-project';
   const VERSION = 1;
+  const EVIDENCE_SCHEMA_VERSION = 2; // escalar independiente: no sube VERSION
 
   const PROVENANCE = Object.freeze({
     MEASURED: 'measured',   // dato medido o procedente de una fuente geográfica
     OBSERVED: 'observed',   // dato observado en una fotografía o imagen
+    CALCULATED: 'calculated', // derivación determinista; conserva sus insumos
     ESTIMATED: 'estimated', // dato estimado por el usuario o por el sistema
-    GENERATED: 'generated', // dato generado artificialmente
+    PROCEDURAL: 'procedural', // fallback del generador; valor canónico
+    UNKNOWN: 'unknown',     // procedencia declarada como desconocida: sin confianza
+    GENERATED: 'generated', // alias legacy de PROCEDURAL; no se usa en datos nuevos
   });
 
   const PROVENANCE_LABEL = Object.freeze({
     measured: 'Medido / fuente geográfica',
     observed: 'Observado en imagen',
+    calculated: 'Calculado (derivado determinista)',
     estimated: 'Estimado',
+    procedural: 'Procedural (fallback del generador)',
+    unknown: 'Desconocido',
     generated: 'Generado artificialmente',
   });
 
   const DEFAULT_CONFIDENCE = Object.freeze({
     measured: 0.9,
     observed: 0.7,
+    calculated: 0.6,
     estimated: 0.35,
+    procedural: 0.15,
+    unknown: 0.0,
     generated: 0.15,
   });
 
@@ -50,6 +60,38 @@
   function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
 
   function clone(v) { return JSON.parse(JSON.stringify(v)); }
+
+  // Hash de bytes locales con Web Crypto inyectable. Nunca inventa un hash ni lanza
+  // por falta de crypto: degrada a status:'unavailable' con sha256:null.
+  async function sha256Bytes(bytes, subtle) {
+    let byteLength = 0;
+    try {
+      if (ArrayBuffer.isView(bytes)) byteLength = bytes.byteLength;
+      else if (typeof ArrayBuffer !== 'undefined' && bytes instanceof ArrayBuffer) byteLength = bytes.byteLength;
+      else if (bytes && typeof bytes.byteLength === 'number' && Number.isFinite(bytes.byteLength)) byteLength = bytes.byteLength;
+    } catch (e) { byteLength = 0; }
+    const unavailable = () => ({ sha256: null, byteLength, algorithm: 'SHA-256', status: 'unavailable' });
+    if (!subtle || typeof subtle.digest !== 'function') return unavailable();
+    try {
+      // ArrayBuffer y Uint8Array pasan tal cual; otros BufferSource se copian a Uint8Array.
+      let source = bytes;
+      if (ArrayBuffer.isView(bytes) && !(typeof Uint8Array !== 'undefined' && bytes instanceof Uint8Array)) {
+        source = new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength).slice();
+      }
+      const digest = await subtle.digest('SHA-256', source);
+      let hex;
+      if (typeof digest === 'string') hex = digest.trim().toLowerCase();
+      else if (typeof Uint8Array !== 'undefined' && digest instanceof Uint8Array) {
+        hex = Array.from(digest, b => b.toString(16).padStart(2, '0')).join('');
+      } else if (digest && typeof digest.byteLength === 'number') {
+        hex = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
+      } else return unavailable();
+      if (!/^[0-9a-f]{64}$/.test(hex)) return unavailable();
+      return { sha256: hex, byteLength, algorithm: 'SHA-256', status: 'ok' };
+    } catch (e) {
+      return unavailable();
+    }
+  }
 
   function blankProject(opts) {
     const o = opts || {};
@@ -253,6 +295,14 @@
     p.photos = Array.isArray(raw.photos) ? clone(raw.photos).filter(f => f && f.url && f.provider) : [];
     p.changes = Array.isArray(raw.changes) ? clone(raw.changes) : [];
     p.validation = raw.validation && typeof raw.validation === 'object' ? clone(raw.validation) : p.validation;
+    // Campos opcionales del archivo: no se inventan en blankProject().
+    if (typeof raw.evidenceSchemaVersion === 'number' && Number.isFinite(raw.evidenceSchemaVersion)) {
+      p.evidenceSchemaVersion = raw.evidenceSchemaVersion;
+    }
+    if (raw.evidence !== undefined && raw.evidence !== null) p.evidence = clone(raw.evidence);
+    // Registro append-only: se conserva tal cual. No se inventa en blankProject()
+    // ni se normaliza aquí; evidence.js es el único dueño de este contenedor.
+    if (Array.isArray(raw.evidenceIndex)) p.evidenceIndex = clone(raw.evidenceIndex);
     return p;
   }
 
@@ -345,10 +395,10 @@
   }
 
   const api = {
-    SCHEMA, VERSION, PROVENANCE, PROVENANCE_LABEL, DEFAULT_CONFIDENCE, ROUTE_STATUS,
+    SCHEMA, VERSION, EVIDENCE_SCHEMA_VERSION, PROVENANCE, PROVENANCE_LABEL, DEFAULT_CONFIDENCE, ROUTE_STATUS,
     blankProject, aguasBlancasSeed, normalizePoint, normalizeProject, setRoute,
     setElevationSamples, addPhoto, addChange, validateProject, bbox, haversine,
-    lengthMeters, pointsFromLegacy, syncRouteFromLegacy, summary, clone, uid, num,
+    lengthMeters, pointsFromLegacy, syncRouteFromLegacy, summary, clone, uid, num, sha256Bytes,
   };
 
   root.Reconstruction = Object.assign(root.Reconstruction || {}, api);

@@ -1,6 +1,19 @@
 {
  "_leeme": "Parámetros físicos del camino (Etapa 4). ÚNICO lugar donde están las medidas del relieve y de las máscaras del camino. Todas son PROVISIONALES: salen de las fotos de Río Grande sin medición en el lugar o de estimaciones del generador, no de mediciones. Cada irregularidad tiene 'activo' (true/false) e 'intensidad' (multiplicador, 1 = valor por defecto). Para calibrar, cambiar el valor acá y volver a compilar (python3 build.py). La interfaz permite apagar cada irregularidad sin tocar este archivo.",
  "version": 1,
+ "paleta": {
+  "_descripcion": "P2 (paleta): única fuente de color cuando no hay fotos calibradas del tramo. REFS.cal.verge manda en runtime; este bloque solo guarda la mediana ya documentada, nunca un color nuevo. Se aplica solo a la estepa fueguina (sin árboles).",
+  "fuente": "docs/evidence/stage5_bc_rio_grande/real_execution/run_20261122_1504_export_2df9ab0/ac/session_1635/photo_metrics.csv (44 fotos; mediana mean_r/g/b = 138,15/138,1/132,1; mediana sat_mean = 0,1595)",
+  "bioma": "estepa fueguina (sin árboles)",
+  "rgb_medido": [
+   138,
+   138,
+   132
+  ],
+  "saturacion_medida": 0.1595,
+  "tolerancia_saturacion": 0.15,
+  "_criterio": "P2 exige saturación de campo dentro de ±15 % de la mediana de fotos: [0,1356, 0,1834]. El generador baja la saturación de los píxeles por encima de la mediana sin cambiar su tono ni su luminancia."
+ },
  "mascaras": {
   "_descripcion": "Dónde va cada parte del camino (huellas, lomo, cordones, grava, banquina). Misma receta que las máscaras V3 de Blender, calculada sobre la traza.",
   "separacion_huellas": {
@@ -143,7 +156,7 @@
    "descripcion": "Huellas hundidas. Forma y lugar: máscara de huellas (la misma que se pinta)."
   },
   "lomo_central": {
-   "activo": true,
+   "activo": false,
    "intensidad": 1.0,
    "estado": "PROVISIONAL",
    "fraccion_de_rodera": 0.45,
@@ -237,9 +250,9 @@
    "activo": true,
    "intensidad": 1.0,
    "estado": "PROVISIONAL",
-   "profundidad_bosque_min_m": 0.38,
-   "profundidad_bosque_extra_m": 0.22,
-   "profundidad_campo_min_m": 0.16,
+   "profundidad_bosque_min_m": 0.05,
+   "profundidad_bosque_extra_m": 0.25,
+   "profundidad_campo_min_m": 0.03,
    "profundidad_campo_extra_m": 0.12,
    "descripcion": "Profundidad automática de las cunetas (sólo si la opción Cunetas no es 'sin cunetas')."
   },
@@ -397,7 +410,7 @@
   "STONY": {
    "nombre": "Pedregoso: huella",
    "friction": 0.85,
-   "damping": 0.003,
+   "damping": 0.0,
    "sin_height": 0.003,
    "sin_length": 0.4,
    "rbr": "GRAVEL_MEDIUM_SHALLOW",
@@ -414,14 +427,14 @@
   "STONYL": {
    "nombre": "Pedregoso: lomo y bordes sueltos",
    "friction": 0.78,
-   "damping": 0.004,
+   "damping": 0.0,
    "sin_height": 0.005,
    "sin_length": 0.35,
    "rbr": "GRAVEL_COARSE_DEEP",
    "estado": "PROVISIONAL",
    "dirt_additive": 0,
    "tipo_csp": "GRAVEL",
-   "modificador_csp": "LOOSE",
+   "modificador_csp": "REGULAR",
    "antes_18_11_2026": {
     "friction": 0.72,
     "damping": 0.06,
@@ -430,8 +443,8 @@
   },
   "GRAVEL": {
    "nombre": "Ripio: huella limpia y firme",
-   "friction": 0.85,
-   "damping": 0.002,
+   "friction": 0.90,
+   "damping": 0.0,
    "sin_height": 0.002,
    "sin_length": 0.6,
    "rbr": "GRAVEL_FINE_SHALLOW",
@@ -448,14 +461,14 @@
   "LOOSE": {
    "nombre": "Ripio: lomo central y bordes sueltos",
    "friction": 0.78,
-   "damping": 0.004,
+   "damping": 0.0,
    "sin_height": 0.003,
    "sin_length": 0.5,
    "rbr": "GRAVEL_MEDIUM_DEEP",
    "estado": "PROVISIONAL",
    "dirt_additive": 0,
    "tipo_csp": "GRAVEL",
-   "modificador_csp": "LOOSE",
+   "modificador_csp": "REGULAR",
    "antes_18_11_2026": {
     "friction": 0.72,
     "damping": 0.06,
@@ -470,7 +483,7 @@
   },
   "GRAVELN": {
    "friction": 0.82,
-   "damping": 0.003,
+   "damping": 0.0,
    "sin_height": 0.003,
    "sin_length": 0.5,
    "rbr": "GRAVEL_MEDIUM_SHALLOW",
@@ -478,7 +491,7 @@
    "estado": "PROVISIONAL",
    "dirt_additive": 0,
    "tipo_csp": "GRAVEL",
-   "modificador_csp": "REGULAR",
+   "modificador_csp": "FIRM",
    "antes_18_11_2026": {
     "friction": 0.79,
     "damping": 0.035,
@@ -504,7 +517,7 @@
   },
   "STONYN": {
    "friction": 0.82,
-   "damping": 0.003,
+   "damping": 0.0,
    "sin_height": 0.004,
    "sin_length": 0.35,
    "rbr": "GRAVEL_COARSE_SHALLOW",
@@ -633,7 +646,7 @@
  "costados": {
   "_descripcion": "Etapa 5: costados del camino y terreno (cuneta de las fotos, taludes, modelo de elevación). Cada bloque se apaga con activo=false o desde la interfaz.",
   "cunetas_v5": {
-   "activo": true,
+   "activo": false,
    "intensidad": 1.0,
    "estado": "ESTIMADO_DE_FOTOS",
    "descripcion": "Cuneta asimétrica de la foto IMG_6896 (celular apoyado en el fondo, mirando a lo largo): talud interior largo y suave de ripio → fondo angosto de tierra fina → talud exterior empinado de tierra hasta el pasto.",
@@ -664,8 +677,8 @@
    "estado": "PROVISIONAL",
    "suavizado_modelo_m": 30,
    "distancia_fusion_m": 40,
-   "microrrelieve_m": 0.05,
-   "microrrelieve_tamano_m": 6,
+   "microrrelieve_m": 0.15,
+   "microrrelieve_tamano_m": 4.5,
    "descripcion": "El modelo de elevación (30 m) se suaviza para quitar los escalones del remuestreo; el desfase con el GPS se corrige en el terreno."
   },
   "cunetas_v5_anterior": {
@@ -717,8 +730,8 @@
      0.55
     ],
     "cordon_base_m": [
-     0.8,
-     1.5
+     1.1,
+     1.8
     ],
     "cortes_cordon": 0.15,
     "cordon_viejo_con_pasto": 0.4,
@@ -770,7 +783,135 @@
     ]
    },
    "metodo_escala": "La Saveiro de la IMG_6873 tiene cubiertas 175/70 R14: 14·25,4 + 2·0,70·175 = 601 mm de diámetro (≈ 60 cm). Al lado de esa rueda (a ~4-5 m de la cámara) el ripio mide 1-3 cm y las piedras sueltas grandes 4-8 cm, con algunas de 10-15 cm en primer plano (la piedra clara de 6870 ocupa ~1/4 del ancho de la franja de piedras). En las fotos sin auto se usaron esas piedras como regla: en 6897 la franja de ripio suelto tiene ~15-25 piedras grandes de ancho (≈1-1,5 m), el canal ~10-15 (≈0,5-1 m) con marcas de cubierta de máquina de ~0,4-0,5 m, y el cordón ~5-8 diámetros de terrón de alto (≈0,3-0,5 m). En 6891/6893 la banquina es ~3-4 veces el ancho de la franja de yuyos (≈2-3 m). Error estimado ±30-50 %.",
-   "cambio": "18/11/2026: reemplaza la cuneta única (B) por los cuatro tipos; la vegetación es pasto corto (sin matas altas)."
+   "cambio": "23/11/2026 v10: geometría del cordón A/C con caras con pendiente y cresta redondeada (2 vértices juntos a la misma altura) repartiendo los 10 puntos del perfil; B con fondo y contratalud lineal suave; UV de la banda visual con margen para no clampar u=0,999. 18/11/2026: reemplaza la cuneta única (B) por los cuatro tipos; la vegetación es pasto corto (sin matas altas).",
+   "perfil_F": {
+    "estado": "ESTIMADO_DE_FOTOS_REVISADO_TAREA_F",
+    "descripcion": "Tarea F: perfil transversal continuo desde el centro (bombeo) hasta el pasto. No cambia el eje ni el ancho de la calzada. Tipos A/B/C/D independientes por lado con transición de 20 m centrada en el límite (antes el peso saltaba 0,75/0,25 y generaba un escalón).",
+    "bombeo": {
+     "min_m_por_m": 0.02,
+     "max_m_por_m": 0.04,
+     "tramo_m": 90,
+     "recta_larga_m": 160,
+     "radio_curva_m": 150,
+     "seed": 7,
+     "error": "±1 % absoluto (no medido con nivel; estimado con la pendiente aparente de las fotos 6870-6899)",
+     "metodo": "El centro queda en la altura del eje; el borde cae crown×(W/2). En rectas largas se aplana a ~2,1 %; en curvas cerradas crece hasta 4 % y se suma al peralte SL existente. Ruido continuo de tramo con la misma semilla del borde."
+    },
+    "B": {
+     "profundidad_m": [
+      0.28,
+      0.8
+     ],
+     "contratalud_hv": [
+      0.8,
+      1.5
+     ],
+     "error": "±30 % en altura, ±30 % en ancho",
+     "metodo": "Revisión IMG_6896 (celular en el fondo, lente a 6-8 cm del piso): la pared exterior mide 4-8 diámetros de piedra (0,3-0,5 m) en el sector típico y hasta 0,8 m donde el canal queda encajonado entre el ripio y el campo alto (6968/6975/6982/7005-7008). Antes el rango era 0,22-0,47 m, demasiado somero para esos tramos. v10: el contratalud exterior se reparte en 3 vértices con altura lineal (H:V 0,8-1,5 en TODO el tramo, no sólo en promedio) y el fondo queda entre k3 y k4 con pendiente suave; el labio de pasto (k8) emerge sin corte duro."
+    },
+    "cordon": {
+     "estado": "ESTIMADO_DE_FOTOS_6970_6972",
+     "mantiene_forma_triangular": true,
+     "alto_m": [
+      0.25,
+      0.5
+     ],
+     "base_m": [
+      0.8,
+      1.5
+     ],
+     "cortes_pct": 0.15,
+     "sin_cordon_pct": 0.28,
+     "variacion_cresta_m": 0.06,
+     "cresta_redondeo_m": [
+      0.05,
+      0.1
+     ],
+     "piedras_al_pie_por_m": 0.55,
+     "piedras_radio_m": [
+      0.04,
+      0.14
+     ],
+     "ramas_por_m": 0.35,
+     "detalle_cara": "ripio 3D 4–14 cm en cara y pie (colisión real), gravilla visual 1,2–3 cm, raíces/rastreras alargadas y hojas/ramitas en el lado del monte",
+     "error": "±30 % en alto y base (funda del celular 149,5 × 74,5 mm en 6970/6972)",
+     "metodo": "A/C conservan el triángulo del cordón de motoniveladora (camino → ripio suelto → cordón → baja al pasto/monte). Altura y base varían cada pocos metros, con cortes y crestas viejas cubiertas de pasto. B (cuneta honda) es SOLO otro tipo dentro de A/B/C/D, no reemplaza al cordón. Cara con textura de ripio/terrones y piedras 3D al pie; lado del monte con ramas, hojas, raíces y rastreras; borde con vegetación avanzando sobre el polvo, nunca recto."
+    },
+    "transicion_perfil_m": 20,
+    "pendiente_longitudinal_max": 0.08,
+    "suavizado_longitudinal_m": 8,
+    "nota_cordones": "El factor de 'sin cordón' baja solo la cresta (ckh), nunca la profundidad de la cuneta: multiplicar DL/DR por ese factor hacía cambiar de rama el perfil y saltaba ~0,3 m (causa de la raya S2 en d≈138 m)."
+   },
+   "semilla_bordes": 1
+  },
+  "variantes_cuneta": {
+   "estado": "NUEVO_TAREA_K2",
+   "descripcion": "Variantes aleatorias de cuneta por lado y tramo (20-150 m, transiciones 5-15 m), sorteadas con la semilla de bordes. Pesos por bioma editables.",
+   "tramo_min_m": 20,
+   "tramo_max_m": 150,
+   "transicion_m": [
+    5,
+    15
+   ],
+   "pesos": {
+    "rio_grande": {
+     "A": 35,
+     "A_cortado": 15,
+     "B_honda": 10,
+     "B_suave": 15,
+     "C": 10,
+     "D": 15
+    },
+    "parque_nacional": {
+     "A": 35,
+     "A_cortado": 15,
+     "B_honda": 0,
+     "B_suave": 25,
+     "C": 0,
+     "D": 25
+    }
+   },
+   "variantes": {
+    "A": {
+     "cresta_m": [
+      0.1,
+      0.4
+     ],
+     "base_m": [
+      1.1,
+      1.8
+     ]
+    },
+    "A_cortado": {
+     "cresta_m": [
+      0.03,
+      0.1
+     ]
+    },
+    "B_honda": {
+     "profundidad_m": [
+      0.15,
+      0.55
+     ],
+     "pared_exterior_deg": [
+      25,
+      40
+     ]
+    },
+    "B_suave": {
+     "profundidad_m": [
+      0.03,
+      0.3
+     ],
+     "radio_fondo_m": 0.3
+    },
+    "C": {
+     "cordon_bajo": true
+    },
+    "D": {
+     "sin_cuneta": true
+    }
+   }
   }
  },
  "curvas": {
@@ -838,5 +979,106 @@
    "estado": "fijo"
   },
   "metodo": "Fotos IMG_6885 (desde afuera de la curva, cámara al ras del piso) e IMG_6887 (desde adentro). Escala: piedras del banco 1–6 cm (D50 15–17 mm del análisis granulométrico de las fotos de ripio), poste del delineador (chapa ~0,25 m de ancho, ESTIMADA) y ancho del camino (~7–9 m). El banco ocupa ~1/5 del ancho de la calzada (~1,6 m) y su cresta se ve ~3–5 diámetros de piedra por encima de la huella (~8 cm). Son estimaciones, no mediciones."
+ },
+ "materiales_kn5": {
+  "_descripcion": "OC-V2 + P3: propiedades de los materiales del KN5 (ksAmbient / ksDiffuse / ksSpecular / ksSpecularEXP) por clase. P3: los rangos de suelo salen de la tabulación de 5 materiales de tierra de KN5 de Kunos (ks_highlands gravel, las_estancias_v3 bank/gravel, spa sand/sand_new); los defaults son la mediana tabulada. NO cambia ningún shader ni la estructura del KN5. Si un perfil viejo no trae este bloque, el exportador usa los valores históricos.",
+  "_fuente": "docs/evidence/stage5_bc_rio_grande/real_execution/run_20261122_T5_p2_p3/logs/tabular_kn5_resumen.json (853 materiales leídos, 18 soil, 5 tierra)",
+  "_rangos": {
+   "road": {
+    "ksAmbient": [
+     0.23,
+     0.4
+    ],
+    "ksDiffuse": [
+     0.2,
+     0.4
+    ],
+    "ksSpecular": [
+     0.0,
+     0.8
+    ],
+    "ksSpecularEXP": [
+     5,
+     15
+    ]
+   },
+   "side_soil": {
+    "ksAmbient": [
+     0.23,
+     0.4
+    ],
+    "ksDiffuse": [
+     0.2,
+     0.4
+    ],
+    "ksSpecular": [
+     0.0,
+     0.8
+    ],
+    "ksSpecularEXP": [
+     5,
+     15
+    ]
+   },
+   "vegetation": {
+    "ksAmbient": [
+     0.32,
+     0.32
+    ],
+    "ksDiffuse": [
+     0.42,
+     0.42
+    ],
+    "ksSpecular": [
+     0.04,
+     0.04
+    ],
+    "ksSpecularEXP": [
+     12,
+     12
+    ]
+   }
+  },
+  "_clasificacion": "road: rs_*, gravel, loose y el resto de materiales de calzada; side_soil: sb_*, ditch*, verge, side_[a-d]; vegetation: tree, tuft, lenga, leaves; wet: excepción por nombre (wet / ice), sin cambios respecto del exportador anterior.",
+  "clases": {
+   "road": {
+    "ksAmbient": 0.5,
+    "ksDiffuse": 0.27,
+    "ksSpecular": 0.04,
+    "ksSpecularEXP": 12
+   },
+   "side_soil": {
+    "ksAmbient": 0.5,
+    "ksDiffuse": 0.27,
+    "ksSpecular": 0.04,
+    "ksSpecularEXP": 12
+   },
+   "vegetation": {
+    "ksAmbient": 0.32,
+    "ksDiffuse": 0.42,
+    "ksSpecular": 0.04,
+    "ksSpecularEXP": 12
+   },
+   "wet": {
+    "ksAmbient": 0.26,
+    "ksDiffuse": 0.4,
+    "ksSpecular": 0.25,
+    "ksSpecularEXP": 40
+   }
+  },
+  "excepciones": {
+   "wet": {
+    "ksAmbient": 0.26,
+    "ksDiffuse": 0.4,
+    "ksSpecular": 0.25,
+    "ksSpecularEXP": 40
+   },
+   "ice": {
+    "ksAmbient": 0.26,
+    "ksDiffuse": 0.4,
+    "ksSpecular": 0.25,
+    "ksSpecularEXP": 40
+   }
+  }
  }
 }

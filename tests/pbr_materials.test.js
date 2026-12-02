@@ -72,6 +72,40 @@ for (const name of diagnosticFiles) {
   );
 }
 
+// v4b: los maestros APROBADOS del piloto 4 mandan sobre v4a/v3 en su rol.
+const prefBlock = app.slice(prefStart, app.indexOf('classify(it)', prefStart));
+for (const [name, role, rival] of [
+  ['rg_west_dry_v4b', 'det_road', 'rg_west_dry_v4a'],
+  ['rg_west_dry_nm_v4b', 'nm_road', 'rg_west_dry_nm_v4a'],
+  ['rg_east_dry_v4b', 'det_road_e', 'rg_east_dry\''],
+  ['rg_east_dry_nm_v4b', 'nm_road_e', 'rg_east_dry_nm\''],
+  ['rg_detail_compacto_v4b', 'det_road_detail', 'rg_detail_compacto_v4a'],
+  ['rg_ditch_cracked_v4b', 'det_ditch', 'rg_ditch_cracked_v4a'],
+]) {
+  ok(new RegExp(name + '\\\\.dds.{0,80}' + role).test(libNames), name + ' clasificado como ' + role);
+  ok(prefBlock.indexOf(name) >= 0 && (!rival || prefBlock.indexOf(name) < prefBlock.indexOf(rival)), name + ' tiene prioridad en su rol');
+}
+// Regresión v4a: el detalle compacto de contraste bajo se puso antes del albedo
+// y el resultado fue una calzada lisa/borrosa. v4b lo revierte.
+const srcRoad = /SRC:\s*\{\s*road:\s*\[([^\]]*)\]/.exec(app);
+ok(srcRoad && srcRoad[1].indexOf("'det_road'") >= 0 && srcRoad[1].indexOf('det_road_detail') < 0,
+  'SRC.road usa el albedo aprobado (sin det_road_detail de contraste bajo)');
+const raiz = path.join(__dirname, '..');
+const presetV4b = JSON.parse(fs.readFileSync(path.join(raiz, 'presets', 'pisos', 'ripio_rio_grande', 'preset.json'), 'utf8'));
+const manifestV4b = JSON.parse(fs.readFileSync(path.join(raiz, 'docs', 'evidence', 'v4b_texturas_instaladas.json'), 'utf8'));
+for (const nombre of ['rg_west_dry_v4b.png', 'rg_west_dry_nm_v4b.png', 'rg_detail_compacto_v4b.png',
+  'rg_east_dry_v4b.png', 'rg_east_dry_nm_v4b.png', 'rg_ditch_cracked_v4b.png']) {
+  ok(presetV4b.texturas.includes(nombre), 'el preset declara ' + nombre);
+  const destino = path.join(raiz, 'presets', 'pisos', 'ripio_rio_grande', 'texturas', nombre);
+  ok(fs.existsSync(destino), 'existe el PNG ' + nombre);
+  const esperado = manifestV4b.archivos[nombre] && manifestV4b.archivos[nombre].sha256;
+  const real = fs.existsSync(destino) ? require('crypto').createHash('sha256').update(fs.readFileSync(destino)).digest('hex') : null;
+  ok(esperado === real, nombre + ' coincide con el maestro aprobado (no es copia de v3)');
+}
+const cunetaGate = JSON.parse(fs.readFileSync(path.join(raiz, 'docs', 'texturas', '20261123_v4a', 'COMPUERTAS_CUNETA_V4A.json'), 'utf8'));
+ok(cunetaGate.antes.costuras === 'FAIL' && cunetaGate.despues.costuras === 'PASS' && cunetaGate.discrimina,
+  'la corrección de la cuneta v4a FALLA antes y PASA después en la compuerta de costuras');
+
 const getterStart = app.indexOf('get(role) {');
 const getterEnd = app.indexOf('stats(cv) {', getterStart);
 const getter = getterStart >= 0 && getterEnd > getterStart

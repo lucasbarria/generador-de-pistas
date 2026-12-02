@@ -221,9 +221,10 @@ test('persistencia: JSON roundtrip con normalizeProjectWithEvidence conserva la 
   const { p } = projectWithApprovedPhoto();
   const saved = JSON.parse(JSON.stringify(p));
 
-  // El modelo base no conoce "evidence": hace falta el normalizador de este módulo.
+  // Desde P0 el modelo base conserva "evidence"; antes la descartaba (brecha C1).
   const plain = M.normalizeProject(saved);
-  assert.equal(plain.evidence, undefined);
+  assert.ok(plain.evidence, 'normalizeProject() debe conservar evidence al guardar/cargar');
+  assert.equal(plain.evidence.reviews.length, 1);
 
   const loaded = E.normalizeProjectWithEvidence(saved);
   assert.equal(loaded.evidence.reviews.length, 1);

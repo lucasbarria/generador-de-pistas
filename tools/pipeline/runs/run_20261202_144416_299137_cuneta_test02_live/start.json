@@ -1,0 +1,86 @@
+{
+  "camera": {
+    "change_camera_key": "-1",
+    "change_camera_pad": "-1",
+    "drivable_mode": "0",
+    "hud_apps": {
+      "CHAT": "0",
+      "GMETER": "0",
+      "RG_CAL": "1",
+      "RG_CAM_VIEWS": "1",
+      "RG_TELEMETRIA": "0"
+    },
+    "mode": "0"
+  },
+  "prep": {
+    "change_camera_key": "-1",
+    "change_camera_pad": "-1",
+    "drivable_mode": "0",
+    "hud_apps": {
+      "CHAT": "0",
+      "GMETER": "0",
+      "RG_CAL": "1",
+      "RG_CAM_VIEWS": "1",
+      "RG_TELEMETRIA": "0"
+    },
+    "mode": "0"
+  },
+  "profile": "C:\\Users\\Lucas\\AppData\\Local\\Temp\\opencode\\ac_v2_profile\\Documents\\Assetto Corsa",
+  "race_ini_generated_sha256": "8B088B578B0ABCD92F419DFDCD16D09D0E1E98E77994D2B9A76B02C62D3E7214",
+  "run_t0": 1796233456.355956,
+  "track": "rio_grande_cuneta_test93",
+  "views": {
+    "camino_adelante": {
+      "label": "camino adelante (piso)",
+      "overrides": {
+        "ahead_m": 0.0,
+        "fov": 60,
+        "height_m": 2.2,
+        "look_ahead_m": 25.0,
+        "look_down_m": 1.0,
+        "look_right_m": 0.0,
+        "right_m": 0.0
+      },
+      "view": "window"
+    },
+    "cuneta_borde_120": {
+      "label": "cuneta a 1,2 m del borde (de costado)",
+      "overrides": {
+        "ahead_m": 1.2,
+        "fov": 66,
+        "height_m": 0.6,
+        "look_ahead_m": 1.0,
+        "look_down_m": 1.4,
+        "look_right_m": 1.3,
+        "right_m": 3.2
+      },
+      "view": "window"
+    },
+    "cuneta_borde_120_largo": {
+      "label": "cuneta a 1,2 m del borde (a lo largo)",
+      "overrides": {
+        "ahead_m": 0.0,
+        "fov": 68,
+        "height_m": 0.6,
+        "look_ahead_m": 9.0,
+        "look_down_m": 0.8,
+        "look_right_m": 1.3,
+        "right_m": 3.2
+      },
+      "view": "window"
+    },
+    "cuneta_dentro_largo": {
+      "label": "desde adentro de la cuneta (a lo largo)",
+      "overrides": {
+        "fov": 76,
+        "height_m": -0.12,
+        "look_ahead_m": 10.0,
+        "look_down_m": 0.15,
+        "look_right_m": 0.0,
+        "right_m": 4.55
+      },
+      "view": "window"
+    }
+  },
+  "weather": "8_rio_grande_nublado_v3"
+}

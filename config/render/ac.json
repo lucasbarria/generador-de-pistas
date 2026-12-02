@@ -1,0 +1,283 @@
+{
+  "version": 1,
+  "destino": "ac",
+  "fecha": "2026-11-23",
+  "estado": "calibracion_v9_aprobada",
+  "descripcion": "Perfil de render de Assetto Corsa. Separa MATERIAL (textura neutra + albedo de referencia) de ILUMINACION (ganancia/contraste/tinte y propiedades ks del exportador). Los valores iniciales son la calibracion v9 aprobada: no cambiar sin recalibrar.",
+  "referencia": {
+    "foto": "assets_fuente/texturas_rbr/det_ripio_T.dds",
+    "sha256": "bd2c834ffd63819d9478aff1fe92713186ddbf091ad47bdce72870847dc0d190",
+    "mediana_original": [
+      164,
+      159,
+      148
+    ],
+    "mediana_exportada_v9": [
+      73,
+      70,
+      62
+    ],
+    "texturas_rs_byte_identicas": "34/34",
+    "shader.aprobado": "ksMultilayer_fresnel_nm",
+    "nota_shader": "La auditoria v9 guardada informa ksPerPixel para el modo photo; el valor aprobado declarado por Lucas es ksMultilayer_fresnel_nm. No se cambia ningun shader desde este perfil: la integracion debe conservar el comportamiento del export validado.",
+    "factor_juego_simulado": 1.0,
+    "fuente": "docs/PASO_A_BIS_V8B_CALIBRACION.md, docs/V9_RESULTADO_CORRIDA.md, _tmp_e2e/audit_v9.py"
+  },
+  "global": {
+    "exposure": 0.74,
+    "exposure_anterior": 0.85,
+    "exposicion_evidencia": "perfil aislado de capturas; backup exposure.ini.20261123_v10.bak. NUNCA escribir en Documents/Assetto Corsa/cfg/race.ini ni controls.ini",
+    "brightness": 1.0,
+    "contrast": 0.0,
+    "saturation": 1.0,
+    "warmth": 0.0,
+    "pp": "aislado de capturas: la pista no impone clima; se recomienda nublado/overcast"
+  },
+  "restricciones": {
+    "ksDiffuseMin": 0.3,
+    "toleranciaLuminancia": 8,
+    "nota": "Nunca bajar ksDiffuse de 0.30 para no matar el relieve; objetivo de calibracion +/-8 de luminancia."
+  },
+  "default": {
+    "_documentacion": "Clase fallback documentada. Toda clase/material sin entrada explicita en 'clases' ni patron en 'materialMap' cae aqui. Los numeros viven en este archivo, nunca en src/*.js.",
+    "albedoGain": 0.44,
+    "contrast": 1.45,
+    "pivot": 160,
+    "tint": [
+      1.0,
+      0.99,
+      0.96
+    ],
+    "brightness": 1.0,
+    "saturation": 1.0,
+    "warmth": 0.0,
+    "ksAmbient": 0.26,
+    "ksDiffuse": 0.4,
+    "ksSpecular": 0.04,
+    "ksSpecularEXP": 12,
+    "tileScale": 1.0,
+    "detailIntensity": 1.0,
+    "photo": false,
+    "shader": "ksMultilayer_fresnel_nm"
+  },
+  "clases": {
+    "calzada": {
+      "albedoGain": 0.44,
+      "contrast": 1.45,
+      "pivot": 160,
+      "tint": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "ksAmbient": 1.3,
+      "ksDiffuse": 0.3,
+      "ksSpecular": 0.04,
+      "ksSpecularEXP": 12,
+      "photo": true,
+      "shader": "ksMultilayer_fresnel_nm"
+    },
+    "banquina": {
+      "albedoGain": 0.44,
+      "contrast": 1.45,
+      "pivot": 160,
+      "tint": [
+        1.0,
+        0.99,
+        0.96
+      ],
+      "ksAmbient": 1.3,
+      "ksDiffuse": 0.3,
+      "ksSpecular": 0.04,
+      "ksSpecularEXP": 12
+    },
+    "cordon": {
+      "albedoGain": 0.44,
+      "contrast": 1.45,
+      "pivot": 160,
+      "tint": [
+        1.0,
+        0.99,
+        0.96
+      ],
+      "ksAmbient": 1.3,
+      "ksDiffuse": 0.3,
+      "ksSpecular": 0.04,
+      "ksSpecularEXP": 12
+    },
+    "cuneta": {
+      "albedoGain": 0.44,
+      "contrast": 1.45,
+      "pivot": 160,
+      "tint": [
+        1.0,
+        0.99,
+        0.96
+      ],
+      "ksAmbient": 1.3,
+      "ksDiffuse": 0.3,
+      "ksSpecular": 0.04,
+      "ksSpecularEXP": 12
+    },
+    "talud": {
+      "albedoGain": 0.44,
+      "contrast": 1.45,
+      "pivot": 160,
+      "tint": [
+        1.0,
+        0.99,
+        0.96
+      ],
+      "ksAmbient": 1.3,
+      "ksDiffuse": 0.3,
+      "ksSpecular": 0.04,
+      "ksSpecularEXP": 12
+    },
+    "pasto": {
+      "albedoGain": 0.44,
+      "contrast": 1.45,
+      "pivot": 160,
+      "tint": [
+        1.0,
+        0.99,
+        0.96
+      ],
+      "ksAmbient": 1.3,
+      "ksDiffuse": 0.3,
+      "ksSpecular": 0.04,
+      "ksSpecularEXP": 12
+    },
+    "campo_lejano": {
+      "albedoGain": 0.44,
+      "contrast": 1.45,
+      "pivot": 160,
+      "tint": [
+        1.0,
+        0.99,
+        0.96
+      ],
+      "ksAmbient": 1.3,
+      "ksDiffuse": 0.3,
+      "ksSpecular": 0.04,
+      "ksSpecularEXP": 12
+    },
+    "objeto_madera": {
+      "albedoGain": 0.44,
+      "contrast": 1.45,
+      "pivot": 160,
+      "tint": [
+        1.0,
+        0.99,
+        0.96
+      ],
+      "ksAmbient": 0.26,
+      "ksDiffuse": 0.4,
+      "ksSpecular": 0.04,
+      "ksSpecularEXP": 12
+    },
+    "objeto_metal": {
+      "albedoGain": 0.44,
+      "contrast": 1.45,
+      "pivot": 160,
+      "tint": [
+        1.0,
+        0.99,
+        0.96
+      ],
+      "ksAmbient": 0.26,
+      "ksDiffuse": 0.4,
+      "ksSpecular": 0.04,
+      "ksSpecularEXP": 12
+    },
+    "vegetation": {
+      "albedoGain": 1.0,
+      "contrast": 1.0,
+      "pivot": 128,
+      "tint": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "ksAmbient": 0.32,
+      "ksDiffuse": 0.42,
+      "ksSpecular": 0.04,
+      "ksSpecularEXP": 12,
+      "photo": false
+    },
+    "wet": {
+      "albedoGain": 1.0,
+      "contrast": 1.0,
+      "pivot": 128,
+      "tint": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "ksAmbient": 0.26,
+      "ksDiffuse": 0.4,
+      "ksSpecular": 0.25,
+      "ksSpecularEXP": 40,
+      "photo": false
+    }
+  },
+  "materialMap": [
+    {
+      "match": "^(wet|ice|water)$",
+      "clase": "wet"
+    },
+    {
+      "match": "^(tree|lenga|leaves|tuft|forest|people)$",
+      "clase": "vegetation"
+    },
+    {
+      "match": "^rs_",
+      "clase": "calzada"
+    },
+    {
+      "match": "^(road|asphalt|clay|surface|line)$",
+      "clase": "calzada"
+    },
+    {
+      "match": "^sb_",
+      "clase": "banquina"
+    },
+    {
+      "match": "^(verge|side_[ab])$",
+      "clase": "banquina"
+    },
+    {
+      "match": "^(loose|stone|gravel|gravel2)$",
+      "clase": "cordon"
+    },
+    {
+      "match": "^(ditch|ditchwall|ditchbot|ditchside|ditchmud|ditchrock|mud)$",
+      "clase": "cuneta"
+    },
+    {
+      "match": "^(bank|talud|berm|rock|boulder)$",
+      "clase": "talud"
+    },
+    {
+      "match": "^(grass|tf_pasto_ralo|tf_coiron|past)$",
+      "clase": "pasto"
+    },
+    {
+      "match": "^(farland|far_terreno|side_[cd]|tf_transicion|tc_[0-9]+_[0-9]+)$",
+      "clase": "campo_lejano"
+    },
+    {
+      "match": "^(bark|wood|fence|post|fwire)$",
+      "clase": "objeto_madera"
+    },
+    {
+      "match": "^(metal|rail|fgate)$",
+      "clase": "objeto_metal"
+    }
+  ],
+  "extConfig": {
+    "prefijo": "TAREA_G",
+    "incluirGlobal": true,
+    "nota": "Bloque ADICIONAL. Concatenar al resultado de cspExtConfig(R) sin duplicar secciones; GRASS_FX, Material_DistantGeometry y LIGHTING siguen siendo del generador."
+  },
+  "overrides": {}
+}

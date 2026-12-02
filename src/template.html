@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Generador de Pistas — del mapa real al simulador</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="assets_ui/leaflet-1.9.4.css">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#101215;--panel:#16191d;--line:#262a30;--txt:#e9ecef;--mut:#8b939c;--acc:#ffd200;--ok:#2ecc71;--err:#ff6b6b}
@@ -32,6 +32,9 @@ input[type=checkbox]{width:auto}
 #hint{background:#1c2025;border-left:3px solid var(--acc);padding:8px 10px;border-radius:4px;font-size:13px;margin-top:10px}
 #gen{width:100%;padding:13px;border:0;border-radius:9px;background:var(--acc);color:#111;font:700 18px 'Barlow Condensed',sans-serif;letter-spacing:1px;text-transform:uppercase;cursor:pointer}
 #gen:disabled{opacity:.5;cursor:wait}
+#prog{position:sticky;bottom:64px;z-index:5;font:600 14px 'Barlow Condensed',sans-serif;color:var(--acc);text-shadow:0 1px 2px #000;margin:4px 0} #prog:empty{display:none} /* v18 UI P2-12: progreso visible junto al botón */
+#gen{position:sticky;bottom:8px;z-index:5;box-shadow:0 4px 14px rgba(0,0,0,.35)} /* v18 UI P1-8: siempre a mano */
+.rngv{display:inline-block;min-width:34px;margin-left:6px;font:600 12px monospace;opacity:.85}
 #dl{display:none;margin-top:10px;text-align:center;padding:11px;border-radius:9px;background:var(--ok);color:#06210f;font-weight:700;text-decoration:none}
 #log{margin-top:10px;max-height:170px;overflow:auto;font:12px ui-monospace,Consolas,monospace;color:#b9c0c7}
 #log .ok{color:var(--ok)}#log .err{color:var(--err)}
@@ -97,6 +100,10 @@ input[type=checkbox]{width:auto}
 .gpsbtn{display:block;text-align:center;margin:8px 0;cursor:pointer;border-color:#ffd200 !important}
 #notes{max-height:220px;overflow:auto;font:13px ui-monospace,Consolas,monospace;margin-top:6px}.note{padding:3px 4px;cursor:pointer;border-bottom:1px solid var(--line)}.note:hover{background:#1c2025}
 .texbox{margin:8px 0}.texbox summary{cursor:pointer;color:#cfd4d9;padding:4px 0}.ctex{display:grid;grid-template-columns:1fr;gap:2px;margin:6px 0;font-size:12.5px}.ctex input{font-size:11.5px;padding:4px}
+#renderProfilesPanel .rp-grid{display:grid;grid-template-columns:92px 1fr 52px;gap:4px 8px;align-items:center;margin:6px 0;font-size:12.5px}
+#renderProfilesPanel .rp-grid input[type=range]{padding:0;width:100%}
+#renderProfilesPanel .rp-grid span:last-child{text-align:right;color:var(--mut);font:12px ui-monospace,Consolas,monospace}
+#renderProfilesPanel button{font-size:12px;padding:6px 8px}
 footer{padding:14px 20px;color:var(--mut);font-size:11.5px;margin-top:auto}
 @media(max-width:800px){#app{flex-direction:column}aside{width:100%;height:55vh}#search input{width:180px}}
 </style>
@@ -154,7 +161,7 @@ footer{padding:14px 20px;color:var(--mut);font-size:11.5px;margin-top:auto}
       <label class="f">Nombre del proyecto<input id="reconName" placeholder="Ej. Aguas Blancas · Tolhuin"></label>
       <div class="row"><button class="b" id="reconNew">Nuevo proyecto</button><button class="b" id="reconPilot">Cargar piloto Aguas Blancas</button></div>
       <div class="mut" id="reconStatus" style="margin-top:6px">Elegí el recorrido en el paso 1. Acá se guarda de dónde viene cada dato; no se inventan coordenadas.</div>
-      <details class="texbox" open><summary>Datos reales y procedencia</summary>
+      <details class="texbox"><summary>Datos reales y procedencia</summary>
         <div class="row"><button class="b" id="reconElev">Descargar elevación</button><button class="b" id="reconPhotos">Buscar fotos</button></div>
         <div class="row"><button class="b" id="reconValidate">Validar tramo</button></div>
         <div class="mut" id="reconEvidence" style="margin-top:6px">Todavía no hay datos geográficos incorporados.</div>
@@ -232,18 +239,27 @@ footer{padding:14px 20px;color:var(--mut);font-size:11.5px;margin-top:auto}
 <label class="f">Nieve también en el camino <span><input type="checkbox" id="snowRoad" checked></span></label>
 </div>
       <details class="texbox"><summary>Avanzado: camino</summary>
+<details class="texbox" open><summary>Geometría</summary>
 <label class="f">Ancho automático (satélite) <span><input type="checkbox" id="autoWidth" checked></span></label>
 <label class="f">Ancho fijo / por defecto (m) <input id="width" type="number" value="7" min="3" max="20" step="0.5"></label>
-<label class="f">Superficie <select id="surface"><option value="auto" selected>Automática (mapa + satélite)</option><option value="asphalt">Asfalto</option><option value="gravel">Tierra / ripio</option></select></label>
-<label class="f">Piso arcilloso <select id="clay"><option value="auto" selected>Automático (por tramo)</option><option value="0.15">Poco (ripio suelto)</option><option value="0.4">Medio</option><option value="0.65">Mucho (tierra/arcilla)</option></select></label>
-<label class="f">Cunetas <select id="ditch"><option value="none">Sin cunetas</option><option value="auto" selected>Automática (según la ladera)</option><option value="both">Ambos lados</option></select></label>
-<label class="chk"><input type="checkbox" id="access" checked> Accesos y entradas laterales (cortan la cuneta)</label>
-<label class="f">Piedras al costado <select id="rocks"><option value="0">Ninguna</option><option value="0.6">Pocas</option><option value="1" selected>Según el terreno</option><option value="1.8">Muchas</option></select></label>
-<label class="f">Líneas pintadas <span><input type="checkbox" id="lines" checked></span></label>
-<label class="f">Peralte automático máx. (°) <input id="autobank" type="number" value="0" min="0" max="20" step="1"></label>
-<label class="f">Suavizado de pendiente (m) <input id="hsmooth" type="number" value="40" min="0" max="200" step="5"></label>
+<label class="f" title="Inclinación máxima que se le da al camino en las curvas (0 = plano). Típico ripio: 0–4°.">Peralte en curvas, máximo (°) <input id="autobank" type="number" value="0" min="0" max="20" step="1"></label>
+<label class="f" title="Largo en metros sobre el que se suaviza la altura del camino: más alto = sube y baja más parejo, menos pozos del dato de altura.">Suavizado de subidas y bajadas (m) <input id="hsmooth" type="number" value="40" min="0" max="200" step="5"></label>
 <label class="f">Altura del camino desde el GPS (si hay) <span><input type="checkbox" id="gpsAlt" checked></span></label>
-<label class="f">Relieve real junto al camino <span><input type="checkbox" id="edgeFix" checked></span></label>
+<label class="f" title="Ajusta el terreno de los costados para que siga la altura real medida, sin escalones contra el camino.">Terreno de los costados según la altura real <span><input type="checkbox" id="edgeFix" checked></span></label>
+</details>
+<details class="texbox"><summary>Cunetas</summary>
+<label class="f">Cunetas <select id="ditch"><option value="none">Sin cunetas</option><option value="auto" selected>Automática (según la ladera)</option><option value="both">Ambos lados</option></select></label>
+<label class="f" title="Automático: cada lado sortea variantes por tramos de 20–150 m con los pesos del bioma. Si elegís una, todo el tramo usa esa forma de cuneta (sirve para probarla).">Forma de la cuneta <select id="cunVar"><option value="auto" selected>Automática (sorteo por tramos)</option><option value="A">A · con cordón</option><option value="A_cortado">A cortado · cordón con cortes</option><option value="B_honda">B honda</option><option value="B_suave">B suave</option><option value="C">C · banquina ancha</option><option value="D">D · sin cuneta</option></select></label>
+<label class="chk"><input type="checkbox" id="access" checked> Accesos y entradas laterales (cortan la cuneta)</label>
+</details>
+<details class="texbox"><summary>Superficie</summary>
+<label class="f">Superficie <select id="surface"><option value="auto" selected>Automática (mapa + satélite)</option><option value="asphalt">Asfalto</option><option value="gravel">Tierra / ripio</option></select></label>
+<label class="f" title="Cuánta tierra/arcilla tiene el ripio: más arcilla = más liso y más barro con humedad.">Tierra en el ripio (arcilla) <select id="clay"><option value="auto" selected>Automático (por tramo)</option><option value="0.15">Poco (ripio suelto)</option><option value="0.4">Medio</option><option value="0.65">Mucho (tierra/arcilla)</option></select></label>
+<label class="f">Líneas pintadas <span><input type="checkbox" id="lines" checked></span></label>
+</details>
+<details class="texbox"><summary>Objetos al costado</summary>
+<label class="f">Piedras al costado <select id="rocks"><option value="0">Ninguna</option><option value="0.6">Pocas</option><option value="1" selected>Según el terreno</option><option value="1.8">Muchas</option></select></label>
+</details>
 </details>
       <details class="texbox"><summary>Avanzado: vegetación y objetos</summary>
 <label class="f">Tipo de bosque <select id="forest"><option value="auto" selected>Automático (según altura)</option><option value="broad">De hoja (lenga, ñire, eucalipto)</option><option value="pine">Pinos / coníferas</option></select></label>
@@ -260,6 +276,35 @@ footer{padding:14px 20px;color:var(--mut);font-size:11.5px;margin-top:auto}
 <label class="f" title="Desnivel de la subida y bajada al puente (el tablero queda más alto que el camino)">Rampas de los puentes <select id="bridgeRamp"><option value="none">Sin desnivel</option><option value="soft">Suave (1 m)</option><option value="steep" selected>Empinada (2 m)</option><option value="hard">Muy empinada (3 m, puede saltar)</option></select></label>
 <label class="f">Alambrados <select id="fences"><option value="auto" selected>Automático (campo/estepa, no en bosque)</option><option value="always">En todo el tramo</option><option value="none">Sin alambrados</option></select></label>
 </details>
+      <!-- ===== Panel de entorno nuevo (tarea D · integración 20261124) — bloque agregado, no modifica nada de arriba.
+           Lógica en src/entorno_ui.js (window.ENTORNO_UI); ganchos de app.js/build.py en docs/integracion_20261124/HOOKS_ENTORNO_UI.md ===== -->
+      <details class="texbox" id="entornoPanel" open><summary>Entorno nuevo: bosque, rocas y cordón</summary>
+<div class="mut">Bosque de lenga del catálogo biblioteca (renoval, adulto, estepa), piedras de 5 tipos y cordón triangular. En la vista previa se ve con impostores y texturas: las mallas pesadas van solo al exportar (ZIP/KN5).</div>
+<label class="f" title="Renoval: matas de 1 a 5 troncos (L_REN). Adulto: lengas grandes en claros (L_ADU). Mixto: renoval con 10–15 % de adultas y ñire en bordes (NIRE). Estepa: sin bosque, arbustos (ARB) y horizonte lejano.">Tipo de bosque <select id="envBosque"><option value="renoval">Renoval (matas de lenga)</option><option value="adulto">Adulto (lengas grandes)</option><option value="mixto" selected>Mixto (renoval + adultas)</option><option value="estepa">Estepa (sin bosque)</option></select></label>
+<label class="f" title="0 = estepa sin árboles · 55 = densidad media de hoy · 100 = lo más denso. La distribución por manchones y la franja junto al camino no cambian.">Densidad del bosque <span><input type="range" id="envDens" min="0" max="100" step="1" value="55" style="width:110px"></span></label>
+<label class="f" title="Lengas sin hojas dentro del renoval (el catálogo trae 2 variantes secas). Catálogo: 12 %.">% de secas <span><input type="range" id="envSecas" min="0" max="100" step="1" value="12" style="width:110px"></span></label>
+<label class="f" title="Troncos caídos (L_CAI) de 2,5 a 8 m. Referencia del catálogo: 35 cada 100 m. Choque solo fuera del camino.">% de caídos <span><input type="range" id="envCaidos" min="0" max="100" step="1" value="35" style="width:110px"></span></label>
+<label class="row" title="Ramas de 1,5–3,2 m hacia el camino, a 1–3 m de alto. Decisión de Lucas (16:53): SIN colisión ni golpe — solo se ven."><input type="checkbox" id="envRamas" checked> Ramas sobre el camino (sin colisión)</label>
+<label class="f" title="Máximo de ramas por árbol del borde. El catálogo trae variantes con 0 a 3 ramas.">Ramas por árbol del borde (máx.) <select id="envRamasN"><option value="0">0 (sin ramas)</option><option value="1">Hasta 1</option><option value="2">Hasta 2</option><option value="3" selected>Hasta 3</option></select></label>
+<label class="f" title="Piedras de los 5 tipos al pie del cordón, en la cuneta y en los taludes. 0 = ninguna · 50 = según el terreno (como hoy) · 100 = lo más denso.">Piedras: densidad <span><input type="range" id="envRocasDens" min="0" max="100" step="1" value="50" style="width:110px"></span></label>
+<label class="f">Piedras del cordón (por metro) <input type="range" id="cordon_piedras" min="0" max="3" step="0.1" value="1.2"><span id="cordon_piedras_val">1.2</span></label>
+<div class="mut" style="margin-top:6px">Mezcla de rocas (los % se renormalizan solos a 100): P1 bloque anguloso y P3 laja plana salen solo en cuneta y cordón; P5, P4 y P2 también en taludes.</div>
+<label class="f" title="0,40–0,65 m. Solo en cuneta y cordón.">P1 bloque anguloso (%) <input id="envP1" type="number" min="0" max="100" step="1" value="5" style="width:70px"></label>
+<label class="f" title="0,15–0,28 m.">P2 canto redondeado (%) <input id="envP2" type="number" min="0" max="100" step="1" value="12" style="width:70px"></label>
+<label class="f" title="0,30–0,50 m. Solo en cuneta y cordón.">P3 laja plana (%) <input id="envP3" type="number" min="0" max="100" step="1" value="8" style="width:70px"></label>
+<label class="f" title="0,12–0,22 m.">P4 piedra partida (%) <input id="envP4" type="number" min="0" max="100" step="1" value="25" style="width:70px"></label>
+<label class="f" title="0,05–0,10 m.">P5 piedrita (%) <input id="envP5" type="number" min="0" max="100" step="1" value="50" style="width:70px"></label>
+<div class="row"><span id="envSuma" class="mut"></span><button class="b" id="envMezclaRec" title="P5 50 / P4 25 / P2 12 / P3 8 / P1 5 — la mezcla medida al pie del cordón">Mezcla recomendada</button></div>
+<label class="f" title="Alto del cordón triangular (rango medido 0,25–0,50 m; típico 0,35).">Cordón: alto (m) <input id="envCordAlto" type="number" min="0.25" max="0.5" step="0.05" value="0.35" style="width:70px"></label>
+<label class="f" title="Base del cordón (rango medido 0,80–1,50 m; típico 1,10).">Cordón: base (m) <input id="envCordBase" type="number" min="0.8" max="1.5" step="0.05" value="1.10" style="width:70px"></label>
+<label class="f" title="Porcentaje de la longitud con el cordón aplanado o cortado (medido: 15 %; hasta 40 %).">% de cortes del cordón <span><input type="range" id="envCordCortes" min="0" max="40" step="1" value="15" style="width:110px"></span></label>
+<label class="f" title="Tarea K2: cada lado sortea variantes de cuneta por tramos de 20-150 m con transiciones suaves (A cordón, A cortado, B honda, B suave, C banquina ancha, D sin cuneta) con los pesos del bioma (config: costados.variantes_cuneta). Vacío = usa la semilla del desgaste.">Semilla de bordes (variantes de cuneta) <span><input type="number" id="bordeSeed" value="" min="1" step="1" style="width:70px"></span></label>
+<label class="f" title="Cambia SOLO la semilla de bordes: nuevo sorteo de variantes de cuneta con los mismos baches y relieve. Después tocá Generar pista."><button type="button" id="bordeOtra">Otra variante</button></label>
+<label class="f" title="Misma semilla = mismo sorteo de árboles, ramas, rocas y cordón. La semilla del desgaste del piso es otra (más arriba).">Semilla del entorno <span><input type="number" id="envSem" value="1" step="1" min="1" style="width:70px"></span> <button class="b" id="envSemRnd" title="Semilla al azar (1–999999)">🎲</button></label>
+<div class="row" style="margin-top:8px"><button class="b" id="envPreview" title="Refresca la vista 3D con impostores y texturas, sin regenerar el tramo ni cargar las mallas pesadas del export">Vista previa ligera</button></div>
+<div class="mut" id="envEstado" style="margin-top:4px"></div>
+</details>
+      <!-- ===== fin panel de entorno nuevo (tarea D) ===== -->
       <details class="texbox"><summary>Avanzado / Materiales</summary>
 <div class="mut">Todas las texturas salen de la app: materiales internos mezclados según el bioma, la altura, la pendiente y la cercanía a ríos. No se descargan fotos ni se suben imágenes.</div>
 <details class="texbox"><summary>Materiales internos de Aguas Blancas</summary><div class="mut">Materiales del camino que vienen dentro de la app (armados una vez con medidas de Aguas Blancas: colores, piedras, huellas, humedad, bordes). El satélite solo decide dónde va cada uno; no se descarga ni se usa ninguna foto.</div>
@@ -289,10 +334,18 @@ footer{padding:14px 20px;color:var(--mut);font-size:11.5px;margin-top:auto}
       <h2>3 · Generación y exportación</h2>
       <label class="f">Nombre de la pista <input id="tname" value="Mi pista"></label>
       <button id="gen">Generar pista</button>
+      <div id="prog" title="Progreso de la generación / exportación"></div>
+      <button type="button" class="b" id="resetDefaults" title="Vuelve todos los controles del panel a sus valores iniciales (no borra el mapa ni el tramo dibujado)">Volver a los valores por defecto</button>
       <div class="f" style="display:block;margin:6px 0"><button class="b" id="valBtn" title="Compara el camino con la altura medida y marca en el mapa saltos, pendientes, desvíos, picos del dato y huecos con el terreno">Validar contra los datos</button>
         <label style="margin-left:6px"><input type="checkbox" id="valOk"> Revisé las zonas y apruebo el tramo</label><div class="mut" id="valOut" style="font-size:12px"></div></div>
       <button class="b wide" id="zipBtn" style="display:none">Preparar descarga (ZIP)</button>
       <a id="dl" href="#">Descargar</a>
+      <div id="exportSafe" class="mut" style="font-size:12px;margin-top:6px;display:none"></div>
+      <div class="row" id="exportRecovery" style="display:none;margin-top:6px;gap:6px;flex-wrap:wrap">
+        <button class="b" id="exportResumeZip">Reanudar ZIP desde checkpoint</button>
+        <button class="b" id="exportSaveKn5">Guardar KN5 del checkpoint</button>
+        <button class="b" id="exportClearCheckpoint">Descartar checkpoint</button>
+      </div>
       <button class="b wide" id="openViewer">Ver en 3D</button>
       <details class="texbox"><summary>Opciones de exportación y terreno</summary>
 <label class="f" title="Agrega 30 m antes de la largada (presentación / control horario) y 30 m después de la llegada (control stop), con pancartas, carteles FIA y reloj. El cronómetro del juego corre de la largada a la llegada.">Largada, llegada y controles (pancartas y reloj) <span><input type="checkbox" id="rallyZones" checked></span></label>
@@ -306,8 +359,29 @@ footer{padding:14px 20px;color:var(--mut);font-size:11.5px;margin-top:auto}
 <label class="f">Terreno automático (menos en bosque) <span><input type="checkbox" id="autoMargin" checked></span></label>
 <label class="f">Terreno a cada lado (m) <input id="margin" type="number" value="150" min="20" max="1000" step="10"></label>
 </details>
-      <div id="prog"></div>
       <div id="log"></div>
+    </section>
+    <section id="renderProfilesPanel">
+      <h2>Luz y color (perfil segun destino)</h2>
+      <div class="mut" style="font-size:12px">El material queda neutro; AC y RBR se iluminan con su propio perfil. Los ajustes se guardan como diferencia en el proyecto.</div>
+      <div class="row"><select id="rpDestino" title="Perfil aplicado automaticamente segun el destino de exportacion"><option value="ac">Assetto Corsa (ZIP)</option><option value="rbr">Richard Burns Rally</option></select><span id="rpEstado" class="mut"></span></div>
+      <details class="texbox" open>
+        <summary>Global por destino</summary>
+        <div class="rp-grid"><span>Brillo</span><input type="range" id="rpGlobalBrightness" data-rp-global="brightness" min="0.5" max="1.5" step="0.01" value="1"><span data-rp-out="global.brightness">1</span></div>
+        <div class="rp-grid"><span>Contraste</span><input type="range" id="rpGlobalContrast" data-rp-global="contrast" min="-0.5" max="0.5" step="0.01" value="0"><span data-rp-out="global.contrast">0</span></div>
+        <div class="rp-grid"><span>Saturacion</span><input type="range" id="rpGlobalSaturation" data-rp-global="saturation" min="0.5" max="1.5" step="0.01" value="1"><span data-rp-out="global.saturation">1</span></div>
+        <div class="rp-grid"><span>Calidez</span><input type="range" id="rpGlobalWarmth" data-rp-global="warmth" min="-0.25" max="0.25" step="0.01" value="0"><span data-rp-out="global.warmth">0</span></div>
+      </details>
+      <details class="texbox">
+        <summary>Por clase de material</summary>
+        <label class="f">Clase <select id="rpClase"><option value="calzada">calzada</option><option value="banquina">banquina</option><option value="cordon">cordon</option><option value="cuneta">cuneta</option><option value="talud">talud</option><option value="pasto">pasto</option><option value="campo_lejano">campo_lejano</option><option value="objeto_madera">objeto_madera</option><option value="objeto_metal">objeto_metal</option><option value="vegetation">vegetation</option><option value="wet">wet</option></select></label>
+        <div class="rp-grid"><span>Brillo</span><input type="range" id="rpClassBrightness" data-rp-class="brightness" min="0.5" max="1.5" step="0.01" value="1"><span data-rp-out="class.brightness">1</span></div>
+        <div class="rp-grid"><span>Contraste</span><input type="range" id="rpClassContrast" data-rp-class="contrast" min="-0.5" max="0.5" step="0.01" value="0"><span data-rp-out="class.contrast">0</span></div>
+        <div class="rp-grid"><span>Tinte</span><input type="range" id="rpClassTint" data-rp-class="tint" min="-0.25" max="0.25" step="0.01" value="0"><span data-rp-out="class.tint">0</span></div>
+        <div class="mut" id="rpEfectivo" style="font-size:11.5px"></div>
+      </details>
+      <div class="row"><button class="b" id="rpUpdateLight" title="Genera solo extension/ext_config.ini para probar luz sin reexportar el KN5">Actualizar solo luz (AC)</button><button class="b" id="rpRestore">Restaurar perfil</button></div>
+      <div id="rpError" class="mut" style="display:none;color:var(--err);font-weight:600"></div>
     </section>
     <section id="editor" style="display:none">
       <h2>4 · Editar el camino</h2>
@@ -345,6 +419,18 @@ footer{padding:14px 20px;color:var(--mut);font-size:11.5px;margin-top:auto}
         <input id="secT" type="number" placeholder="talud H:V" step="0.1" min="0.3" max="4" style="width:76px" title="pendiente del talud o terraplén: metros horizontales por metro de alto (1 = 45°, 2 = suave; vacío = automático)">
         <button class="b" id="tSec">Aplicar al tramo</button>
       </div>
+      <div class="tool" style="flex-wrap:wrap;gap:4px" title="Pasto a mano en el tramo elegido (usa el mismo lado de arriba)"><span>Pasto</span>
+        <select id="segPasto"><option value="auto">auto</option><option value="si">con pasto</option><option value="no">sin pasto</option></select>
+        <input id="segDens" type="number" placeholder="densidad ×" step="0.1" min="0" max="2" style="width:76px" title="cantidad de matas: 0 a 2 (1 = normal; vacío = automático)">
+        <input id="segAlt" type="number" placeholder="altura m" step="0.05" min="0.05" max="0.8" style="width:70px" title="altura de las matas en metros (vacío = automático, ~0,4)">
+        <button class="b" id="tSeg">Aplicar al tramo</button>
+      </div>
+      <div class="tool" style="flex-wrap:wrap;gap:4px" title="Cuneta y morro a mano en el tramo elegido (usa el mismo lado de arriba)"><span>Cuneta</span>
+        <select id="segForma" title="forma de la cuneta"><option value="auto">forma auto</option><option value="A">A · con cordón</option><option value="A_cortado">A · cordón con cortes</option><option value="B_honda">B · honda</option><option value="B_suave">B · suave</option><option value="C">C · banquina ancha</option><option value="D">D · sin cuneta</option></select>
+        <select id="segMorro" title="morro / cordón de tierra"><option value="auto">morro auto</option><option value="tierra">tierra sola</option><option value="piedras">con piedras</option><option value="azar">al azar</option></select>
+        <input id="segPied" type="number" placeholder="piedras ×" step="0.1" min="0" max="3" style="width:70px" title="cantidad de piedras en el morro: 0 a 3 (vacío = la general)">
+        <button class="b" id="tSegC">Aplicar al tramo</button>
+      </div>
       <div class="tool"><span>Fijar</span><button class="b" id="tLockDato" title="El camino vuelve a pasar por la altura medida en este punto, aunque haya otras ediciones">Al dato medido</button><button class="b" id="tLockNow" title="Este punto queda a la altura que tiene ahora, aunque después edites alrededor">A la altura actual</button></div>
       <h2 style="margin-top:16px">Agarre</h2>
       <label class="row"><input type="checkbox" id="showGrip" checked> Mostrar mapa de agarre en el mapa</label>
@@ -363,15 +449,44 @@ footer{padding:14px 20px;color:var(--mut);font-size:11.5px;margin-top:auto}
     <div id="helpbar"><b>ℹ️</b> Pasá el mouse (o tocá) cualquier opción para ver para qué sirve.</div>
   </aside>
 </div>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="assets_ui/leaflet-1.9.4.min.js"></script>
+<script src="assets_ui/three-r128.min.js"></script>
+<script src="assets_ui/OrbitControls-r128.js"></script>
+<!-- test32 (Claude 1/12): librerias LOCALES en assets_ui/ (rutas relativas: andan por file:// y por el
+     servidor 127.0.0.1 del harness). Antes venian de unpkg/cdnjs/jsdelivr: con la red lenta la pagina
+     de ~22 MB no llegaba a bootear antes de que el harness evaluara y las corridas fallaban con
+     "runExportZip is not a function" / "Failed to fetch". Google Fonts se deja (no bloquea scripts). -->
+<script src="assets_ui/jszip-3.10.1.min.js"></script>
+<script>
+/*RENDER_MODULE*/
+</script>
 <script>
 /*CORE*/
 </script>
 <script>
 /*APP*/
+</script>
+<script>
+/*ENTORNO_UI*/
+</script>
+<script>
+/* v18 (Claude 30/11, auditoría UI P0-3): todo slider muestra su valor si no tiene uno al lado. */
+(function () { function add() { document.querySelectorAll('input[type=range]').forEach(function (r) {
+  var n = r.nextElementSibling; if (n && (n.tagName === 'SPAN' || n.tagName === 'OUTPUT')) return; if (r.dataset.rngv) return;
+  var s = document.createElement('span'); s.className = 'rngv'; s.textContent = r.value; r.dataset.rngv = '1';
+  r.insertAdjacentElement('afterend', s); r.addEventListener('input', function () { s.textContent = r.value; }); }); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', add); else add(); })();
+</script>
+<script>
+/* v18 (UI P1-10): volver a los valores por defecto del panel. */
+(function () { var b = document.getElementById('resetDefaults'); if (!b) return; b.addEventListener('click', function () {
+  if (!confirm('¿Volver todos los controles a sus valores por defecto?')) return;
+  document.querySelectorAll('aside input, aside select, #side input, #side select, section input, section select').forEach(function (el) {
+    if (el.id === 'tname') return;
+    if (el.type === 'checkbox' || el.type === 'radio') el.checked = el.defaultChecked;
+    else if (el.tagName === 'SELECT') { for (var i = 0; i < el.options.length; i++) el.options[i].selected = el.options[i].defaultSelected; }
+    else if (el.type !== 'file' && el.type !== 'button') el.value = el.defaultValue;
+    el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); }); }); })();
 </script>
 </body>
 </html>

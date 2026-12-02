@@ -1,0 +1,10 @@
+{
+  "created_by_pipeline": false,
+  "installed": true,
+  "reason": "preexistente; se conserva",
+  "removed": false,
+  "replaces": "rg_cam_closeup",
+  "sha256": "31454E253C4D348F2AF162283BF021864C428D42A4053E8B61DCDB1EC9AEBBF9",
+  "source": "C:\\Users\\Lucas\\generador-de-pistas\\tools\\pipeline\\ac_apps\\rg_cam_views\\rg_cam_views.py",
+  "target": "D:\\steam\\steamapps\\common\\assettocorsa\\apps\\python\\rg_cam_views\\rg_cam_views.py"
+}
