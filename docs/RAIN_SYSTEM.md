@@ -14,6 +14,11 @@
 | 235 | `__CM_WEATHER_TYPE=7` | cielo gris; el piso NO se moja |
 | 236 | tipo 7 + `__CM_RAIN_AMOUNT 0,9 / WETNESS 1 / WATER 0,9` | igual: sin humedad ni charcos |
 
+## Causa encontrada (08/12, con acceso a la carpeta de CSP de la PC)
+- CSP instalado: 0.2.11, build 3465. `extension/config/` NO tiene `rain_fx.ini`, aunque `data_manifest.ini` lo nombra (`SNOW=rain_fx.ini`): el módulo RainFX no está en esta instalación.
+- Controlador de clima: solo `base` (no hay Pure ni Sol).
+- Sin RainFX, CSP no moja superficies ni dibuja charcos: la sección `[RAIN_FX]` de la pista queda lista pero sin efecto en esta PC.
+
 ## Estado: BLOQUEADA la validación visual de lluvia
 Las claves llegan al race.ini, pero el piso no cambia. Causas posibles (a verificar en la PC):
 1. RainFX apagado en la config de CSP (`extension/config/rain_fx.ini`), o WeatherFX no activo.
