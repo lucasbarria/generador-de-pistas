@@ -1887,7 +1887,7 @@ const Core = (() => {
       // kind 1 (latifoliada) → L_REN · kind 0 (conífera, rara) → L_ADU · kind 2 (arbusto de borde) → NIRE.
       if (bib && bibRng) {
         try {
-          let sw = bib.sortearArbol(kind === 0 ? 'L_ADU' : kind === 2 ? 'NIRE' : 'L_REN', bibRng); for (let k = 0; k < 6 && sw.seca && dr < 45; k++) sw = bib.sortearArbol('L_REN', bibRng); // 03/12 (Lucas): nada de árboles secos pelados cerca del camino
+          let sw = bib.sortearArbol(kind === 2 ? 'NIRE' : 'L_REN', bibRng); /* 08/12 (Lucas: árbol pelado feo): L_ADU sale ralo y espinoso, va L_REN tupido */ for (let k = 0; k < 6 && sw.seca && dr < 45; k++) sw = bib.sortearArbol('L_REN', bibRng); // 03/12 (Lucas): nada de árboles secos pelados cerca del camino
           bibInst.push({ x: +x.toFixed(2), y: +y.toFixed(2), z: +h.toFixed(2), tipo: sw.tipo, variante: sw.variante, escala: sw.escala, giro: sw.giro, dr: +dr.toFixed(1) });
           // v17 (Claude 30/11, Lucas: "los árboles no son los que hiciste"): dentro de 40 m (y hasta 400, mismo criterio que
           // BIBLIOTECA.instanciasAMallas) el árbol lo pone la biblioteca; no se dibuja ADEMÁS el procedural encima.
