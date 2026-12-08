@@ -133,7 +133,7 @@ const BIBLIOTECA = (() => {
     const reg = V && V.reglas;
     return {
       ...ARBOLES.L_REN,
-      secas_pct: 4, // 03/12 (Lucas: no le gustan los árboles pelados): 12 % -> 4 %
+      secas_pct: 0, // 08/12 (Lucas otra vez: árboles pelados feos) 4 % -> 0; // 03/12 (Lucas: no le gustan los árboles pelados): 12 % -> 4 %
       ramas: reg && reg.ramas_hacia_camino ? reg.ramas_hacia_camino : [0, 3],
       ramas_largo_m: reg && reg.ramas_largo_m ? reg.ramas_largo_m : [1.5, 3.2],
       ramas_altura_m: reg && reg.ramas_altura_m ? reg.ramas_altura_m : [1, 3],
