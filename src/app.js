@@ -2344,7 +2344,7 @@ const DETAIL = {
     // v5 sí llevaba multicapa en terreno y costados; v6 los dejó en ksPerPixel y el campo se quemó a blanco.
     // Se restaura con el atlas v6 usando la máscara propia de cada pieza (no cambia el piso del camino).
     if (String(key).startsWith('tc_') && TEX['mk_' + key] && TEX[key] && TEX[key].__ml) return { key: 'v6_firme', mult: TEX[key].__ml.mult, multV: TEX[key].__ml.multV || null, strip: true, detailNMMult: 0.6, magicMult: 1.6 };
-    if (String(key).startsWith('sb_') && TEX['mk_' + key]) return photo ? null /* test191: en foto la banda pintada va sola (ksPerPixel) */ : { key: 'v6_firme', mult: 8, strip: true, detailNMMult: 0.6, magicMult: 2 };
+    if (String(key).startsWith('sb_') && TEX['mk_' + key]) return photo ? null /* test191/test227: en foto la banda va sola; el multicapa no aportó grano */ : { key: 'v6_firme', mult: 8, strip: true, detailNMMult: 0.6, magicMult: 2 };
     // v12 (30/11, revisión AC de test03/paneles 13-16): en photo los suelos TAMBIÉN llevan
     // multicapa. El `if (photo) return null` de v11 los dejaba en ksPerPixel pelado, pero el
     // ext_config generado los reemplaza a ksMultilayer_fresnel_nm igual y el GRASS_FX toma
@@ -3563,7 +3563,7 @@ function sideToTerrain(list) {
 // (R ripio suelto/piedras · G tierra del canal y del cordón · B pasto · A banquina de tierra compactada con piedras, fotos 6891/6893) y encima los
 // detalles de las fotos del preset a escala real (DETAIL 'side': 0,8 m por repetición). Límites entre franjas irregulares (ruido de 5 cm a 1,7 m),
 // el tipo de borde se mezcla por manchas donde cambia y los terrones se sombrean con el MISMO ruido que levanta la malla (Core.clodN).
-const SBP = { NU: 512, NV: 8192, MU: 64, MV: 1024 }; // test203: 80 px/m a lo largo (antes 20: borroso) // test193: 512 px a lo ancho (más grano) // Etapa 7: 2,5 cm/px a lo ancho (antes 5 cm)
+const SBP = { NU: 512, NV: 8192, MU: 64, MV: 1024 }; // test226: 160 px/m no cambió nada (4× más pesado): vuelve a 80 // test203: 80 px/m a lo largo (antes 20: borroso) // test193: 512 px a lo ancho (más grano) // Etapa 7: 2,5 cm/px a lo ancho (antes 5 cm)
 // test28 (Claude 30/11, rechazo test27): canvas de la FOTO DEL CAMINO para pintar la banda de la cuneta.
 let _ROAD_PHOTO_CV = null;
 function roadPhotoCanvas() {
@@ -3630,7 +3630,7 @@ function paintSideBands(res, only, opt = {}) {
         else { const zf = Math.sin(Math.min(1, Math.max(0, z - 4) / 0.95) * Math.PI * 0.92), sh = 0.84 + 0.6 * (cl - 0.45) * (0.35 + zf); // terrones: luz arriba, sombra en las grietas
           const tone = mt === 'wall' ? (EXPORT_MATERIAL_MODE === 'photo' ? [1.2, 1.17, 1.12] /* test223: la cara del contratalud queda en sombra: compensar (franja oscura) */ : [0.93, 0.91, 0.88]) : [0.96, 0.94, 0.92]; c = [e[0] * tone[0] * sh, e[1] * tone[1] * sh, e[2] * tone[2] * sh]; } } // test28: pared/cordon apenas mas oscuros que el piso (antes 0,82/0,98: parche de otro tono)
       // Etapa 7: textura real de las fotos (no el color medio): muestreo estocástico a 1 m por celda, con el tono de la franja encima
-      const TD = SBT[mt === 'weed' ? 'grass' : mt === 'canal' || mt === 'cordon' || mt === 'wall' ? 'dirt' : mt]; if (TD) {
+      const TD = SBT[mt === 'weed' ? 'grass' : mt === 'canal' || mt === 'cordon' || mt === 'wall' ? (EXPORT_MATERIAL_MODE === 'photo' && SBT.loose ? 'loose' : 'dirt') /* test229 (Lucas: borroso): la foto de tierra es lisa/manchada; el grano sale de la foto del ripio con el color de la cuneta */ : mt]; if (TD) {
         // v10: en modo foto el tile de las fotos de bordes se muestrea a 1,5 m (el mismo
         // EDGE_TILE de las mallas) y se remata con grano fino de 0,28 m para que la cara del
         // cordón y el talud no queden lisos ni con rayas largas.
@@ -3639,7 +3639,7 @@ function paintSideBands(res, only, opt = {}) {
         const q1 = edge > 0 ? RGLIB.stoch(TD.D, arc * 2.7, d * 2.7, 0.26, TD.seed + side + 317, true) : q0;
         const q = q0.map((v, i) => v * (1 - edge) + q1[i] * edge), M = TD.D.mean;
         if (mt === 'weed') { const g2 = RGLIB.stoch(SBT.loose.D, arc + 7, d, 0.9, 77, true), M2 = SBT.loose.D.mean; for (let i = 0; i < 3; i++) c[i] = c[i] * 0.5 * (q[i] / Math.max(1, M[i]) + g2[i] / Math.max(1, M2[i])); }
-        else { const g0 = EXPORT_MATERIAL_MODE === 'photo' ? (mt === 'grass' || mt === 'weed' ? 0.12 : 0.6) /* test224: pasto de banda casi sin moteado; test220 (Lucas: borroso) */ /* test197 (Lucas: la foto modelo es de un juego, usarla de inspiración): tierra suave como la referencia, sin moteado fuerte */ : mt === 'loose' || mt === 'stones' || mt === 'shoulder' ? 1.9 : 1.2, gain = g0 * (1 - 0.78 * edge); if (EXPORT_MATERIAL_MODE === 'photo') { const yq = q[0] + q[1] + q[2], yM = Math.max(3, M[0] + M[1] + M[2]), f = Math.max(0.3, 1 + gain * (yq - yM) / yM); for (let i = 0; i < 3; i++) c[i] = c[i] * (0.75 * f + 0.25 * q[i] / Math.max(1, M[i])); } /* test196: grano por luminancia (por canal daba moteado verde/violeta tipo camuflaje) */ else for (let i = 0; i < 3; i++) c[i] = c[i] * Math.max(0.3, 1 + gain * (q[i] - M[i]) / Math.max(1, M[i]));
+        else { const g0 = EXPORT_MATERIAL_MODE === 'photo' ? (mt === 'grass' || mt === 'weed' ? 0.9 : mt === 'canal' || mt === 'wall' || mt === 'cordon' ? 0.8 /* test230: grano de ripio en la cuneta sin manchas de leopardo */ : 1.6) /* test228 (Lucas: borroso): todo el contraste de la foto; test224: pasto de banda casi sin moteado; test220 (Lucas: borroso) */ /* test197 (Lucas: la foto modelo es de un juego, usarla de inspiración): tierra suave como la referencia, sin moteado fuerte */ : mt === 'loose' || mt === 'stones' || mt === 'shoulder' ? 1.9 : 1.2, gain = g0 * (1 - 0.78 * edge); if (EXPORT_MATERIAL_MODE === 'photo') { const yq = q[0] + q[1] + q[2], yM = Math.max(3, M[0] + M[1] + M[2]), f = Math.max(0.3, 1 + gain * (yq - yM) / yM); for (let i = 0; i < 3; i++) c[i] = c[i] * (0.92 * f + 0.08 * q[i] / Math.max(1, M[i])); /* test228 */ } /* test196: grano por luminancia (por canal daba moteado verde/violeta tipo camuflaje) */ else for (let i = 0; i < 3; i++) c[i] = c[i] * Math.max(0.3, 1 + gain * (q[i] - M[i]) / Math.max(1, M[i]));
           if (EXPORT_MATERIAL_MODE === 'photo') { const qf = RGLIB.stoch(TD.D, arc + 17, d + 11, 0.28, TD.seed + side + 911, true), fg = (mt === 'grass' ? 0.22 : 0.32) * (1 - 0.7 * edge); const lf = ((qf[0] + qf[1] + qf[2]) - (M[0] + M[1] + M[2])) / Math.max(1, M[0] + M[1] + M[2]); for (let i = 0; i < 3; i++) c[i] *= Math.max(0.55, 1 + fg * lf); } /* test220: grano fino por luminancia (nitidez sin manchas de color) */
         } } // más contraste: a 2,5 cm/px el ripio se ve como en la calzada
       const ch = CHN[mt];
@@ -5796,7 +5796,7 @@ function taludTonedBytes() { // test210: talud de foto al MISMO tono que el past
   try { const w = cv.width, h = cv.height, c2 = document.createElement('canvas'); c2.width = w; c2.height = h; const x = c2.getContext('2d'); x.drawImage(cv, 0, 0); const im = x.getImageData(0, 0, w, h), d = im.data;
     let m = [0, 0, 0], n = 0; for (let i = 0; i < d.length; i += 4 * 7) { m[0] += d[i]; m[1] += d[i + 1]; m[2] += d[i + 2]; n++; } m = m.map(v => v / Math.max(1, n));
     const T = [0.42, 0.5, 0.4] /* test215: medido vs foto modelo (talud ≈0,59/0,58/0,42 del piso) */.map((f, i) => f * S0.loose[i]) /* test211: tono medido de la banda en AC */, G = T.map((t, i) => t / Math.max(1, m[i])), Ym = (T[0] + T[1] + T[2]) / 3;
-    for (let i = 0; i < d.length; i += 4) { const r = d[i] * G[0], g = d[i + 1] * G[1], b = d[i + 2] * G[2], Y = (r + g + b) / 3, k = 1 + (Y / Math.max(1, Ym) - 1) * 0.3; /* test211: menos contraste (moteado amarillo) */
+    for (let i = 0; i < d.length; i += 4) { const r = d[i] * G[0], g = d[i + 1] * G[1], b = d[i + 2] * G[2], Y = (r + g + b) / 3, k = 1 + (Y / Math.max(1, Ym) - 1) * 0.8; /* test225 (Lucas: borroso): detalle de luminancia de la foto, sin su color */ /* test211: menos contraste (moteado amarillo) */
       d[i] = Math.min(255, r * 0.08 + T[0] * k * 0.92); d[i + 1] = Math.min(255, g * 0.08 + T[1] * k * 0.92); d[i + 2] = Math.min(255, b * 0.08 + T[2] * k * 0.92); }
     x.putImageData(im, 0, 0); c2.__raw = null; return (_taludToned = dxt4Color(canvasToDDS(c2, null, true, false))); } catch (e) { return null; } }
 function taludBytes() { if (typeof TALUD_DDS !== 'string' || !TALUD_DDS) return null; if (_taludBytes) return _taludBytes;
