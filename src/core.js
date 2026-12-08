@@ -1395,7 +1395,7 @@ const Core = (() => {
           if (hw < r.tw + 0.5) { secs.push({ cols: [0, 1, 2, 3, 4].map(() => ({ x: C[i][0], y: C[i][1], h: hs[i], u: 0 })), d: dist[i], step, skip: true }); continue; }
           if (r.follow !== false) r.c = (r.c || 0) - Math.sign(K[i]) * Math.min(0.3, Math.abs(K[i]) * 15);
           const rw = r.rw || 0.23, lim = Math.max(0, hw - r.tw - rw - 0.2); r.c = Math.max(-lim, Math.min(lim, r.c || 0));
-          const d = dist[i], wob = (vn(d / 17 + side * 5) - 0.5) * 0.12, half = rw + 0.17 + (vn(d / 9 + side * 11) - 0.5) * 0.14; // test61: un poco más anchas
+          const d = dist[i], wob = (vn(d / 17 + side * 5) - 0.5) * 0.12, half = rw + 0.22 + (vn(d / 9 + side * 11) - 0.5) * 0.14; // test232: ~0,9 m de calco (la zona compactada por ruedas de 185–205 mm que no pisan siempre igual); test61
           const ctr = r.c + side * r.tw + wob;
           const cols = [-1, -0.5, 0, 0.5, 1].map((f, k) => { const sc = ctr + f * half, [x, y] = pos(i, sc); return { x, y, h: surfH(i, sc) + rutOff(r, sc) + 0.012, u: k / 4, i, sc }; });
           secs.push({ cols, d, step, skip: false });
