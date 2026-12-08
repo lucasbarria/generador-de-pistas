@@ -155,7 +155,8 @@ async function main() {
   if (res.exceptionDetails) console.log('runExportZip exception:', JSON.stringify(res.exceptionDetails).slice(0, 1500));
   console.log('runExportZip result:', JSON.stringify(res.result?.value || res).slice(0, 800));
   // wait for zip
-  const deadline = Date.now() + (res.exceptionDetails ? 5000 : (opt['timeout-ms'] || 1200000)); // Claude 7/12: con excepcion no esperar 25 min
+  const bad = res.exceptionDetails || (res.result && res.result.value && res.result.value.status && res.result.value.status !== 200); // Claude 8/12: POST con error (ej. ENOSPC) = fallo inmediato
+  const deadline = Date.now() + (bad ? 5000 : (opt['timeout-ms'] || 1200000)); // Claude 7/12: con excepcion no esperar 25 min
   while (Date.now() < deadline) {
     const names = fs.readdirSync(outputDir).filter(n => n.endsWith('.zip') && !n.endsWith('.crdownload'));
     if (names.length) { console.log('ZIP:', path.join(outputDir, names[names.length - 1])); break; }
@@ -165,7 +166,7 @@ async function main() {
   server.close();
   _chrome.kill();
   // Claude 7/12 (test210 colgado): sin ZIP o con conexiones abiertas el proceso no terminaba nunca
-  const ok = fs.readdirSync(outputDir).some(n => n.endsWith('.zip'));
+  const ok = !bad && fs.readdirSync(outputDir).some(n => n.endsWith('.zip'));
   setTimeout(() => process.exit(ok ? 0 : 2), 1500);
 }
 main().catch(e => { try { if (_chrome) _chrome.kill(); } catch (e2) {} console.error(String(e && e.stack || e)); process.exit(1); });
