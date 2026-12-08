@@ -966,7 +966,7 @@ const Core = (() => {
             const bk = o.bankAt ? o.bankAt(A.d + dl * 0.5, s, hw) : 0;   // Etapa 5: banco de ripio afuera de la curva (foto 6885): piedras sueltas encima y en el borde
             const zone = bk > 0.35 ? 'banco' : Math.abs(a - tw) < 0.3 ? 'huella' : f > 0.8 ? 'banquina' : a < tw ? 'centro' : 'entreHuellaYBorde';
             // densidad por m² — física / visual — según la zona (camino de camiones: huellas compactas, piedras sueltas a los costados)
-            const D = { huella: [0.008, 0.5], centro: [0.06, 2.0], entreHuellaYBorde: [0.07, 3.5], banquina: [0.22, 10], banco: [0.35 * bk, 30 * bk] }[zone], cell = 0.5 * dl / 6; // 6 intentos por celda
+            const D = { huella: [0.008, 0.5], centro: [0.06, 3.2] /* test233: el tránsito acumula ripio suelto entre las huellas */, entreHuellaYBorde: [0.07, 3.5], banquina: [0.22, 10], banco: [0.35 * bk, 30 * bk] }[zone], cell = 0.5 * dl / 6; // 6 intentos por celda
             const r0 = hash2(sd, 9, 532), t = hash2(sd, 10, 533), P = at(t, s); if (!P || !isFinite(P.h)) continue;
             if (r0 < D[0] * amt * cell) { // piedra que la goma toca
               const big = hash2(sd, 11, 534) < (zone === 'banquina' ? 0.07 : zone === 'banco' ? 0.06 * STONY[key] : zone === 'huella' ? 0 : 0.025);
