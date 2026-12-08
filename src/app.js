@@ -4193,7 +4193,7 @@ function bordeSeed() { const el = typeof document !== 'undefined' ? $('#bordeSee
   if (el) { const v = +el.value; if (isFinite(v) && v >= 1) return Math.round(v); }
   return (typeof RELIEF !== 'undefined' && RELIEF.SD) || 1; }
 if (typeof document !== 'undefined' && $('#bordeOtra')) $('#bordeOtra').onclick = () => { const el = $('#bordeSeed');
-  const s = 1 + Math.floor(Math.random() * 999999); if (el) el.value = String(s);
+  const s = 1 + ((Math.imul(Date.now() % 2147483647, 2654435761) ^ Math.imul(bordeSeed(), 40503)) >>> 0) % 999999; if (el) el.value = String(s); /* sin Math.random: semilla nueva por reloj (la generación sigue determinista por semilla) */
   log(`Semilla de bordes: ${s} — otro sorteo de variantes de cuneta con el MISMO desgaste y relieve. Tocá "Generar pista" para regenerar.`, 'ok'); };
 // slider de piedras del cordon
 if (typeof document !== 'undefined' && $('#cordon_piedras')) { const el = $('#cordon_piedras'), val = document.getElementById('cordon_piedras_val');
