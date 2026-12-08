@@ -2281,9 +2281,9 @@ function normDetailWH(cv) { const W = cv.width, H = cv.height, x = cv.getContext
 //   'flat' = ksPerPixel + txDiffuse, sin multicapa ni normal (paso A, paridad con RBR);
 //   'ml_nm0' = multicapa con normal plano (paso B, reservado);
 //   'full'  = comportamiento v6/v7 (por defecto, sin cambiar proyectos existentes).
-var EXPORT_MATERIAL_MODE = 'full';
+var EXPORT_MATERIAL_MODE = 'photo'; // 8/12 (Lucas): el look aprobado en test231 es el de toda pista nueva
 function setExportMaterialMode(mode) {
-  EXPORT_MATERIAL_MODE = ['flat', 'photo', 'ml_nm0', 'full'].includes(mode) ? mode : 'full';
+  EXPORT_MATERIAL_MODE = ['flat', 'photo', 'ml_nm0', 'full'].includes(mode) ? mode : 'photo'; // proyectos sin modo guardado: foto (aprobado test231); los que guardaron 'full' lo conservan
   return EXPORT_MATERIAL_MODE;
 }
 function flatNormalCanvas() {
