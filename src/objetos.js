@@ -18,11 +18,67 @@ const OB_TYPES = [
   ['person', '🧍 Persona', 'Clic para poner una persona.'],
   ['crowd', '👥 Público', 'Clic para poner un grupo de espectadores.'],
   ['rock', '🪨 Piedra', 'Clic para poner una piedra grande (se choca).'],
+  ['sign', '🪧 Cartel', 'Clic para poner un cartel (curva, peligro, km, publicidad o texto propio). Cerca del camino mira a los autos que vienen.'],
+  ['tape', '🎗 Cinta', 'Clic para poner una cinta de público (roja y blanca) con estacas; después ajustá largo y giro.'],
+  ['cone', '🔶 Cono', 'Clic para poner un cono.'],
+  ['nat', '🪵 Naturaleza', 'Clic para poner un elemento natural (elegí abajo: tronco, ramas, arbusto, calafate, roca semienterrada, piedras o montículo).'],
+  ['scatter', '🎲 Ambientación', 'Reparte elementos naturales a lo largo del camino, en grupos irregulares, con una semilla (misma semilla = mismo resultado).'],
   ['bridge', '🌉 Puente', 'Clic en el centro del puente; después ajustá largo, ancho, altura y giro.'],
   ['lake', '💧 Lago', 'Clic en el centro del lago: se cava el terreno y se llena de agua.'],
 ];
 const OB_SPECIES = { selva: 'Selva / yungas (alto, tupido)', mixto: 'Mixto', lenga: 'Hoja ancha (lenga, ñire)', pino: 'Pinos', arbusto: 'Arbustos y monte bajo' };
-const OB_NAME = { tree: 'Árbol', house: 'Casa', shed: 'Galpón', person: 'Persona', crowd: 'Público', rock: 'Piedra', bridge: 'Puente', lake: 'Lago', clear: 'Zona sin árboles' };
+// 06/12 (Lucas, spec objetos): catálogo extensible de elementos naturales. [nombre, choca, zona preferida]
+// Para sumar uno nuevo: una entrada acá + su malla en natMesh() (obMeshes). Los que chocan van a mallas *WALL.
+const NAT_T = { tronco: ['Tronco caído', 1, 'talud'], ramas: ['Ramas', 0, 'cuneta'], arbusto: ['Arbusto', 0, 'campo'], calafate: ['Calafate', 0, 'talud'],
+  roca: ['Roca semienterrada', 1, 'talud'], raices: ['Raíces expuestas', 0, 'talud'], charco: ['Charco', 0, 'cuneta'], piedras: ['Grupo de piedras', 0, 'cuneta'], monticulo: ['Montículo de tierra', 0, 'campo'] };
+const NAT_ZONA = { cuneta: 'Cuneta', talud: 'Talud', campo: 'Campo', auto: 'La de cada tipo' };
+const OB_NAME = { nat: 'Elemento natural', tree: 'Árbol', house: 'Casa', shed: 'Galpón', person: 'Persona', crowd: 'Público', rock: 'Piedra', bridge: 'Puente', lake: 'Lago', sign: 'Cartel', tape: 'Cinta', cone: 'Cono', clear: 'Zona sin árboles' };
+
+// ---------- carteles: una sola textura (atlas) con los fijos y los textos propios ----------
+const SIGN_T = {
+  curvaI: ['Curva a la izquierda', 0], curvaD: ['Curva a la derecha', 1], dobleI: ['Curva fuerte izquierda', 2], dobleD: ['Curva fuerte derecha', 3],
+  peligro: ['Peligro', 4], baden: ['Badén', 5], pare: ['Pare', 6], sos: ['SOS', 7],
+  km: ['Kilómetro', -1], texto: ['Letrero con texto', -1], public: ['Publicidad', -1],
+};
+const SIGN_DEF_TXT = { km: 'KM 1', texto: 'PRUEBA ESPECIAL', public: 'TIERRA DEL FUEGO' };
+const SIGN_W = 1024, SIGN_H = 2048;
+function signSlotsCustom() { // hasta 8 textos distintos (estilo + texto)
+  const L = []; for (const o of S.placed) if (o.k === 'sign' && SIGN_T[o.t] && SIGN_T[o.t][1] < 0) { const key = o.t + '|' + (o.txt || SIGN_DEF_TXT[o.t]); if (!L.includes(key) && L.length < 8) L.push(key); }
+  return L;
+}
+function signAtlas(custom) {
+  const c = document.createElement('canvas'); c.width = SIGN_W; c.height = SIGN_H; const x = c.getContext('2d');
+  x.fillStyle = '#8a8d8f'; x.fillRect(0, 0, SIGN_W, SIGN_H);
+  const sq = (i, bg, draw) => { const sx = (i % 4) * 256, sy = Math.floor(i / 4) * 256; x.save(); x.translate(sx, sy); x.fillStyle = bg; x.fillRect(0, 0, 256, 256); draw(); x.restore(); };
+  const chev = (dir, n) => () => { x.fillStyle = '#f7f7f2'; for (let k = 0; k < n; k++) { const o = (k - (n - 1) / 2) * 70 * dir; x.beginPath(); x.moveTo(128 + o + 50 * dir, 40); x.lineTo(128 + o - 30 * dir, 128); x.lineTo(128 + o + 50 * dir, 216); x.lineTo(128 + o + 10 * dir, 216); x.lineTo(128 + o - 70 * dir, 128); x.lineTo(128 + o + 10 * dir, 40); x.closePath(); x.fill(); } };
+  const edge = () => { x.strokeStyle = '#111'; x.lineWidth = 8; x.strokeRect(4, 4, 248, 248); };
+  sq(0, '#c8102e', () => { chev(1, 1)(); edge(); }); sq(1, '#c8102e', () => { chev(-1, 1)(); edge(); });
+  sq(2, '#c8102e', () => { chev(1, 2)(); edge(); }); sq(3, '#c8102e', () => { chev(-1, 2)(); edge(); });
+  const tri = (txt, sz) => () => { x.fillStyle = '#f2f2ef'; x.fillRect(0, 0, 256, 256); x.fillStyle = '#f2c400'; x.strokeStyle = '#c8102e'; x.lineWidth = 16; x.beginPath(); x.moveTo(128, 22); x.lineTo(240, 226); x.lineTo(16, 226); x.closePath(); x.fill(); x.stroke(); x.fillStyle = '#111'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `bold ${sz}px Arial, sans-serif`; x.fillText(txt, 128, 160, 170); };
+  sq(4, '#fff', tri('!', 120)); sq(5, '#fff', () => { tri('', 10)(); x.strokeStyle = '#111'; x.lineWidth = 12; x.beginPath(); x.moveTo(62, 186); x.quadraticCurveTo(95, 186, 105, 160); x.quadraticCurveTo(128, 120, 151, 160); x.quadraticCurveTo(161, 186, 194, 186); x.stroke(); });
+  sq(6, '#f2f2ef', () => { x.fillStyle = '#c8102e'; x.beginPath(); for (let k = 0; k < 8; k++) { const a = (k + 0.5) / 8 * Math.PI * 2; x.lineTo(128 + Math.cos(a) * 118, 128 + Math.sin(a) * 118); } x.closePath(); x.fill(); x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = 'bold 76px Arial, sans-serif'; x.fillText('PARE', 128, 132, 210); });
+  sq(7, '#1f5fae', () => { x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = 'bold 110px Arial, sans-serif'; x.fillText('SOS', 128, 135, 230); edge(); });
+  sq(8, '#fff', () => { x.fillStyle = '#c8102e'; for (let k = -4; k < 8; k++) { x.beginPath(); x.moveTo(k * 64, 256); x.lineTo(k * 64 + 32, 256); x.lineTo(k * 64 + 32 + 256, 0); x.lineTo(k * 64 + 256, 0); x.closePath(); x.fill(); } }); // cinta
+  sq(9, '#ff6a00', () => { x.fillStyle = '#f7f7f2'; x.fillRect(0, 90, 256, 44); x.fillRect(0, 170, 256, 30); });                                                                           // cono
+  sq(10, '#7d8083', () => { x.fillStyle = 'rgba(0,0,0,0.12)'; for (let k = 0; k < 256; k += 16) x.fillRect(0, k, 256, 3); });                                                             // dorso
+  sq(11, '#4c4f52', () => { });                                                                                                                                                              // poste
+  custom.forEach((key, i) => {
+    const [t, ...rest] = key.split('|'), txt = rest.join('|'), sx = (i % 2) * 512, sy = 1024 + Math.floor(i / 2) * 256;
+    const st = t === 'km' ? ['#0d6b3a', '#fff', '#fff'] : t === 'public' ? ['#f2c400', '#13284b', '#13284b'] : ['#f7f7f2', '#111', '#111'];
+    x.save(); x.translate(sx, sy); x.fillStyle = st[0]; x.fillRect(0, 0, 512, 256); x.strokeStyle = st[2]; x.lineWidth = 10; x.strokeRect(10, 10, 492, 236);
+    if (t === 'public') { x.fillStyle = '#c8102e'; x.fillRect(10, 196, 492, 50); }
+    x.fillStyle = st[1]; x.textAlign = 'center'; x.textBaseline = 'middle';
+    const words = txt.toUpperCase().split(/\s+/), lines = []; let cur = '';
+    x.font = 'bold 80px Arial, sans-serif';
+    for (const w of words) { const t2 = cur ? cur + ' ' + w : w; if (x.measureText(t2).width > 460 && cur) { lines.push(cur); cur = w; } else cur = t2; } if (cur) lines.push(cur);
+    const n = Math.min(3, lines.length), fs = n === 1 ? 96 : n === 2 ? 72 : 54, top = (t === 'public' ? 103 : 128) - (n - 1) * fs * 0.55;
+    x.font = `bold ${fs}px Arial, sans-serif`; for (let k = 0; k < n; k++) x.fillText(lines[k], 256, top + k * fs * 1.1, 470);
+    x.restore();
+  });
+  return c;
+}
+const signUV = i => { const sx = (i % 4) * 256, sy = Math.floor(i / 4) * 256, m = 3; return [(sx + m) / SIGN_W, (sx + 256 - m) / SIGN_W, 1 - (sy + 256 - m) / SIGN_H, 1 - (sy + m) / SIGN_H]; };
+const signUVc = i => { const sx = (i % 2) * 512, sy = 1024 + Math.floor(i / 2) * 256, m = 3; return [(sx + m) / SIGN_W, (sx + 512 - m) / SIGN_W, 1 - (sy + 256 - m) / SIGN_H, 1 - (sy + m) / SIGN_H]; };
 
 // ---------- coordenadas ----------
 const obXY = o => S.base.P.fwd(o.ll[0], o.ll[1]);
@@ -45,7 +101,7 @@ function obLakes(B) {
 function obCleared(x, y) { for (const c of OB.clearXY) { const dx = x - c[0], dy = y - c[1]; if (dx * dx + dy * dy < c[2]) return true; } return false; }
 function obStats() {
   const c = {}; for (const o of S.placed) if (o.k !== 'clear') c[o.k] = (c[o.k] || 0) + 1;
-  return Object.entries(c).map(([k, n]) => `${n} ${OB_NAME[k].toLowerCase()}${n > 1 ? (k === 'tree' ? 'es' : k === 'crowd' || k === 'clear' ? '' : 's') : ''}`).join(', ') || 'ninguno';
+  return Object.entries(c).map(([k, n]) => `${n} ${OB_NAME[k].toLowerCase()}${n > 1 ? (k === 'tree' || k === 'sign' ? 'es' : k === 'crowd' || k === 'clear' ? '' : 's') : ''}`).join(', ') || 'ninguno';
 }
 
 // ---------- mallas ----------
@@ -78,6 +134,71 @@ function obMeshes(B, ter) {
       const c = m.v.length; m.v.push([x - dx, y - dy, z0], [x + dx, y + dy, z0], [x + dx, y + dy, z0 + Ht], [x - dx, y - dy, z0 + Ht]); m.uv.push([u0, 0], [u1, 0], [u1, 1], [u0, 1]); m.f.push([c, c + 2, c + 1], [c, c + 3, c + 2]);
     }
   };
+  // cara con su propia UV y cara de atrás aparte (vértices separados: en AC no queda negra)
+  const face = (m, A, Bq, C, Dq, uv, n) => {
+    const [u0, u1, v0, v1] = uv, b = m.v.length; m.v.push(A, Bq, C, Dq); m.uv.push([u0, v0], [u1, v0], [u1, v1], [u0, v1]);
+    const ux = Bq[0] - A[0], uy = Bq[1] - A[1], vx = Dq[0] - A[0], vy = Dq[1] - A[1], nz = ux * vy - uy * vx, nn = [uy * (Dq[2] - A[2]) - (Bq[2] - A[2]) * vy, (Bq[2] - A[2]) * vx - ux * (Dq[2] - A[2]), nz];
+    if (nn[0] * n[0] + nn[1] * n[1] + nn[2] * n[2] >= 0) m.f.push([b, b + 1, b + 2], [b, b + 2, b + 3]); else m.f.push([b, b + 2, b + 1], [b, b + 3, b + 2]);
+  };
+  const custom = signSlotsCustom(), ckey = custom.join('§');
+  if (S.placed.some(o => o.k === 'sign' || o.k === 'tape' || o.k === 'cone') && (!TEX.bsign || TEX.bsign.__key !== ckey)) {
+    TEX.bsign = signAtlas(custom); TEX.bsign.__key = ckey; TEX.bsign.__obj = 1; if (PV.mats && PV.mats.bsign) { try { PV.mats.bsign.map.dispose(); } catch (e) { } delete PV.mats.bsign; }
+  }
+  const board = (m, x, y, ang, w, z0, z1, uv) => { // plancha mirando hacia 'ang' (dorso gris)
+    const ca = Math.cos(ang), sa = Math.sin(ang), tx = -sa * w / 2, ty = ca * w / 2, n = [ca, sa, 0], bx = -ca * 0.03, by = -sa * 0.03;
+    face(m, [x - tx, y - ty, z0], [x + tx, y + ty, z0], [x + tx, y + ty, z1], [x - tx, y - ty, z1], uv, n);
+    face(m, [x + tx + bx, y + ty + by, z0], [x - tx + bx, y - ty + by, z0], [x - tx + bx, y - ty + by, z1], [x + tx + bx, y + ty + by, z1], signUV(10), [-ca, -sa, 0]);
+  };
+  // ---------- elementos naturales (06/12): troncos, ramas, arbustos, calafates, rocas semienterradas, piedras, montículos ----------
+  const rnd = (sd, k) => { const v = Math.sin(sd * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); };
+  const matOk = (a, b) => (TEX[a] ? a : b);
+  const cyl = (m, A, Bp, r0, r1, seg) => { // tronco/rama: cilindro con tapas, caras hacia afuera
+    const dx = Bp[0] - A[0], dy = Bp[1] - A[1], dz = Bp[2] - A[2], L = Math.hypot(dx, dy, dz) || 1, ux = dx / L, uy = dy / L, uz = dz / L;
+    let px = -uy, py = ux, pz = 0; const pl = Math.hypot(px, py) || 1; px /= pl; py /= pl; const qx = uy * pz - uz * py, qy = uz * px - ux * pz, qz = ux * py - uy * px;
+    const ring = (C, r) => Array.from({ length: seg }, (_, k) => { const a = k / seg * 2 * Math.PI, c = Math.cos(a) * r, sn = Math.sin(a) * r; return [C[0] + px * c + qx * sn, C[1] + py * c + qy * sn, C[2] + pz * c + qz * sn]; });
+    const R0 = ring(A, r0), R1 = ring(Bp, r1), mid = [(A[0] + Bp[0]) / 2, (A[1] + Bp[1]) / 2, (A[2] + Bp[2]) / 2];
+    for (let k = 0; k < seg; k++) { const k2 = (k + 1) % seg; quad(m, R0[k], R0[k2], R1[k2], R1[k], mid); tri(m, A, R0[k2], R0[k], mid); tri(m, Bp, R1[k], R1[k2], mid); } };
+  const blob = (m, cx, cy, cz, r, sx, sy, sz, ang, sd) => { const b = m.v.length; // roca: icosaedro deformado (ya enterrado según cz)
+    OB_ICO.V.forEach(([X, Y, Z], k) => { const f = r * (0.72 + 0.56 * rnd(sd, k)), lx = X * f * sx, ly = -Z * f * sy, lz = Y * f * sz; m.v.push([cx + lx * Math.cos(ang) - ly * Math.sin(ang), cy + lx * Math.sin(ang) + ly * Math.cos(ang), cz + lz]); m.uv.push([(X + 1) / 2, (Y + 1) / 2]); });
+    OB_ICO.F.forEach(([a, bb, c]) => m.f.push([b + a, b + bb, b + c])); };
+  const leafy = (m, x, y, z0, Ht, W, ang, n, sd) => { for (let k = 0; k < n; k++) { const a = ang + k * 2.4 + rnd(sd, k) * 0.6, rr = W * 0.3 * rnd(sd, k + 9), px = x + Math.cos(a) * rr, py = y + Math.sin(a) * rr;
+    billboard(m, px, py, z0 - 0.05, Ht * (0.7 + 0.5 * rnd(sd, k + 3)), W * (0.6 + 0.4 * rnd(sd, k + 5)), a, 0, 0.5); } };
+  // spec objetos §4: corteza propia (procedural, sin depender de los árboles de la biblioteca): vetas verticales,
+  // grietas oscuras y variación gris-marrón de lenga/ñire seca. 256×512, se repite a lo largo del tronco.
+  if (S.placed.some(q => q.k === 'nat') && !TEX.nbark) { const W = 256, H = 512, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d'), im = g.createImageData(W, H), d = im.data;
+    const hs = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); }, vn = (x, y, gx, gy) => { const fx = x * gx, fy = y * gy, i = Math.floor(fx), j = Math.floor(fy), a = fx - i, b = fy - j, sa = a * a * (3 - 2 * a), sb = b * b * (3 - 2 * b), h = (ii, jj) => hs(((ii % gx) + gx) % gx, ((jj % gy) + gy) % gy); return (h(i, j) * (1 - sa) + h(i + 1, j) * sa) * (1 - sb) + (h(i, j + 1) * (1 - sa) + h(i + 1, j + 1) * sa) * sb; };
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const u = x / W, v = y / H, fib = vn(u, v, 48, 6) * 0.6 + vn(u, v, 96, 12) * 0.4, crack = Math.pow(1 - Math.abs(vn(u, v, 24, 3) - 0.5) * 2, 10), tone = vn(u, v, 6, 2);
+      const L = 0.42 + 0.35 * fib - 0.3 * crack, o = (y * W + x) * 4; d[o] = 255 * L * (0.78 + 0.12 * tone); d[o + 1] = 255 * L * (0.7 + 0.08 * tone); d[o + 2] = 255 * L * 0.6; d[o + 3] = 255; }
+    g.putImageData(im, 0, 0); cv.__obj = 1; TEX.nbark = cv; }
+  let nLog = 0;
+  const natMesh = (o, x, y, h, ang, s) => { const sd = o.sd || 1, t = o.t || 'tronco';
+    if (t === 'tronco') { const L = (3 + 2.5 * rnd(sd, 1)) * s, r = (0.14 + 0.1 * rnd(sd, 2)) * s, ca = Math.cos(ang) * L / 2, sa = Math.sin(ang) * L / 2;
+      const hA = hAt(x - ca, y - sa), hB = hAt(x + ca, y + sa), m = M(`${9300 + (++nLog)}WALL`, 'nbark');
+      cyl(m, [x - ca, y - sa, hA + r * 0.55], [x + ca, y + sa, hB + r * 0.45], r, r * 0.8, 9); // apoyado: ~45 % bajo tierra
+      cyl(pool('branch', i => M('OBJECTS_NAT_RAMAS_' + i, 'nbark')), [x + ca * 0.3, y + sa * 0.3, (hA + hB) / 2 + r], [x + ca * 0.45 - sa * 0.25, y + sa * 0.45 + ca * 0.25, (hA + hB) / 2 + r + 0.5 * s], r * 0.35, r * 0.15, 5); }
+    else if (t === 'ramas') { const m = pool('branch', i => M('OBJECTS_NAT_RAMAS_' + i, 'nbark'));
+      for (let k = 0; k < 4 + Math.floor(3 * rnd(sd, 1)); k++) { const a = ang + rnd(sd, k) * 6.28, L = (0.6 + 1.2 * rnd(sd, k + 5)) * s, ox = (rnd(sd, k + 7) - 0.5) * 1.5 * s, oy = (rnd(sd, k + 8) - 0.5) * 1.5 * s;
+        const A = [x + ox, y + oy], Bp = [A[0] + Math.cos(a) * L, A[1] + Math.sin(a) * L]; cyl(m, [...A, hAt(...A) + 0.03], [...Bp, hAt(...Bp) + 0.04 + 0.1 * rnd(sd, k)], 0.035 * s, 0.015 * s, 4); } }
+    else if (t === 'arbusto' || t === 'calafate') { const cal = t === 'calafate', m = pool(cal ? 'cala' : 'bush', i => M(`OBJECTS_NAT_${cal ? 'CALAFATE' : 'ARBUSTO'}_${i}`, matOk('leaves', 'tree')));
+      leafy(m, x, y, h, (cal ? 1.1 : 1.6) * s, (cal ? 1.3 : 1.8) * s, ang, cal ? 5 : 4, sd);
+      if (!cal) for (let k = 0; k < 3; k++) cyl(pool('branch', i => M('OBJECTS_NAT_RAMAS_' + i, 'nbark')), [x, y, h - 0.1], [x + (rnd(sd, k) - 0.5) * 0.6 * s, y + (rnd(sd, k + 4) - 0.5) * 0.6 * s, h + 0.7 * s], 0.04 * s, 0.015 * s, 4); }
+    else if (t === 'roca') { const r = (0.45 + 0.35 * rnd(sd, 1)) * s; blob(pool('rockw', i => M(`${9250 + i}WALL`, 'boulder')), x, y, h - r * 0.35, r, 1.25, 1, 0.75, ang, sd); } // ~40 % enterrada
+    else if (t === 'piedras') { const m = pool('pebbles', i => M('OBJECTS_NAT_PIEDRAS_' + i, 'boulder'));
+      for (let k = 0; k < 5 + Math.floor(5 * rnd(sd, 2)); k++) { const rr = Math.sqrt(rnd(sd, k + 11)) * 1.4 * s, a = k * 2.39996 + ang, px = x + Math.cos(a) * rr, py = y + Math.sin(a) * rr, r = (0.08 + 0.2 * Math.pow(rnd(sd, k + 20), 2)) * s;
+        blob(m, px, py, hAt(px, py) - r * 0.4, r, 1.2, 1, 0.7, a, sd + k); } }
+    else if (t === 'raices') { const m = pool('branch', i => M('OBJECTS_NAT_RAMAS_' + i, 'nbark'));
+      for (let k = 0; k < 3 + Math.floor(3 * rnd(sd, 1)); k++) { const a = ang + (rnd(sd, k) - 0.5) * 1.6, L = (0.8 + 1.2 * rnd(sd, k + 3)) * s; let P0 = [x, y, h + 0.25 * s];
+        for (let j = 0; j < 3; j++) { const u = (j + 1) / 3, px = x + Math.cos(a + (rnd(sd, k * 7 + j) - 0.5) * 0.6) * L * u, py = y + Math.sin(a + (rnd(sd, k * 7 + j) - 0.5) * 0.6) * L * u, P1 = [px, py, hAt(px, py) + 0.06 * (1 - u)];
+          cyl(m, P0, P1, 0.05 * s * (1 - j * 0.25), 0.05 * s * (1 - (j + 1) * 0.25), 5); P0 = P1; } } }
+    else if (t === 'charco') { if (!TEX.puddle && typeof puddleCanvas === 'function') TEX.puddle = puddleCanvas(); // se amolda: llena pozos, huellas o cuneta hasta su nivel
+      const m = M(`${9750 + (++nWater)}${(o.prof ?? 6) > 8 ? 'POOL' : 'PUDDLE'}`, TEX.puddle ? 'puddle' : 'ditchbot'), gAt = typeof aguaGround === 'function' ? aguaGround(globalThis.AGUA_RES, hAt) : hAt;
+      aguaFill(m, x, y, (1.2 + 1.8 * rnd(sd, 1)) * s, (o.prof ?? 6) / 100, gAt); }
+    else if (t === 'monticulo') { const m = pool('mound', i => M('OBJECTS_NAT_MONTICULO_' + i, matOk('ditchbot', 'boulder'))), R = (1.2 + 0.8 * rnd(sd, 1)) * s, Hm = (0.2 + 0.25 * rnd(sd, 2)) * s, NR = 4, NA = 12, P = [];
+      for (let ir = 0; ir <= NR; ir++) for (let ia = 0; ia < NA; ia++) { const u = ir / NR, a = ia / NA * 2 * Math.PI + ang, rr = R * u * (0.85 + 0.3 * rnd(sd, ia)), px = x + Math.cos(a) * rr * 1.3, py = y + Math.sin(a) * rr;
+        P.push([px, py, hAt(px, py) - 0.06 + Hm * Math.pow(Math.cos(u * Math.PI / 2), 2) * (0.85 + 0.3 * rnd(sd, ia + ir * 31))]); }
+      const b = m.v.length; for (const q of P) { m.v.push(q); m.uv.push([(q[0] - x) / 2, (q[1] - y) / 2]); }
+      for (let ir = 0; ir < NR; ir++) for (let ia = 0; ia < NA; ia++) { const a0 = b + ir * NA + ia, a1 = b + ir * NA + (ia + 1) % NA, b0 = a0 + NA, b1 = a1 + NA; m.f.push([a0, b0, b1], [a0, b1, a1]); } }
+  };
   let nWall = 0, nRoad = 0, nWater = 0;
   for (const o of S.placed) {
     if (o.k === 'clear') continue;
@@ -94,6 +215,7 @@ function obMeshes(B, ter) {
       const m = pool('rock', i => M(`${9200 + i}WALL`, 'boulder')), r = 0.6 * s, b = m.v.length;
       OB_ICO.V.forEach(([X, Y, Z], k) => { const f = r * (0.75 + 0.5 * ((Math.sin(k * 12.9898 + o.ll[0] * 1e5) * 43758.5453) % 1 + 1) % 1); const lx = X * f * 1.2, ly = -Z * f, lz = Y * f * 0.8; m.v.push([x + lx * Math.cos(ang) - ly * Math.sin(ang), y + lx * Math.sin(ang) + ly * Math.cos(ang), h - r * 0.25 + lz]); m.uv.push([(X + 1) / 2, (Y + 1) / 2]); });
       OB_ICO.F.forEach(([a, bb, c]) => m.f.push([b + a, b + bb, b + c]));
+    } else if (o.k === 'nat') { natMesh(o, x, y, h, ang, s);
     } else if (o.k === 'house' || o.k === 'shed') {
       const big = o.k === 'shed', L = (big ? 8 : 4.5) * s, Wd = (big ? 5 : 3.5) * s, wallH = (big ? 4.5 : 2.8) * s;
       const ca = Math.cos(ang), sa = Math.sin(ang), P = (u, v) => [x + ca * u - sa * v, y + sa * u + ca * v];
@@ -105,6 +227,26 @@ function obMeshes(B, ter) {
       const ins = [x, y, z1]; quad(roof, A, Bq, R1, R0, ins); quad(roof, C, D, R0, R1, ins);   // dos aguas (vistas desde arriba y desde abajo)
       quad(roof, A, R0, R1, Bq, [x, y, ridge + 5]); quad(roof, D, C, R1, R0, [x, y, ridge + 5]);
       tri(walls, [...P(-L, -Wd), z1], [...P(-L, Wd), z1], [...P(-L, 0), ridge - 0.05], [x, y, z1]); tri(walls, [...P(L, -Wd), z1], [...P(L, Wd), z1], [...P(L, 0), ridge - 0.05], [x, y, z1]);  // hastiales
+    } else if (o.k === 'sign') {
+      const m = pool('sign', i => M('OBJECTS_SIGNS_' + i, 'bsign')), post = pool('signpost', i => M('OBJECTS_SIGNPOSTS_' + i, 'brail'));
+      const T = SIGN_T[o.t] || SIGN_T.curvaD, ci = T[1] < 0 ? Math.max(0, custom.indexOf(o.t + '|' + (o.txt || SIGN_DEF_TXT[o.t]))) : -1;
+      const big = o.t === 'public', w = (big ? 3.2 : T[1] < 0 ? (o.t === 'km' ? 1.0 : 2.0) : 0.9) * s, hb = T[1] < 0 ? w / 2 : w, z0 = h + (big ? 1.2 : o.t === 'km' ? 0.5 : 0.9) * s;
+      const ca = Math.cos(ang), sa = Math.sin(ang);
+      board(m, x, y, ang, w, z0, z0 + hb, ci >= 0 ? signUVc(ci) : signUV(T[1]));
+      const posts = big || w > 1.5 ? [-w * 0.38, w * 0.38] : [0];
+      for (const u of posts) { const px = x - sa * u - ca * 0.06, py = y + ca * u - sa * 0.06; box(post, px, py, ang, 0.04, 0.04, hAt(px, py) - 0.3, z0 + hb - 0.05); }
+    } else if (o.k === 'tape') {
+      const m = pool('sign', i => M('OBJECTS_SIGNS_' + i, 'bsign')), post = pool('tapepost', i => M('OBJECTS_TAPEPOSTS_' + i, 'fpost'));
+      const L = (o.len || 20), ca = Math.cos(ang), sa = Math.sin(ang), nSeg = Math.max(1, Math.round(L / 4)), uv = signUV(8);
+      const pts = Array.from({ length: nSeg + 1 }, (_, i) => { const u = -L / 2 + L * i / nSeg, px = x + ca * u, py = y + sa * u; return [px, py, hAt(px, py)]; });
+      for (let i = 0; i < nSeg; i++) { const [ax, ay, ah] = pts[i], [bx, by, bh] = pts[i + 1], n = [-sa, ca, 0];
+        for (const zz of [0.95]) { face(m, [ax, ay, ah + zz], [bx, by, bh + zz], [bx, by, bh + zz + 0.08], [ax, ay, ah + zz + 0.08], uv, n); face(m, [bx, by, bh + zz], [ax, ay, ah + zz], [ax, ay, ah + zz + 0.08], [bx, by, bh + zz + 0.08], uv, [sa, -ca, 0]); } }
+      for (const [px, py, ph] of pts) box(post, px, py, ang, 0.03, 0.03, ph - 0.3, ph + 1.1);
+    } else if (o.k === 'cone') {
+      const m = pool('sign', i => M('OBJECTS_SIGNS_' + i, 'bsign')), [u0, u1, v0, v1] = signUV(9), r = 0.17 * s, Hc = 0.7 * s, seg = 10, b = m.v.length;
+      for (let k = 0; k <= seg; k++) { const a = k / seg * Math.PI * 2, u = u0 + (u1 - u0) * k / seg; m.v.push([x + Math.cos(a) * r, y + Math.sin(a) * r, h], [x + Math.cos(a) * 0.025, y + Math.sin(a) * 0.025, h + Hc]); m.uv.push([u, v0], [u, v1]); }
+      for (let k = 0; k < seg; k++) { const a = b + k * 2; m.f.push([a, a + 2, a + 3], [a, a + 3, a + 1]); }
+      box(m, x, y, ang, 0.22 * s, 0.22 * s, h, h + 0.03); // base
     } else if (o.k === 'bridge') {
       const L = (o.len || 20) / 2, Wd = (o.w || 7) / 2, top = (o.top != null ? o.top : h) + (o.lift || 0);
       o._top = top;
@@ -220,6 +362,13 @@ function obNew(type, p) {
     return { k: 'bridge', ll, rot: a ? Math.round(Math.atan2(a.T[1], a.T[0]) / D2R) : yaw - 90, len: 24, w: a ? +(a.hw * 2 + 1).toFixed(1) : 7, top: +p.h.toFixed(2), lift: 0 };
   }
   if (type === 'lake') return { k: 'lake', ll, r: 15, depth: 2 };
+  if (type === 'sign' || type === 'tape') { // cerca del camino: al costado, mirando a los que vienen (o a lo largo, la cinta)
+    const q = edNearestD(p.x, p.y), a = q.dist < 30 ? edAt(q.d) : null, ta = a ? Math.atan2(a.T[1], a.T[0]) / D2R : null;
+    if (type === 'tape') return { k: 'tape', ll, rot: ta != null ? Math.round(ta) : yaw - 90, len: 20 };
+    const t = OB.signT || 'curvaD'; return { k: 'sign', ll, t, txt: SIGN_T[t][1] < 0 ? SIGN_DEF_TXT[t] : undefined, rot: ta != null ? Math.round(ta + 180) : yaw, s: 1 };
+  }
+  if (type === 'cone') return { k: 'cone', ll, rot: 0, s: 1 };
+  if (type === 'nat') return { k: 'nat', t: OB.natT || 'tronco', ll, rot: Math.round(Math.random() * 360), s: +(0.8 + Math.random() * 0.5).toFixed(2), sd: Math.floor(Math.random() * 1e6) };
   return null;
 }
 OB.onDown = ev => {
@@ -279,7 +428,7 @@ function obRings(p) {
   }
   if (OB.selRing) { PV.scene.remove(OB.selRing); OB.selRing = null; }
   if (OB.sel && ED.tool === 'place' && S.placed.includes(OB.sel)) {
-    const o = OB.sel, [x, y] = obXY(o), r = o.k === 'lake' ? o.r : o.k === 'bridge' ? (o.len || 20) / 2 : o.k === 'shed' ? 9 * (o.s || 1) : o.k === 'house' ? 5.5 * (o.s || 1) : o.k === 'crowd' ? (o.r || 4) + 1 : 1.5;
+    const o = OB.sel, [x, y] = obXY(o), r = o.k === 'lake' ? o.r : o.k === 'bridge' || o.k === 'tape' ? (o.len || 20) / 2 : o.k === 'sign' ? 2 : o.k === 'cone' ? 0.6 : o.k === 'shed' ? 9 * (o.s || 1) : o.k === 'house' ? 5.5 * (o.s || 1) : o.k === 'crowd' ? (o.r || 4) + 1 : 1.5;
     OB.selRing = obCircle(r, 0x00e5ff); OB.selRing.position.set(x, (o.k === 'bridge' ? o._top : obGround()(x, y)) + 0.3, -y); PV.scene.add(OB.selRing);
   }
   if (PV.invalidate) PV.invalidate(2);
@@ -296,13 +445,28 @@ function obPanel(light) {
     html += `<label class="vp-p">Especie <select id="obSp">${Object.entries(OB_SPECIES).map(([k, n]) => `<option value="${k}"${k === OB.species ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`
       + num('obHmin', 'Altura mínima', OB.hMin, 1, 'm', 2, 40) + num('obHmax', 'Altura máxima', OB.hMax, 1, 'm', 2, 45);
   }
+  const signSel = (id, v) => `<label class="vp-p">Tipo <select id="${id}">${Object.entries(SIGN_T).map(([k, q]) => `<option value="${k}"${k === v ? ' selected' : ''}>${q[0]}</option>`).join('')}</select></label>`;
+  if (OB.type === 'sign') html += signSel('obSignT', OB.signT || 'curvaD');
+  const natSel = (id, v, extra) => `<label class="vp-p">Elemento <select id="${id}">${extra || ''}${Object.entries(NAT_T).map(([k, q]) => `<option value="${k}"${k === v ? ' selected' : ''}>${q[0]}${q[1] ? ' (choca)' : ''}</option>`).join('')}</select></label>`;
+  if (OB.type === 'nat') html += natSel('obNatT', OB.natT || 'tronco');
+  if (OB.type === 'scatter') { const SC = OB.sc || (OB.sc = { t: 'mezcla', dens: 40, zona: 'auto', seed: 1, esc: 1 });
+    html += natSel('obScT', SC.t, `<option value="mezcla"${SC.t === 'mezcla' ? ' selected' : ''}>Mezcla natural</option>`)
+      + `<label class="vp-p">Zona <select id="obScZ">${Object.entries(NAT_ZONA).map(([k, n]) => `<option value="${k}"${k === SC.zona ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`
+      + num('obScD', 'Densidad', SC.dens, 5, 'grupos / km', 1, 400) + num('obScE', 'Escala', SC.esc, 0.1, '×', 0.3, 3) + num('obScS', 'Semilla', SC.seed, 1, '', 1, 99999)
+      + `<div class="row"><button class="b sm" id="obScGo">🎲 Repartir en todo el camino</button><button class="b sm" id="obScClr">Quitar los automáticos</button></div><div class="mut">Grupos irregulares (no a intervalos fijos). Después se pueden mover, girar, duplicar o borrar uno por uno.</div>`; }
   if (OB.type === 'brush' || OB.type === 'erase') html += num('obR', 'Radio del pincel', OB.radius, 1, 'm', 2, 80);
   if (OB.type === 'brush') html += num('obD', 'Densidad', OB.density, 0.5, 'árboles / 100 m²', 0.5, 40) + `<div class="mut">Shift + arrastrar = borrar. Mientras pintás, la cámara se mueve con el botón derecho, la rueda o WASD.</div>`;
   if (o) {
     html += `<div class="vp-e"><b>${OB_NAME[o.k]}</b> <button class="b sm" id="obDel" title="Borrar (Supr)">🗑 Borrar</button></div><div class="mut">Para moverlo: modo "Elegir / mover" y arrastralo.</div>`;
     if (o.k !== 'lake' && o.k !== 'tree') html += `<div class="row"><button class="b sm" data-rot="-15">↺ 15°</button><button class="b sm" data-rot="15">↻ 15°</button></div>` + num('obRot', 'Giro', o.rot || 0, 5, '°');
     if (o.k === 'tree') html += num('obTh', 'Altura', o.h, 0.5, 'm', 0.5, 45) + num('obRot', 'Giro', o.rot || 0, 5, '°');
-    if (['house', 'shed', 'person', 'crowd', 'rock'].includes(o.k)) html += num('obS', 'Tamaño', o.s || 1, 0.1, '×', 0.2, 6);
+    if (['house', 'shed', 'person', 'crowd', 'rock', 'nat'].includes(o.k)) html += num('obS', 'Tamaño', o.s || 1, 0.1, '×', 0.2, 6);
+    if (o.k === 'nat') html += natSel('obNt', o.t);
+    if (o.k === 'nat' && o.t === 'charco') html += num('obProf', 'Profundidad del agua', o.prof ?? 6, 1, 'cm', 1, 40) + `<div class="mut">El agua se queda en lo bajo: llena el pozo, la huella o la cuneta donde hiciste clic. «Tamaño» = hasta dónde puede extenderse.</div>`;
+    if (o.k !== 'lake' && o.k !== 'bridge') html += `<div class="row"><button class="b sm" id="obDup">⧉ Duplicar</button></div>`;
+    if (o.k === 'sign') { html += signSel('obSt', o.t) + num('obS', 'Tamaño', o.s || 1, 0.1, '×', 0.3, 4); if (SIGN_T[o.t][1] < 0) html += `<label class="vp-p">Texto <input type="text" id="obTxt" maxlength="40" value="${String(o.txt || '').replace(/"/g, '&quot;')}"></label>`; }
+    if (o.k === 'tape') html += num('obBl', 'Largo', o.len || 20, 1, 'm', 2, 300);
+    if (o.k === 'cone') html += num('obS', 'Tamaño', o.s || 1, 0.1, '×', 0.3, 4);
     if (o.k === 'crowd') html += num('obN', 'Personas', o.n || 12, 1, '', 1, 200) + num('obCr', 'Radio del grupo', o.r || 4, 0.5, 'm', 1, 60);
     if (o.k === 'lake') html += num('obLr', 'Radio', o.r, 1, 'm', 3, 300) + num('obLd', 'Profundidad', o.depth || 2, 0.5, 'm', 0.3, 20);
     if (o.k === 'bridge') html += num('obBl', 'Largo', o.len || 24, 1, 'm', 4, 300) + num('obBw', 'Ancho', o.w || 7, 0.5, 'm', 2, 30) + num('obBt', 'Altura de la calzada', ((o.top || 0) + (o.lift || 0) + S.result.h0).toFixed(2), 0.1, 'm');
@@ -314,14 +478,25 @@ function obPanel(light) {
   $('#vpParams').querySelectorAll('[data-ob]').forEach(b => b.onclick = () => { OB.type = b.dataset.ob; obPanel(); obRings(null); });
   const sp = $('#obSp'); if (sp) sp.onchange = () => { OB.species = sp.value; if (sp.value === 'selva') { OB.hMin = 9; OB.hMax = 20; } else if (sp.value === 'arbusto') { OB.hMin = 1.2; OB.hMax = 3; } else if (sp.value === 'pino') { OB.hMin = 8; OB.hMax = 16; } else { OB.hMin = 6; OB.hMax = 13; } obPanel(); };
   on('obHmin', v => { OB.hMin = Math.min(v, OB.hMax); }); on('obHmax', v => { OB.hMax = Math.max(v, OB.hMin); });
+  { const e = $('#obSignT'); if (e) e.onchange = () => { OB.signT = e.value; }; }
+  { const e = $('#obNatT'); if (e) e.onchange = () => { OB.natT = e.value; }; }
+  if (OB.type === 'scatter') { const SC = OB.sc; { const e = $('#obScT'); if (e) e.onchange = () => { SC.t = e.value; }; } { const e = $('#obScZ'); if (e) e.onchange = () => { SC.zona = e.value; }; }
+    on('obScD', v => { SC.dens = v; }); on('obScE', v => { SC.esc = v; }); on('obScS', v => { SC.seed = Math.round(v); });
+    $('#obScGo').onclick = () => { edPushUndoPlaced(); const n = natScatter(SC); obRefresh(); obPanel(); log(`Ambientación: ${n} elementos repartidos (semilla ${SC.seed}).`, 'ok'); };
+    $('#obScClr').onclick = () => { edPushUndoPlaced(); S.placed = S.placed.filter(q => !(q.k === 'nat' && q.auto)); obRefresh(); obPanel(); }; }
   on('obR', v => { OB.radius = Math.max(1, v); }); on('obD', v => { OB.density = Math.max(0.1, v); });
   if (o) {
     const ch = (fn, lake) => v => { edPushUndoPlaced(); const old = obXY(o).concat([o.r]); fn(v); if (lake) obLakeCommit([old, obXY(o).concat([o.r])]); else obRefresh(); obPanel(); };
     $('#obDel').onclick = OB.del;
+    { const e = $('#obDup'); if (e) e.onclick = () => { edPushUndoPlaced(); const c = JSON.parse(JSON.stringify(o)), [x0, y0] = S.base.P.fwd(o.ll[0], o.ll[1]); c.ll = obLL(x0 + 2.5, y0 + 1.5); delete c.auto; if (c.sd) c.sd = Math.floor(Math.random() * 1e6); S.placed.push(c); OB.sel = c; obRefresh(); obPanel(); }; }
+    on('obProf', v => { o.prof = Math.max(1, Math.min(40, v)); obRefresh(); });
+    { const e = $('#obNt'); if (e) e.onchange = () => { edPushUndoPlaced(); o.t = e.value; obRefresh(); obPanel(); }; }
     $('#vpParams').querySelectorAll('[data-rot]').forEach(b => b.onclick = () => ch(v => { o.rot = ((o.rot || 0) + v) % 360; })(+b.dataset.rot));
     on('obRot', ch(v => { o.rot = v; })); on('obTh', ch(v => { o.h = v; })); on('obS', ch(v => { o.s = v; }));
     on('obN', ch(v => { o.n = Math.round(v); })); on('obCr', ch(v => { o.r = v; }));
     on('obLr', ch(v => { o.r = v; }, true)); on('obLd', ch(v => { o.depth = v; }, true));
+    { const e = $('#obSt'); if (e) e.onchange = () => { edPushUndoPlaced(); o.t = e.value; OB.signT = e.value; if (SIGN_T[o.t][1] < 0 && !o.txt) o.txt = SIGN_DEF_TXT[o.t]; obRefresh(); obPanel(); }; }
+    { const e = $('#obTxt'); if (e) e.onchange = () => { edPushUndoPlaced(); o.txt = e.value.trim().slice(0, 40) || SIGN_DEF_TXT[o.t]; obRefresh(); obPanel(); }; }
     on('obBl', ch(v => { o.len = v; })); on('obBw', ch(v => { o.w = v; })); on('obBt', ch(v => { o.top = v - S.result.h0; o.lift = 0; }));
   }
   $('#obClrT').onclick = () => { edPushUndoPlaced(); S.placed = S.placed.filter(q => q.k !== 'tree'); if (OB.sel && OB.sel.k === 'tree') OB.sel = null; obRefresh(); obPanel(); };
@@ -389,3 +564,27 @@ TEX.people = (() => {
   return c;
 })();
 TEXDEF.people = { col: [150, 120, 100], amp: 0 };
+
+// 06/12 (Lucas, spec objetos §3): reparto procedural con semilla reproducible. Grupos irregulares a lo largo del camino:
+// distancia entre grupos con salto aleatorio (no equidistante), 1–5 elementos por grupo con dispersión gaussiana,
+// en la zona pedida (cuneta / talud / campo) de cada lado. Los objetos quedan en S.placed con auto=semilla.
+function natScatter(SC) {
+  const R = S.result && S.result.res; if (!R || !R.n) { log('Generá la pista primero.', 'warn'); return 0; }
+  S.placed = S.placed.filter(q => !(q.k === 'nat' && q.auto));
+  let st = (SC.seed >>> 0) || 1; const rn = () => { st = (st * 1664525 + 1013904223) >>> 0; return st / 4294967296; };
+  const gauss = () => Math.sqrt(-2 * Math.log(1 - rn() + 1e-9)) * Math.cos(2 * Math.PI * rn());
+  const ZE = { cuneta: [0.9, 2.2], talud: [3.0, 6.0], campo: [7, 22] }, keys = Object.keys(NAT_T), total = R.dist[R.n - 1] || 0;
+  const W = { tronco: 1, ramas: 3, arbusto: 3, calafate: 3, roca: 2, piedras: 4, monticulo: 1, raices: 1, charco: 1 }, wsum = keys.reduce((a, k) => a + W[k], 0);
+  const pick = () => { let r = rn() * wsum; for (const k of keys) { r -= W[k]; if (r <= 0) return k; } return keys[0]; };
+  const idxAt = d => { let lo = 0, hi = R.n - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (R.dist[m] < d) lo = m; else hi = m; } return lo; };
+  let d = rn() * 1000 / SC.dens, cnt = 0;
+  while (d < total && cnt < 6000) {
+    const i = idxAt(d), sd = rn() < 0.5 ? 1 : -1, t0 = SC.t === 'mezcla' ? pick() : SC.t, zona = SC.zona === 'auto' ? NAT_T[t0][2] : SC.zona, ze = ZE[zona] || ZE.talud;
+    const nG = 1 + Math.floor(Math.pow(rn(), 1.6) * 5), e0 = ze[0] + rn() * (ze[1] - ze[0]), Tn = R.T[i], nx = -Tn[1], ny = Tn[0];
+    for (let g = 0; g < nG; g++) { const t = g === 0 || SC.t !== 'mezcla' ? t0 : (rn() < 0.6 ? t0 : pick()), e = Math.max(ze[0], Math.min(ze[1], e0 + gauss() * 0.8)), along = gauss() * 2.5;
+      const lat = sd * (R.W[i] / 2 + e), x = R.C[i][0] + nx * lat + Tn[0] * along, y = R.C[i][1] + ny * lat + Tn[1] * along;
+      S.placed.push({ k: 'nat', t, ll: obLL(x, y), rot: Math.round(rn() * 360), s: +(SC.esc * (0.7 + 0.6 * rn())).toFixed(2), sd: Math.floor(rn() * 1e6), auto: SC.seed }); cnt++; }
+    d += (1000 / SC.dens) * (0.25 + 1.5 * rn() * rn() * 2); // salto irregular: zonas densas y despejadas
+  }
+  return cnt;
+}

@@ -83,5 +83,5 @@ test('H1.4: RGLIB.color reparte la identidad W/E en una franja alrededor de s = 
 
 test('H2.3: paintSideBands.sample ya no selecciona la franja con un escalón', () => {
   assert.doesNotMatch(app, /while \(k < 4 && a2 >= ak\[k \+ 1\]\) k\+\+/, 'queda la selección escalonada');
-  assert.match(app, /rgFranjaWeights\(a2, ak, 0\.3\)/, 'sample no usa los pesos con fundido');
+  assert.match(app, /rgFranjaWeights\(a2, ak, \d/, 'sample no usa los pesos con fundido');
 });

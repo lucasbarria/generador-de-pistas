@@ -136,22 +136,26 @@ async function main() {
   const expr = `(async () => {
     try { window.showSaveFilePicker = undefined; } catch (e) {}
     try { EXPORT.hasFSAccess = () => false; } catch (e) {}
+    let paso = 'runExportZip';
+    try {
     await window.runExportZip({ reuseCheckpoint: false });
+    paso = 'blob';
     const a = document.querySelector('#dl');
     if (!a || !a.href || !a.href.startsWith('blob:')) throw new Error('sin blob de descarga: ' + (a && a.href));
-    const b = await (await fetch(a.href)).blob();
+    const b = window.__lastZipBlob || await (await fetch(a.href)).blob();
     const CH = 24 * 1024 * 1024; let r = null;
     for (let off = 0; off < b.size; off += CH) {
-      const fin = off + CH >= b.size ? 1 : 0;
-      r = await fetch('http://127.0.0.1:${port}/__zip?name=' + encodeURIComponent(a.download) + '&off=' + off + '&fin=' + fin, { method: 'POST', body: b.slice(off, off + CH) });
+      const fin = off + CH >= b.size ? 1 : 0; paso = 'POST off=' + off + ' de ' + b.size;
+      for (let k = 0; k < 4; k++) { try { r = await fetch('http://127.0.0.1:${port}/__zip?name=' + encodeURIComponent(a.download) + '&off=' + off + '&fin=' + fin, { method: 'POST', body: b.slice(off, off + CH) }); break; } catch (e) { if (k === 3) throw e; await new Promise(z => setTimeout(z, 3000)); } } // Claude 7/12: reintento por parte
     }
     return { name: a.download, size: b.size, status: r.status, body: await r.text() };
+    } catch (e) { throw new Error('[' + paso + '] ' + (e && e.message || e)); }
   })()`;
   const res = await S('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true });
-  if (res.exceptionDetails) console.log('runExportZip exception:', JSON.stringify(res.exceptionDetails).slice(0, 800));
+  if (res.exceptionDetails) console.log('runExportZip exception:', JSON.stringify(res.exceptionDetails).slice(0, 1500));
   console.log('runExportZip result:', JSON.stringify(res.result?.value || res).slice(0, 800));
   // wait for zip
-  const deadline = Date.now() + (opt['timeout-ms'] || 1200000);
+  const deadline = Date.now() + (res.exceptionDetails ? 5000 : (opt['timeout-ms'] || 1200000)); // Claude 7/12: con excepcion no esperar 25 min
   while (Date.now() < deadline) {
     const names = fs.readdirSync(outputDir).filter(n => n.endsWith('.zip') && !n.endsWith('.crdownload'));
     if (names.length) { console.log('ZIP:', path.join(outputDir, names[names.length - 1])); break; }
@@ -160,5 +164,8 @@ async function main() {
   ws.close();
   server.close();
   _chrome.kill();
+  // Claude 7/12 (test210 colgado): sin ZIP o con conexiones abiertas el proceso no terminaba nunca
+  const ok = fs.readdirSync(outputDir).some(n => n.endsWith('.zip'));
+  setTimeout(() => process.exit(ok ? 0 : 2), 1500);
 }
 main().catch(e => { try { if (_chrome) _chrome.kill(); } catch (e2) {} console.error(String(e && e.stack || e)); process.exit(1); });

@@ -133,7 +133,7 @@ const BIBLIOTECA = (() => {
     const reg = V && V.reglas;
     return {
       ...ARBOLES.L_REN,
-      secas_pct: reg && reg.secas_pct != null ? reg.secas_pct : 12,
+      secas_pct: 4, // 03/12 (Lucas: no le gustan los árboles pelados): 12 % -> 4 %
       ramas: reg && reg.ramas_hacia_camino ? reg.ramas_hacia_camino : [0, 3],
       ramas_largo_m: reg && reg.ramas_largo_m ? reg.ramas_largo_m : [1.5, 3.2],
       ramas_altura_m: reg && reg.ramas_altura_m ? reg.ramas_altura_m : [1, 3],
@@ -342,7 +342,7 @@ const BIBLIOTECA = (() => {
       const nor = await canvasDe(rutaTextura('lenga_corteza_normal.png')).catch(() => null);
       if (nor) TEX.bark.__normal = nor; }
     const hojas = await canvasDe(rutaTextura(T.hojas)).catch(() => null);
-    if (hojas) { TEX.leaves = TEX_DEFAULT.leaves = hojas; out.hojas = true; } // atlas 2×2 del script hojas2.py
+    if (hojas && !(TEX.leaves && TEX.leaves.__v3)) { TEX.leaves = TEX_DEFAULT.leaves = hojas; out.hojas = true; } // 03/12: el atlas v3 (copas llenas) manda // atlas 2×2 del script hojas2.py
     const seca = await canvasDe(rutaTextura(T.corteza_seca)).catch(() => null);
     if (seca) { TEX.bark_seca = TEX_DEFAULT.bark_seca = seca; out.corteza_seca = true; } // 12 % secas
     return out;
@@ -417,6 +417,7 @@ const BIBLIOTECA = (() => {
     if (/roca|rock|piedra|stone/.test(s)) return 'rock';
     return 'bark'; // tronco, tallos, ramas, corteza
   }
+  const LEAF_SCALE = 2.3;
   async function instanciasAMallas(tramo, opts) {
     const o = opts || {}, fullDist = o.fullDist != null ? o.fullDist : 40, fullMax = o.fullMax != null ? o.fullMax : 400;
     const inst = (tramo && tramo.bibInstancias) || [];
@@ -461,10 +462,11 @@ const BIBLIOTECA = (() => {
           objs = pref ? Object.entries(obj.objetos).filter(([n]) => n === pref || n.startsWith(pref + '_')) : Object.entries(obj.objetos);
         }
         if (!objs.length) objs = Object.entries(obj.objetos);
+        objs = objs.filter(([n]) => !/_ramas_secas$/.test(n)); // 06/12 (Lucas): sin ramas peladas largas
         for (const [nombre, O] of objs) {
           const m = grp(matDe(nombre, O.mat)), b0 = m.v.length;
           // mapa local por objeto: índice global del OBJ → índice local en la malla fusionada
-          const loc = new Map();
+          const loc = new Map(), sc = new Set();
           const vert = (ix) => {
             if (loc.has(ix)) return loc.get(ix);
             const vi = obj.V[ix], ui = obj.UV[ix], ni = obj.N[ix];
@@ -483,7 +485,14 @@ const BIBLIOTECA = (() => {
             const f = O.f[fi], fn = O.fn && O.fn.length === O.f.length ? O.fn[fi] : null;
             if (fn) { for (let q = 0; q < f.length; q++) { const li = vert(f[q]); if (m.n[li] && fn[q]) { m.n[li] = obj.N[fn[q]] ? [obj.N[fn[q]][0] * cg + obj.N[fn[q]][2] * sg, obj.N[fn[q]][0] * sg - obj.N[fn[q]][2] * cg, obj.N[fn[q]][1]] : m.n[li]; } } }
             else for (const ix of f) vert(ix);
-            m.f.push(f.map(ix => vert(ix)));
+            const fl = f.map(ix => vert(ix)); m.f.push(fl);
+            // 06/12: hojas de la biblioteca de UNA sola cara -> de un lado AC no las dibuja y el árbol se ve pelado.
+            // Cara trasera con vértices propios (normal invertida; compartirlos deja la cara negra).
+            if (m.mat === 'leaves') { const bk = fl.slice().reverse().map(li => { const nn = m.n[li]; m.v.push(m.v[li]); m.uv.push(m.uv[li]); m.n.push(nn ? [-nn[0], -nn[1], -nn[2]] : nn); return m.v.length - 1; }); m.f.push(bk); fl.__bk = bk; }
+            // 03/12 (Lucas: "no me gustan los árboles"): los abanicos de hojas se agrandan alrededor de su centro
+            // para que la copa se vea llena (antes eran abanicos chicos solo en las puntas, árbol pelado con pompones).
+            if (m.mat === 'leaves' && LEAF_SCALE !== 1 && !fl.some(li => sc.has(li))) { let cx = 0, cy = 0, cz = 0; for (const li of fl) { cx += m.v[li][0]; cy += m.v[li][1]; cz += m.v[li][2]; } cx /= fl.length; cy /= fl.length; cz /= fl.length;
+              for (const li of fl.concat(fl.__bk || [])) { const v = m.v[li]; m.v[li] = [cx + (v[0] - cx) * LEAF_SCALE, cy + (v[1] - cy) * LEAF_SCALE, cz + (v[2] - cz) * LEAF_SCALE]; sc.add(li); } }
           }
           if (m.blocks) m.blocks.push(b0); // límite de instancia (blocksOf lo usa)
         }

@@ -142,13 +142,17 @@ const Core = (() => {
   // la superficie de ADENTRO (material fade_<mat>: alfa con ruido, opaca en el limite y deshilachada
   // hacia afuera). Sin fisica (SIDEVIS_*, sin sombra). kOf(q, cols) -> [k0, dir] (columna del limite,
   // sentido hacia afuera) o null.
-  function fadeStrips(sections, kOf, texMat, w, baseName, counter, lift = 0.012, tileV = 1.5) {
+  // spec3: ruido suave 1D para anchos de fundido variables a lo largo (sin franjas rectas)
+  const fnz = (x, sd) => { const h = i => { const v = Math.sin(i * 127.1 + sd * 311.7) * 43758.5453; return v - Math.floor(v); }, i0 = Math.floor(x), f = x - i0, t = f * f * (3 - 2 * f); return h(i0) * (1 - t) + h(i0 + 1) * t; };
+  function fadeStrips(sections, kOf, texMat, w, baseName, counter, lift = 0.012, tileV = /^(road|loose|ditchwall|ditchbot|grass|side_c)$/.test(texMat) ? 8 : 1.5) {
     // Claude 1/12 (Lucas: 'el pasto aparece de golpe, una línea'): w puede ser función de d → ancho de fundido variable
     const out = [], n = sections.length;
     const row = q => {
       const S = sections[q]; if (!S || S.skip || !S.cols || S.cols.length < 2) return null;
-      const wq = typeof w === 'function' ? w(S.d || 0) : w, TS = [0, wq / 3, 2 * wq / 3, wq];
       const kd = kOf(q, S.cols); if (!kd) return null; const [k0, dir] = kd, cs = S.cols;
+      // test179: si la franja vecina es más angosta que el fundido, el fundido se acorta (antes se descartaba: en Río Grande casi no había fundidos)
+      let Lav = 0; for (let k = k0; cs[k] && cs[k + dir]; k += dir) Lav += Math.hypot(cs[k + dir].x - cs[k].x, cs[k + dir].y - cs[k].y, cs[k + dir].h - cs[k].h);
+      const wq = Math.min(typeof w === 'function' ? w(S.d || 0) : w, Lav * 0.97), TS = [0, wq / 3, 2 * wq / 3, wq]; if (wq < 0.12) return null;
       const pts = []; let acc = 0, k = k0, j = 0, guard = 0;
       while (j < TS.length && guard++ < 200) {
         const a = cs[k], b = cs[k + dir]; if (!a) return null;
@@ -515,11 +519,12 @@ const Core = (() => {
           DRs = DRs.map((v, i) => Math.max(v, floorD * (1 - ac(i, -1))));
         } }
     }
-    const TAL = o.tal || null, encOf = (i, sd) => { if (!TAL) return 0; const fp = TAL.fp ? TAL.fp(dist[i]) : 0, ef = (+TAL.encajonado_ripio_m || 0) + ((+TAL.encajonado_pedregoso_m || 0) - (+TAL.encajonado_ripio_m || 0)) * fp;
+    const TAL = o.tal || null, encOf = (i, sd) => { if (!TAL) { const ov = secOv(i, sd); return ov && ov.alto != null ? ov.alto * ov.t : 0; } const fp = TAL.fp ? TAL.fp(dist[i]) : 0, ef = (+TAL.encajonado_ripio_m || 0) + ((+TAL.encajonado_pedregoso_m || 0) - (+TAL.encajonado_ripio_m || 0)) * fp;
       const md = Math.max(-1.2, Math.min(1.5, sd > 0 ? OFL[i] : OFR[i])), u = Math.max(0, Math.min(1, +TAL.uso_modelo || 0)), vv = 0.6 + 0.8 * vn1(dist[i] / Math.max(10, +TAL.variacion_m || 90), sd * 83 + 5);
-      return (ef * (1 - u) + md * u) * vv * (TAL.k ?? 1); };
+      const base = (ef * (1 - u) + md * u) * vv * (TAL.k ?? 1), ov = secOv(i, sd); // 06/12 fase B: alto de talud editable por tramo
+      return ov && ov.alto != null ? base + (ov.alto - base) * ov.t : base; };
     let ENL = new Array(n).fill(0), ENR = new Array(n).fill(0);
-    if (TAL) { ENL = smooth1D(ENL.map((_, i) => encOf(i, 1)), 6, closed); ENR = smooth1D(ENR.map((_, i) => encOf(i, -1)), 6, closed); }
+    if (TAL || o.sectionAt) { ENL = smooth1D(ENL.map((_, i) => encOf(i, 1)), 6, closed); ENR = smooth1D(ENR.map((_, i) => encOf(i, -1)), 6, closed); }
     const C5 = o.cun5 || null;
     // perfil transversal de cada costado (distancias desde el borde del ripio):
     // berma de piedras → cuneta en V con fondo → contratalud que sube (o baja) hasta el terreno real de ese lado
@@ -596,8 +601,8 @@ const Core = (() => {
           return out;
         };
 
-        if (w.A > 0.001) { const P = BR.A || {}, sw = R(P.franja_ripio_suelto_m || [0.8, 1.5], 37, 1), dr = R(P.caida_franja_m || [0.03, 0.08], 23, 2), cw = R(P.canal_ancho_m || [0.5, 1.0], 29, 3),
-            ch = R(P.canal_hondo_m || [0.08, 0.2], 19, 4), cb = Math.max(0.8, Math.min(1.8, R(P.cordon_base_m || [0.8, 1.5], 17, 5))), fu = R(P.campo_sobre_camino_m || [0, 0.3], 61, 6);
+        if (w.A > 0.001) { const P = BR.A || {}, sw = R(P.franja_ripio_suelto_m || [0.8, 1.5], 37, 1), dr = R(P.caida_franja_m || [0.03, 0.08], 23, 2), cw = R(P.canal_ancho_m || [0.5, 1.0], 29, 3) * mix(1, ov && ov.wf != null ? Math.max(0.4, Math.min(3, ov.wf)) : null),
+            ch = mix(R(P.canal_hondo_m || [0.08, 0.2], 19, 4), ov && ov.ditch != null ? Math.max(0.05, Math.min(1.2, ov.ditch)) : null), cb = Math.max(0.8, Math.min(1.8, R(P.cordon_base_m || [0.8, 1.5], 17, 5))), fu = R(P.campo_sobre_camino_m || [0, 0.3], 61, 6);
           // cordón irregular: alto 0,25–0,5 m medido con la funda (6970/6972), base 0,8–1,5 m,
           // cortes (partes bajas) y cresta redondeada quebrada cada pocos metros. La cuneta honda sigue siendo B.
           const cut = +P.cortes_cordon || 0.15, nzc = 0.55 * vn1(d / 4.3 + sdB, sd * 151 + 7) + 0.45 * vn1(d / 1.7 + sdB, sd * 157 + 8);
@@ -618,10 +623,11 @@ const Core = (() => {
           const jit = (vn1(d / 1.6 + sdB, sd * 181 + 11) - 0.5) * 0.10; // arista viva: nunca una línea recta
           const xI = sw + cw;
           const xO = Math.min(xI + 1.8, Math.max(xI + 0.8, xI + cb + (vn1(d / 2.3 + sdB, sd * 183 + 12) - 0.5) * 0.12));
-          const campo = Math.max(bot - 0.04, Math.min(bot + 0.14, tg0(xO) + E + 0.2 * fu - 0.12));
+          const campo = Math.max(bot - 0.04, Math.min(bot + 0.14 + Math.max(0, E) * 1.2 /* 06/12 fase B: el campo sube con el talud junto al cordón (antes tope +0,14 m) */, tg0(xO) + Math.max(0, E) * 1.2 + E * 0 + 0.2 * fu - 0.12));
           // v18 (Lucas 30/11): bajada calzada→canal más tendida; antes caía todo el canal en cw·0,25 (~40°).
           const dq = Math.max(0, edge - dr - bot);
-          prof.A = [[0, edge], [sw * 0.5, edge - dr * 0.4], [sw + cw * 0.15, edge - dr - dq * 0.35], [sw + cw * 0.55, bot + 0.02],
+          // 06/12 etapa 1 (regla U): el canal baja en parábola (fondo redondeado, sin arista) hasta el pie del cordón
+          prof.A = [[0, edge], [sw * 0.5, edge - dr * 0.4], [sw, edge - dr], [sw + cw * 0.3, bot + dq * 0.36], [sw + cw * 0.6, bot + dq * 0.04],
             ...mound(xI, bot, cb, ckh, xO, jit, campo, 191, 0.15 - 0.12 * vf.ac)]; }
         if (w.B > 0.001) { const P = C5 || {}, VAR = Math.max(10, +P.variacion_m || 60), nv = vn1(d / VAR, sd * 29 + 7), up = Math.max(0, Math.min(1, (sl - 0.03) / 0.2));
           // F1: rango revisado con escala (IMG_6896 + 6895/6897): de casi nada a 0,8 m donde el canal está encajonado.
@@ -639,7 +645,8 @@ const Core = (() => {
           if (prH) { const dH = (prH[0] + (prH[1] - prH[0]) * Math.pow(nvc, 3)) * (1 - 0.25 * up);
             const dS = prS ? prS[0] + (prS[1] - prS[0]) * nvc : dH;
             D = dH * (1 - vf.bs) + dS * vf.bs; }
-          const wsc = 0.85 + 0.3 * vn1(d / 17, sd * 43 + 5);
+          if (ov && ov.ditch != null) D = mix(D, Math.max(0.05, Math.min(1.5, ov.ditch))); // 06/12 etapa 1: profundidad editable (sección por tramo)
+          const wsc = (0.85 + 0.3 * vn1(d / 17, sd * 43 + 5)) * mix(1, ov && ov.wf != null ? Math.max(0.4, Math.min(3, ov.wf)) : null); // ancho editable
           const r0 = (+P.redondeo_borde_m || 0.35) * wsc, hvI = (+P.talud_interior_hv || 5) * wsc;
           const rF = +VS.radio_fondo_m || 0;
           let fondo = (+P.fondo_m || 0.4) * (0.7 + 0.6 * vn1(d / 11, sd * 37 + 1)) * wsc;
@@ -655,6 +662,8 @@ const Core = (() => {
             const hvH = R([cot(gHi), cot(gLo)], 23, 41), hvS = R([cot(28), cot(20)], 23, 42);
             hvE = Math.max(cot(gHi), Math.min(cot(gLo), hvH * (1 - vf.bs) + hvS * vf.bs));
           } else hvE = Math.max(0.8, Math.min(1.5, R(PB.contratalud_hv || [0.8, 1.5], 23, 41)));
+          if (ov && ov.talud != null) hvE = mix(hvE, ov.talud);
+          hvE = Math.max(1.7, hvE); /* test186 (Lucas: 'curvatura no marcada, como la foto'): pared más tendida */ // 06/12 etapa 1 (regla U): la pared nunca pasa de 45° -> nunca zanja vertical
           // Punto 3 (paredes verticales): la altura de la pared es SIGNED. En un terraplén el nivel del
           // campo queda por DEBAJO del fondo de la cuneta; antes `max(0, top-bot)` daba 0 y el ancho se
           // quedaba en 0,18 m: la caída de ~1 m se hacía en 6 cm (87° medido en la malla exportada, d≈200-240).
@@ -669,12 +678,11 @@ const Core = (() => {
           // con pendiente ~1,7 (H:V 0,6) aunque el promedio fuera 0,8–1,5; el muro seguía
           // vertical en la vista de frente. Interpolación lineal = contratalud real en todo el tramo.
           // K2: en B_suave las dos esquinas del fondo se redondean (k2 baja antes, k3/k5 suben un poco).
-          prof.B = [[0, edge], [r0, edge - Math.min(0.04, D * 0.15)],
-            [eI * 0.7, edge - (edge - bot) * (0.72 - 0.12 * vf.bs)], [eI, bot + 0.015 + Math.min(0.05, D * 0.12) * vf.bs], [e4, bot],
-            // v18 (Lucas 30/11): la pared de afuera no es lineal: morros y escalones suaves al azar a lo largo
-            [x5, bot + wallH * Math.max(0.12, Math.min(0.5, 0.3 + 0.12 * vf.bs + (vn1(d / 3.1 + sdB, sd * 211 + 3) - 0.5) * 0.3))],
-            [x6, bot + wallH * Math.max(0.5, Math.min(0.9, 0.68 + (vn1(d / 2.4 + sdB, sd * 213 + 5) - 0.5) * 0.3))],
-            [x7, top + Math.max(0, (vn1(d / 4.3 + sdB, sd * 217 + 7) - 0.55)) * 0.35], [x8, top + lip], [x9, tg0(x9) + E]]; }
+          // 06/12 (Lucas: "cunetas redondeadas", foto de referencia): sección en U. Fondo redondeado (parábola) entre el
+          // borde de la calzada y la cresta, sin aristas en el fondo ni al pie de la pared. Mismos 10 puntos (S/B/W).
+          const xL = r0, hL = edge - Math.min(0.04, D * 0.15), xc = (eI + e4) / 2, hTop = top + Math.max(0, (vn1(d / 4.3 + sdB, sd * 217 + 7) - 0.55)) * 0.35;
+          const UL = t => [xL + (xc - xL) * t, bot + (hL - bot) * Math.pow(1 - t, 2)], UR = t => [xc + (x7 - xc) * t, bot + (hTop - bot) * Math.pow(t, 2) + (t > 0.3 && t < 0.95 ? (vn1(d / 3.1 + sdB, sd * 211 + 3) - 0.5) * 0.06 * wallH : 0)];
+          prof.B = [[0, edge], [xL, hL], UL(0.5), UL(0.85), [xc, bot], UR(0.35), UR(0.7), [x7, hTop], [x8, hTop + lip], [x9, tg0(x9) + E]]; }
         if (w.C > 0.001) { const P = BR.C || {}, yw = R(P.yuyos_borde_m || [0.2, 0.4], 13, 21), bq = R(P.banquina_m || [2, 3], 41, 22), dr = R(P.caida_banquina_m || [0.02, 0.08], 31, 23),
             cb = Math.max(0.8, Math.min(1.5, R(P.cordon_base_m || [1, 1.6], 19, 24))), nzc = 0.6 * vn1(d / 5.1 + sdB, sd * 171 + 1) + 0.4 * vn1(d / 1.9 + sdB, sd * 173 + 2);
           // mismo triángulo que A, más bajo y a menudo viejo/con pasto (6975/6983/7032)
@@ -682,7 +690,7 @@ const Core = (() => {
           const jit = (vn1(d / 1.8 + sdB, sd * 185 + 13) - 0.5) * 0.09;
           const b0 = edge - dr, xI = yw + bq;
           const xO = Math.min(xI + 1.5, Math.max(xI + 0.8, xI + cb + (vn1(d / 2.6 + sdB, sd * 187 + 14) - 0.5) * 0.11));
-          const campo = Math.max(b0 - 0.04, Math.min(b0 + 0.14, tg0(xO) + E - 0.06));
+          const campo = Math.max(b0 - 0.04, Math.min(b0 + 0.14 + Math.max(0, E) * 1.2, tg0(xO) + Math.max(0, E) * 1.2 - 0.06));
           prof.C = [[0, edge], [yw * 0.5, edge + 0.01], [yw, edge - dr * 0.5], [yw + bq * 0.5, b0],
             ...mound(xI, b0 + 0.01, cb, ckh, xO, jit, campo, 193)]; }
         if (w.D > 0.001) { const P = BR.D || {}, pw = R(P.franja_piedras_m || [0.3, 0.7], 11, 31), dr = R(P.caida_m || [0, 0.04], 17, 32), su = R(P.pasto_sube_m || [0, 0.25], 47, 33);
@@ -704,6 +712,18 @@ const Core = (() => {
           for (let k = 1; k < 10; k++) if (pts[k][0] < pts[k - 1][0] + 0.05) pts[k][0] = pts[k - 1][0] + 0.05;
           pts[9][1] = pts[9][1] * 0.7 + tg(pts[9][0]) * 0.3;
         }
+        // 06/12 fase B (Lucas, 1ª imagen): después del cordón/cuneta el terreno sube al nivel del talud en ~1 m
+        // (antes subía recién 4–5 m más afuera, rampa casi plana). Siempre 2 puntos más: mismas columnas en todo el tramo.
+        { const L0 = pts[pts.length - 1], up = Math.max(0, tg(L0[0] + 1) - L0[1]), x2 = L0[0] + Math.max(0.5, Math.min(2.2, 1.15 * up + 0.3)), y2 = Math.max(L0[1], tg(x2));
+          pts.push([L0[0] + (x2 - L0[0]) * 0.45, L0[1] + (y2 - L0[1]) * 0.55], [x2, y2]); }
+        // test178 (Lucas: "curva redondeada, sin cantos a la vista", foto modelo): en cunetas sin cordón (B/D) se suaviza
+        // la sección (2 pasadas 1-2-1 sobre las alturas, sin tocar el borde de la calzada ni el último punto): sin aristas.
+        { // test187 (Lucas: "todas deberían tener suavizado, editable"): general (o.suavizado, 0–1) y por tramo (sección: suav); el cordón (A/C) la mitad
+          const S0 = Math.max(0, Math.min(1, o.suavizado ?? 0.6)), SV = ov && ov.suav != null ? S0 + (ov.suav - S0) * ot : S0, NP = Math.round(SV * 18 * (w.A + w.C > 0.5 ? 0.5 : 1)); /* test216 (Lucas: corte en V, debe ser U suave) */
+          const CRD = w.A + w.C > 0.5, kC = CRD ? pts.reduce((b, q, k) => k >= 2 && q[1] > pts[b][1] ? k : b, 2) : -1, hC = kC >= 0 ? pts[kC][1] : 0; // el cordón conserva su cresta
+          for (let it = 0; it < NP; it++) { const H0 = pts.map(q => q[1]);
+          for (let k = 2; k < pts.length - 1; k++) pts[k][1] = 0.25 * H0[k - 1] + 0.5 * H0[k] + 0.25 * H0[k + 1]; }
+          if (kC >= 0) pts[kC][1] = hC; }
         xe = pts[pts.length - 1][0]; clear = pts[3][0];
       } else
       if (Dd > 0.02 && C5) {
@@ -770,11 +790,17 @@ const Core = (() => {
         }
         clear = bw + 0.3;
       }
+      // 06/12 fase E (Lucas: microrrelieve en 3 escalas, sin ruido uniforme): solo DESPUÉS de la cuneta (x > clear + 0,8 m),
+      // creciendo con la distancia al borde; macro (~30 m a lo largo), medio (~5 m, ondulación/erosión), micro (~1,2 m).
+      if (pts && pts.length > 4) { const d0 = dist[i], cx = (clear || 0) + 0.8, oE = secOv(i, sd), MR = (o.microRelieve ?? 1) * (oE && oE.eros != null ? 1 + (oE.eros - 1) * oE.t : 1);
+        if (MR > 0) for (let k = 1; k < pts.length - 1; k++) { const e = pts[k][0]; if (e <= cx) continue; const g = Math.min(1, (e - cx) / 2.5);
+          const z = 0.16 * (vn1(d0 / 30 + e * 0.05, sd * 301 + 1) - 0.5) + 0.07 * (vn1(d0 / 5 + e * 0.3, sd * 303 + 2) - 0.5) + 0.025 * (vn1(d0 / 1.2 + e * 0.9, sd * 307 + 3) - 0.5);
+          pts[k][1] += z * g * MR; } }
       // Claude 1/12 (Lucas: "más redondeados los cortes, todo más smooth"): suavizado de alturas del perfil (x fijo,
       // misma cantidad de puntos, extremos fijos): redondea quiebres borde→banquina→cuneta→talud→campo.
       { const SM = 0.45; for (let it = 0; it < 3; it++) { const H = pts.map(p => p[1]);
           for (let k = 1; k < pts.length - 1; k++) { const dx0 = Math.max(0.01, pts[k][0] - pts[k - 1][0]), dx1 = Math.max(0.01, pts[k + 1][0] - pts[k][0]);
-            if (H[k] >= H[k - 1] && H[k] >= H[k + 1]) continue; // crestas (cordón) quedan: arista viva del cordón
+            if (H[k] >= H[k - 1] && H[k] >= H[k + 1] && !isB) continue; // crestas del cordón A/C quedan; 06/12 fase B: la cresta del talud de B se redondea
             pts[k][1] = H[k] * (1 - SM) + ((H[k - 1] * dx1 + H[k + 1] * dx0) / (dx0 + dx1)) * SM; } } }
       // solapa sobre el plano del terreno (una celda de la grilla) y faldón que se mete debajo: sin rajas ni pozos en la unión
       // Punto 3: limitador de pendiente (CUNETA_ESPEC_v1 G1/G2) para TODOS los perfiles: si un tramo
@@ -1043,7 +1069,7 @@ const Core = (() => {
               out.push({ x, y, h, d, arc }); }
             return out; };
           const ra = row(u0), rb = row(u1), key = (uu, c) => Math.round((A.d + (B.d - A.d) * uu) * 1000) * 64 + c;
-          const vid = (rr, uu, c) => { const k = key(uu, c); if (m.map.has(k)) return m.map.get(k); const pt = rr[c]; m.v.push([pt.x, pt.y, pt.h]); m.uv.push([Math.min(0.999, pt.arc / bandW), (pt.d - v0) / (SB_ASPECT * bandW)]); m.map.set(k, m.v.length - 1); return m.v.length - 1; };
+          const vid = (rr, uu, c) => { const k = key(uu, c); if (m.map.has(k)) return m.map.get(k); const pt = rr[c]; m.v.push([pt.x, pt.y, pt.h]); m.uv.push([Math.min(0.999, pt.arc / bandW), o.sbExactV ? (pt.d - v0) / (SB_P + 2 * SB_M) : (pt.d - v0) / (SB_ASPECT * bandW)]); /* test203: con sbExactV la V coincide con el pintado (antes 2× y repetida) */ m.map.set(k, m.v.length - 1); return m.v.length - 1; };
           for (let c = 0; c < A.P.length - 1; c++) { const a = vid(ra, u0, c), b = vid(rb, u1, c), cc = vid(rb, u1, c + 1), dd = vid(ra, u0, c + 1); if (side > 0) m.f.push([a, b, cc], [a, cc, dd]); else m.f.push([a, cc, b], [a, dd, cc]); } } }
       // 6 umbrales para las 5 franjas que esperan sb_* y GrassFX: 0, ripio, ripio, canal, canal y PIE EXTERIOR del cordón (z=9).
       // Para perfiles heredados con menos puntos se usan sus puntos finales, pero el conteo sigue siendo 6.
@@ -1188,7 +1214,7 @@ const Core = (() => {
           const rv = a => side > 0 ? a : a.slice().reverse(), nz = (arr, P0, k0) => { const e0 = P0[k0][0], e1 = P0[k0 + arr.length - 1][0]; return arr.map((c, k) => ({ ...c, u: (P0[k0 + k][0] - e0) / Math.max(0.3, e1 - e0) })); };
           let Ain = A, Bout = Bc;
           if (C5 && isD) { /* cuneta de 3 partes: sin pared aparte (la parte exterior es la última franja) */ }
-          else if (BK && isD && A.length > 4) { wall.push({ cols: rv(nz(A.slice(3), P, 3)), d, step }); Ain = A.slice(0, 4); }
+          else if (BK && isD && A.length > 4 && !(o.sideVis && BR)) { wall.push({ cols: rv(nz(A.slice(3), P, 3)), d, step }); Ain = A.slice(0, 4); }
           else if (BK && !isD && Bc.length > 2) { const kb = Math.min(3, Bc.length - 1); bankP.push({ cols: rv(nz(Bc.slice(0, kb), P, cut)), d, step }); Bout = Bc.slice(kb - 1); }
           inner.push({ cols: rv(Ain), d, step, ty: BR ? BTT[side > 0 ? 0 : 1][i] : null }); outer.push({ cols: rv(Bout), d, step, mat: o.sideMatAt ? o.sideMatAt(d, side) : null });
         }
@@ -1220,6 +1246,8 @@ const Core = (() => {
           // Etapa 6 · materiales y física por tipo de borde y por franja (de adentro hacia afuera: 5 franjas)
           const hs3 = (a, b) => { const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return v - Math.floor(v); };
           const viejo = q => hs3(Math.floor(inner[q].d / 40), side * 19 + 3) < ((inner[q].ty === 'C' ? +(BR.C || {}).cordon_viejo_con_pasto : +(BR.A || {}).cordon_viejo_con_pasto) || 0.4);
+          // 03/12: piso de la cuneta elegido a mano por tramo (editor 'Piso y cuneta'): cambia la física de las franjas 1-4
+          const DFLOOR_PHYS = { igual: 'BLOOSE|loose', piedras: 'BLOOSE|loose', tierra: 'DBOT|ditchbot', barro: 'DBOT|ditchbot', pasto: 'DWALL|grass' };
           const MAP = { A: ['BLOOSE|loose', 'BLOOSE|loose', 'DBOT|ditchbot', 'DBOT|ditchbot', 'CORDON|ditchwall'], B: ['DSLOPE|loose', 'DSLOPE|loose', 'DBOT|ditchbot', 'DBOT|ditchbot', 'DWALL|grass'] /* test74: talud exterior con pasto (3D CSP) */,
             C: ['BANQ|verge', 'BANQ|verge', 'BANQ|verge', 'BANQ|verge', 'CORDON|ditchwall'], D: ['BLOOSE|loose', 'BLOOSE|loose', 'BLOOSE|loose', 'BANQ|verge', 'BANQ|verge'] /* test62: sin franja de pasto suelta al lado del camino (Lucas) */ };
           // v10: 10 columnas → 9 tramos, pero SIGUEN siendo 5 franjas materiales ( igual que arcK/sb_* ):
@@ -1227,28 +1255,45 @@ const Core = (() => {
           // Antes cada tramo era una franja; con el cordón partido en 6 vértices eso dejaba la cresta
           // y la cara de bajada SIN colisión (sólo en el proxy visual). Ahora la física cubre todo.
           const bandOf = k => k <= 0 ? 0 : k === 1 ? 1 : k === 2 ? 2 : k === 3 ? 3 : 4;
-          const cell = (q, k) => { const kk = side > 0 ? bandOf(k) : 4 - bandOf(k); let c = MAP[inner[q].ty || 'B'][kk]; if (kk === 4 && c.startsWith('CORDON') && viejo(q)) c = 'CORDON|loose'; /* test52 (Claude): el cordón 'viejo' iba con material grass (marrón oscuro): franja/línea distinta al piso; ahora sigue el piso principal */ return c; };
+          const cell = (q, k) => { const kk = side > 0 ? bandOf(k) : 4 - bandOf(k); let c = MAP[inner[q].ty || 'B'][kk]; { const ov = kk >= 1 && typeof o.ditchFloorAt === 'function' ? o.ditchFloorAt(inner[q].d, side) : null; if (ov) c = DFLOOR_PHYS[ov] || c; } if (kk === 4 && c.startsWith('CORDON') && viejo(q)) c = 'CORDON|loose'; /* test52 (Claude): el cordón 'viejo' iba con material grass (marrón oscuro): franja/línea distinta al piso; ahora sigue el piso principal */ return c; };
           const combos = new Set(); for (let q = 0; q < inner.length; q++) for (let k = 0; k < 9; k++) combos.add(cell(q, k));
           // física: las mismas franjas de siempre (nombre = superficie), pero invisibles: lo que se ve es la banda pintada de abajo
           for (const cb of combos) { const [k2, m2] = cb.split('|');
             const tl = /^(grass|tuft)$/.test(m2) ? GRASS_NARROW : ROAD_TILE_M; // test28b: suelo = foto del camino a 8 m
             for (const m of ribbonMeshes(inner, false, k2, m2, 1.5, { next: () => cnt(k2) }, 1500, (q, k) => cell(q, k) === cb, tl)) { if (o.sideVis && bandOK) m.physOnly = true; meshes.push(m); } }
           if (o.sideVis && bandOK) sideBand(inner, side, viejo);
+          // test200 (Lucas: "tiene que venir difuminado desde el piso principal"): tierra de la cuneta que entra en manchas sobre el borde del camino
+          // (1,0–2,0 m hacia adentro). Secciones auxiliares: borde de calzada → punto hacia el centro, a la altura del camino.
+          if (o.sideVis && bandOK && o.fade !== false) {
+            const RD = inner.map(r => { const cs = side > 0 ? r.cols : r.cols.slice().reverse(), a = cs[0], b = cs[1]; if (!a || !b) return { skip: true, d: r.d };
+              const dx = a.x - b.x, dy = a.y - b.y, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, P = k => ({ x: a.x + ux * k, y: a.y + uy * k, h: a.h + 0.025 * k });
+              return { d: r.d, cols: [a, P(0.7), P(1.4), P(2.1)] }; });
+            // test203: el ripio del camino también cubre el borde HACIA ADENTRO (0,5–0,9 m) con manchas: sin línea recta en el borde de calzada
+            for (const m of fadeStrips(RD, (q, cs) => [0, 1], 'road', d => 0.5 + 0.4 * fnz(d / 6.3, side * 509 + 2), 'RBIN' + (side > 0 ? 'R' : 'L'), { next: () => cnt('BLEND') }, 0.018, 8)) meshes.push(m);
+            // test203: el pasto del talud entra en manchas sobre el final de la banda (1,0–2,0 m): sin corte banda→pasto
+            for (const m of fadeStrips(inner, (q, cs) => side > 0 ? [cs.length - 1, -1] : [0, 1], (outer[0] && outer[0].mat) || 'grass', d => 1.0 + 1.0 * fnz(d / 7.1, side * 521 + 3), 'GBAND' + (side > 0 ? 'R' : 'L'), { next: () => cnt('BLEND') }, 0.012)) meshes.push(m);
+            void RD; // test201 (Lucas: "no deben ir manchas de la cuneta hacia el piso principal"): al revés, el ripio del CAMINO se derrama sobre la banda
+            for (const m of fadeStrips(inner, (q, cs) => side > 0 ? [0, 1] : [cs.length - 1, -1], 'road', d => 0.9 + 1.0 * fnz(d / 9.1, side * 431 + 11), 'RB' + (side > 0 ? 'R' : 'L'), { next: () => cnt('BLEND') }, 0.014, 8)) meshes.push(m);
+          }
           // v15b: fundidos entre franjas (ripio suelto -> fondo -> pared, pasto -> banquina, etc.). Por fila se
           // recorren las franjas de adentro hacia afuera; en cada cambio de material va una franja con la
           // textura de ADENTRO apoyada sobre la de afuera. Se agrupa por (orden del cambio, material de adentro).
-          if (o.fade !== false) {
+          if (o.fade !== false && !(o.sideVis && bandOK)) { // test183: con la banda pintada no hacen falta franjas de fundido
             const segMat = (q, k) => cell(q, k).split('|')[1];
             const bnds = q => { const nc = inner[q].cols.length, out = []; let prev = null;
               for (let t = 0; t < nc - 1; t++) { const k = side > 0 ? t : nc - 2 - t, m = segMat(q, k);
-                if (prev !== null && m !== prev) out.push({ col: side > 0 ? k : k + 1, dir: side > 0 ? 1 : -1, mat: prev }); prev = m; }
+                if (prev !== null && m !== prev) out.push({ col: side > 0 ? k : k + 1, dir: side > 0 ? 1 : -1, mat: prev, next: m }); prev = m; }
               return out; };
             const BN = inner.map((_, q) => bnds(q)), combosF = new Set();
             BN.forEach(L => L.forEach((b, j) => combosF.add(j + '|' + b.mat)));
             // calzada -> primera franja: ripio del camino (foto de 8 m) deshilachado sobre el borde
-            for (const m of fadeStrips(inner, (q, cs) => side > 0 ? [0, 1] : [cs.length - 1, -1], 'road', 0.35, 'R' + (side > 0 ? 'R' : 'L'), { next: () => cnt('BLEND') }, 0.012, 8)) meshes.push(m);
+            for (const m of fadeStrips(inner, (q, cs) => side > 0 ? [0, 1] : [cs.length - 1, -1], 'road', d => 0.8 + 1.0 * fnz(d / 9.1, side * 431 + 11) /* test178 (Lucas: 'no veo transición'): 0,8–1,8 m variable */, 'R' + (side > 0 ? 'R' : 'L'), { next: () => cnt('BLEND') }, 0.012, 8)) meshes.push(m);
             for (const cf of combosF) { const [js, fm] = cf.split('|'), j = +js;
-              for (const m of fadeStrips(inner, q => { const b = BN[q][j]; return b && b.mat === fm ? [b.col, b.dir] : null; }, fm, 0.35, 'B' + j + (side > 0 ? 'R' : 'L'), { next: () => cnt('BLEND') })) meshes.push(m); }
+              for (const m of fadeStrips(inner, q => { const b = BN[q][j]; return b && b.mat === fm ? [b.col, b.dir] : null; }, fm, d => 0.6 + 0.8 * fnz(d / 7.3, side * 401 + 3 + j * 17), 'B' + j + (side > 0 ? 'R' : 'L'), { next: () => cnt('BLEND') })) meshes.push(m); }
+            // test178: también hacia ADENTRO (el material de afuera se derrama sobre el de adentro): mezcla a los dos lados del límite
+            const combosR = new Set(); BN.forEach(L => L.forEach((b, j) => combosR.add(j + '|' + b.next)));
+            for (const cf of combosR) { const [js, fm] = cf.split('|'), j = +js;
+              for (const m of fadeStrips(inner, q => { const b = BN[q][j]; return b && b.next === fm ? [b.col, -b.dir] : null; }, fm, d => 0.4 + 0.6 * fnz(d / 6.1, side * 463 + 9 + j * 13), 'I' + j + (side > 0 ? 'R' : 'L'), { next: () => cnt('BLEND') }, 0.010)) meshes.push(m); }
           }
         } else
         if (C5 && isD && inner.length > 1 && inner[0].cols.length >= 6) {
@@ -1262,8 +1307,10 @@ const Core = (() => {
           // v15: fundidos ripio suelto -> fondo y fondo -> pared (columna kk=2 y kk=5, hacia afuera)
           if (o.fade !== false) {
             const kAt = kk => (q, cs) => cs.length > 6 ? (side > 0 ? [kk, 1] : [cs.length - 1 - kk, -1]) : null;
-            for (const m of fadeStrips(inner, kAt(2), 'loose', 0.45, 'DBOT' + (side > 0 ? 'R' : 'L'), { next: () => cnt('BLEND') })) meshes.push(m);
-            for (const m of fadeStrips(inner, kAt(5), run.key === 'DITCHMUD' ? 'ditchmud' : (o.ditchBotMat || 'ditch'), 0.45, 'DWALL' + (side > 0 ? 'R' : 'L'), { next: () => cnt('BLEND') })) meshes.push(m);
+            // sesión 2 (difuminado irregular): el ripio del CAMINO también se derrama sobre la banquina de la cuneta (antes solo en tramos sin cuneta): sin línea en el borde de la calzada
+            for (const m of fadeStrips(inner, kAt(0), 'road', d => 0.7 + 1.0 * fnz(d / 9.1, side * 431 + 11), 'R' + (side > 0 ? 'R' : 'L') + 'D', { next: () => cnt('BLEND') }, 0.014, 8)) meshes.push(m);
+            for (const m of fadeStrips(inner, kAt(2), 'loose', d => 0.8 + 1.2 * fnz(d / 7.3, side * 401 + 3) /* spec3: ancho variable 0,45–1,65 m, sin franja recta */, 'DBOT' + (side > 0 ? 'R' : 'L'), { next: () => cnt('BLEND') }, 0.012, 8)) meshes.push(m);
+            for (const m of fadeStrips(inner, kAt(5), run.key === 'DITCHMUD' ? 'ditchmud' : (o.ditchBotMat || 'ditch'), d => 0.3 + 0.9 * fnz(d / 5.9, side * 409 + 5), 'DWALL' + (side > 0 ? 'R' : 'L'), { next: () => cnt('BLEND') })) meshes.push(m);
           }
         } else
         // test35 (Lucas 1/12: "la franja/triángulo CLARO diagonal a la derecha SIGUE... Que la parte alta
@@ -1287,7 +1334,7 @@ const Core = (() => {
             // parte alta del talud: pasto, mismo terreno de al lado (tile de pasto real)
             for (const m of ribbonMeshes(highU, false, key, (o.ditchWallGrassMat || 'grass'), 7, { next: () => cnt(key) }, 1500, null, GRASS_TILE)) meshes.push(m);
             // transición: fundido suave pasto↔tierra en el límite (usa el tile del terreno de pasto con alfa)
-            for (const m of fadeStrips(inner, (q, cs) => side > 0 ? [boundaryIdx(cs), 1] : [boundaryIdx(cs), -1], 'grass', 0.3, 'DWALLG' + (side > 0 ? 'R' : 'L'), { next: () => cnt('BLEND') })) meshes.push(m);
+            for (const m of fadeStrips(inner, (q, cs) => side > 0 ? [boundaryIdx(cs), 1] : [boundaryIdx(cs), -1], 'grass', d => 0.25 + 0.9 * fnz(d / 8.7, side * 419 + 7), 'DWALLG' + (side > 0 ? 'R' : 'L'), { next: () => cnt('BLEND') })) meshes.push(m);
           } else
             for (const m of ribbonMeshes(inner, false, key, mat, 7, { next: () => cnt(key) }, 1500, null, /^(grass|tuft)$/.test(mat) ? EDGE_TILE : ROAD_TILE_M)) meshes.push(m);
         }
@@ -1299,7 +1346,15 @@ const Core = (() => {
           const part = outer.slice(a0, Math.min(outer.length, k + 1)); if (part.length > 1) for (const m of ribbonMeshes(part, false, 'GRASS', outer[a0].mat || 'grass', 7, { next: () => 500 + cnt('GRASS') }, 1500, null, /^(grass|tuft)$/.test(outer[a0].mat || 'grass') ? GRASS_TILE : EDGE_TILE)) meshes.push(m); a0 = k; }
         // v15: fundido pared de la cuneta -> pasto (borde interior del talud, hacia afuera)
         if (o.fade !== false && isD && outer.length > 1)
-          for (const m of fadeStrips(outer, (q, cs) => side > 0 ? [0, 1] : [cs.length - 1, -1], o.ditchWallMat || 'ditchrock', 0.45, 'GRASS' + (side > 0 ? 'R' : 'L'), { next: () => cnt('BLEND') })) meshes.push(m);
+          for (const m of fadeStrips(outer, (q, cs) => side > 0 ? [0, 1] : [cs.length - 1, -1], o.ditchWallMat || 'ditchrock', d => 1.4 + 1.6 * fnz(d / 5.3, side * 433 + 5) * fnz(d / 1.9, side * 77 + 1) /* test207: más ancho e irregular */, 'GRASS' + (side > 0 ? 'R' : 'L'), { next: () => cnt('BLEND') })) meshes.push(m);
+        // test178: y el pasto baja sobre la pared de la cuneta (mezcla a los dos lados del pie del talud)
+        if (o.fade !== false && isD) { const WR = wall.length > 1 ? wall : inner, gm = (outer[0] && outer[0].mat) || 'grass', wm = o.ditchWallMat || o.bankMat || 'ditchwall';
+          const last = (q, cs) => side > 0 ? [cs.length - 1, -1] : [0, 1], first = (q, cs) => side > 0 ? [0, 1] : [cs.length - 1, -1];
+          if (WR.length > 1 && WR[0].cols.length >= 3)
+            for (const m of fadeStrips(WR, last, gm, d => 0.5 + 0.8 * fnz(d / 6.7, side * 487 + 2), 'GRASSI' + (side > 0 ? 'R' : 'L'), { next: () => cnt('BLEND') }, 0.010)) meshes.push(m);
+          if (wall.length > 1 && inner.length > 1) { // test179: banquina/ripio suelto <-> fondo y pared de la cuneta, a los dos lados del límite
+            for (const m of fadeStrips(wall, first, 'loose', d => 0.5 + 0.9 * fnz(d / 7.7, side * 491 + 4), 'WIN' + (side > 0 ? 'R' : 'L'), { next: () => cnt('BLEND') }, 0.012)) meshes.push(m);
+            for (const m of fadeStrips(inner, last, wm, d => 0.4 + 0.6 * fnz(d / 5.3, side * 499 + 6), 'WOUT' + (side > 0 ? 'R' : 'L'), { next: () => cnt('BLEND') }, 0.010)) meshes.push(m); } }
       }
     }
     // accesos: un tramo corto de tierra que sale del camino hacia la propiedad o el sendero (12 m), sin cuneta debajo
@@ -1469,6 +1524,27 @@ const Core = (() => {
     return { o, cs, hx, hy, cells, R1, rr1: Math.ceil(R1 / cs) };
   }
   // altura del terreno en (x, y): el natural, aplanado y fundido bajo el camino
+  // ---------- PAISAJE REGIONAL (sesión 2, 07/12): relieve procedural de formas GRANDES sobre el terreno natural ----------
+  // No es ruido de alta frecuencia: lomas/colinas (ondas largas), montículos sueltos de distinto tamaño, cañadones (crestas
+  // negativas estrechas) y vegas (fondos aplanados). Crece desde 0 junto al camino (después del talud) hasta 100 % a ~45 m.
+  //  rio_grande: estepa abierta, lomas bajas redondeadas 1–3 m, montículos 0,2–1,8 m, cañadones de ~1,5 m.
+  //  tolhuin: ecotono, colinas 6–12 m, laderas, valles y vegas.  Mismo `seed` = mismo paisaje.
+  const PAIS = { rio_grande: { oct: [[260, 7], [90, 2.6], [30, 0.7], [10, 0.12]], mont: [0.9, 30, 0.3, 2.8, 6, 28], can: [300, 2.6, 0.06], vega: 0.35 } /* test161: 1–3 m no se veía desde el camino */,
+    tolhuin: { oct: [[520, 22], [170, 7], [50, 2], [15, 0.4]], mont: [0.5, 40, 0.5, 2.5, 8, 30], can: [380, 3.0, 0.05], vega: 0.5 } };
+  const phash = (i, j, s) => { const v = Math.sin(i * 127.1 + j * 311.7 + s * 74.7) * 43758.5453; return v - Math.floor(v); };
+  const pnoise = (x, y, s) => { const i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, u = a * a * (3 - 2 * a), w = b * b * (3 - 2 * b);
+    return (phash(i, j, s) * (1 - u) + phash(i + 1, j, s) * u) * (1 - w) + (phash(i, j + 1, s) * (1 - u) + phash(i + 1, j + 1, s) * u) * w; };
+  function reliefAt(pz, x, y) { const P = PAIS[pz && pz.tipo]; if (!P) return 0; const sd = pz.seed || 1, K = pz.k ?? 1; let h = 0;
+    P.oct.forEach(([L, A], q) => { h += (pnoise(x / L + q * 17.3, y / L - q * 9.1, sd + q) - 0.5) * 2 * A; });
+    const [dens, cell, h0, h1, r0, r1] = P.mont, ci = Math.floor(x / cell), cj = Math.floor(y / cell); // montículos: uno o ninguno por celda, sin repetir forma
+    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const I = ci + di, J = cj + dj; if (phash(I, J, sd + 91) > dens) continue;
+      const mx = (I + phash(I, J, sd + 92)) * cell, my = (J + phash(I, J, sd + 93)) * cell, r = r0 + (r1 - r0) * phash(I, J, sd + 94), hh = h0 + (h1 - h0) * Math.pow(phash(I, J, sd + 95), 2), el = 0.6 + 0.8 * phash(I, J, sd + 96), an = phash(I, J, sd + 97) * 6.283;
+      const dx = x - mx, dy = y - my, lx = (dx * Math.cos(an) + dy * Math.sin(an)) / el, ly = -dx * Math.sin(an) + dy * Math.cos(an), d = Math.sqrt(lx * lx + ly * ly) / r; if (d < 1) h += hh * Math.pow(Math.cos(d * Math.PI / 2), 2); }
+    const [cl, cd, cw] = P.can, n = pnoise(x / cl + 3.1, y / cl - 7.7, sd + 50) - 0.5; if (Math.abs(n) < cw) { const t = 1 - Math.abs(n) / cw; h -= cd * t * t * (3 - 2 * t); } // cañadón
+    if (h < 0) h *= 1 - P.vega * Math.min(1, -h / 2); // vegas: los bajos se aplanan
+    if (h < 0) h *= 0.4; // test162 (KN5 medido): los bajos dejaban el camino sobre un terraplén de 4 m → predominan lomas y montículos
+    return h * K; }
+  const reliefRamp = (best, xe) => { let w = (best - (xe || 6) - 3) / 42; w = w < 0 ? 0 : w > 1 ? 1 : w; return w * w * (3 - 2 * w); };
   function terrainPointH(ctx, x, y) {
     const { o, cs, hx, hy, cells, rr1 } = ctx, bbox = o.bbox, F = o.flat, B = o.blend, depth = o.depth;
     const cx = Math.floor((x - bbox.minx) / cs), cy = Math.floor((y - bbox.miny) / cs);
@@ -1498,6 +1574,7 @@ const Core = (() => {
           const allow = 0.03 + 0.1 * Math.max(0, best - xe), hc2 = t + Math.max(-allow, Math.min(allow, h - off - t));
           if (best <= 30) h = hc2; else { let w = Math.min(1, (best - 30) / 25); w = w * w * (3 - 2 * w); h = hc2 * (1 - w) + h * w; }
         } else { let w = Math.min(1, (best - xe) / Math.max(6, B)); w = w * w * (3 - 2 * w); h = t * (1 - w) + h * w; }
+        if (o.paisaje) h += reliefAt(o.paisaje, x, y) * reliefRamp(best, xe);
       }
       if (o.carve) { const cv = o.carve(x, y); if (cv > 0) h = Math.min(h, hNat - 0.15) - cv; }
       if (o.lakes) h = lakeAdj(o.lakes, x, y, h);
@@ -1522,6 +1599,7 @@ const Core = (() => {
       if (best < Fz) h = bH - depth - dd;
       else { let t = (best - Fz) / B; t = t * t * (3 - 2 * t); h = (bH - depth - dd) * (1 - t) + h * t; }
     }
+    if (o.paisaje && bS) h += reliefAt(o.paisaje, x, y) * reliefRamp(best, Fz + 4);
     if (o.carve) { const cv = o.carve(x, y); if (cv > 0) h = Math.min(h, hNat - 0.15) - cv; } // el cauce sigue su nivel natural aunque el camino suba al puente
     if (o.lakes) h = lakeAdj(o.lakes, x, y, h);
     return h;
@@ -1761,7 +1839,7 @@ const Core = (() => {
       const NS = full ? 6 : 3, spine = [], rad = []; for (let i = 0; i <= NS; i++) { const f = i / NS, bend = Math.sin(f * Math.PI) * 0.06 * Ht * (R(x, y, 24) - 0.5); spine.push([x + lx * f * f + bend, y + ly * f * f - bend * 0.5, z0 + TT * f]); rad.push(r0 * (i === 0 ? 1.35 : 1 - 0.55 * f)); }
       tube(BM, spine, rad, full ? 8 : 5, 2.5);
       const at = f => { const i = Math.min(NS - 1, Math.floor(f * NS)), u = f * NS - i, A = spine[i], B = spine[i + 1]; return [A[0] + (B[0] - A[0]) * u, A[1] + (B[1] - A[1]) * u, A[2] + (B[2] - A[2]) * u]; };
-      const C = [x + lx * 0.7, y + ly * 0.7, z0 + (cb + Ht) / 2], RC = Wc / 2, slot = leafSlot(1, ra), nb = full ? (Ht < 8 ? 4 : 5 + Math.floor(ra * 4)) : 3;
+      const C = [x + lx * 0.7, y + ly * 0.7, z0 + (cb + Ht) / 2], RC = Wc / 2, slot = leafSlot(1, ra), nb = full ? (Ht < 8 ? 5 : 6 + Math.floor(ra * 4)) : 5; // 03/12: más ramas con hojas (copa llena)
       const tips = [];
       for (let k = 0; k < nb; k++) { const f = cb / TT + (1 - cb / TT) * (k + 0.5) / nb * 1.05, s0 = at(Math.min(1, f)), az = k * 2.39996 + rb * 6 + (R(x, y, 30 + k) - 0.5) * 0.6, el = 0.25 + 0.5 * (k / nb) + (R(x, y, 40 + k) - 0.5) * 0.25;
         const L = RC * (0.75 + 0.35 * R(x, y, 50 + k)) * (1 - 0.3 * k / nb) + (k === nb - 1 ? Ht - TT : 0) * 0.6, dx = Math.cos(az) * Math.cos(el), dy = Math.sin(az) * Math.cos(el), dz = Math.sin(el);
@@ -1770,13 +1848,13 @@ const Core = (() => {
         if (full) for (const sg of [-1, 1]) { const m0 = pts[1], az2 = az + sg * (0.5 + 0.4 * R(x, y, 60 + k)), L2 = L * (0.35 + 0.2 * R(x, y, 70 + k)), e2 = [m0[0] + Math.cos(az2) * L2, m0[1] + Math.sin(az2) * L2, m0[2] + L2 * 0.35];
           tube(BM, [m0, e2], [rb0 * 0.45, 0.012], 3, 1.2); tips.push([e2, az2, L2, null]); } }
       // racimos: en cada punta y a lo largo de la mitad exterior; capas casi horizontales (la lenga arma pisos), algunos verticales
-      const sz0 = Math.max(1.3, Ht / 7.5) * (full ? 1 : 1.6);
-      for (const [p, az, L, mid] of tips) { const nc = full ? 4 + Math.floor(R(p[0], p[1], 81) * 3) : 4;
+      const sz0 = Math.max(1.5, Ht / 6.5) * (full ? 1.15 : 1.9);
+      for (const [p, az, L, mid] of tips) { const nc = full ? 6 + Math.floor(R(p[0], p[1], 81) * 3) : 6;
         for (let j = 0; j < nc; j++) { const q = R(p[0] + j, p[1], 82), rr2 = sz0 * (0.6 + 0.5 * q), c = [p[0] + (R(p[0], p[1] + j, 83) - 0.5) * rr2 * 1.6, p[1] + (R(p[0] + j, p[1] + j, 84) - 0.5) * rr2 * 1.6, p[2] + (R(p[0], p[1], 85 + j) - 0.3) * rr2];
           const pitch = R(p[0], j, 86) < 0.55 ? 0.55 + 0.45 * R(p[1], j, 87) : 0.15 + 0.4 * R(p[1], j, 88); /* oblicuos y casi verticales: de cualquier lado se ve masa, no discos de canto */ leaf(LM, c, sz0 * (0.75 + 0.6 * q), az + R(j, p[0], 89) * 3, pitch, slot, C, RC); }
         if (mid) for (let j = 0; j < (full ? 2 : 1); j++) leaf(LM, [mid[0] + (R(mid[0], j, 92) - 0.5) * sz0, mid[1] + (R(mid[1], j, 93) - 0.5) * sz0, mid[2] + 0.2 + R(j, mid[2], 94) * sz0 * 0.4], sz0 * 0.85, az + 1.3 + j * 1.7, 0.5 + 0.4 * R(j, mid[0], 95), slot, C, RC); }
       // relleno del centro de la copa (que no quede hueca)
-      for (let j = 0; j < (full ? 5 : 2); j++) { const q = R(x, y, 150 + j), a = j * 2.4 + rb * 6, rr = RC * (0.15 + 0.35 * q); leaf(LM, [C[0] + Math.cos(a) * rr, C[1] + Math.sin(a) * rr, C[2] + (R(y, x, 160 + j) - 0.3) * (Ht - cb) * 0.4], sz0 * (1.1 + 0.4 * q), a + 1.2, 0.35 + 0.5 * R(x, j, 170), slot, C, RC); }
+      for (let j = 0; j < (full ? 9 : 6); j++) { const q = R(x, y, 150 + j), a = j * 2.4 + rb * 6, rr = RC * (0.15 + 0.35 * q); leaf(LM, [C[0] + Math.cos(a) * rr, C[1] + Math.sin(a) * rr, C[2] + (R(y, x, 160 + j) - 0.3) * (Ht - cb) * 0.4], sz0 * (1.1 + 0.4 * q), a + 1.2, 0.35 + 0.5 * R(x, j, 170), slot, C, RC); }
       return Ht; };
     // conífera (raras en Patagonia sur): tronco recto y verticilos de ramas que caen
     const conifer = (t, full, BM, LM) => { G0 = t[2]; const [x, y, h, , ra, rb] = t, Ht = 7 + ra * 11, z0 = h - 0.25, r0 = 0.1 + Ht * 0.013;
@@ -1809,7 +1887,7 @@ const Core = (() => {
       // kind 1 (latifoliada) → L_REN · kind 0 (conífera, rara) → L_ADU · kind 2 (arbusto de borde) → NIRE.
       if (bib && bibRng) {
         try {
-          const sw = bib.sortearArbol(kind === 0 ? 'L_ADU' : kind === 2 ? 'NIRE' : 'L_REN', bibRng);
+          let sw = bib.sortearArbol(kind === 0 ? 'L_ADU' : kind === 2 ? 'NIRE' : 'L_REN', bibRng); for (let k = 0; k < 6 && sw.seca && dr < 45; k++) sw = bib.sortearArbol('L_REN', bibRng); // 03/12 (Lucas): nada de árboles secos pelados cerca del camino
           bibInst.push({ x: +x.toFixed(2), y: +y.toFixed(2), z: +h.toFixed(2), tipo: sw.tipo, variante: sw.variante, escala: sw.escala, giro: sw.giro, dr: +dr.toFixed(1) });
           // v17 (Claude 30/11, Lucas: "los árboles no son los que hiciste"): dentro de 40 m (y hasta 400, mismo criterio que
           // BIBLIOTECA.instanciasAMallas) el árbol lo pone la biblioteca; no se dibuja ADEMÁS el procedural encima.
@@ -1978,6 +2056,6 @@ const Core = (() => {
     return mats.map(([name, tex, kd]) => `newmtl ${name}\nKa 1 1 1\nKd ${kd}\nKs 0 0 0\nd 1\nillum 1\nmap_Kd ${tex}\n`).join('\n');
   }
 
-  return { MAT, profileInterp, blocksOf, buildTrees, buildRocks, roadDistFn, patchTerrain, terrainHeightFn, makeProj, resample, smooth1D, buildRoute, buildArea, buildSideRoads, buildTerrain, toOBJ, toOBJParts, toMTL, computeNormals, clodN, yieldIfOver };
+  return { reliefAt, MAT, profileInterp, blocksOf, buildTrees, buildRocks, roadDistFn, patchTerrain, terrainHeightFn, makeProj, resample, smooth1D, buildRoute, buildArea, buildSideRoads, buildTerrain, toOBJ, toOBJParts, toMTL, computeNormals, clodN, yieldIfOver };
 })();
 if (typeof module !== 'undefined') module.exports = Core;

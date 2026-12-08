@@ -127,6 +127,7 @@ async function buildHorizon(B, o, res, ter, meshes) {
   const hAt = (x, y) => { const [la, lo] = P.inv(x, y), coarse = DEMF.sample(la, lo) - B.h0 - off; let h = coarse;
     if (DEM.tiles.size) { const [fx, fy] = DEM.px(la, lo), dIn = Math.min(fx - tx0 * 256, (tx1 + 1) * 256 - fx, fy - ty0 * 256, (ty1 + 1) * 256 - fy) * mppF;
       if (dIn > 0) { const wf = hzSmooth(0, 500, dIn); h = coarse * (1 - wf) + B.height(x, y) * wf; } }
+    { const pz = typeof paisajeCfg === 'function' ? paisajeCfg() : null; if (pz) h += Core.reliefAt(pz, x, y); } // sesión 2: el paisaje regional sigue hasta el horizonte (sin borde con la grilla de 4 m)
     const dc = Math.hypot(x - cx, y - cy);
     return h + hzLomas(x, y, bb) - dc * dc * Kc; }; // lomas suaves, apagadas en el bbox: la malla cercana sigue con t - HZ.SINK
   const xs = hzAxis(hx), ys = hzAxis(hy), NX = xs.length, NY = ys.length, V = [], UV = [], inside = new Uint8Array(NX * NY);
@@ -240,7 +241,12 @@ function cspExtConfig(R) {
     `MASK_MAIN_THRESHOLD = 0`, `MASK_RED_THRESHOLD = 1`, `MASK_MIN_LUMINANCE = 0`, `MASK_MAX_LUMINANCE = 1`, `MASK_BLUR = 2`, /* test64: suelo oliva (test59) → que crezca en todo el pasto */
     `SHAPE_SIZE = 1.3`, `SHAPE_TIDY = 0.35`, `SHAPE_CUT = 0.2`, `SHAPE_WIDTH = 1.0`, ``, // v17 (Claude 30/11, Lucas: 'el pasto es chato'): pasto de estepa más alto y desprolijo
     `[Material_DistantGeometry]`, `Meshes = far_terreno?`, ``,
-    `[LIGHTING]`, `LIT_MULT = 1`, `SPECULAR_MULT = 0.6`, ``].join('\r\n');
+    `[LIGHTING]`, `LIT_MULT = 1`, `SPECULAR_MULT = 0.6`, ``,
+    // noche 07/12 (tarea 9): RainFX de CSP = humedad DINÁMICA con el clima del juego (no hace falta otra pista).
+    // Charcos procedurales de CSP sobre el camino y bancos/cunetas; el suelo y el pasto se oscurecen con la lluvia.
+    `[RAIN_FX]`, `PUDDLES_MATERIALS = ${[...new Set([...has(/^rs_/).length ? ['rs_?'] : [], ...has(/^sb_/).length ? ['sb_?'] : [], ...has(/^(loose|verge|ditch|ditchbot|ditchmud|puddle)$/)])].join(', ')}`,
+    `SOAKING_MATERIALS = ${[...new Set([...has(/^rs_/).length ? ['rs_?'] : [], ...has(/^sb_/).length ? ['sb_?'] : [], ...has(/^(loose|verge|ditch|ditchbot|ditchwall|ditchmud|grass|side_[a-d])$/), ...grass])].join(', ')}`,
+    `ROUGH_MATERIALS = ${[...new Set([...grass, ...has(/^(ditchwall|grass|side_[a-d])$/)])].join(', ')}`, ``].join('\r\n');
 }
 
 // ---------- Vista web: pasto con volumen instanciado alrededor de la cámara (equivalente a GrassFX de CSP) ----------

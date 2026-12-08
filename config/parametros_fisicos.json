@@ -666,11 +666,11 @@
    "activo": true,
    "estado": "ESTIMADO_DE_FOTOS",
    "descripcion": "Desmonte (camino encajonado) o terraplén a los costados. Alto según el piso (fotos: 545 m paredes de tierra de 0,5–0,9 m a los dos lados; 996 m un lado ~0,4 m; oeste ~0,2 m) y el signo de la diferencia con el modelo de elevación. Error ±50 %.",
-   "encajonado_pedregoso_m": 0.65,
-   "encajonado_ripio_m": 0.22,
+   "encajonado_pedregoso_m": 1.7,
+   "encajonado_ripio_m": 1.3,
    "pendiente_desmonte_hv": 1.6,
    "pendiente_terraplen_hv": 2.5,
-   "uso_modelo": 0.7,
+   "uso_modelo": 0.15,
    "variacion_m": 90
   },
   "terreno": {

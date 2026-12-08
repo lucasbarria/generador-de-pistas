@@ -69,7 +69,7 @@ entorno_src = (s / 'entorno.js').read_text(encoding='utf8')
 macro_b64 = base64.b64encode((root / 'assets_ui' / 'estepa_lejana_macro_1k.jpg').read_bytes()).decode('ascii')
 entorno_src = entorno_src.replace('/*MACRO_ESTEPA*/null', json.dumps('data:image/jpeg;base64,' + macro_b64).replace('</', '<\\/'))
 catalogo_bib = json.loads((root / 'assets' / 'biblioteca' / 'catalogo.json').read_text(encoding='utf8'))
-app = vendor + '\n' + recon + '\n' + (s / 'rgmask.js').read_text(encoding='utf8').replace("if (typeof module !== 'undefined') module.exports = RGMASK;", '') + '\n' + (s / 'exportkit.js').read_text(encoding='utf8').replace("if (typeof module !== 'undefined') module.exports = EXPORTKIT;", '') + '\n' + (s / 'app.js').read_text(encoding='utf8') + '\n' + (s / 'editor3d.js').read_text(encoding='utf8') + '\n' + (s / 'objetos.js').read_text(encoding='utf8') + '\n' + entorno_src
+app = vendor + '\n' + recon + '\n' + (s / 'rgmask.js').read_text(encoding='utf8').replace("if (typeof module !== 'undefined') module.exports = RGMASK;", '') + '\n' + (s / 'exportkit.js').read_text(encoding='utf8').replace("if (typeof module !== 'undefined') module.exports = EXPORTKIT;", '') + '\n' + (s / 'app.js').read_text(encoding='utf8') + '\n' + (s / 'editor3d.js').read_text(encoding='utf8') + '\n' + (s / 'objetos.js').read_text(encoding='utf8') + '\n' + (s / 'agua.js').read_text(encoding='utf8') + '\n' + entorno_src
 # Tarea J (20261124): módulo Biblioteca de Claude (mallas al ZIP, el generador guarda solo instancia).
 app += '\n' + (s / 'biblioteca.js').read_text(encoding='utf8')
 app = app.replace('/*CATALOGO_BIBLIOTECA*/null', json.dumps(catalogo_bib, separators=(',', ':')).replace('</', '<\\/'))
@@ -87,6 +87,19 @@ app = app.replace('/*RBR_FILES*/null', json.dumps(rbr, ensure_ascii=False).repla
 photo_dds = root / 'assets_fuente' / 'texturas_rbr' / 'det_ripio_T_tierra_8m_test33.dds'  # test33 (Claude 1/12, Lucas: "calzada pareja a lo ancho y lineal a lo largo"): igual que test32 pero con MANCHAS grandes de tierra 5-20 m reales (el blotch anterior era submetrico = invisible) amplitud +-11 %. Anterior: det_ripio_T_tierra_8m_test32.dds.
 if os.environ.get('PISO_DDS'): photo_dds = Path(os.environ['PISO_DDS'])  # Claude 30/11: comparativa de pisos en AC (sin variable, queda el de arriba)
 app = app.replace('/*RBR_PHOTO_DDS*/null', json.dumps(base64.b64encode(photo_dds.read_bytes()).decode('ascii')))
+# 03/12: atlas de hojas v3 (copas llenas) para los árboles
+leaf_png = root / 'assets_fuente' / 'vegetacion' / 'hojas_v3_atlas_2x2.png'
+det_png = root / 'assets_fuente' / 'texturas_rbr' / 'detalle_cuneta_ripio_v1.png'
+cun_dds = root / 'assets_fuente' / 'texturas_rbr' / 'cuneta_tierra_p5_8m_v9.dds'
+app = app.replace('/*CUNETA_DDS*/null', json.dumps(base64.b64encode(cun_dds.read_bytes()).decode('ascii')) if cun_dds.exists() else 'null')
+banq_dds = root / 'assets_fuente' / 'texturas_rbr' / 'banquina_mix_8m_v3.dds'
+pasto_jpg = root / 'assets_fuente' / 'vegetacion' / 'pasto_7022_talud.jpg'
+talud_dds = root / 'assets_fuente' / 'texturas_rbr' / 'talud_mix_8m_v5.dds'
+app = app.replace('/*TALUD_DDS*/null', json.dumps(base64.b64encode(talud_dds.read_bytes()).decode('ascii')) if talud_dds.exists() else 'null')
+app = app.replace('/*PASTO_JPG*/null', json.dumps(base64.b64encode(pasto_jpg.read_bytes()).decode('ascii')) if pasto_jpg.exists() else 'null')
+app = app.replace('/*BANQ_DDS*/null', json.dumps(base64.b64encode(banq_dds.read_bytes()).decode('ascii')) if banq_dds.exists() else 'null')
+app = app.replace('/*DET_CUNETA_PNG*/null', json.dumps(base64.b64encode(det_png.read_bytes()).decode('ascii')) if det_png.exists() else 'null')
+app = app.replace('/*LEAF_ATLAS_PNG*/null', json.dumps(base64.b64encode(leaf_png.read_bytes()).decode('ascii')) if leaf_png.exists() else 'null')
 # v10: tiles DXT1 de las fotos de bordes de Lucas (Tarea F2), validados en COMPUERTAS_TAREA_F.json.
 # Tarea J (20261124): los DDS de la Tarea F v1/v2/v3 fueron RECHAZADOS (REVISION_CLAUDE_ENTORNO_Y_HORIZONTE);
 # estos cinco DDS ahora salen de las texturas APROBADAS de Claude (docs/arboles/claude_v1/ +

@@ -170,10 +170,11 @@
         0.99,
         0.96
       ],
-      "ksAmbient": 0.26,
-      "ksDiffuse": 0.4,
+      "ksAmbient": 1.0,
+      "ksDiffuse": 0.35,
       "ksSpecular": 0.04,
-      "ksSpecularEXP": 12
+      "ksSpecularEXP": 12,
+      "_nota": "03/12: ambient 1.0 (con 0.26 la cara a la sombra del guardarraíl salía negra en AC)"
     },
     "objeto_metal": {
       "albedoGain": 0.44,
@@ -184,10 +185,11 @@
         0.99,
         0.96
       ],
-      "ksAmbient": 0.26,
-      "ksDiffuse": 0.4,
+      "ksAmbient": 1.0,
+      "ksDiffuse": 0.35,
       "ksSpecular": 0.04,
-      "ksSpecularEXP": 12
+      "ksSpecularEXP": 12,
+      "_nota": "03/12: ambient 1.0 (con 0.26 la cara a la sombra del guardarraíl salía negra en AC)"
     },
     "vegetation": {
       "albedoGain": 1.0,
@@ -198,7 +200,7 @@
         1.0,
         1.0
       ],
-      "ksAmbient": 0.32,
+      "ksAmbient": 0.85,
       "ksDiffuse": 0.42,
       "ksSpecular": 0.04,
       "ksSpecularEXP": 12,
@@ -213,14 +215,38 @@
         1.0,
         1.0
       ],
-      "ksAmbient": 0.26,
+      "ksAmbient": 0.6,
       "ksDiffuse": 0.4,
       "ksSpecular": 0.25,
       "ksSpecularEXP": 40,
       "photo": false
+    },
+    "agua": {
+      "albedoGain": 1.0,
+      "contrast": 1.0,
+      "pivot": 128,
+      "tint": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "ksAmbient": 0.55,
+      "ksDiffuse": 0.22,
+      "ksSpecular": 0.85,
+      "ksSpecularEXP": 180,
+      "photo": false,
+      "_nota": "sesión 2: charcos con brillo especular del cielo (con 'wet' se confundían con la tierra mojada)"
     }
   },
   "materialMap": [
+    {
+      "match": "^(senal|pozo|fade_pozo|people)$",
+      "clase": "objeto_metal"
+    },
+    {
+      "match": "^puddle$",
+      "clase": "agua"
+    },
     {
       "match": "^(wet|ice|water)$",
       "clase": "wet"
@@ -239,7 +265,7 @@
     },
     {
       "match": "^sb_",
-      "clase": "banquina"
+      "clase": "calzada"
     },
     {
       "match": "^(verge|side_[ab])$",
@@ -266,11 +292,11 @@
       "clase": "campo_lejano"
     },
     {
-      "match": "^(bark|wood|fence|post|fwire)$",
+      "match": "^(bark|nbark|wood|fence|post|fwire|fpost|bconc|bwall|broofr|broofb|broofg|broofs|banner)$",
       "clase": "objeto_madera"
     },
     {
-      "match": "^(metal|rail|fgate)$",
+      "match": "^(metal|rail|fgate|brail|bsign)$",
       "clase": "objeto_metal"
     }
   ],
@@ -279,5 +305,6 @@
     "incluirGlobal": true,
     "nota": "Bloque ADICIONAL. Concatenar al resultado de cspExtConfig(R) sin duplicar secciones; GRASS_FX, Material_DistantGeometry y LIGHTING siguen siendo del generador."
   },
-  "overrides": {}
+  "overrides": {},
+  "_test202": "Lucas 07/12: sombras de objetos negras. En sombra AC deja solo ksAmbient; el suelo tiene 1,3 y vegetación/señales/pozos tenían 0,26–0,32 → negro. Vegetación 0,85, señales/pozos → objeto_metal (1,0), agua/mojado 0,55–0,6."
 }
