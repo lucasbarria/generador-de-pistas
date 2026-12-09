@@ -2826,7 +2826,7 @@ const Core = (() => {
       let wm = null, tw = 0;
       for (const [x, y, h, kind, ra] of list) {
         if (kind === 2 || rd(x, y, o.trunkDist + 1) > o.trunkDist) continue;
-        if (!wm || wm.v.length > 50000) { wm = newMesh(`${o.wallCounter()}WALL`, 'bark'); wm.block = 18; walls.push(wm); }
+        if (!wm || wm.v.length > 50000) { wm = newMesh(`${o.wallCounter()}WALL`, 'bark'); wm.block = 18; wm.physOnly = true; /* test242: el cilindro de choque se veía como un tronco grueso recto al lado del árbol inclinado; el tronco visible lo pone el árbol */ walls.push(wm); }
         const r = kind === 0 ? 0.14 + ra * 0.1 : 0.12 + ra * 0.12, top = 2.8, b = wm.v.length, N = 8;
         for (let k = 0; k <= N; k++) { const a = k / N * Math.PI * 2; wm.v.push([x + Math.cos(a) * r, y + Math.sin(a) * r, h - 0.5], [x + Math.cos(a) * r * 0.8, y + Math.sin(a) * r * 0.8, h + top]); wm.uv.push([k / N, 0], [k / N, 2]); }
         for (let k = 0; k < N; k++) { const a0 = b + k * 2, a1 = b + k * 2 + 2; wm.f.push([a0, a1, a1 + 1], [a0, a1 + 1, a0 + 1]); }

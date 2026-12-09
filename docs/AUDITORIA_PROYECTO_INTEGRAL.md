@@ -24,6 +24,22 @@ Leyenda: **HAY** = ya existe en el código · **NUEVO** = agregado en esta sesi�
 | 11b | Alambrados por límites reales | FALTA importar GeoJSON/KML de límites | |
 | 8.6 | Luz de latitud alta | PARCIAL (perfiles de render) | |
 
+## Resultados en el juego (Río Grande, pruebas 239–242)
+
+| Elemento | Resultado | Prueba |
+|---|---|---|
+| Otoño: lengas rojas/naranjas/amarillas, distinto color por árbol | APROBADO (visual) | test240/241 |
+| Otoño: pasto y talud pajizos | APROBADO (visual) | test241 |
+| Primavera: verde claro | APROBADO (visual, a revisar con Lucas: verde algo saturado) | test242 |
+| Árboles inclinados | APROBADO con defecto corregido: el cilindro de choque se veía como tronco recto aparte → ahora invisible (solo física). Pendiente re-ver | test242 |
+| Barba de viejo | PENDIENTE: no se distingue en las capturas (árbol de prueba ralo); en test240 salía blanca en bloques → atenuada | test240/242 |
+| Rombos de curva | APROBADO (visual) tras corregir el símbolo acostado | test241/242 |
+| Chevron blanco | APROBADO (visual) | test242 |
+| Cartel con texto | APROBADO (visible); KM y chevron amarillo PENDIENTE (muy chicos / tapados en la cámara) | test242 |
+| Objetos automáticos apagados | APROBADO (sin piedras al costado, troncos ni carteles de curva automáticos) | test240 |
+| Castores | PENDIENTE: requiere pista con agua o mallín junto a bosque | — |
+| Física (ripio suelto, barro, serrucho) | PENDIENTE: requiere manejar | — |
+
 ## Bloqueos
 - Lluvia dinámica: el CSP de la PC no trae RainFX (preview de Patreon, USD 1, decisión de Lucas).
 - Validación física manejando: requiere piloto; no se declara aprobada.

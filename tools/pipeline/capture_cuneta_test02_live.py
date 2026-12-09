@@ -98,18 +98,25 @@ VIEWS = {
     },
     # Claude 09/12: árbol cercano a la izquierda (barba de viejo, inclinación, color de hoja) y carteles a la derecha
     'arbol_cerca': {
-        'label': 'árbol cercano (barba de viejo / otoño)',
+        'label': 'árboles de la izquierda de cerca (barba de viejo)',
         'view': 'window',
-        'overrides': {'height_m': 1.80, 'right_m': -2.0, 'ahead_m': 0.0,
-                      'look_ahead_m': 10.0, 'look_right_m': -7.0,
-                      'look_down_m': -2.5, 'fov': 50},
+        'overrides': {'height_m': 2.0, 'right_m': -9.0, 'ahead_m': 30.0,
+                      'look_ahead_m': 16.0, 'look_right_m': -9.0,
+                      'look_down_m': -1.5, 'fov': 45},
+    },
+    'arbol_cerca2': {
+        'label': 'árboles de la izquierda más adelante',
+        'view': 'window',
+        'overrides': {'height_m': 2.0, 'right_m': -12.0, 'ahead_m': 50.0,
+                      'look_ahead_m': 14.0, 'look_right_m': -10.0,
+                      'look_down_m': -1.5, 'fov': 45},
     },
     'carteles': {
         'label': 'carteles puestos a mano (derecha, 30-80 m)',
         'view': 'window',
-        'overrides': {'height_m': 1.30, 'right_m': 1.0, 'ahead_m': 0.0,
-                      'look_ahead_m': 40.0, 'look_right_m': 3.0,
-                      'look_down_m': 0.3, 'fov': 35},
+        'overrides': {'height_m': 1.30, 'right_m': 0.0, 'ahead_m': 0.0,
+                      'look_ahead_m': 40.0, 'look_right_m': 0.0,
+                      'look_down_m': 0.3, 'fov': 40},
     },
     'camino_adelante': {
         'label': 'camino adelante (piso)',
