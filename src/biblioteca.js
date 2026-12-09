@@ -420,6 +420,9 @@ const BIBLIOTECA = (() => {
   const LEAF_SCALE = 2.3;
   async function instanciasAMallas(tramo, opts) {
     const o = opts || {}, fullDist = o.fullDist != null ? o.fullDist : 40, fullMax = o.fullMax != null ? o.fullMax : 400;
+    // 09/12 (Lucas): árboles inclinados por el viento dominante del oeste y barba de viejo (Usnea) colgando de las ramas.
+    const LEAN = Math.max(0, Math.min(1.5, +o.lean || 0)), WAZ = o.windAz != null ? +o.windAz : 0, WX = Math.cos(WAZ), WY = Math.sin(WAZ);
+    const USN = Math.max(0, Math.min(2, +o.usnea || 0)), USN_DENS = { L_ADU: 1, L_SEC: 1.3, L_REN: 0.55, NIRE: 0.7, L_CAI: 0 };
     const inst = (tramo && tramo.bibInstancias) || [];
     if (!inst.length) return { meshes: [], fusionadas: 0, lejos: 0, faltantes: [] };
     // cerca del camino, las más cercanas primero (mismo criterio LOD que buildTrees)
@@ -442,6 +445,10 @@ const BIBLIOTECA = (() => {
       // variantes: sub-objetos terminan en _vN/_200X/_400/etc; cada instancia usa los suyos
       for (const i of lista) {
         const esc = +i.escala || 1, g = (+i.giro || 0) * Math.PI / 180, cg = Math.cos(g), sg = Math.sin(g);
+        const hi = (k) => { const v = Math.sin((+i.x) * 12.9898 + (+i.y) * 78.233 + k * 37.719) * 43758.5453; return v - Math.floor(v); };
+        const lk = ARBOLES[i.tipo] && i.tipo !== 'L_CAI' ? LEAN * (0.55 + 0.9 * hi(1)) : 0, la = WAZ + (hi(2) - 0.5) * 0.5, lx = Math.cos(la), ly = Math.sin(la);
+        const inclina = (z) => z > 0 ? 0.18 * lk * z * z / (z + 6) : 0; // copa corrida hacia el este, base firme
+        const usnPts = [];
         const sufijos = [String(i.variante).padStart(4, '0'), String(i.variante), 'v' + i.variante];
         let objs = [];
         if (ROCAS[i.tipo]) {
@@ -474,7 +481,9 @@ const BIBLIOTECA = (() => {
             // antes se tomaba vi[1] como norte y vi[2] como altura → los árboles de la biblioteca quedaban ACOSTADOS.
             const x = vi[0] * esc, y = -vi[2] * esc, z = vi[1] * esc;
             const li = m.v.length;
-            m.v.push([i.x + x * cg - y * sg, i.y + x * sg + y * cg, i.z + z - 0.15]); // -0.15: anclaje al piso
+            const dl = inclina(z);
+            m.v.push([i.x + x * cg - y * sg + dl * lx, i.y + x * sg + y * cg + dl * ly, i.z + z - 0.15]); // -0.15: anclaje al piso
+            if (USN && m.mat === 'bark' && z > 1.6 && ARBOLES[i.tipo]) usnPts.push(m.v[m.v.length - 1]);
             m.uv.push(ui ? [ui[0], ui[1]] : [0, 0]);
             if (ni) { const nx = ni[0], ny = -ni[2], nz = ni[1]; m.n.push([nx * cg - ny * sg, nx * sg + ny * cg, nz]); }
             else m.n.push([0, 0, 1]);
@@ -495,6 +504,26 @@ const BIBLIOTECA = (() => {
               for (const li of fl.concat(fl.__bk || [])) { const v = m.v[li]; m.v[li] = [cx + (v[0] - cx) * LEAF_SCALE, cy + (v[1] - cy) * LEAF_SCALE, cz + (v[2] - cz) * LEAF_SCALE]; sc.add(li); } }
           }
           if (m.blocks) m.blocks.push(b0); // límite de instancia (blocksOf lo usa)
+        }
+        // barba de viejo: mechones colgantes (dos láminas cruzadas) sobre puntos de la corteza de las ramas
+        if (usnPts.length && USN) {
+          const n = Math.min(usnPts.length, Math.round(USN * (USN_DENS[i.tipo] != null ? USN_DENS[i.tipo] : 0.6) * (10 + 14 * hi(3)) * Math.min(1.6, esc)));
+          const U = grp('usnea');
+          for (let k = 0; k < n; k++) {
+            const p = usnPts[Math.floor(hi(10 + k) * usnPts.length)], L = 0.22 + 0.38 * hi(40 + k), W = L * (0.45 + 0.25 * hi(70 + k)), a0 = hi(100 + k) * Math.PI, col = Math.floor(hi(130 + k) * 4);
+            const u0 = col / 4 + 0.004, u1 = (col + 1) / 4 - 0.004, sw = 0.04 * L; // leve caída a favor del viento
+            if (U.blocks) U.blocks.push(U.v.length);
+            for (const a of [a0, a0 + Math.PI / 2]) {
+              const dx = Math.cos(a) * W / 2, dy = Math.sin(a) * W / 2, nx = Math.cos(a + Math.PI / 2), ny = Math.sin(a + Math.PI / 2);
+              for (const back of [0, 1]) {
+                const c = U.v.length, t = p[2] + 0.04, bz = p[2] - L;
+                U.v.push([p[0] - dx, p[1] - dy, t], [p[0] + dx, p[1] + dy, t], [p[0] + dx + sw * WX, p[1] + dy + sw * WY, bz], [p[0] - dx + sw * WX, p[1] - dy + sw * WY, bz]);
+                U.uv.push([u0, 0.996], [u1, 0.996], [u1, 0.004], [u0, 0.004]);
+                const s2 = back ? -1 : 1; for (let q = 0; q < 4; q++) U.n.push([nx * s2 * 0.5, ny * s2 * 0.5, 0.7]);
+                if (back) U.f.push([c, c + 2, c + 1], [c, c + 3, c + 2]); else U.f.push([c, c + 1, c + 2], [c, c + 2, c + 3]);
+              }
+            }
+          }
         }
         fusionadas++;
       }

@@ -68,7 +68,7 @@
   },
   "materialMap": [
     { "match": "^(wet|ice|water)$", "clase": "wet" },
-    { "match": "^(tree|lenga|leaves|tuft|forest|people)$", "clase": "vegetation" },
+    { "match": "^(tree|lenga|leaves|usnea|tuft|forest|people)$", "clase": "vegetation" },
     { "match": "^rs_", "clase": "calzada" },
     { "match": "^(road|asphalt|clay|surface|line)$", "clase": "calzada" },
     { "match": "^sb_", "clase": "banquina" },

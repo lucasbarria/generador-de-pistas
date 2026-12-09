@@ -211,7 +211,7 @@ const CHEQ = {
     if (typeof edTransInfo === 'function' && typeof EDIT_TXT !== 'undefined') for (const e of S.edits || []) { const s = (EDIT_TXT[e.kind] ? EDIT_TXT[e.kind](e) : '') + ' ' + edTransInfo(e); if (/NaN|undefined/.test(s)) out.push(`texto: ${s}`); }
     return out; },
   // sprites con transparencia: el material de la vista web tiene que usar alphaTest y la textura tiene que tener alfa real y color sangrado (sin bordes negros)
-  sprites(meshes) { const out = []; const mats = new Set(meshes.filter(m => /tuft|tree|leaves|lenga|fwire|grassblade/.test(m.mat)).map(m => m.mat));
+  sprites(meshes) { const out = []; const mats = new Set(meshes.filter(m => /tuft|tree|leaves|usnea|lenga|fwire|grassblade/.test(m.mat)).map(m => m.mat));
     for (const k of mats) { const cv = TEX[k]; if (!cv) { out.push(`${k}: sin textura`); continue; } const d = cv.__raw || (cv.getContext && cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data); if (!d) continue;
       let tr = 0, dark = 0, n = 0; for (let i = 0; i < d.length; i += 4 * 53) { n++; if (d[i + 3] < 128) { tr++; if (d[i] + d[i + 1] + d[i + 2] < 30) dark++; } }
       if (!tr) out.push(`${k}: sin transparencia`); else if (dark / tr > 0.5 && !cv.__raw) out.push(`${k}: borde transparente negro (sin sangrado de color)`);
@@ -245,7 +245,7 @@ function cspExtConfig(R) {
     // noche 07/12 (tarea 9): RainFX de CSP = humedad DINÁMICA con el clima del juego (no hace falta otra pista).
     // Charcos procedurales de CSP sobre el camino y bancos/cunetas; el suelo y el pasto se oscurecen con la lluvia.
     `[RAIN_FX]`, `PUDDLES_MATERIALS = ${[...new Set([...has(/^rs_/).length ? ['rs_?'] : [], ...has(/^sb_/).length ? ['sb_?'] : [], ...has(/^(loose|verge|ditch|ditchbot|ditchmud|puddle)$/)])].join(', ')}`,
-    `SOAKING_MATERIALS = ${[...new Set([...has(/^rs_/).length ? ['rs_?'] : [], ...has(/^sb_/).length ? ['sb_?'] : [], ...has(/^(loose|verge|ditch|ditchbot|ditchwall|ditchmud|grass|side_[a-d]|fade_huella|boulder|pebble|stones?)$/), ...has(/^tc_/).length ? ['tc_?'] : [], ...grass])].join(', ')}`, // 08/12: con lluvia también se mojan el terreno de alrededor (tc_), las huellas y las piedras
+    `SOAKING_MATERIALS = ${[...new Set([...has(/^rs_/).length ? ['rs_?'] : [], ...has(/^sb_/).length ? ['sb_?'] : [], ...has(/^(loose|verge|ditch|ditchbot|ditchwall|ditchmud|grass|side_[a-d]|fade_huella|boulder|pebble|stones?|usnea)$/), ...has(/^tc_/).length ? ['tc_?'] : [], ...grass])].join(', ')}`, // 08/12: con lluvia también se mojan el terreno de alrededor (tc_), las huellas y las piedras
     `ROUGH_MATERIALS = ${[...new Set([...grass, ...has(/^(ditchwall|grass|side_[a-d])$/)])].join(', ')}`, ``].join('\r\n');
 }
 

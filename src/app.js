@@ -976,10 +976,44 @@ let LEAF_V3_CV = null;
 if (typeof LEAF_ATLAS_PNG === 'string' && LEAF_ATLAS_PNG && typeof Image !== 'undefined') {
   const img = new Image(); img.onload = () => { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; c.getContext('2d').drawImage(img, 0, 0); try { const x = c.getContext('2d'), im = x.getImageData(0, 0, c.width, c.height), d = im.data; /* 08/12 (Lucas: árboles que no le gustan): hojas de lenga/ñire verde oliva apagado (en AC salían verde manzana) */ for (let i = 0; i < d.length; i += 4) { if (!d[i + 3]) continue; const Y = 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2], k = Y / 110; d[i] = Math.min(255, (0.55 * d[i] + 0.45 * 78 * k) * 0.8); d[i + 1] = Math.min(255, (0.55 * d[i + 1] + 0.45 * 92 * k) * 0.8); d[i + 2] = Math.min(255, (0.55 * d[i + 2] + 0.45 * 52 * k) * 0.8); } x.putImageData(im, 0, 0); } catch (e) { } c.__v3 = true; LEAF_V3_CV = c;
     const season = (typeof $ === 'function' && $('#season') && $('#season').value) || 'summer';
-    if (season !== 'winter') { TEX.leaves = TEX_DEFAULT.leaves = c; if (typeof PV !== 'undefined' && PV.mats && PV.mats.leaves) { try { pvDispose(PV.mats.leaves); } catch (e) { } delete PV.mats.leaves; } } };
+    if (season !== 'winter') { TEX.leaves = TEX_DEFAULT.leaves = season === 'autumn' ? autumnTint(c) : c; if (typeof PV !== 'undefined' && PV.mats && PV.mats.leaves) { try { pvDispose(PV.mats.leaves); } catch (e) { } delete PV.mats.leaves; } } };
   img.src = 'data:image/png;base64,' + LEAF_ATLAS_PNG;
 }
+// 09/12 (Lucas): barba de viejo (Usnea), liquen colgante verde grisáceo pálido típico de Tierra del Fuego.
+// Atlas de 4 columnas de mechones (128×256 c/u), arriba el punto de agarre a la rama. Fondo con el color sangrado (sin bordes negros).
+function makeUsneaTex() {
+  if (typeof document === 'undefined') return null;
+  const W = 512, H = 256, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), R = rngOf(907);
+  x.lineCap = 'round';
+  for (let col = 0; col < 4; col++) {
+    const ox = col * 128 + 64, n = 70 + col * 18;
+    for (let k = 0; k < n; k++) {
+      let px = ox + (R() - 0.5) * 34, py = 4 + R() * 14; const L = H * (0.45 + 0.5 * R()) * (1 - 0.15 * col / 3), seg = 14, sway = (R() - 0.5) * 0.9;
+      const g = 0.85 + 0.3 * R(), cr = [168 * g, 180 * g, 150 * g], a = 0.55 + 0.4 * R();
+      x.strokeStyle = `rgba(${cr[0] | 0},${cr[1] | 0},${cr[2] | 0},${a.toFixed(2)})`;
+      let w = 2.6 + R() * 1.8; x.beginPath(); x.moveTo(px, py);
+      for (let j = 1; j <= seg; j++) { px += sway * 3 + (R() - 0.5) * 5; py += L / seg; x.lineWidth = Math.max(0.7, w * (1 - j / seg * 0.75)); x.lineTo(px, Math.min(H - 3, py));
+        if (R() < 0.3) { x.stroke(); x.beginPath(); x.moveTo(px, py); const bx = px + (R() - 0.5) * 18; x.lineWidth = 0.8; x.lineTo(bx, Math.min(H - 3, py + 14 + R() * 26)); x.stroke(); x.beginPath(); x.moveTo(px, py); } }
+      x.stroke();
+    }
+  }
+  try { const im = x.getImageData(0, 0, W, H), d = im.data; for (let i = 0; i < d.length; i += 4) if (d[i + 3] < 8) { d[i] = 160; d[i + 1] = 172; d[i + 2] = 142; d[i + 3] = 0; } x.putImageData(im, 0, 0); } catch (e) { }
+  return c;
+}
+// 09/12 (Lucas): otoño fueguino — hojas de lenga/ñire rojas, naranjas y amarillas (corteza y ramas sin tocar).
+function autumnTint(src) {
+  if (!src || typeof document === 'undefined') return src;
+  const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; const x = c.getContext('2d'); x.drawImage(src, 0, 0);
+  try { const im = x.getImageData(0, 0, c.width, c.height), d = im.data, w = c.width;
+    for (let i = 0; i < d.length; i += 4) { if (!d[i + 3]) continue; const r = d[i], g = d[i + 1], b = d[i + 2]; if (g <= r * 1.02 || g < b) continue; // solo lo verde
+      const p = i >> 2, px = p % w, py = (p / w) | 0, nz = Math.sin(Math.floor(px / 23) * 12.99 + Math.floor(py / 23) * 78.23) * 43758.5, q = nz - Math.floor(nz); // manchones de color
+      const Y = (0.3 * r + 0.59 * g + 0.11 * b) / 100, t = q < 0.45 ? [196, 64, 34] : q < 0.8 ? [204, 104, 38] : [196, 150, 52]; // rojo / naranja / amarillo
+      d[i] = Math.min(255, t[0] * Y * 0.85); d[i + 1] = Math.min(255, t[1] * Y * 0.85); d[i + 2] = Math.min(255, t[2] * Y * 0.85); }
+    x.putImageData(im, 0, 0); } catch (e) { return src; }
+  if (src.__v3) c.__v3 = true; return c;
+}
 function makeLeafAtlas(season) {
+  if (season === 'autumn') return autumnTint(makeLeafAtlas('summer'));
   if (season !== 'winter' && LEAF_V3_CV) return LEAF_V3_CV;
   const S = 512, c = document.createElement('canvas'); c.width = c.height = S * 2; const x = c.getContext('2d'), R = rngOf(131), fall = season === 'winter';
   const blob = (ox, oy, n, pal, lw, lh, dens) => { // racimo irregular: varios lóbulos, hojitas con luz arriba y sombra abajo, ramitas
@@ -1088,7 +1122,7 @@ function makeBarkTex() {
 }
 ['gravel', 'loose', 'asphalt', 'wet', 'mud'].forEach(m => TEX[m] = makeRoadTex(m));
 ['grass', 'forest', 'urban', 'farmland', 'wetland'].forEach(m => TEX[m] = makeGroundTex(m));
-TEX.tree = makeTreeTex2(); TEX.bark = makeBarkTex(); TEX.lenga = makeLengaTex(); TEX.leaves = makeLeafAtlas('summer');
+TEX.tree = makeTreeTex2(); TEX.bark = makeBarkTex(); TEX.lenga = makeLengaTex(); TEX.leaves = makeLeafAtlas('summer'); TEX.usnea = makeUsneaTex();
 const TEX_DEFAULT = { ...TEX };
 // ---------- v10 · tiles de las fotos de bordes de Lucas (Tarea F2) ----------
 // Seis DDS 1k DXT1 teselados y validados (docs/texturas/20261123_tarea_f/COMPUERTAS_TAREA_F.json).
@@ -1947,7 +1981,7 @@ async function applyGravelStyle() {
 }
 $('#photoTrees').onchange = () => { TEX.tree = buildPhotoTreeAtlas(); TEX_DEFAULT.tree = TEX.tree; refreshPreviewTextures(); };
 $('#gravelStyle').onchange = async () => { await applyGravelStyle(); refreshPreviewTextures(); };
-$('#season').onchange = () => { TEX.tree = buildPhotoTreeAtlas(); TEX_DEFAULT.tree = TEX.tree; refreshPreviewTextures(); };
+$('#season').onchange = () => { TEX.tree = buildPhotoTreeAtlas(); if ($('#season').value === 'autumn') TEX.tree = autumnTint(TEX.tree); TEX_DEFAULT.tree = TEX.tree; refreshPreviewTextures(); };
 $('#grassType').onchange = () => {
   const SV = (typeof B !== 'undefined' && B && B.satVeg) || null, EP = rgSteppePalette(PHYS);
   const steppe = !SV || SV.cover < 0.15;
@@ -2590,6 +2624,7 @@ function opt() {
     snow: $('#snow').checked, snowAlt: +$('#snowAlt').value, snowRoad: $('#snowRoad').checked,
     veg: $('#veg').checked, density: +$('#density').value, treeHit: $('#treeHit').checked,
     treeClear: Math.max(0.3, +$('#treeClear').value || 0.8), forest: $('#forest').value,
+    treeLean: $('#treeLean') ? +$('#treeLean').value || 0 : 0, usnea: $('#usnea') ? +$('#usnea').value || 0 : 0, // 09/12: viento y barba de viejo
     ditch: $('#ditch') ? $('#ditch').value : 'none', autoMargin: !!($('#autoMargin') && $('#autoMargin').checked), freeImg: false, autoRefs: false, rocks: +$('#rocks').value,
   };
 }
@@ -3905,8 +3940,10 @@ const BIOMES = {
   auto: { name: 'Automático', info: 'Se decide solo por el satélite: bosque, campo, humedad y piso del camino, tramo por tramo.', set: { forest: 'auto', season: 'summer', density: '1', gravelStyle: 'auto', grassType: 'auto', rocks: '1', ditch: 'auto', relief: '1', fences: 'auto' } },
   forest: { name: 'Patagonia bosque', info: 'Lengas con hojas, ripio marrón con huellas, zanjas cavadas, pocas piedras grandes.', set: { forest: 'broad', season: 'summer', density: '1.8', gravelStyle: 'forest', grassType: 'green', rocks: '0.6', ditch: 'auto', relief: '1', fences: 'auto' } },
   forestw: { name: 'Patagonia bosque (otoño/invierno)', info: 'Lengas sin hojas, piso más húmedo y roto, zanjas con barro.', set: { forest: 'broad', season: 'winter', density: '1.8', gravelStyle: 'ab', grassType: 'dry', rocks: '0.6', ditch: 'auto', relief: '1.6', fences: 'auto' } },
-  steppe: { name: 'Estepa patagónica', info: 'Campo abierto con coirón seco, ripio gris de canto rodado, alambrados, cunetas bajas.', set: { forest: 'auto', season: 'summer', density: '0.5', gravelStyle: 'steppe', grassType: 'dry', rocks: '1', ditch: 'auto', relief: '0.6', fences: 'always' } },
+  steppe: { name: 'Estepa patagónica', info: 'Campo abierto con coirón seco, ripio gris de canto rodado, alambrados, cunetas bajas.', set: { forest: 'auto', season: 'summer', density: '0.5', gravelStyle: 'steppe', grassType: 'dry', rocks: '1', ditch: 'auto', relief: '0.6', fences: 'always', usnea: '0' } },
   wet: { name: 'Zona húmeda', info: 'Turba y mallín: cunetas bajas con agua y blandas, piso con baches, surcos y barro.', set: { forest: 'auto', season: 'winter', density: '0.5', gravelStyle: 'ab', grassType: 'dry', rocks: '0.6', ditch: 'both', relief: '1.6', fences: 'auto' } },
+  tdf: { name: 'Tierra del Fuego', info: 'Bosque de lenga y ñire con barba de viejo en las ramas, árboles inclinados por el viento del oeste, ripio marrón con huellas y zanjas cavadas.', set: { forest: 'broad', season: 'summer', density: '1.8', gravelStyle: 'forest', grassType: 'green', rocks: '0.6', ditch: 'auto', relief: '1', fences: 'auto', treeLean: '1', usnea: '1' } },
+  tdfo: { name: 'Tierra del Fuego (otoño)', info: 'Lengas y ñires rojos, naranjas y amarillos, barba de viejo, árboles inclinados por el viento y piso más húmedo.', set: { forest: 'broad', season: 'autumn', density: '1.8', gravelStyle: 'forest', grassType: 'dry', rocks: '0.6', ditch: 'auto', relief: '1.2', fences: 'auto', treeLean: '1', usnea: '1' } },
   mountain: { name: 'Montaña', info: 'Montaña boscosa: costados como en el bosque fueguino; arriba del límite de los árboles, roca y tierra. Ripio suelto, cunetas con piedra y nieve en lo alto.', set: { forest: 'pine', season: 'summer', density: '0.5', gravelStyle: 'steppe', grassType: 'dry', rocks: '1.8', ditch: 'auto', relief: '1', fences: 'none', snow: true } },
 };
 function applyBiome(v, quiet) {
@@ -5223,7 +5260,7 @@ async function rebuild(keepCam) {
     const vegEvid = (x, y) => VEGCLASS.evidence(x, y, vegCtx);
     TEX.leaves = makeLeafAtlas(($('#season') && $('#season').value) || 'summer'); if (PV.mats && PV.mats.leaves && PV.mats.leaves.map) { PV.mats.leaves.map.image = TEX.leaves; PV.mats.leaves.map.needsUpdate = true; }
     tr = await Core.buildTrees({ season: ($('#season') && $('#season').value) || 'summer',
-      trunkDist: o.treeHit ? 30 : 0, wallCounter, clear: o.treeClear,
+      trunkDist: o.treeHit ? 30 : 0, wallCounter, clear: o.treeClear, lean: o.treeLean || 0, windAz: 0 /* viento del oeste: copas hacia el este (+x) */,
       // Fase 2: grilla menos alineada y franja del camino con claros (evita "paredes" de arbustos).
       seed: vegSeed, jitter: 1.35, edgeBoost: 3, edgeShrub: 0.55,
       ter, bbox: B.bbox, res: o.res, segs: res.segs, base: 3, maxTrees: o.density <= 0 ? 0 : ({ 0.5: 30000, 1: 60000, 1.8: 100000 }[o.density] || 60000),
@@ -6195,7 +6232,7 @@ async function buildZip(R, opts) {
   if (window.BIBLIOTECA && BIBLIOTECA.listo && BIBLIOTECA.listo() && R.bibInstancias && R.bibInstancias.length && !R.__bibFusion) {
     $('#prog').textContent = 'Biblioteca: fusionando mallas claude_v1 al tramo…'; await tick();
     try {
-      const repF = await BIBLIOTECA.instanciasAMallas(R, { fullDist: 40, fullMax: 400 });
+      const repF = await BIBLIOTECA.instanciasAMallas(R, { fullDist: 40, fullMax: 400, lean: $('#treeLean') ? +$('#treeLean').value || 0 : 0, windAz: 0, usnea: $('#usnea') ? +$('#usnea').value || 0 : 0 });
       R.__bibFusion = repF;
       if (repF.meshes.length) { R.meshes.push(...repF.meshes);
         log('Biblioteca fusión: ' + repF.fusionadas + ' instancias completas en ' + repF.meshes.length + ' mallas (' +
@@ -6217,7 +6254,7 @@ async function buildZip(R, opts) {
   const refPrefix = `referencia_rbr_btb/`;
   const usedMats = [...new Set(R.meshes.map(m => m.mat))];
   const keys = [...new Set(R.meshes.filter(m => !/^(LINES|TREES|ROCKS|STONES|BANNERS|OBJECTS|SIDEVIS|BIB|far)_/.test(m.name) && !m.far && !m.sideVis).map(m => m.name.replace(/^\d+/, '')))]; // Etapa 7: las bandas pintadas y el horizonte no son superficies físicas
-  const kd = m => (m === 'line' || m === 'tree' || m === 'tuft' || m === 'lenga' || m === 'leaves' || m === 'bark' || m.startsWith('side_') || m === 'people' || m.startsWith('tc_') || m.startsWith('rs_')) ? '1 1 1' : (TEXDEF[m] || SURF[MAT2KEY[m]] || { col: [128, 128, 128] }).col.map(v => (v / 255).toFixed(2)).join(' ');
+  const kd = m => (m === 'line' || m === 'tree' || m === 'tuft' || m === 'lenga' || m === 'leaves' || m === 'usnea' || m === 'bark' || m.startsWith('side_') || m === 'people' || m.startsWith('tc_') || m.startsWith('rs_')) ? '1 1 1' : (TEXDEF[m] || SURF[MAT2KEY[m]] || { col: [128, 128, 128] }).col.map(v => (v / 255).toFixed(2)).join(' ');
   let rootSkip = null; // con layouts, los archivos de un solo layout no van en la raíz (AC armaría un layout extra roto)
   const add = async (name, data, eopts) => { if (rootSkip && rootSkip(name)) return; await writer.writeEntry(name, data, eopts); };
   EXPORT.mark('zip_aux_start');
@@ -6473,7 +6510,7 @@ function pvMat(k) {
   if (String(k).startsWith('fade_') && !TEX[k]) TEX[k] = fadeCanvas(k); // v15
   const mat = pvDetail((() => {
     const t = new THREE.CanvasTexture(pvCanvas(TEX[k])); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
-    if (k === 'tree' || k === 'people' || k === 'tuft' || k === 'lenga' || k === 'leaves' || String(k).startsWith('fade_')) { let mt = t; const cv = TEX[k];
+    if (k === 'tree' || k === 'people' || k === 'tuft' || k === 'lenga' || k === 'leaves' || k === 'usnea' || String(k).startsWith('fade_')) { let mt = t; const cv = TEX[k];
       if (cv && cv.__raw && THREE.DataTexture) { const w = cv.width, h = cv.height, fl = new Uint8Array(w * h * 4); for (let y = 0; y < h; y++) fl.set(cv.__raw.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4); // sin premultiplicar: el borde conserva el color
         mt = new THREE.DataTexture(fl, w, h, THREE.RGBAFormat); mt.generateMipmaps = true; mt.minFilter = THREE.LinearMipmapLinearFilter; mt.magFilter = THREE.LinearFilter; mt.anisotropy = 4; mt.needsUpdate = true; }
       mt.wrapS = mt.wrapT = THREE.ClampToEdgeWrapping; return new THREE.MeshLambertMaterial({ map: mt, alphaTest: 0.5, side: THREE.DoubleSide }); }
@@ -7082,7 +7119,7 @@ function chunkMesh(m, size = 100) {
     return o;
   });
 }
-const MAT_SHADER = { leaves: { shader: 'ksPerPixelAT', alpha: true }, lenga: { shader: 'ksPerPixelAT', alpha: true }, tuft: { shader: 'ksPerPixelAT', alpha: true }, people: { shader: 'ksPerPixelAT', alpha: true }, tree: { shader: 'ksPerPixelAT', alpha: true }, fwire: { shader: 'ksPerPixelAT', alpha: true }, fgate: { shader: 'ksPerPixelAT', alpha: true } };
+const MAT_SHADER = { leaves: { shader: 'ksPerPixelAT', alpha: true }, usnea: { shader: 'ksPerPixelAT', alpha: true }, lenga: { shader: 'ksPerPixelAT', alpha: true }, tuft: { shader: 'ksPerPixelAT', alpha: true }, people: { shader: 'ksPerPixelAT', alpha: true }, tree: { shader: 'ksPerPixelAT', alpha: true }, fwire: { shader: 'ksPerPixelAT', alpha: true }, fgate: { shader: 'ksPerPixelAT', alpha: true } };
 // OC-V2: propiedades de los materiales del KN5 desde config/parametros_fisicos.json → materiales_kn5.
 // El bloque se incrusta al compilar (PHYS). Si falta, se conservan los valores históricos: perfiles antiguos siguen funcionando.
 const KN5_MAT_LEGACY = { ksAmbient: 0.26, ksDiffuse: 0.4, ksSpecular: 0.04, ksSpecularEXP: 12 };
@@ -7100,7 +7137,7 @@ function kn5MatProps(mat, cfg) {
     if (isWet) { P.ksSpecular = 0.25; P.ksSpecularEXP = 40; }
     return P;
   }
-  const cls = isWet ? 'wet' : /^(tree|tuft|lenga|leaves)$/.test(name) ? 'vegetation'
+  const cls = isWet ? 'wet' : /^(tree|tuft|lenga|leaves|usnea)$/.test(name) ? 'vegetation'
     : /^ditch|^verge$|^side_[a-d]$/.test(name) ? 'side_soil' : 'road'; // test191: sb_* con las mismas propiedades que el camino
   const V = (C.excepciones && C.excepciones[name]) || (C.clases && C.clases[cls]);
   for (const k of Object.keys(P)) { const v = V && +V[k]; if (isFinite(v)) P[k] = v; }
@@ -7127,7 +7164,7 @@ async function buildKN5(R, slug, invert, opts) {
   if (prof) EXPORT.mark('kn5_meshes_split', { meshes: meshes.length, sourceMeshes: R.meshes.length });
   // spec3 (Lucas: "superficies que parecen piezas independientes"): normales promediadas en las UNIONES entre mallas
   // de suelo (camino, banquina, cuneta, talud, terreno). Cada cinta calculaba las suyas y la luz cortaba en cada costura.
-  { const GROUND = m => !/^(TREES|OBJECTS|ROCKS|STONES|BIB|SIDEVIS|DECAL|far)/.test(m.name) && !/^(tuft|tree|leaves|bark|boulder|stone|fpost|brail|bsign|line)$/.test(m.mat) && !String(m.mat).startsWith('fade_');
+  { const GROUND = m => !/^(TREES|OBJECTS|ROCKS|STONES|BIB|SIDEVIS|DECAL|far)/.test(m.name) && !/^(tuft|tree|leaves|usnea|bark|boulder|stone|fpost|brail|bsign|line)$/.test(m.mat) && !String(m.mat).startsWith('fade_');
     const key = v => Math.round(v[0] * 50) + ',' + Math.round(v[1] * 50) + ',' + Math.round(v[2] * 50), acc = new Map(), G = meshes.filter(GROUND), own = new Map();
     for (const m of G) { const N = Core.computeNormals(m); own.set(m, N); m.v.forEach((v, i) => { const k = key(v), q = acc.get(k); if (q) { q[0] += N[i][0]; q[1] += N[i][1]; q[2] += N[i][2]; q[3]++; } else acc.set(k, [N[i][0], N[i][1], N[i][2], 1]); }); }
     let seams = 0; for (const m of G) { const N = own.get(m); m.n = m.v.map((v, i) => { const q = acc.get(key(v)); if (!q || q[3] < 2) return N[i]; const L = Math.hypot(q[0], q[1], q[2]) || 1, a = [q[0] / L, q[1] / L, q[2] / L];
@@ -7176,10 +7213,10 @@ async function buildKN5(R, slug, invert, opts) {
     if (EXPORT.isAborted()) throw new Error(EXPORT.active?.abortReason || 'Exportación cancelada');
     // en Assetto Corsa el sol pega más fuerte que en la vista previa y la luz ambiente es azulada:
     // oscurecemos y entibiamos las texturas de suelo para que el ripio no quede blanco y las banquinas no se vean azules
-    const G = m === 'tree' || m === 'tuft' || m === 'lenga' || m === 'leaves' || m === 'line' ? null : ['gravel', 'loose', 'asphalt', 'wet', 'ice', 'snow', 'powder'].includes(m) ? [0.7, 0.68, 0.62] : [0.8, 0.79, 0.72];
+    const G = m === 'tree' || m === 'tuft' || m === 'lenga' || m === 'leaves' || m === 'usnea' || m === 'line' ? null : ['gravel', 'loose', 'asphalt', 'wet', 'ice', 'snow', 'powder'].includes(m) ? [0.7, 0.68, 0.62] : [0.8, 0.79, 0.72];
     // v9: banquina, cordón, cuneta y cualquier otro suelo llevan la MISMA curva que la calzada;
     // antes usaban 0,86 y salían blancos al lado del ripio calibrado.
-    const soil = EXPORT_MATERIAL_MODE === 'photo' && !/^(tree|tuft|lenga|leaves|line|wet|ice|snow|powder)$/.test(m);
+    const soil = EXPORT_MATERIAL_MODE === 'photo' && !/^(tree|tuft|lenga|leaves|usnea|line|wet|ice|snow|powder)$/.test(m);
     const GD = soil ? SOIL_GRADE : (m.startsWith('rs_') ? [0.72, 0.7, 0.64] : [0.86, 0.85, 0.8]);
     // v8b: la calzada lleva la MISMA foto tileada de RBR 7006 (det_ripio_T.dds), no el macro low-pass rs_*.
     // v10: los materiales de borde/cordón/cuneta llevan los tiles de las fotos de Lucas, con
@@ -8037,7 +8074,9 @@ const HELP = {
   density: 'Densidad de árboles: más alta se ve más tupido pero el archivo pesa más.',
   gravelStyle: 'Tipo de ripio: automático elige según la zona (bosque o estepa) con la foto satelital; o elegí uno fijo, como el ripio real de Aguas Blancas.',
   photoTrees: 'Árboles de fotos (experimental): usa árboles recortados de fotos reales. De cerca se ven como paneles; sirven para el fondo.',
-  season: 'Época del año: con hojas (primavera/verano) o lengas peladas (otoño/invierno).',
+  season: 'Época del año: con hojas (primavera/verano), lengas rojas y amarillas (otoño) o lengas peladas (invierno).',
+  treeLean: 'Inclina las copas hacia el este, como quedan los árboles por el viento del oeste en Tierra del Fuego. La base y el choque no cambian.',
+  usnea: 'Barba de viejo: el liquen verde grisáceo que cuelga de las ramas de lengas y ñires. Solo visual, sin choque.',
   grassType: 'Pasto: automático lo toma del color real del suelo en el satélite; o forzá verde o seco patagónico.',
   customTex: 'Texturas propias: reemplazá cualquier textura por una foto tuya (ripio, cuneta, pasto, bosque…).',
   packList: 'Pack de texturas de otro tramo: la app reconoce cada archivo (detalle de ripio, de pasto, de tierra, colores base). Podés cambiar el uso de cada una con el menú. Quedan solo en tu compu.',

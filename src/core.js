@@ -1878,11 +1878,15 @@ const Core = (() => {
           if (back) M.f.push([c, c + 2, c + 1], [c, c + 3, c + 2]); else M.f.push([c, c + 1, c + 2], [c, c + 2, c + 3]); for (const q of M.v.slice(c)) M.n.push(nn(q[0], q[1], q[2])); } } };
     // reparto por distancia al camino (los más cercanos primero)
     const ranked = list.map(t => [t, rd(t[0], t[1], 260)]).sort((p, q) => p[1] - q[1]); let nA = 0, nB = 0, iRk = 0, nBibFull = 0;
-    for (const [t, dr] of ranked) {
+    // 09/12 (Lucas): árboles inclinados por el viento dominante (oeste → la copa se corre al este)
+    const LEAN = Math.max(0, Math.min(1.5, +o.lean || 0)), WAZ = o.windAz != null ? +o.windAz : 0;
+    const leanTree = (t, ms) => { if (!LEAN || !ms.length || t[3] === 2) return; const k = LEAN * (0.55 + 0.9 * t[5]), a = WAZ + (t[4] - 0.5) * 0.5, cx = Math.cos(a), cy = Math.sin(a), seen = new Set();
+      for (const [M, b] of ms) { if (seen.has(M.v)) continue; seen.add(M.v); for (let i = b; i < M.v.length; i++) { const v = M.v[i], z = v[2] - t[2]; if (z <= 0) continue; const d = 0.18 * k * z * z / (z + 6); M.v[i] = [v[0] + d * cx, v[1] + d * cy, v[2]]; } } };
+    for (const [t, dr] of ranked) { const leanMs = []; try {
       // cada árbol puede llevar cientos de triángulos: en tramos largos esto tarda minutos, se cede el hilo seguido
       if ((iRk++ & 511) === 511 && (prv = yieldIfOver(t0v)) != null) { if (progress) progress(0.4 + 0.6 * iRk / ranked.length); await prv; t0v = performance.now(); }
       const [x, y, h, kind, ra] = t, tier = dr <= 40 && nA < AMAX ? 'A' : dr <= 200 && nB < BMAX ? 'B' : 'C';
-      const mark = M => { if (M.blocks) M.blocks.push(M.v.length); }; let bibFull = false;
+      const mark = M => { if (M.blocks) M.blocks.push(M.v.length); if (LEAN) leanMs.push([M, M.v.length]); }; let bibFull = false;
       // Biblioteca claude_v1 (Tarea B): registro de instancia por árbol colocado.
       // kind 1 (latifoliada) → L_REN · kind 0 (conífera, rara) → L_ADU · kind 2 (arbusto de borde) → NIRE.
       if (bib && bibRng) {
@@ -1925,7 +1929,7 @@ const Core = (() => {
       if (tier === 'B' && kind !== 2) { nB++; const BM = grp(x, y, 'B1b', 'bark', LOD.simpleB, true), LM = grp(x, y, 'B1l', 'leaves', LOD.simpleB, true); mark(BM); mark(LM); (kind === 0 ? conifer : broadleaf)(t, false, BM, LM);
         const CM = grp(x, y, 'B2', 'tree', LOD.card, false); mark(CM); card(t, CM); nSimple++; continue; }
       const CM = grp(x, y, 'C2', 'tree', LOD.cardC, true); mark(CM); card(t, CM); nCard++;
-    }
+    } finally { leanTree(t, leanMs); } }
     // control de calidad: dentro de 40 m del camino no debe quedar ningún árbol de láminas visible de cerca
     const planesNear = ranked.filter(([t, dr]) => dr <= 40).length - Math.min(AMAX, ranked.filter(([t, dr]) => dr <= 40).length);
     return { meshes, count: list.length, candidates: cand.length, trunks: walls.reduce((a, m) => a + m.f.length / 16, 0), n3d, nLogs, nSimple, nCard, nShrub, planesNear, season,

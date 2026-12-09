@@ -227,7 +227,7 @@ body.simple .adv{display:none!important}body:not(.simple) .simple-only{display:n
     </section>
     <section class="adv">
       <h2>2 · Entorno y bioma</h2>
-      <label class="f">Bioma / región <select id="biome"><option value="auto" selected>Automático (según el satélite del lugar)</option><option value="forest">Patagonia bosque (lenga) · primavera/verano</option><option value="forestw">Patagonia bosque (lenga) · otoño/invierno</option><option value="steppe">Estepa patagónica (seca, coirón)</option><option value="wet">Zona húmeda (turba, mallín, barro)</option><option value="mountain">Montaña (roca y nieve)</option></select></label>
+      <label class="f">Bioma / región <select id="biome"><option value="auto" selected>Automático (según el satélite del lugar)</option><option value="forest">Patagonia bosque (lenga) · primavera/verano</option><option value="forestw">Patagonia bosque (lenga) · otoño/invierno</option><option value="steppe">Estepa patagónica (seca, coirón)</option><option value="wet">Zona húmeda (turba, mallín, barro)</option><option value="mountain">Montaña (roca y nieve)</option><option value="tdf">Tierra del Fuego (lenga, barba de viejo, viento)</option><option value="tdfo">Tierra del Fuego · otoño (lengas rojas)</option></select></label>
       <div class="mut" id="biomeInfo" style="margin:2px 0 6px"></div>
       <div data-only="route">
         <label class="f">Relieve del piso (baches, surcos, morros) <select id="relief"><option value="0">Liso</option><option value="0.6">Suave</option><option value="1" selected>Real (según humedad)</option><option value="1.6">Muy roto</option></select></label>
@@ -268,10 +268,12 @@ body.simple .adv{display:none!important}body:not(.simple) .simple-only{display:n
 </details>
       <details class="texbox"><summary>Avanzado: vegetación y objetos</summary>
 <label class="f">Tipo de bosque <select id="forest"><option value="auto" selected>Automático (según altura)</option><option value="broad">De hoja (lenga, ñire, eucalipto)</option><option value="pine">Pinos / coníferas</option></select></label>
-<label class="f">Época del año <select id="season"><option value="summer" selected>Primavera / verano (con hojas)</option><option value="winter">Otoño / invierno (lengas sin hojas)</option></select></label>
+<label class="f">Época del año <select id="season"><option value="summer" selected>Primavera / verano (con hojas)</option><option value="autumn">Otoño (lengas rojas y amarillas)</option><option value="winter">Invierno (lengas sin hojas)</option></select></label>
 <label class="f">Densidad de árboles <select id="density"><option value="0">Sin árboles (estepa)</option><option value="0.5">Baja</option><option value="1" selected>Media</option><option value="1.8">Alta</option></select></label>
 <label class="f">Árboles desde el borde (m) <input id="treeClear" type="number" value="0.8" min="0.3" max="20" step="0.5"></label>
 <label class="f">Árboles con choque <span><input type="checkbox" id="treeHit" checked></span></label>
+<label class="f">Árboles inclinados por el viento <select id="treeLean"><option value="0">No</option><option value="0.6">Poco</option><option value="1" selected>Normal (viento del oeste, como en Tierra del Fuego)</option><option value="1.4">Mucho</option></select></label>
+<label class="f">Barba de viejo en las ramas <select id="usnea"><option value="0">Sin</option><option value="1" selected>Normal</option><option value="1.8">Mucha</option></select></label>
 <label class="f" title="Usa grupos de árboles recortados de fotos. Se ven como paneles de cerca: solo para fondos lejanos">Árboles de fotos (experimental) <span><input type="checkbox" id="photoTrees"></span></label>
 <label class="f">Pasto <select id="grassType"><option value="auto" selected>Automático según la zona (satélite)</option><option value="green">Verde</option><option value="dry">Seco (patagónico)</option></select></label>
 <label class="f" title="Piso, materiales y reglas de generación. Automático: Río Grande si el camino está en esa zona, si no el genérico.">Preset de piso <select id="pisoPreset"><option value="auto" selected>Automático (según la zona)</option><option value="ripio_rio_grande">Ripio – Río Grande (Tierra del Fuego)</option><option value="generico">Genérico</option></select></label>
