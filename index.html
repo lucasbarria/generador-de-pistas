@@ -2923,7 +2923,7 @@ const Core = (() => {
       // kind 1 (latifoliada) → L_REN · kind 0 (conífera, rara) → L_ADU · kind 2 (arbusto de borde) → NIRE.
       if (bib && bibRng) {
         try {
-          let sw = bib.sortearArbol(kind === 2 ? 'NIRE' : 'L_REN', bibRng); if (dead) for (let k = 0; k < 12 && !sw.seca; k++) sw = bib.sortearArbol('L_REN', bibRng); /* 08/12 (Lucas: árbol pelado feo): L_ADU sale ralo y espinoso, va L_REN tupido */ for (let k = 0; k < 6 && sw.seca && dr < 45 && !dead; k++) sw = bib.sortearArbol('L_REN', bibRng); // 03/12 (Lucas): nada de árboles secos pelados cerca del camino
+          let sw = bib.sortearArbol(kind === 2 ? 'NIRE' : 'L_REN', bibRng); if (dead) sw = bib.sortearArbol('L_REN', bibRng, { seca: true }); /* 08/12 (Lucas: árbol pelado feo): L_ADU sale ralo y espinoso, va L_REN tupido */ for (let k = 0; k < 6 && sw.seca && dr < 45 && !dead; k++) sw = bib.sortearArbol('L_REN', bibRng); // 03/12 (Lucas): nada de árboles secos pelados cerca del camino
           bibInst.push({ x: +x.toFixed(2), y: +y.toFixed(2), z: +h.toFixed(2), tipo: sw.tipo, variante: sw.variante, escala: sw.escala, giro: sw.giro, dr: +dr.toFixed(1) });
           // v17 (Claude 30/11, Lucas: "los árboles no son los que hiciste"): dentro de 40 m (y hasta 400, mismo criterio que
           // BIBLIOTECA.instanciasAMallas) el árbol lo pone la biblioteca; no se dibuja ADEMÁS el procedural encima.
@@ -18354,14 +18354,16 @@ const BIBLIOTECA = (() => {
   //           'NIRE' (bordes/laderas) | 'ARB' (estepa) | 'L_CAI' (caídos)
   //   escala = multiplicador del OBJ (0,8–1,2); altura_m = altura objetivo dentro del rango del catálogo
   //   giro  = 0–360°; matas_troncos = troncos de esa variante (L_REN); seca = bool (L_REN)
-  function sortearArbol(tipo, rng) {
+  // 09/12 (test242/243): 2000 y 2004 tienen todas las hojas arriba de 5,6–6,9 m sobre un palo pelado (paraguas): fuera del sorteo.
+  const L_REN_PARAGUAS = new Set([2000, 2004, '2000', '2004']);
+  function sortearArbol(tipo, rng, op) {
     const R = rng || R0;
     const A = ARBOLES[tipo];
     if (!A) throw new Error('BIBLIOTECA.sortearArbol: tipo desconocido ' + tipo + ' (usá ' + Object.keys(ARBOLES).join(', ') + ')');
     if (tipo === 'L_REN') {
       const C = catL_REN();
-      const seca = R() < C.secas_pct / 100;                       // 12 % de secas (regla del catálogo)
-      const pool = seca ? C.secas : C.vivas;
+      const seca = op && op.seca != null ? !!op.seca && C.secas.length > 0 : R() < C.secas_pct / 100; // op.seca: castores
+      const vivas = C.vivas.filter(v => !L_REN_PARAGUAS.has(v)), pool = seca ? C.secas : vivas.length ? vivas : C.vivas;
       const variante = pool[Math.floor(R() * pool.length)];
       return { tipo, variante, obj: 'L_REN_' + variante, escala: +(0.8 + R() * 0.4).toFixed(3), giro: +(R() * 360).toFixed(1),
         matas_troncos: C.matas[variante] || 1 + Math.floor(R() * 5), seca, altura_m: +(lerp(C.altura_m[0], C.altura_m[1], R())).toFixed(2) };

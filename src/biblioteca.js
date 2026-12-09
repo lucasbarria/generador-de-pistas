@@ -182,14 +182,16 @@ const BIBLIOTECA = (() => {
   //           'NIRE' (bordes/laderas) | 'ARB' (estepa) | 'L_CAI' (caídos)
   //   escala = multiplicador del OBJ (0,8–1,2); altura_m = altura objetivo dentro del rango del catálogo
   //   giro  = 0–360°; matas_troncos = troncos de esa variante (L_REN); seca = bool (L_REN)
-  function sortearArbol(tipo, rng) {
+  // 09/12 (test242/243): 2000 y 2004 tienen todas las hojas arriba de 5,6–6,9 m sobre un palo pelado (paraguas): fuera del sorteo.
+  const L_REN_PARAGUAS = new Set([2000, 2004, '2000', '2004']);
+  function sortearArbol(tipo, rng, op) {
     const R = rng || R0;
     const A = ARBOLES[tipo];
     if (!A) throw new Error('BIBLIOTECA.sortearArbol: tipo desconocido ' + tipo + ' (usá ' + Object.keys(ARBOLES).join(', ') + ')');
     if (tipo === 'L_REN') {
       const C = catL_REN();
-      const seca = R() < C.secas_pct / 100;                       // 12 % de secas (regla del catálogo)
-      const pool = seca ? C.secas : C.vivas;
+      const seca = op && op.seca != null ? !!op.seca && C.secas.length > 0 : R() < C.secas_pct / 100; // op.seca: castores
+      const vivas = C.vivas.filter(v => !L_REN_PARAGUAS.has(v)), pool = seca ? C.secas : vivas.length ? vivas : C.vivas;
       const variante = pool[Math.floor(R() * pool.length)];
       return { tipo, variante, obj: 'L_REN_' + variante, escala: +(0.8 + R() * 0.4).toFixed(3), giro: +(R() * 360).toFixed(1),
         matas_troncos: C.matas[variante] || 1 + Math.floor(R() * 5), seca, altura_m: +(lerp(C.altura_m[0], C.altura_m[1], R())).toFixed(2) };
