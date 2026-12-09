@@ -976,7 +976,7 @@ let LEAF_V3_CV = null;
 if (typeof LEAF_ATLAS_PNG === 'string' && LEAF_ATLAS_PNG && typeof Image !== 'undefined') {
   const img = new Image(); img.onload = () => { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; c.getContext('2d').drawImage(img, 0, 0); try { const x = c.getContext('2d'), im = x.getImageData(0, 0, c.width, c.height), d = im.data; /* 08/12 (Lucas: árboles que no le gustan): hojas de lenga/ñire verde oliva apagado (en AC salían verde manzana) */ for (let i = 0; i < d.length; i += 4) { if (!d[i + 3]) continue; const Y = 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2], k = Y / 110; d[i] = Math.min(255, (0.55 * d[i] + 0.45 * 78 * k) * 0.8); d[i + 1] = Math.min(255, (0.55 * d[i + 1] + 0.45 * 92 * k) * 0.8); d[i + 2] = Math.min(255, (0.55 * d[i + 2] + 0.45 * 52 * k) * 0.8); } x.putImageData(im, 0, 0); } catch (e) { } c.__v3 = true; LEAF_V3_CV = c;
     const season = (typeof $ === 'function' && $('#season') && $('#season').value) || 'summer';
-    if (season !== 'winter') { TEX.leaves = TEX_DEFAULT.leaves = season === 'autumn' ? autumnTint(c) : c; if (typeof PV !== 'undefined' && PV.mats && PV.mats.leaves) { try { pvDispose(PV.mats.leaves); } catch (e) { } delete PV.mats.leaves; } } };
+    if (season !== 'winter') { TEX.leaves = TEX_DEFAULT.leaves = season === 'autumn' ? autumnTint(c) : season === 'spring' ? springTint(c) : c; if (typeof PV !== 'undefined' && PV.mats && PV.mats.leaves) { try { pvDispose(PV.mats.leaves); } catch (e) { } delete PV.mats.leaves; } } };
   img.src = 'data:image/png;base64,' + LEAF_ATLAS_PNG;
 }
 // 09/12 (Lucas): barba de viejo (Usnea), liquen colgante verde grisáceo pálido típico de Tierra del Fuego.
@@ -1001,19 +1001,22 @@ function makeUsneaTex() {
   return c;
 }
 // 09/12 (Lucas): otoño fueguino — hojas de lenga/ñire rojas, naranjas y amarillas (corteza y ramas sin tocar).
-function autumnTint(src) {
+// primavera: brotes verde claro amarillento, algo más ralos de color (sin tocar corteza)
+function springTint(src) { return autumnTint(src, [[150, 178, 70], [128, 166, 62], [170, 186, 84]], 0.95); }
+function autumnTint(src, PAL, GA) {
   if (!src || typeof document === 'undefined') return src;
   const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; const x = c.getContext('2d'); x.drawImage(src, 0, 0);
   try { const im = x.getImageData(0, 0, c.width, c.height), d = im.data, w = c.width;
     for (let i = 0; i < d.length; i += 4) { if (!d[i + 3]) continue; const r = d[i], g = d[i + 1], b = d[i + 2]; if (g <= r * 1.02 || g < b) continue; // solo lo verde
       const p = i >> 2, px = p % w, py = (p / w) | 0, nz = Math.sin(Math.floor(px / 23) * 12.99 + Math.floor(py / 23) * 78.23) * 43758.5, q = nz - Math.floor(nz); // manchones de color
-      const Y = (0.3 * r + 0.59 * g + 0.11 * b) / 100, t = q < 0.45 ? [196, 64, 34] : q < 0.8 ? [204, 104, 38] : [196, 150, 52]; // rojo / naranja / amarillo
-      d[i] = Math.min(255, t[0] * Y * 0.85); d[i + 1] = Math.min(255, t[1] * Y * 0.85); d[i + 2] = Math.min(255, t[2] * Y * 0.85); }
+      const P = PAL || [[196, 64, 34], [204, 104, 38], [196, 150, 52]], ga = GA || 0.85, Y = (0.3 * r + 0.59 * g + 0.11 * b) / 100, t = q < 0.45 ? P[0] : q < 0.8 ? P[1] : P[2]; // otoño: rojo / naranja / amarillo
+      d[i] = Math.min(255, t[0] * Y * ga); d[i + 1] = Math.min(255, t[1] * Y * ga); d[i + 2] = Math.min(255, t[2] * Y * ga); }
     x.putImageData(im, 0, 0); } catch (e) { return src; }
   if (src.__v3) c.__v3 = true; return c;
 }
 function makeLeafAtlas(season) {
   if (season === 'autumn') return autumnTint(makeLeafAtlas('summer'));
+  if (season === 'spring') return springTint(makeLeafAtlas('summer'));
   if (season !== 'winter' && LEAF_V3_CV) return LEAF_V3_CV;
   const S = 512, c = document.createElement('canvas'); c.width = c.height = S * 2; const x = c.getContext('2d'), R = rngOf(131), fall = season === 'winter';
   const blob = (ox, oy, n, pal, lw, lh, dens) => { // racimo irregular: varios lóbulos, hojitas con luz arriba y sombra abajo, ramitas
@@ -1981,7 +1984,7 @@ async function applyGravelStyle() {
 }
 $('#photoTrees').onchange = () => { TEX.tree = buildPhotoTreeAtlas(); TEX_DEFAULT.tree = TEX.tree; refreshPreviewTextures(); };
 $('#gravelStyle').onchange = async () => { await applyGravelStyle(); refreshPreviewTextures(); };
-$('#season').onchange = () => { TEX.tree = buildPhotoTreeAtlas(); if ($('#season').value === 'autumn') TEX.tree = autumnTint(TEX.tree); TEX_DEFAULT.tree = TEX.tree; refreshPreviewTextures(); };
+$('#season').onchange = () => { TEX.tree = buildPhotoTreeAtlas(); if ($('#season').value === 'autumn') TEX.tree = autumnTint(TEX.tree); else if ($('#season').value === 'spring') TEX.tree = springTint(TEX.tree); TEX_DEFAULT.tree = TEX.tree; refreshPreviewTextures(); };
 $('#grassType').onchange = () => {
   const SV = (typeof B !== 'undefined' && B && B.satVeg) || null, EP = rgSteppePalette(PHYS);
   const steppe = !SV || SV.cover < 0.15;
