@@ -17102,9 +17102,10 @@ const SIGN_T = {
   km: ['Kilómetro', -1], texto: ['Letrero con texto', -1], public: ['Publicidad', -1],
 };
 const SIGN_DEF_TXT = { km: 'KM 1', texto: 'PRUEBA ESPECIAL', public: 'TIERRA DEL FUEGO' };
-const SIGN_W = 1024, SIGN_H = 2048;
+const SIGN_W = 1024, SIGN_H = 4096; // 09/12: 2048–4095 = 64 placas de kilómetro (no cuentan en el límite de 8 textos propios)
+const KM_MAX = 64, kmNum = txt => { const m = /^\s*KM\s*(\d{1,3})\s*$/i.exec(txt || ''); const n = m ? +m[1] : 0; return n >= 1 && n <= KM_MAX ? n : 0; };
 function signSlotsCustom() { // hasta 8 textos distintos (estilo + texto)
-  const L = []; for (const o of S.placed) if (o.k === 'sign' && SIGN_T[o.t] && SIGN_T[o.t][1] < 0) { const key = o.t + '|' + (o.txt || SIGN_DEF_TXT[o.t]); if (!L.includes(key) && L.length < 8) L.push(key); }
+  const L = []; for (const o of S.placed) if (o.k === 'sign' && SIGN_T[o.t] && SIGN_T[o.t][1] < 0 && !(o.t === 'km' && kmNum(o.txt || SIGN_DEF_TXT.km))) { const key = o.t + '|' + (o.txt || SIGN_DEF_TXT[o.t]); if (!L.includes(key) && L.length < 8) L.push(key); }
   return L;
 }
 function signAtlas(custom) {
@@ -17123,6 +17124,9 @@ function signAtlas(custom) {
   sq(9, '#ff6a00', () => { x.fillStyle = '#f7f7f2'; x.fillRect(0, 90, 256, 44); x.fillRect(0, 170, 256, 30); });                                                                           // cono
   sq(10, '#7d8083', () => { x.fillStyle = 'rgba(0,0,0,0.12)'; for (let k = 0; k < 256; k += 16) x.fillRect(0, k, 256, 3); });                                                             // dorso
   sq(11, '#4c4f52', () => { });                                                                                                                                                              // poste
+  for (let n = 1; n <= KM_MAX; n++) { const k = n - 1, sx = (k % 4) * 256, sy = 2048 + Math.floor(k / 4) * 128; // placa verde de Vialidad: "KM" chico arriba, número grande
+    x.save(); x.translate(sx, sy); x.fillStyle = '#0d6b3a'; x.fillRect(0, 0, 256, 128); x.strokeStyle = '#fff'; x.lineWidth = 6; x.strokeRect(6, 6, 244, 116);
+    x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = 'bold 30px Arial, sans-serif'; x.fillText('KM', 128, 32); x.font = 'bold 70px Arial, sans-serif'; x.fillText(String(n), 128, 84, 230); x.restore(); }
   custom.forEach((key, i) => {
     const [t, ...rest] = key.split('|'), txt = rest.join('|'), sx = (i % 2) * 512, sy = 1024 + Math.floor(i / 2) * 256;
     const st = t === 'km' ? ['#0d6b3a', '#fff', '#fff'] : t === 'public' ? ['#f2c400', '#13284b', '#13284b'] : ['#f7f7f2', '#111', '#111'];
@@ -17139,6 +17143,7 @@ function signAtlas(custom) {
   return c;
 }
 const signUV = i => { const sx = (i % 4) * 256, sy = Math.floor(i / 4) * 256, m = 3; return [(sx + m) / SIGN_W, (sx + 256 - m) / SIGN_W, 1 - (sy + 256 - m) / SIGN_H, 1 - (sy + m) / SIGN_H]; };
+const signUVk = n => { const k = n - 1, sx = (k % 4) * 256, sy = 2048 + Math.floor(k / 4) * 128, m = 3; return [(sx + m) / SIGN_W, (sx + 256 - m) / SIGN_W, 1 - (sy + 128 - m) / SIGN_H, 1 - (sy + m) / SIGN_H]; };
 const signUVc = i => { const sx = (i % 2) * 512, sy = 1024 + Math.floor(i / 2) * 256, m = 3; return [(sx + m) / SIGN_W, (sx + 512 - m) / SIGN_W, 1 - (sy + 256 - m) / SIGN_H, 1 - (sy + m) / SIGN_H]; };
 
 // ---------- coordenadas ----------
@@ -17293,7 +17298,8 @@ function obMeshes(B, ter) {
       const T = SIGN_T[o.t] || SIGN_T.curvaD, ci = T[1] < 0 ? Math.max(0, custom.indexOf(o.t + '|' + (o.txt || SIGN_DEF_TXT[o.t]))) : -1;
       const big = o.t === 'public', w = (big ? 3.2 : T[1] < 0 ? (o.t === 'km' ? 1.0 : 2.0) : 0.9) * s, hb = T[1] < 0 ? w / 2 : w, z0 = h + (big ? 1.2 : o.t === 'km' ? 0.5 : 0.9) * s;
       const ca = Math.cos(ang), sa = Math.sin(ang);
-      board(m, x, y, ang, w, z0, z0 + hb, ci >= 0 ? signUVc(ci) : signUV(T[1]));
+      const kn = o.t === 'km' ? kmNum(o.txt || SIGN_DEF_TXT.km) : 0;
+      board(m, x, y, ang, w, z0, z0 + hb, kn ? signUVk(kn) : ci >= 0 ? signUVc(ci) : signUV(T[1]));
       const posts = big || w > 1.5 ? [-w * 0.38, w * 0.38] : [0];
       for (const u of posts) { const px = x - sa * u - ca * 0.06, py = y + ca * u - sa * 0.06; box(post, px, py, ang, 0.04, 0.04, hAt(px, py) - 0.3, z0 + hb - 0.05); }
     } else if (o.k === 'tape') {
@@ -17514,7 +17520,7 @@ function obPanel(light) {
     html += natSel('obScT', SC.t, `<option value="mezcla"${SC.t === 'mezcla' ? ' selected' : ''}>Mezcla natural</option>`)
       + `<label class="vp-p">Zona <select id="obScZ">${Object.entries(NAT_ZONA).map(([k, n]) => `<option value="${k}"${k === SC.zona ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`
       + num('obScD', 'Densidad', SC.dens, 5, 'grupos / km', 1, 400) + num('obScE', 'Escala', SC.esc, 0.1, '×', 0.3, 3) + num('obScS', 'Semilla', SC.seed, 1, '', 1, 99999)
-      + `<div class="row"><button class="b sm" id="obScGo">🎲 Repartir en todo el camino</button><button class="b sm" id="obScClr">Quitar los automáticos</button></div><div class="mut">Grupos irregulares (no a intervalos fijos). Después se pueden mover, girar, duplicar o borrar uno por uno.</div>`; }
+      + `<div class="row"><button class="b sm" id="obScGo">🎲 Repartir en todo el camino</button><button class="b sm" id="obScClr">Quitar los automáticos</button></div><div class="row"><button class="b sm" id="obKmGo" title="Una placa verde por kilómetro a la derecha del sentido de marcha (hasta el km ${KM_MAX}). Después se pueden mover o borrar.">📍 Mojones cada km</button></div><div class="mut">Grupos irregulares (no a intervalos fijos). Después se pueden mover, girar, duplicar o borrar uno por uno.</div>`; }
   if (OB.type === 'brush' || OB.type === 'erase') html += num('obR', 'Radio del pincel', OB.radius, 1, 'm', 2, 80);
   if (OB.type === 'brush') html += num('obD', 'Densidad', OB.density, 0.5, 'árboles / 100 m²', 0.5, 40) + `<div class="mut">Shift + arrastrar = borrar. Mientras pintás, la cámara se mueve con el botón derecho, la rueda o WASD.</div>`;
   if (o) {
@@ -17544,6 +17550,7 @@ function obPanel(light) {
   if (OB.type === 'scatter') { const SC = OB.sc; { const e = $('#obScT'); if (e) e.onchange = () => { SC.t = e.value; }; } { const e = $('#obScZ'); if (e) e.onchange = () => { SC.zona = e.value; }; }
     on('obScD', v => { SC.dens = v; }); on('obScE', v => { SC.esc = v; }); on('obScS', v => { SC.seed = Math.round(v); });
     $('#obScGo').onclick = () => { edPushUndoPlaced(); const n = natScatter(SC); obRefresh(); obPanel(); log(`Ambientación: ${n} elementos repartidos (semilla ${SC.seed}).`, 'ok'); };
+    $('#obKmGo').onclick = () => { edPushUndoPlaced(); const n = kmPosts(); obRefresh(); obPanel(); log(`Mojones: ${n} placas de kilómetro.`, 'ok'); };
     $('#obScClr').onclick = () => { edPushUndoPlaced(); S.placed = S.placed.filter(q => !(q.k === 'nat' && q.auto)); obRefresh(); obPanel(); }; }
   on('obR', v => { OB.radius = Math.max(1, v); }); on('obD', v => { OB.density = Math.max(0.1, v); });
   if (o) {
@@ -17629,6 +17636,18 @@ TEXDEF.people = { col: [150, 120, 100], amp: 0 };
 // 06/12 (Lucas, spec objetos §3): reparto procedural con semilla reproducible. Grupos irregulares a lo largo del camino:
 // distancia entre grupos con salto aleatorio (no equidistante), 1–5 elementos por grupo con dispersión gaussiana,
 // en la zona pedida (cuneta / talud / campo) de cada lado. Los objetos quedan en S.placed con auto=semilla.
+// 09/12 (Lucas): mojones automáticos, uno por km a la derecha del sentido de marcha, mirando al que viene.
+function kmPosts() {
+  const R = S.result && S.result.res; if (!R || !R.n) { log('Generá la pista primero.', 'warn'); return 0; }
+  S.placed = S.placed.filter(q => !(q.k === 'sign' && q.auto === 'km'));
+  const total = R.dist[R.n - 1] || 0; let cnt = 0;
+  const idxAt = d => { let lo = 0, hi = R.n - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (R.dist[m] < d) lo = m; else hi = m; } return lo; };
+  for (let k = 1; k <= KM_MAX && k * 1000 < total - 20; k++) {
+    const i = idxAt(k * 1000), T = R.T[i], lat = R.W[i] / 2 + 1.6, x = R.C[i][0] + T[1] * lat, y = R.C[i][1] - T[0] * lat; // derecha = (T.y, -T.x)
+    S.placed.push({ k: 'sign', t: 'km', txt: 'KM ' + k, ll: obLL(x, y), rot: Math.round(Math.atan2(T[1], T[0]) * 180 / Math.PI + 180), s: 1, auto: 'km' }); cnt++;
+  }
+  return cnt;
+}
 function natScatter(SC) {
   const R = S.result && S.result.res; if (!R || !R.n) { log('Generá la pista primero.', 'warn'); return 0; }
   S.placed = S.placed.filter(q => !(q.k === 'nat' && q.auto));
