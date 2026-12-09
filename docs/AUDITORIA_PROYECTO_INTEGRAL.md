@@ -31,8 +31,9 @@ Leyenda: **HAY** = ya existe en el código · **NUEVO** = agregado en esta sesi�
 | Otoño: lengas rojas/naranjas/amarillas, distinto color por árbol | APROBADO (visual) | test240/241 |
 | Otoño: pasto y talud pajizos | APROBADO (visual) | test241 |
 | Primavera: verde claro | APROBADO (visual, a revisar con Lucas: verde algo saturado) | test242 |
-| Árboles inclinados | APROBADO con defecto corregido: el cilindro de choque se veía como tronco recto aparte → ahora invisible (solo física). Pendiente re-ver | test242 |
-| Barba de viejo | PENDIENTE: no se distingue en las capturas (árbol de prueba ralo); en test240 salía blanca en bloques → atenuada | test240/242 |
+| Árboles inclinados | APROBADO (visual). El cilindro de choque ya no se ve (solo física), verificado en test243 | test242/243 |
+| Forma del renoval cercano (palo fino con copa en paraguas) | RECHAZADO (feo); a mejorar | test242/243 |
+| Barba de viejo | PENDIENTE: en test243 se ven mechones chicos en la copa del renoval, falta verlos en una lenga adulta; no se distingue en las capturas (árbol de prueba ralo); en test240 salía blanca en bloques → atenuada | test240/242 |
 | Rombos de curva | APROBADO (visual) tras corregir el símbolo acostado | test241/242 |
 | Chevron blanco | APROBADO (visual) | test242 |
 | Cartel con texto | APROBADO (visible); KM y chevron amarillo PENDIENTE (muy chicos / tapados en la cámara) | test242 |
