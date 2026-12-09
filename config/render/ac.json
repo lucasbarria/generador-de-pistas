@@ -252,7 +252,7 @@
       "clase": "wet"
     },
     {
-      "match": "^(tree|lenga|leaves|usnea|tuft|forest|people)$",
+      "match": "^(tree|lenga|leaves|leavesb|leavesc|usnea|tuft|forest|people)$",
       "clase": "vegetation"
     },
     {

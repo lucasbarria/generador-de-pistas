@@ -1878,6 +1878,7 @@ const Core = (() => {
           if (back) M.f.push([c, c + 2, c + 1], [c, c + 3, c + 2]); else M.f.push([c, c + 1, c + 2], [c, c + 2, c + 3]); for (const q of M.v.slice(c)) M.n.push(nn(q[0], q[1], q[2])); } } };
     // reparto por distancia al camino (los más cercanos primero)
     const ranked = list.map(t => [t, rd(t[0], t[1], 260)]).sort((p, q) => p[1] - q[1]); let nA = 0, nB = 0, iRk = 0, nBibFull = 0, nCastor = 0;
+    const LVAR = (x, y) => o.leafVar ? ['leaves', 'leavesb', 'leavesc'][Math.floor(hash01(x, y, 991) * 3)] : 'leaves';
     const hash01 = (a, b, k) => { const v = Math.sin(a * 12.9898 + b * 78.233 + k * 37.719) * 43758.5453; return v - Math.floor(v); };
     // 09/12 (Lucas): árboles inclinados por el viento dominante (oeste → la copa se corre al este)
     const LEAN = Math.max(0, Math.min(1.5, +o.lean || 0)), WAZ = o.windAz != null ? +o.windAz : 0;
@@ -1905,13 +1906,13 @@ const Core = (() => {
       }
       if (typeof window !== 'undefined' && window.__bibDebug) window.__bibDebug.placed++;
       // tronco caído en el suelo del bosque (cerca del camino, no pegado)
-      if (tier === 'A' && kind === 1 && ra < (dead ? 0.35 : 0.04) && dr > CL + 2 && dr < (dead ? 40 : 30)) { const BM = grp(x, y, 'A0b', 'bark', LOD.full, true), a2 = t[5] * Math.PI * 2, L = 3 + ra * 60, he = hAt(x + Math.cos(a2) * L, y + Math.sin(a2) * L); if (he) { mark(BM);
+      if (o.logs !== false && tier === 'A' && kind === 1 && ra < (dead ? 0.35 : 0.04) && dr > CL + 2 && dr < (dead ? 40 : 30)) { const BM = grp(x, y, 'A0b', 'bark', LOD.full, true), a2 = t[5] * Math.PI * 2, L = 3 + ra * 60, he = hAt(x + Math.cos(a2) * L, y + Math.sin(a2) * L); if (he) { mark(BM);
           tube(BM, [[x, y, h + 0.15], [x + Math.cos(a2) * L, y + Math.sin(a2) * L, he.h + 0.12]], [0.2 + t[5] * 0.15, 0.12], 6, 2); nLogs++;
           if (bib && bibRng) { try { const sc = bib.sortearArbol('L_CAI', bibRng); bibInst.push({ x: +x.toFixed(2), y: +y.toFixed(2), z: +h.toFixed(2), tipo: 'L_CAI', variante: sc.variante, escala: sc.escala, giro: sc.giro, dr: +dr.toFixed(1) }); } catch (e) { } }
           continue; } }
       if (tier === 'A') { nA++; if (bibFull) { n3d++; continue; } // v17: la geometría es la de la biblioteca (tronco con colisión sigue en WALL)
         if (kind === 2) { const BM = grp(x, y, 'A0b', 'bark', [0, 90], true), LM = grp(x, y, 'A0l', 'leaves', [0, 90], true); mark(BM); mark(LM); shrub(t, BM, LM); nShrub++; const CM = grp(x, y, 'A2', 'tree', [90, 20000], false); mark(CM); card(t, CM); continue; }
-        for (const [tg, full, lod, show] of [['A0', true, LOD.full, true], ['A1', false, LOD.simple, false]]) { const BM = grp(x, y, tg + 'b', 'bark', lod, show), LM = dead ? { v: [], uv: [], n: [], f: [] } : grp(x, y, tg + 'l', 'leaves', lod, show); mark(BM); mark(LM); (kind === 0 ? conifer : broadleaf)(t, full, BM, LM); }
+        for (const [tg, full, lod, show] of [['A0', true, LOD.full, true], ['A1', false, LOD.simple, false]]) { const BM = grp(x, y, tg + 'b', 'bark', lod, show), LM = dead ? { v: [], uv: [], n: [], f: [] } : grp(x, y, tg + 'l', LVAR(x, y), lod, show); mark(BM); mark(LM); (kind === 0 ? conifer : broadleaf)(t, full, BM, LM); }
         // Ramas hacia el camino (Tarea B, decisión de Lucas 16:53): 0..3 ramas de 1,5–3,2 m a
         // 1–3 m de alto, dibujadas como tubos de corteza hacia el eje del camino. SIN colisión:
         // van a la malla visual 'bark', jamás a walls/WALL.
@@ -1930,7 +1931,7 @@ const Core = (() => {
           } catch (e) { /* sin catálogo no se dibujan ramas extra */ }
         }
         if (!dead) { const CM = grp(x, y, 'A2', 'tree', LOD.card, false); mark(CM); card(t, CM); } n3d++; continue; }
-      if (tier === 'B' && kind !== 2) { nB++; if (dead) nCastor++; const BM = grp(x, y, 'B1b', 'bark', LOD.simpleB, true), LM = dead ? { v: [], uv: [], n: [], f: [] } : grp(x, y, 'B1l', 'leaves', LOD.simpleB, true); mark(BM); mark(LM); (kind === 0 ? conifer : broadleaf)(t, false, BM, LM);
+      if (tier === 'B' && kind !== 2) { nB++; if (dead) nCastor++; const BM = grp(x, y, 'B1b', 'bark', LOD.simpleB, true), LM = dead ? { v: [], uv: [], n: [], f: [] } : grp(x, y, 'B1l', LVAR(x, y), LOD.simpleB, true); mark(BM); mark(LM); (kind === 0 ? conifer : broadleaf)(t, false, BM, LM);
         if (!dead) { const CM = grp(x, y, 'B2', 'tree', LOD.card, false); mark(CM); card(t, CM); } nSimple++; continue; }
       const CM = grp(x, y, 'C2', 'tree', LOD.cardC, true); mark(CM); card(t, CM); nCard++;
     } finally { leanTree(t, leanMs); } }

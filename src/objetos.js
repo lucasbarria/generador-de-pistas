@@ -39,10 +39,21 @@ const SIGN_T = {
   curvaI: ['Curva a la izquierda', 0], curvaD: ['Curva a la derecha', 1], dobleI: ['Curva fuerte izquierda', 2], dobleD: ['Curva fuerte derecha', 3],
   peligro: ['Peligro', 4], baden: ['Badén', 5], pare: ['Pare', 6], sos: ['SOS', 7],
   km: ['Kilómetro', -1], texto: ['Letrero con texto', -1], public: ['Publicidad', -1],
+  // 09/12 (Lucas): señales de rutas provinciales (Anexo L Ley 24.449 / Manual de Señalamiento Vertical DNV 2017):
+  // preventivas = rombo amarillo con símbolo negro, lado 0,75 m, borde inferior a 1,30–1,50 m de la calzada;
+  // CHEVRON P.2.3 = placa vertical de fondo blanco (o amarillo, muy común en rutas provinciales) con flecha negra.
+  rCurvaD: ['Rombo · curva a la derecha (P.7)', 12, 'rombo'], rCurvaI: ['Rombo · curva a la izquierda (P.7)', 13, 'rombo'],
+  rCerradaD: ['Rombo · curva cerrada derecha (P.4)', 14, 'rombo'], rCerradaI: ['Rombo · curva cerrada izquierda (P.4)', 15, 'rombo'],
+  rContraD: ['Rombo · contracurva derecha (P.7b)', 16, 'rombo'], rContraI: ['Rombo · contracurva izquierda (P.7b)', 17, 'rombo'],
+  rSinuoso: ['Rombo · camino sinuoso (P.8)', 18, 'rombo'], rAtencion: ['Rombo · atención (P.6)', 19, 'rombo'],
+  chevD: ['Chevron derecha · blanco (P.2.3)', 20, 'chev'], chevI: ['Chevron izquierda · blanco (P.2.3)', 21, 'chev'],
+  chevAD: ['Chevron derecha · amarillo', 22, 'chev'], chevAI: ['Chevron izquierda · amarillo', 23, 'chev'],
 };
+// casilla del atlas: 0–15 en la grilla de arriba (256 px); 16–23 al fondo (3584–4095)
+const signXY = i => i < 16 ? [(i % 4) * 256, Math.floor(i / 4) * 256] : [((i - 16) % 4) * 256, 3584 + Math.floor((i - 16) / 4) * 256];
 const SIGN_DEF_TXT = { km: 'KM 1', texto: 'PRUEBA ESPECIAL', public: 'TIERRA DEL FUEGO' };
 const SIGN_W = 1024, SIGN_H = 4096; // 09/12: 2048–4095 = 64 placas de kilómetro (no cuentan en el límite de 8 textos propios)
-const KM_MAX = 64, kmNum = txt => { const m = /^\s*KM\s*(\d{1,3})\s*$/i.exec(txt || ''); const n = m ? +m[1] : 0; return n >= 1 && n <= KM_MAX ? n : 0; };
+const KM_MAX = 48, kmNum = txt => { const m = /^\s*KM\s*(\d{1,3})\s*$/i.exec(txt || ''); const n = m ? +m[1] : 0; return n >= 1 && n <= KM_MAX ? n : 0; };
 function signSlotsCustom() { // hasta 8 textos distintos (estilo + texto)
   const L = []; for (const o of S.placed) if (o.k === 'sign' && SIGN_T[o.t] && SIGN_T[o.t][1] < 0 && !(o.t === 'km' && kmNum(o.txt || SIGN_DEF_TXT.km))) { const key = o.t + '|' + (o.txt || SIGN_DEF_TXT[o.t]); if (!L.includes(key) && L.length < 8) L.push(key); }
   return L;
@@ -50,7 +61,7 @@ function signSlotsCustom() { // hasta 8 textos distintos (estilo + texto)
 function signAtlas(custom) {
   const c = document.createElement('canvas'); c.width = SIGN_W; c.height = SIGN_H; const x = c.getContext('2d');
   x.fillStyle = '#8a8d8f'; x.fillRect(0, 0, SIGN_W, SIGN_H);
-  const sq = (i, bg, draw) => { const sx = (i % 4) * 256, sy = Math.floor(i / 4) * 256; x.save(); x.translate(sx, sy); x.fillStyle = bg; x.fillRect(0, 0, 256, 256); draw(); x.restore(); };
+  const sq = (i, bg, draw) => { const [sx, sy] = signXY(i); x.save(); x.translate(sx, sy); x.fillStyle = bg; x.fillRect(0, 0, 256, 256); draw(); x.restore(); };
   const chev = (dir, n) => () => { x.fillStyle = '#f7f7f2'; for (let k = 0; k < n; k++) { const o = (k - (n - 1) / 2) * 70 * dir; x.beginPath(); x.moveTo(128 + o + 50 * dir, 40); x.lineTo(128 + o - 30 * dir, 128); x.lineTo(128 + o + 50 * dir, 216); x.lineTo(128 + o + 10 * dir, 216); x.lineTo(128 + o - 70 * dir, 128); x.lineTo(128 + o + 10 * dir, 40); x.closePath(); x.fill(); } };
   const edge = () => { x.strokeStyle = '#111'; x.lineWidth = 8; x.strokeRect(4, 4, 248, 248); };
   sq(0, '#c8102e', () => { chev(1, 1)(); edge(); }); sq(1, '#c8102e', () => { chev(-1, 1)(); edge(); });
@@ -66,6 +77,18 @@ function signAtlas(custom) {
   for (let n = 1; n <= KM_MAX; n++) { const k = n - 1, sx = (k % 4) * 256, sy = 2048 + Math.floor(k / 4) * 128; // placa verde de Vialidad: "KM" chico arriba, número grande
     x.save(); x.translate(sx, sy); x.fillStyle = '#0d6b3a'; x.fillRect(0, 0, 256, 128); x.strokeStyle = '#fff'; x.lineWidth = 6; x.strokeRect(6, 6, 244, 116);
     x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = 'bold 30px Arial, sans-serif'; x.fillText('KM', 128, 32); x.font = 'bold 70px Arial, sans-serif'; x.fillText(String(n), 128, 84, 230); x.restore(); }
+  // rombos: la placa se arma girada 45° (geometría), así que el símbolo se dibuja girado -45° en la casilla
+  const rombo = (i, sym, mir) => sq(i, '#f2c400', () => { x.strokeStyle = '#111'; x.lineWidth = 12; x.strokeRect(9, 9, 238, 238); x.save(); x.translate(128, 128); x.rotate(-Math.PI / 4); if (mir) x.scale(-1, 1);
+    x.strokeStyle = '#111'; x.fillStyle = '#111'; x.lineWidth = 17; x.lineCap = 'butt'; x.lineJoin = 'miter'; sym(); x.restore(); });
+  const head = (tx, ty, a) => { x.beginPath(); x.moveTo(tx + Math.cos(a) * 26, ty + Math.sin(a) * 26); x.lineTo(tx + Math.cos(a + 2.3) * 24, ty + Math.sin(a + 2.3) * 24); x.lineTo(tx + Math.cos(a - 2.3) * 24, ty + Math.sin(a - 2.3) * 24); x.closePath(); x.fill(); };
+  const curva = () => { x.beginPath(); x.moveTo(-14, 72); x.lineTo(-14, 6); x.quadraticCurveTo(-14, -40, 22, -52); x.stroke(); head(32, -55, -0.3); };
+  const cerrada = () => { x.beginPath(); x.moveTo(-22, 72); x.lineTo(-22, -34); x.lineTo(30, -34); x.stroke(); head(40, -34, 0); };
+  const contra = () => { x.beginPath(); x.moveTo(-20, 74); x.bezierCurveTo(-20, 30, 30, 34, 30, 0); x.bezierCurveTo(30, -30, -20, -26, -20, -52); x.stroke(); head(-20, -62, -Math.PI / 2); };
+  const sinuoso = () => { x.beginPath(); x.moveTo(-6, 76); x.bezierCurveTo(-40, 50, 34, 34, 0, 8); x.bezierCurveTo(-34, -16, 34, -30, 0, -52); x.stroke(); head(-4, -62, -Math.PI / 2 - 0.25); };
+  rombo(12, curva); rombo(13, curva, true); rombo(14, cerrada); rombo(15, cerrada, true); rombo(16, contra); rombo(17, contra, true); rombo(18, sinuoso);
+  rombo(19, () => { x.fillRect(-9, -58, 18, 78); x.beginPath(); x.arc(0, 44, 11, 0, 6.3); x.fill(); });
+  const chevP = (i, bg, mir) => sq(i, bg, () => { x.save(); x.translate(128, 128); if (mir) x.scale(-1, 1); x.fillStyle = '#111'; x.beginPath(); x.moveTo(-58, -92); x.lineTo(-8, -92); x.lineTo(58, 0); x.lineTo(-8, 92); x.lineTo(-58, 92); x.lineTo(8, 0); x.closePath(); x.fill(); x.restore(); x.strokeStyle = '#111'; x.lineWidth = 6; x.strokeRect(3, 3, 250, 250); });
+  chevP(20, '#f7f7f2'); chevP(21, '#f7f7f2', true); chevP(22, '#f2c400'); chevP(23, '#f2c400', true);
   custom.forEach((key, i) => {
     const [t, ...rest] = key.split('|'), txt = rest.join('|'), sx = (i % 2) * 512, sy = 1024 + Math.floor(i / 2) * 256;
     const st = t === 'km' ? ['#0d6b3a', '#fff', '#fff'] : t === 'public' ? ['#f2c400', '#13284b', '#13284b'] : ['#f7f7f2', '#111', '#111'];
@@ -81,7 +104,7 @@ function signAtlas(custom) {
   });
   return c;
 }
-const signUV = i => { const sx = (i % 4) * 256, sy = Math.floor(i / 4) * 256, m = 3; return [(sx + m) / SIGN_W, (sx + 256 - m) / SIGN_W, 1 - (sy + 256 - m) / SIGN_H, 1 - (sy + m) / SIGN_H]; };
+const signUV = i => { const [sx, sy] = signXY(i), m = 3; return [(sx + m) / SIGN_W, (sx + 256 - m) / SIGN_W, 1 - (sy + 256 - m) / SIGN_H, 1 - (sy + m) / SIGN_H]; };
 const signUVk = n => { const k = n - 1, sx = (k % 4) * 256, sy = 2048 + Math.floor(k / 4) * 128, m = 3; return [(sx + m) / SIGN_W, (sx + 256 - m) / SIGN_W, 1 - (sy + 128 - m) / SIGN_H, 1 - (sy + m) / SIGN_H]; };
 const signUVc = i => { const sx = (i % 2) * 512, sy = 1024 + Math.floor(i / 2) * 256, m = 3; return [(sx + m) / SIGN_W, (sx + 512 - m) / SIGN_W, 1 - (sy + 256 - m) / SIGN_H, 1 - (sy + m) / SIGN_H]; };
 
@@ -238,6 +261,12 @@ function obMeshes(B, ter) {
       const big = o.t === 'public', w = (big ? 3.2 : T[1] < 0 ? (o.t === 'km' ? 1.0 : 2.0) : 0.9) * s, hb = T[1] < 0 ? w / 2 : w, z0 = h + (big ? 1.2 : o.t === 'km' ? 0.5 : 0.9) * s;
       const ca = Math.cos(ang), sa = Math.sin(ang);
       const kn = o.t === 'km' ? kmNum(o.txt || SIGN_DEF_TXT.km) : 0;
+      if (T[2] === 'rombo') { // rombo de 0,75 m de lado (diagonal 1,06 m), vértice inferior a 1,40 m
+        const ca = Math.cos(ang), sa = Math.sin(ang), dg = 0.75 * Math.SQRT2 * s, zb = h + 1.4 * s, zc = zb + dg / 2, zt = zb + dg, tx = -sa * dg / 2, ty = ca * dg / 2, bx = -ca * 0.03, by = -sa * 0.03;
+        face(m, [x, y, zb], [x + tx, y + ty, zc], [x, y, zt], [x - tx, y - ty, zc], signUV(T[1]), [ca, sa, 0]);
+        face(m, [x + bx, y + by, zb], [x - tx + bx, y - ty + by, zc], [x + bx, y + by, zt], [x + tx + bx, y + ty + by, zc], signUV(10), [-ca, -sa, 0]);
+        box(post, x - ca * 0.06, y - sa * 0.06, ang, 0.04, 0.04, hAt(x, y) - 0.3, zc); continue; }
+      if (T[2] === 'chev') { const z1 = h + 1.0 * s; board(m, x, y, ang, 0.6 * s, z1, z1 + 0.75 * s, signUV(T[1])); box(post, x - Math.cos(ang) * 0.06, y - Math.sin(ang) * 0.06, ang, 0.04, 0.04, hAt(x, y) - 0.3, z1 + 0.7 * s); continue; }
       board(m, x, y, ang, w, z0, z0 + hb, kn ? signUVk(kn) : ci >= 0 ? signUVc(ci) : signUV(T[1]));
       const posts = big || w > 1.5 ? [-w * 0.38, w * 0.38] : [0];
       for (const u of posts) { const px = x - sa * u - ca * 0.06, py = y + ca * u - sa * 0.06; box(post, px, py, ang, 0.04, 0.04, hAt(px, py) - 0.3, z0 + hb - 0.05); }

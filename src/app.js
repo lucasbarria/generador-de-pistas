@@ -1014,6 +1014,15 @@ function autumnTint(src, PAL, GA) {
     x.putImageData(im, 0, 0); } catch (e) { return src; }
   if (src.__v3) c.__v3 = true; return c;
 }
+// 09/12 (test239: otoño todo del mismo naranja): tres materiales de hoja por época; cada árbol toma uno por semilla.
+function leafVariants(season) {
+  const base = makeLeafAtlas('summer'), P = {
+    autumn: [[[214, 160, 54], [200, 132, 44], [222, 178, 66]], [[172, 46, 28], [192, 60, 32], [150, 40, 30]]], // amarillas / rojas
+    spring: [[[170, 192, 86], [160, 186, 80], [182, 198, 96]], [[124, 160, 60], [114, 150, 56], [132, 166, 64]]],
+    summer: [[[98, 120, 54], [106, 126, 58], [90, 114, 50]], [[68, 94, 42], [62, 88, 40], [76, 98, 46]]] }[season];
+  if (!P || season === 'winter') { TEX.leavesb = TEX.leavesc = TEX.leaves; return; }
+  TEX.leavesb = autumnTint(base, P[0], 0.9); TEX.leavesc = autumnTint(base, P[1], 0.9);
+}
 function makeLeafAtlas(season) {
   if (season === 'autumn') return autumnTint(makeLeafAtlas('summer'));
   if (season === 'spring') return springTint(makeLeafAtlas('summer'));
@@ -1125,7 +1134,7 @@ function makeBarkTex() {
 }
 ['gravel', 'loose', 'asphalt', 'wet', 'mud'].forEach(m => TEX[m] = makeRoadTex(m));
 ['grass', 'forest', 'urban', 'farmland', 'wetland'].forEach(m => TEX[m] = makeGroundTex(m));
-TEX.tree = makeTreeTex2(); TEX.bark = makeBarkTex(); TEX.lenga = makeLengaTex(); TEX.leaves = makeLeafAtlas('summer'); TEX.usnea = makeUsneaTex();
+TEX.tree = makeTreeTex2(); TEX.bark = makeBarkTex(); TEX.lenga = makeLengaTex(); TEX.leaves = makeLeafAtlas('summer'); TEX.leavesb = TEX.leavesc = TEX.leaves; TEX.usnea = makeUsneaTex();
 const TEX_DEFAULT = { ...TEX };
 // ---------- v10 · tiles de las fotos de bordes de Lucas (Tarea F2) ----------
 // Seis DDS 1k DXT1 teselados y validados (docs/texturas/20261123_tarea_f/COMPUERTAS_TAREA_F.json).
@@ -2622,16 +2631,19 @@ function opt() {
   return {
     name: $('#tname').value.trim() || 'Mi pista', width: +$('#width').value, surface: $('#surface').value,
     lines: $('#lines').checked, margin: +$('#margin').value, res: +$('#res').value, hSmooth: +$('#hsmooth').value,
-    z: +$('#zoom').value, pits: Math.max(1, Math.min(24, +$('#pits').value | 0)), closed: $('#closed').checked, zones: !!($('#rallyZones') && $('#rallyZones').checked), objects: !$('#objects') || $('#objects').checked, water: !$('#water') || $('#water').checked, bridgeRamp: $('#bridgeRamp') ? $('#bridgeRamp').value : 'steep', autoWidth: !$('#autoWidth') || $('#autoWidth').checked, edgeFix: !$('#edgeFix') || $('#edgeFix').checked, realTex: 'none', roadTex: !$('#roadTex') || $('#roadTex').checked, clay: $('#clay') ? ($('#clay').value === 'auto' ? 'auto' : +$('#clay').value) : 'auto', gpsAlt: !$('#gpsAlt') || $('#gpsAlt').checked, fences: $('#fences') ? $('#fences').value : 'auto',
+    z: +$('#zoom').value, pits: Math.max(1, Math.min(24, +$('#pits').value | 0)), closed: $('#closed').checked, zones: !!($('#rallyZones') && $('#rallyZones').checked), objects: AUTO_OBJ() && (!$('#objects') || $('#objects').checked), water: !$('#water') || $('#water').checked, bridgeRamp: $('#bridgeRamp') ? $('#bridgeRamp').value : 'steep', autoWidth: !$('#autoWidth') || $('#autoWidth').checked, edgeFix: !$('#edgeFix') || $('#edgeFix').checked, realTex: 'none', roadTex: !$('#roadTex') || $('#roadTex').checked, clay: $('#clay') ? ($('#clay').value === 'auto' ? 'auto' : +$('#clay').value) : 'auto', gpsAlt: !$('#gpsAlt') || $('#gpsAlt').checked, fences: !AUTO_OBJ() ? 'none' : $('#fences') ? $('#fences').value : 'auto',
     autoBank: Math.max(0, Math.min(20, +$('#autobank').value || 0)),
     snow: $('#snow').checked, snowAlt: +$('#snowAlt').value, snowRoad: $('#snowRoad').checked,
     veg: $('#veg').checked, density: +$('#density').value, treeHit: $('#treeHit').checked,
     treeClear: Math.max(0.3, +$('#treeClear').value || 0.8), forest: $('#forest').value,
     treeLean: $('#treeLean') ? +$('#treeLean').value || 0 : 0, usnea: $('#usnea') ? +$('#usnea').value || 0 : 0, // 09/12: viento y barba de viejo
     castor: $('#castor') ? +$('#castor').value || 0 : 0,
-    ditch: $('#ditch') ? $('#ditch').value : 'none', autoMargin: !!($('#autoMargin') && $('#autoMargin').checked), freeImg: false, autoRefs: false, rocks: +$('#rocks').value,
+    ditch: $('#ditch') ? $('#ditch').value : 'none', autoMargin: !!($('#autoMargin') && $('#autoMargin').checked), freeImg: false, autoRefs: false, rocks: AUTO_OBJ() ? +$('#rocks').value : 0, autoObj: AUTO_OBJ(),
   };
 }
+// 09/12 (Lucas): el generador pone SOLO árboles y piso; carteles, piedras al costado, troncos caídos/cortados, alambrados,
+// casas y tranqueras los pone el usuario a mano (Objetos). Esta casilla (apagada por defecto) vuelve al reparto automático viejo.
+function AUTO_OBJ() { return !!($('#autoObj') && $('#autoObj').checked); }
 const slugify = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'pista';
 $('#snow').onchange = () => $('#snowOpts').style.display = $('#snow').checked ? '' : 'none';
 
@@ -5228,7 +5240,7 @@ async function rebuild(keepCam) {
       if (np) meshes.push(pb); }
     if (nr) meshes.push(rk); // Etapa 7: con las bandas de Río Grande (sideBands) las piedras de costado son más chicas: las placas claras de 40 cm no están en las fotos
     // Etapa 5 · señales de curva (sólo en las curvas cerradas con banco): flechas rojas afuera, placas rayadas en la entrada y la salida, balizas amarillas
-    if (typeof CURVAS !== 'undefined' && CURVAS.list.length) { if (!TEX.senal) TEX.senal = makeSignTex(); const sg = { name: 'OBJECTS_senales', mat: 'senal', v: [], uv: [], f: [] }; let ns = 0;
+    if (o.autoObj && typeof CURVAS !== 'undefined' && CURVAS.list.length) { if (!TEX.senal) TEX.senal = makeSignTex(); const sg = { name: 'OBJECTS_senales', mat: 'senal', v: [], uv: [], f: [] }; let ns = 0;
       const step = res.dist[1] - res.dist[0], put = (d, sd, e, kind, faceBack) => { const i = Math.max(0, Math.min(res.n - 1, Math.round(d / step))), P = res.SP && res.SP[i] && res.SP[i][sd > 0 ? 0 : 1];
           const ee = e + (P && P.Dd > 0.12 && P.pts.length > 6 ? P.pts[5][0] : 0), lat = sd * (res.W[i] / 2 + ee), nx = -res.T[i][1], ny = res.T[i][0], x0 = res.C[i][0] + nx * lat, y0 = res.C[i][1] + ny * lat, h = sideH(i, sd, ee, x0, y0); if (h == null) return;
           const tx = res.T[i][0], ty = res.T[i][1], W2 = kind === 3 ? 0.13 : kind === 2 ? 0.2 : 0.3, H0 = kind === 3 ? 0.75 : kind === 2 ? 0.55 : 0.85, H1 = H0 + (kind === 3 ? 0.32 : kind === 2 ? 0.5 : 0.6), u0 = kind / 4 + 0.003, u1 = (kind + 1) / 4 - 0.003;
@@ -5262,9 +5274,9 @@ async function rebuild(keepCam) {
     const abC = B.P && typeof B.P.fwd === 'function' ? B.P.fwd(PHOTOMAT.CENTER[0], PHOTOMAT.CENTER[1]) : null;
     const vegCtx = { centro: abC, radio: PHOTOMAT.RADIUS, fotos: AB_REF.photos };
     const vegEvid = (x, y) => VEGCLASS.evidence(x, y, vegCtx);
-    TEX.leaves = makeLeafAtlas(($('#season') && $('#season').value) || 'summer'); if (PV.mats && PV.mats.leaves && PV.mats.leaves.map) { PV.mats.leaves.map.image = TEX.leaves; PV.mats.leaves.map.needsUpdate = true; }
+    TEX.leaves = makeLeafAtlas(($('#season') && $('#season').value) || 'summer'); leafVariants(($('#season') && $('#season').value) || 'summer'); if (PV.mats && PV.mats.leaves && PV.mats.leaves.map) { PV.mats.leaves.map.image = TEX.leaves; PV.mats.leaves.map.needsUpdate = true; }
     tr = await Core.buildTrees({ season: ($('#season') && $('#season').value) || 'summer',
-      trunkDist: o.treeHit ? 30 : 0, wallCounter, clear: o.treeClear, lean: o.treeLean || 0, windAz: 0 /* viento del oeste: copas hacia el este (+x) */,
+      trunkDist: o.treeHit ? 30 : 0, wallCounter, clear: o.treeClear, leafVar: true, logs: !!o.autoObj, lean: o.treeLean || 0, windAz: 0 /* viento del oeste: copas hacia el este (+x) */,
       // 09/12: castores — árboles muertos en pie, troncos caídos y claros SOLO en bosque a <35 m de agua o mallín del mapa
       castorAt: o.castor > 0 ? ((memo) => (x, y) => { const key = Math.round(x / 10) + ',' + Math.round(y / 10); if (memo.has(key)) return memo.get(key); if (B.landAt(x, y) !== 'wood') { memo.set(key, 0); return 0; } let w = 0; for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; for (const r of [12, 25, 35]) { const l = B.landAt(x + Math.cos(a) * r, y + Math.sin(a) * r); if (l === 'water' || l === 'wetland') { w = Math.max(w, 1 - r / 45); } } } const r0 = w * (o.castor >= 2 ? 0.8 : 0.4); memo.set(key, r0); return r0; })(new Map()) : null,
       // Fase 2: grilla menos alineada y franja del camino con claros (evita "paredes" de arbustos).
@@ -6238,7 +6250,7 @@ async function buildZip(R, opts) {
   if (window.BIBLIOTECA && BIBLIOTECA.listo && BIBLIOTECA.listo() && R.bibInstancias && R.bibInstancias.length && !R.__bibFusion) {
     $('#prog').textContent = 'Biblioteca: fusionando mallas claude_v1 al tramo…'; await tick();
     try {
-      const repF = await BIBLIOTECA.instanciasAMallas(R, { fullDist: 40, fullMax: 400, lean: $('#treeLean') ? +$('#treeLean').value || 0 : 0, windAz: 0, usnea: $('#usnea') ? +$('#usnea').value || 0 : 0 });
+      const repF = await BIBLIOTECA.instanciasAMallas(R, { fullDist: 40, fullMax: 400, lean: $('#treeLean') ? +$('#treeLean').value || 0 : 0, windAz: 0, usnea: $('#usnea') ? +$('#usnea').value || 0 : 0, leafVar: true });
       R.__bibFusion = repF;
       if (repF.meshes.length) { R.meshes.push(...repF.meshes);
         log('Biblioteca fusión: ' + repF.fusionadas + ' instancias completas en ' + repF.meshes.length + ' mallas (' +
@@ -6260,7 +6272,7 @@ async function buildZip(R, opts) {
   const refPrefix = `referencia_rbr_btb/`;
   const usedMats = [...new Set(R.meshes.map(m => m.mat))];
   const keys = [...new Set(R.meshes.filter(m => !/^(LINES|TREES|ROCKS|STONES|BANNERS|OBJECTS|SIDEVIS|BIB|far)_/.test(m.name) && !m.far && !m.sideVis).map(m => m.name.replace(/^\d+/, '')))]; // Etapa 7: las bandas pintadas y el horizonte no son superficies físicas
-  const kd = m => (m === 'line' || m === 'tree' || m === 'tuft' || m === 'lenga' || m === 'leaves' || m === 'usnea' || m === 'bark' || m.startsWith('side_') || m === 'people' || m.startsWith('tc_') || m.startsWith('rs_')) ? '1 1 1' : (TEXDEF[m] || SURF[MAT2KEY[m]] || { col: [128, 128, 128] }).col.map(v => (v / 255).toFixed(2)).join(' ');
+  const kd = m => (m === 'line' || m === 'tree' || m === 'tuft' || m === 'lenga' || m === 'leaves' || m === 'leavesb' || m === 'leavesc' || m === 'usnea' || m === 'bark' || m.startsWith('side_') || m === 'people' || m.startsWith('tc_') || m.startsWith('rs_')) ? '1 1 1' : (TEXDEF[m] || SURF[MAT2KEY[m]] || { col: [128, 128, 128] }).col.map(v => (v / 255).toFixed(2)).join(' ');
   let rootSkip = null; // con layouts, los archivos de un solo layout no van en la raíz (AC armaría un layout extra roto)
   const add = async (name, data, eopts) => { if (rootSkip && rootSkip(name)) return; await writer.writeEntry(name, data, eopts); };
   EXPORT.mark('zip_aux_start');
@@ -6516,7 +6528,7 @@ function pvMat(k) {
   if (String(k).startsWith('fade_') && !TEX[k]) TEX[k] = fadeCanvas(k); // v15
   const mat = pvDetail((() => {
     const t = new THREE.CanvasTexture(pvCanvas(TEX[k])); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
-    if (k === 'tree' || k === 'people' || k === 'tuft' || k === 'lenga' || k === 'leaves' || k === 'usnea' || String(k).startsWith('fade_')) { let mt = t; const cv = TEX[k];
+    if (k === 'tree' || k === 'people' || k === 'tuft' || k === 'lenga' || k === 'leaves' || k === 'leavesb' || k === 'leavesc' || k === 'usnea' || String(k).startsWith('fade_')) { let mt = t; const cv = TEX[k];
       if (cv && cv.__raw && THREE.DataTexture) { const w = cv.width, h = cv.height, fl = new Uint8Array(w * h * 4); for (let y = 0; y < h; y++) fl.set(cv.__raw.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4); // sin premultiplicar: el borde conserva el color
         mt = new THREE.DataTexture(fl, w, h, THREE.RGBAFormat); mt.generateMipmaps = true; mt.minFilter = THREE.LinearMipmapLinearFilter; mt.magFilter = THREE.LinearFilter; mt.anisotropy = 4; mt.needsUpdate = true; }
       mt.wrapS = mt.wrapT = THREE.ClampToEdgeWrapping; return new THREE.MeshLambertMaterial({ map: mt, alphaTest: 0.5, side: THREE.DoubleSide }); }
@@ -7125,7 +7137,7 @@ function chunkMesh(m, size = 100) {
     return o;
   });
 }
-const MAT_SHADER = { leaves: { shader: 'ksPerPixelAT', alpha: true }, usnea: { shader: 'ksPerPixelAT', alpha: true }, lenga: { shader: 'ksPerPixelAT', alpha: true }, tuft: { shader: 'ksPerPixelAT', alpha: true }, people: { shader: 'ksPerPixelAT', alpha: true }, tree: { shader: 'ksPerPixelAT', alpha: true }, fwire: { shader: 'ksPerPixelAT', alpha: true }, fgate: { shader: 'ksPerPixelAT', alpha: true } };
+const MAT_SHADER = { leaves: { shader: 'ksPerPixelAT', alpha: true }, usnea: { shader: 'ksPerPixelAT', alpha: true }, leavesb: { shader: 'ksPerPixelAT', alpha: true }, leavesc: { shader: 'ksPerPixelAT', alpha: true }, lenga: { shader: 'ksPerPixelAT', alpha: true }, tuft: { shader: 'ksPerPixelAT', alpha: true }, people: { shader: 'ksPerPixelAT', alpha: true }, tree: { shader: 'ksPerPixelAT', alpha: true }, fwire: { shader: 'ksPerPixelAT', alpha: true }, fgate: { shader: 'ksPerPixelAT', alpha: true } };
 // OC-V2: propiedades de los materiales del KN5 desde config/parametros_fisicos.json → materiales_kn5.
 // El bloque se incrusta al compilar (PHYS). Si falta, se conservan los valores históricos: perfiles antiguos siguen funcionando.
 const KN5_MAT_LEGACY = { ksAmbient: 0.26, ksDiffuse: 0.4, ksSpecular: 0.04, ksSpecularEXP: 12 };
@@ -7143,7 +7155,7 @@ function kn5MatProps(mat, cfg) {
     if (isWet) { P.ksSpecular = 0.25; P.ksSpecularEXP = 40; }
     return P;
   }
-  const cls = isWet ? 'wet' : /^(tree|tuft|lenga|leaves|usnea)$/.test(name) ? 'vegetation'
+  const cls = isWet ? 'wet' : /^(tree|tuft|lenga|leaves|leavesb|leavesc|usnea)$/.test(name) ? 'vegetation'
     : /^ditch|^verge$|^side_[a-d]$/.test(name) ? 'side_soil' : 'road'; // test191: sb_* con las mismas propiedades que el camino
   const V = (C.excepciones && C.excepciones[name]) || (C.clases && C.clases[cls]);
   for (const k of Object.keys(P)) { const v = V && +V[k]; if (isFinite(v)) P[k] = v; }
@@ -7170,7 +7182,7 @@ async function buildKN5(R, slug, invert, opts) {
   if (prof) EXPORT.mark('kn5_meshes_split', { meshes: meshes.length, sourceMeshes: R.meshes.length });
   // spec3 (Lucas: "superficies que parecen piezas independientes"): normales promediadas en las UNIONES entre mallas
   // de suelo (camino, banquina, cuneta, talud, terreno). Cada cinta calculaba las suyas y la luz cortaba en cada costura.
-  { const GROUND = m => !/^(TREES|OBJECTS|ROCKS|STONES|BIB|SIDEVIS|DECAL|far)/.test(m.name) && !/^(tuft|tree|leaves|usnea|bark|boulder|stone|fpost|brail|bsign|line)$/.test(m.mat) && !String(m.mat).startsWith('fade_');
+  { const GROUND = m => !/^(TREES|OBJECTS|ROCKS|STONES|BIB|SIDEVIS|DECAL|far)/.test(m.name) && !/^(tuft|tree|leaves|leavesb|leavesc|usnea|bark|boulder|stone|fpost|brail|bsign|line)$/.test(m.mat) && !String(m.mat).startsWith('fade_');
     const key = v => Math.round(v[0] * 50) + ',' + Math.round(v[1] * 50) + ',' + Math.round(v[2] * 50), acc = new Map(), G = meshes.filter(GROUND), own = new Map();
     for (const m of G) { const N = Core.computeNormals(m); own.set(m, N); m.v.forEach((v, i) => { const k = key(v), q = acc.get(k); if (q) { q[0] += N[i][0]; q[1] += N[i][1]; q[2] += N[i][2]; q[3]++; } else acc.set(k, [N[i][0], N[i][1], N[i][2], 1]); }); }
     let seams = 0; for (const m of G) { const N = own.get(m); m.n = m.v.map((v, i) => { const q = acc.get(key(v)); if (!q || q[3] < 2) return N[i]; const L = Math.hypot(q[0], q[1], q[2]) || 1, a = [q[0] / L, q[1] / L, q[2] / L];
@@ -7219,10 +7231,10 @@ async function buildKN5(R, slug, invert, opts) {
     if (EXPORT.isAborted()) throw new Error(EXPORT.active?.abortReason || 'Exportación cancelada');
     // en Assetto Corsa el sol pega más fuerte que en la vista previa y la luz ambiente es azulada:
     // oscurecemos y entibiamos las texturas de suelo para que el ripio no quede blanco y las banquinas no se vean azules
-    const G = m === 'tree' || m === 'tuft' || m === 'lenga' || m === 'leaves' || m === 'usnea' || m === 'line' ? null : ['gravel', 'loose', 'asphalt', 'wet', 'ice', 'snow', 'powder'].includes(m) ? [0.7, 0.68, 0.62] : [0.8, 0.79, 0.72];
+    const G = m === 'tree' || m === 'tuft' || m === 'lenga' || m === 'leaves' || m === 'leavesb' || m === 'leavesc' || m === 'usnea' || m === 'line' ? null : ['gravel', 'loose', 'asphalt', 'wet', 'ice', 'snow', 'powder'].includes(m) ? [0.7, 0.68, 0.62] : [0.8, 0.79, 0.72];
     // v9: banquina, cordón, cuneta y cualquier otro suelo llevan la MISMA curva que la calzada;
     // antes usaban 0,86 y salían blancos al lado del ripio calibrado.
-    const soil = EXPORT_MATERIAL_MODE === 'photo' && !/^(tree|tuft|lenga|leaves|usnea|line|wet|ice|snow|powder)$/.test(m);
+    const soil = EXPORT_MATERIAL_MODE === 'photo' && !/^(tree|tuft|lenga|leaves|leavesb|leavesc|usnea|line|wet|ice|snow|powder)$/.test(m);
     const GD = soil ? SOIL_GRADE : (m.startsWith('rs_') ? [0.72, 0.7, 0.64] : [0.86, 0.85, 0.8]);
     // v8b: la calzada lleva la MISMA foto tileada de RBR 7006 (det_ripio_T.dds), no el macro low-pass rs_*.
     // v10: los materiales de borde/cordón/cuneta llevan los tiles de las fotos de Lucas, con
