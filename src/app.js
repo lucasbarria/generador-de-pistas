@@ -1017,7 +1017,7 @@ function autumnTint(src, PAL, GA) {
 // 09/12 (test239: otoño todo del mismo naranja): tres materiales de hoja por época; cada árbol toma uno por semilla.
 function leafVariants(season) {
   const base = makeLeafAtlas('summer'), P = {
-    autumn: [[[214, 160, 54], [200, 132, 44], [222, 178, 66]], [[172, 46, 28], [192, 60, 32], [150, 40, 30]]], // amarillas / rojas
+    autumn: [[[214, 160, 54], [200, 132, 44], [222, 178, 66]], [[204, 72, 40], [216, 88, 44], [190, 60, 36]]] /* test244: el rojo oscuro se veía marrón/seco */, // amarillas / rojas
     spring: [[[170, 192, 86], [160, 186, 80], [182, 198, 96]], [[124, 160, 60], [114, 150, 56], [132, 166, 64]]],
     summer: [[[98, 120, 54], [106, 126, 58], [90, 114, 50]], [[68, 94, 42], [62, 88, 40], [76, 98, 46]]] }[season];
   if (!P || season === 'winter') { TEX.leavesb = TEX.leavesc = TEX.leaves; return; }

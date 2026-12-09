@@ -2923,7 +2923,7 @@ const Core = (() => {
       // kind 1 (latifoliada) → L_REN · kind 0 (conífera, rara) → L_ADU · kind 2 (arbusto de borde) → NIRE.
       if (bib && bibRng) {
         try {
-          let sw = bib.sortearArbol(kind === 2 ? 'NIRE' : 'L_REN', bibRng); if (dead) sw = bib.sortearArbol('L_REN', bibRng, { seca: true }); /* 08/12 (Lucas: árbol pelado feo): L_ADU sale ralo y espinoso, va L_REN tupido */ for (let k = 0; k < 6 && sw.seca && dr < 45 && !dead; k++) sw = bib.sortearArbol('L_REN', bibRng); // 03/12 (Lucas): nada de árboles secos pelados cerca del camino
+          let sw = bib.sortearArbol(kind === 2 || (!dead && bibRng() < 0.55) ? 'NIRE' : 'L_REN', bibRng); /* test244: la lenga renoval de la biblioteca sale rala y alta (palo de 7–12 m); el ñire es tupido y de 3–5 m, mayoría cerca del camino */ if (sw.tipo === 'L_REN' && !dead) sw.escala = +(sw.escala * 0.8).toFixed(3); if (dead) sw = bib.sortearArbol('L_REN', bibRng, { seca: true }); /* 08/12 (Lucas: árbol pelado feo): L_ADU sale ralo y espinoso, va L_REN tupido */ for (let k = 0; k < 6 && sw.seca && dr < 45 && !dead; k++) sw = bib.sortearArbol('L_REN', bibRng); // 03/12 (Lucas): nada de árboles secos pelados cerca del camino
           bibInst.push({ x: +x.toFixed(2), y: +y.toFixed(2), z: +h.toFixed(2), tipo: sw.tipo, variante: sw.variante, escala: sw.escala, giro: sw.giro, dr: +dr.toFixed(1) });
           // v17 (Claude 30/11, Lucas: "los árboles no son los que hiciste"): dentro de 40 m (y hasta 400, mismo criterio que
           // BIBLIOTECA.instanciasAMallas) el árbol lo pone la biblioteca; no se dibuja ADEMÁS el procedural encima.
@@ -8580,7 +8580,7 @@ function autumnTint(src, PAL, GA) {
 // 09/12 (test239: otoño todo del mismo naranja): tres materiales de hoja por época; cada árbol toma uno por semilla.
 function leafVariants(season) {
   const base = makeLeafAtlas('summer'), P = {
-    autumn: [[[214, 160, 54], [200, 132, 44], [222, 178, 66]], [[172, 46, 28], [192, 60, 32], [150, 40, 30]]], // amarillas / rojas
+    autumn: [[[214, 160, 54], [200, 132, 44], [222, 178, 66]], [[204, 72, 40], [216, 88, 44], [190, 60, 36]]] /* test244: el rojo oscuro se veía marrón/seco */, // amarillas / rojas
     spring: [[[170, 192, 86], [160, 186, 80], [182, 198, 96]], [[124, 160, 60], [114, 150, 56], [132, 166, 64]]],
     summer: [[[98, 120, 54], [106, 126, 58], [90, 114, 50]], [[68, 94, 42], [62, 88, 40], [76, 98, 46]]] }[season];
   if (!P || season === 'winter') { TEX.leavesb = TEX.leavesc = TEX.leaves; return; }
