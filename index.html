@@ -8552,15 +8552,15 @@ function makeUsneaTex() {
     const ox = col * 128 + 64, n = 70 + col * 18;
     for (let k = 0; k < n; k++) {
       let px = ox + (R() - 0.5) * 34, py = 4 + R() * 14; const L = H * (0.45 + 0.5 * R()) * (1 - 0.15 * col / 3), seg = 14, sway = (R() - 0.5) * 0.9;
-      const g = 0.85 + 0.3 * R(), cr = [168 * g, 180 * g, 150 * g], a = 0.55 + 0.4 * R();
+      const g = 0.85 + 0.3 * R(), cr = [128 * g, 140 * g, 112 * g], a = 0.45 + 0.4 * R(); // test240: salía blanca en AC (sol fuerte); verde grisáceo más apagado
       x.strokeStyle = `rgba(${cr[0] | 0},${cr[1] | 0},${cr[2] | 0},${a.toFixed(2)})`;
-      let w = 2.6 + R() * 1.8; x.beginPath(); x.moveTo(px, py);
+      let w = 1.6 + R() * 1.4; x.beginPath(); x.moveTo(px, py);
       for (let j = 1; j <= seg; j++) { px += sway * 3 + (R() - 0.5) * 5; py += L / seg; x.lineWidth = Math.max(0.7, w * (1 - j / seg * 0.75)); x.lineTo(px, Math.min(H - 3, py));
         if (R() < 0.3) { x.stroke(); x.beginPath(); x.moveTo(px, py); const bx = px + (R() - 0.5) * 18; x.lineWidth = 0.8; x.lineTo(bx, Math.min(H - 3, py + 14 + R() * 26)); x.stroke(); x.beginPath(); x.moveTo(px, py); } }
       x.stroke();
     }
   }
-  try { const im = x.getImageData(0, 0, W, H), d = im.data; for (let i = 0; i < d.length; i += 4) if (d[i + 3] < 8) { d[i] = 160; d[i + 1] = 172; d[i + 2] = 142; d[i + 3] = 0; } x.putImageData(im, 0, 0); } catch (e) { }
+  try { const im = x.getImageData(0, 0, W, H), d = im.data; for (let i = 0; i < d.length; i += 4) if (d[i + 3] < 8) { d[i] = 122; d[i + 1] = 134; d[i + 2] = 106; d[i + 3] = 0; } x.putImageData(im, 0, 0); } catch (e) { }
   return c;
 }
 // 09/12 (Lucas): otoño fueguino — hojas de lenga/ñire rojas, naranjas y amarillas (corteza y ramas sin tocar).
@@ -17174,7 +17174,7 @@ function signAtlas(custom) {
     x.save(); x.translate(sx, sy); x.fillStyle = '#0d6b3a'; x.fillRect(0, 0, 256, 128); x.strokeStyle = '#fff'; x.lineWidth = 6; x.strokeRect(6, 6, 244, 116);
     x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = 'bold 30px Arial, sans-serif'; x.fillText('KM', 128, 32); x.font = 'bold 70px Arial, sans-serif'; x.fillText(String(n), 128, 84, 230); x.restore(); }
   // rombos: la placa se arma girada 45° (geometría), así que el símbolo se dibuja girado -45° en la casilla
-  const rombo = (i, sym, mir) => sq(i, '#f2c400', () => { x.strokeStyle = '#111'; x.lineWidth = 12; x.strokeRect(9, 9, 238, 238); x.save(); x.translate(128, 128); x.rotate(-Math.PI / 4); if (mir) x.scale(-1, 1);
+  const rombo = (i, sym, mir) => sq(i, '#f2c400', () => { x.strokeStyle = '#111'; x.lineWidth = 12; x.strokeRect(9, 9, 238, 238); x.save(); x.translate(128, 128); x.rotate(Math.PI / 4); /* test240: con -45° el símbolo salía acostado */ if (mir) x.scale(-1, 1);
     x.strokeStyle = '#111'; x.fillStyle = '#111'; x.lineWidth = 17; x.lineCap = 'butt'; x.lineJoin = 'miter'; sym(); x.restore(); });
   const head = (tx, ty, a) => { x.beginPath(); x.moveTo(tx + Math.cos(a) * 26, ty + Math.sin(a) * 26); x.lineTo(tx + Math.cos(a + 2.3) * 24, ty + Math.sin(a + 2.3) * 24); x.lineTo(tx + Math.cos(a - 2.3) * 24, ty + Math.sin(a - 2.3) * 24); x.closePath(); x.fill(); };
   const curva = () => { x.beginPath(); x.moveTo(-14, 72); x.lineTo(-14, 6); x.quadraticCurveTo(-14, -40, 22, -52); x.stroke(); head(32, -55, -0.3); };

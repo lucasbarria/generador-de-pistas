@@ -989,15 +989,15 @@ function makeUsneaTex() {
     const ox = col * 128 + 64, n = 70 + col * 18;
     for (let k = 0; k < n; k++) {
       let px = ox + (R() - 0.5) * 34, py = 4 + R() * 14; const L = H * (0.45 + 0.5 * R()) * (1 - 0.15 * col / 3), seg = 14, sway = (R() - 0.5) * 0.9;
-      const g = 0.85 + 0.3 * R(), cr = [168 * g, 180 * g, 150 * g], a = 0.55 + 0.4 * R();
+      const g = 0.85 + 0.3 * R(), cr = [128 * g, 140 * g, 112 * g], a = 0.45 + 0.4 * R(); // test240: salía blanca en AC (sol fuerte); verde grisáceo más apagado
       x.strokeStyle = `rgba(${cr[0] | 0},${cr[1] | 0},${cr[2] | 0},${a.toFixed(2)})`;
-      let w = 2.6 + R() * 1.8; x.beginPath(); x.moveTo(px, py);
+      let w = 1.6 + R() * 1.4; x.beginPath(); x.moveTo(px, py);
       for (let j = 1; j <= seg; j++) { px += sway * 3 + (R() - 0.5) * 5; py += L / seg; x.lineWidth = Math.max(0.7, w * (1 - j / seg * 0.75)); x.lineTo(px, Math.min(H - 3, py));
         if (R() < 0.3) { x.stroke(); x.beginPath(); x.moveTo(px, py); const bx = px + (R() - 0.5) * 18; x.lineWidth = 0.8; x.lineTo(bx, Math.min(H - 3, py + 14 + R() * 26)); x.stroke(); x.beginPath(); x.moveTo(px, py); } }
       x.stroke();
     }
   }
-  try { const im = x.getImageData(0, 0, W, H), d = im.data; for (let i = 0; i < d.length; i += 4) if (d[i + 3] < 8) { d[i] = 160; d[i + 1] = 172; d[i + 2] = 142; d[i + 3] = 0; } x.putImageData(im, 0, 0); } catch (e) { }
+  try { const im = x.getImageData(0, 0, W, H), d = im.data; for (let i = 0; i < d.length; i += 4) if (d[i + 3] < 8) { d[i] = 122; d[i + 1] = 134; d[i + 2] = 106; d[i + 3] = 0; } x.putImageData(im, 0, 0); } catch (e) { }
   return c;
 }
 // 09/12 (Lucas): otoño fueguino — hojas de lenga/ñire rojas, naranjas y amarillas (corteza y ramas sin tocar).

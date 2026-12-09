@@ -78,7 +78,7 @@ function signAtlas(custom) {
     x.save(); x.translate(sx, sy); x.fillStyle = '#0d6b3a'; x.fillRect(0, 0, 256, 128); x.strokeStyle = '#fff'; x.lineWidth = 6; x.strokeRect(6, 6, 244, 116);
     x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = 'bold 30px Arial, sans-serif'; x.fillText('KM', 128, 32); x.font = 'bold 70px Arial, sans-serif'; x.fillText(String(n), 128, 84, 230); x.restore(); }
   // rombos: la placa se arma girada 45° (geometría), así que el símbolo se dibuja girado -45° en la casilla
-  const rombo = (i, sym, mir) => sq(i, '#f2c400', () => { x.strokeStyle = '#111'; x.lineWidth = 12; x.strokeRect(9, 9, 238, 238); x.save(); x.translate(128, 128); x.rotate(-Math.PI / 4); if (mir) x.scale(-1, 1);
+  const rombo = (i, sym, mir) => sq(i, '#f2c400', () => { x.strokeStyle = '#111'; x.lineWidth = 12; x.strokeRect(9, 9, 238, 238); x.save(); x.translate(128, 128); x.rotate(Math.PI / 4); /* test240: con -45° el símbolo salía acostado */ if (mir) x.scale(-1, 1);
     x.strokeStyle = '#111'; x.fillStyle = '#111'; x.lineWidth = 17; x.lineCap = 'butt'; x.lineJoin = 'miter'; sym(); x.restore(); });
   const head = (tx, ty, a) => { x.beginPath(); x.moveTo(tx + Math.cos(a) * 26, ty + Math.sin(a) * 26); x.lineTo(tx + Math.cos(a + 2.3) * 24, ty + Math.sin(a + 2.3) * 24); x.lineTo(tx + Math.cos(a - 2.3) * 24, ty + Math.sin(a - 2.3) * 24); x.closePath(); x.fill(); };
   const curva = () => { x.beginPath(); x.moveTo(-14, 72); x.lineTo(-14, 6); x.quadraticCurveTo(-14, -40, 22, -52); x.stroke(); head(32, -55, -0.3); };
