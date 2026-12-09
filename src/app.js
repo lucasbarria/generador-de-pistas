@@ -5796,6 +5796,26 @@ function dxtTint(bytes) {
     out[o] = n0 & 255; out[o + 1] = n0 >> 8; out[o + 2] = n1 & 255; out[o + 3] = n1 >> 8; }
   return out;
 }
+// 09/12 (Lucas: "si es otoño también debería cambiar el verde del pasto"): el verde de suelos y pasto pasa a pajizo/dorado
+// (solo los colores verdes; ripio, tierra y piedras quedan igual). Primavera: verde más claro y fresco. Opera sobre el DDS ya
+// armado (DXT1, DXT5 o BGRA sin comprimir), así que vale también para el talud aprobado y para el pasto 3D de CSP (toma el color del suelo).
+function seasonGrassRGB(R, G, B, season) {
+  const g = Math.max(0, Math.min(1, (G - 0.92 * Math.max(R, B * 1.1)) / Math.max(0.02, G) * 6)); if (!(g > 0)) return [R, G, B];
+  const Y = 0.3 * R + 0.59 * G + 0.11 * B, T = season === 'autumn' ? [Y * 1.18, Y * 1.02, Y * 0.6] : [R * 1.04, G * 1.1, B * 0.95], k = (season === 'autumn' ? 0.9 : 0.5) * g;
+  return [R + (T[0] - R) * k, G + (T[1] - G) * k, B + (T[2] - B) * k].map(v => Math.max(0, Math.min(1, v)));
+}
+function ddsSeason(bytes, season) {
+  if ((season !== 'autumn' && season !== 'spring') || !bytes || bytes.length < 136 || bytes[0] !== 0x44) return bytes;
+  const fcc = String.fromCharCode(bytes[84], bytes[85], bytes[86], bytes[87]), out = new Uint8Array(bytes);
+  const tr = c => { const [R, G, B] = seasonGrassRGB(((c >> 11) & 31) / 31, ((c >> 5) & 63) / 63, (c & 31) / 31, season); return (Math.round(R * 31) << 11) | (Math.round(G * 63) << 5) | Math.round(B * 31); };
+  const blocks = (start, stride) => { for (let o = start; o + 4 <= out.length; o += stride) { const c0 = out[o] | (out[o + 1] << 8), c1 = out[o + 2] | (out[o + 3] << 8); let n0 = tr(c0), n1 = tr(c1);
+    if (c0 > c1 && n0 <= n1) { if (n1 > 0) n1--; else n0 = Math.min(0xffff, n0 + 1); } else if (c0 <= c1 && n0 > n1) n0 = n1;
+    out[o] = n0 & 255; out[o + 1] = n0 >> 8; out[o + 2] = n1 & 255; out[o + 3] = n1 >> 8; } };
+  if (fcc === 'DXT1') blocks(128, 8); else if (fcc === 'DXT5') blocks(136, 16);
+  else if (bytes[88] === 32) for (let o = 128; o + 4 <= out.length; o += 4) { const [R, G, B] = seasonGrassRGB(out[o + 2] / 255, out[o + 1] / 255, out[o] / 255, season); out[o] = Math.round(B * 255); out[o + 1] = Math.round(G * 255); out[o + 2] = Math.round(R * 255); }
+  else return bytes;
+  return out;
+}
 function dxtWet(bytes, hum) {
   if (!(hum > 0) || !bytes || bytes.length < 136 || bytes[84] !== 0x44 || bytes[85] !== 0x58 || bytes[86] !== 0x54 || bytes[87] !== 0x31) return bytes; // solo DDS DXT1
   const out = new Uint8Array(bytes), k = 1 - 0.22 * Math.min(1, hum), sat = 1 + 0.12 * Math.min(1, hum);
@@ -7246,7 +7266,8 @@ async function buildKN5(R, slug, invert, opts) {
       : String(m).startsWith('fade_') ? canvasToDDS(TEX[m], null) : EXPORT_MATERIAL_MODE === 'photo' && m === 'tuft' ? canvasToDDS(tuftMuted(TEX[m]), null) : EXPORT_MATERIAL_MODE === 'photo' && String(m).startsWith('tc_') && TEX[m].__dxt ? canvasToDDS(TEX[m], tcGrade(TEX[m]), true, false) : tf ? tf : EXPORT_MATERIAL_MODE === 'photo' && String(m).startsWith('sb_') && TEX[m].__sb ? dxt4Color(canvasToDDS(TEX[m], null, true, false)) /* test191: el canvas ya está en la escala de la foto del camino (calibrada): sin segundo grado (188 salía negra) */ : TEX[m].__dxt ? canvasToDDS(TEX[m], GD, true, soil) : canvasToDDS(TEX[m], soil ? SOIL_GRADE : G, undefined, soil);
     const dataT = EXPORT_MATERIAL_MODE === 'photo' && /^(ditchbot|ditchmud|ditchwall)$/.test(m) && DITCH_TINT.on ? dxtTint(data) : data;
     const dataW = soil && !/^(water|puddle)$/.test(m) && typeof aguaCfg === 'function' ? dxtWet(dataT, aguaCfg().hum) : dataT; // noche: suelo mojado según el clima
-    w.i32(1); w.str(m + '.dds'); w.i32(dataW.length); w.bytes(dataW);
+    const SEAS = ($('#season') && $('#season').value) || 'summer', dataS = /^(tree|leaves|leavesb|leavesc|usnea|lenga|line|water|puddle|people|bsign|senal)$/.test(m) ? dataW : ddsSeason(dataW, SEAS);
+    w.i32(1); w.str(m + '.dds'); w.i32(dataS.length); w.bytes(dataS);
     if ((prk = Core.yieldIfOver(t0k)) != null) { await prk; t0k = performance.now(); }
   }
   if (prof) EXPORT.mark('kn5_textures', { textures: mats.length + nmats.length + extra.length, bytes: w.size });
