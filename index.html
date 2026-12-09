@@ -2916,7 +2916,7 @@ const Core = (() => {
       if ((iRk++ & 511) === 511 && (prv = yieldIfOver(t0v)) != null) { if (progress) progress(0.4 + 0.6 * iRk / ranked.length); await prv; t0v = performance.now(); }
       const [x, y, h, kind, ra] = t, tier = dr <= 40 && nA < AMAX ? 'A' : dr <= 200 && nB < BMAX ? 'B' : 'C';
       // 09/12 (Lucas): bosque afectado por castores — solo junto a agua/mallín (castorAt lo decide la app con el mapa), nunca pegado al camino
-      const cz = o.castorAt && kind === 1 && dr > 20 ? +o.castorAt(x, y) || 0 : 0, dead = cz > 0 && hash01(x, y, 777) < cz;
+      const cz = o.castorAt && kind === 1 && dr > 45 /* test245: un seco pelado a 25 m del camino desentonaba; Lucas no quiere pelados cerca */ ? +o.castorAt(x, y) || 0 : 0, dead = cz > 0 && hash01(x, y, 777) < cz;
       if (dead && tier === 'C' && hash01(x, y, 778) < 0.6) { nCastor++; continue; } // claro abierto en el bosque roído
       const mark = M => { if (M.blocks) M.blocks.push(M.v.length); if (LEAN) leanMs.push([M, M.v.length]); }; let bibFull = false;
       // Biblioteca claude_v1 (Tarea B): registro de instancia por árbol colocado.

@@ -14,7 +14,7 @@ Leyenda: **HAY** = ya existe en el código · **NUEVO** = agregado en esta sesi�
 | 11 | Árboles inclinados por viento | NUEVO, SIN VALIDAR | `treeLean` (0/0,6/1/1,4), dirección `windAz` (0 = copas al este por viento del oeste); biblioteca y procedurales; base y choque fijos |
 | — | Barba de viejo (Usnea) | NUEVO, SIN VALIDAR | material `usnea` (alpha), `makeUsneaTex()`, mechones en corteza >1,6 m; se moja con lluvia |
 | 12 | Turberas y mallines | HAY (bioma "Zona húmeda", `landAt === 'wetland'`) | ubicación según mapa, no al azar |
-| 13 | Bosque con castores | NUEVO, SIN VALIDAR | `castorAt` (app.js): solo bosque a <35 m de agua/mallín del mapa; árboles muertos en pie (variantes secas), troncos caídos, claros; nunca a <20 m del camino. Selector Moderado/Fuerte |
+| 13 | Bosque con castores | NUEVO, SIN VALIDAR | `castorAt` (app.js): solo bosque a <35 m de agua/mallín del mapa; árboles muertos en pie (variantes secas), troncos caídos, claros; nunca a <45 m del camino. Selector Moderado/Fuerte |
 | 14 | Estaciones | Verano/invierno HAY · Otoño NUEVO (lengas rojas/naranjas/amarillas por manchones) · Primavera FALTA como época propia | `autumnTint()` |
 | 15 | Nieve por altura | HAY (`snow`, `snowAlt`, bioma Montaña) | |
 | 16-17 | Alambrados, carteles, tranqueras, guardaganados | HAY (carteles km/texto, tranqueras, guardaganado en relieve) | Límite: 8 textos propios por pista (atlas) → mojones automáticos FALTA |
