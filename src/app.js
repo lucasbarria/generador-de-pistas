@@ -2625,6 +2625,7 @@ function opt() {
     veg: $('#veg').checked, density: +$('#density').value, treeHit: $('#treeHit').checked,
     treeClear: Math.max(0.3, +$('#treeClear').value || 0.8), forest: $('#forest').value,
     treeLean: $('#treeLean') ? +$('#treeLean').value || 0 : 0, usnea: $('#usnea') ? +$('#usnea').value || 0 : 0, // 09/12: viento y barba de viejo
+    castor: $('#castor') ? +$('#castor').value || 0 : 0,
     ditch: $('#ditch') ? $('#ditch').value : 'none', autoMargin: !!($('#autoMargin') && $('#autoMargin').checked), freeImg: false, autoRefs: false, rocks: +$('#rocks').value,
   };
 }
@@ -5261,6 +5262,8 @@ async function rebuild(keepCam) {
     TEX.leaves = makeLeafAtlas(($('#season') && $('#season').value) || 'summer'); if (PV.mats && PV.mats.leaves && PV.mats.leaves.map) { PV.mats.leaves.map.image = TEX.leaves; PV.mats.leaves.map.needsUpdate = true; }
     tr = await Core.buildTrees({ season: ($('#season') && $('#season').value) || 'summer',
       trunkDist: o.treeHit ? 30 : 0, wallCounter, clear: o.treeClear, lean: o.treeLean || 0, windAz: 0 /* viento del oeste: copas hacia el este (+x) */,
+      // 09/12: castores — árboles muertos en pie, troncos caídos y claros SOLO en bosque a <35 m de agua o mallín del mapa
+      castorAt: o.castor > 0 ? ((memo) => (x, y) => { const key = Math.round(x / 10) + ',' + Math.round(y / 10); if (memo.has(key)) return memo.get(key); if (B.landAt(x, y) !== 'wood') { memo.set(key, 0); return 0; } let w = 0; for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; for (const r of [12, 25, 35]) { const l = B.landAt(x + Math.cos(a) * r, y + Math.sin(a) * r); if (l === 'water' || l === 'wetland') { w = Math.max(w, 1 - r / 45); } } } const r0 = w * (o.castor >= 2 ? 0.8 : 0.4); memo.set(key, r0); return r0; })(new Map()) : null,
       // Fase 2: grilla menos alineada y franja del camino con claros (evita "paredes" de arbustos).
       seed: vegSeed, jitter: 1.35, edgeBoost: 3, edgeShrub: 0.55,
       ter, bbox: B.bbox, res: o.res, segs: res.segs, base: 3, maxTrees: o.density <= 0 ? 0 : ({ 0.5: 30000, 1: 60000, 1.8: 100000 }[o.density] || 60000),
@@ -8076,6 +8079,7 @@ const HELP = {
   photoTrees: 'Árboles de fotos (experimental): usa árboles recortados de fotos reales. De cerca se ven como paneles; sirven para el fondo.',
   season: 'Época del año: con hojas (primavera/verano), lengas rojas y amarillas (otoño) o lengas peladas (invierno).',
   treeLean: 'Inclina las copas hacia el este, como quedan los árboles por el viento del oeste en Tierra del Fuego. La base y el choque no cambian.',
+  castor: 'Castores: junto a arroyos, lagunas y mallines del mapa aparecen árboles muertos en pie, troncos caídos y claros. Nunca pegado al camino.',
   usnea: 'Barba de viejo: el liquen verde grisáceo que cuelga de las ramas de lengas y ñires. Solo visual, sin choque.',
   grassType: 'Pasto: automático lo toma del color real del suelo en el satélite; o forzá verde o seco patagónico.',
   customTex: 'Texturas propias: reemplazá cualquier textura por una foto tuya (ripio, cuneta, pasto, bosque…).',

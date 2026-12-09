@@ -273,6 +273,7 @@ body.simple .adv{display:none!important}body:not(.simple) .simple-only{display:n
 <label class="f">Árboles desde el borde (m) <input id="treeClear" type="number" value="0.8" min="0.3" max="20" step="0.5"></label>
 <label class="f">Árboles con choque <span><input type="checkbox" id="treeHit" checked></span></label>
 <label class="f">Árboles inclinados por el viento <select id="treeLean"><option value="0">No</option><option value="0.6">Poco</option><option value="1" selected>Normal (viento del oeste, como en Tierra del Fuego)</option><option value="1.4">Mucho</option></select></label>
+<label class="f">Bosque afectado por castores <select id="castor"><option value="0">No</option><option value="1" selected>Moderado (solo junto al agua)</option><option value="2">Fuerte</option></select></label>
 <label class="f">Barba de viejo en las ramas <select id="usnea"><option value="0">Sin</option><option value="1" selected>Normal</option><option value="1.8">Mucha</option></select></label>
 <label class="f" title="Usa grupos de árboles recortados de fotos. Se ven como paneles de cerca: solo para fondos lejanos">Árboles de fotos (experimental) <span><input type="checkbox" id="photoTrees"></span></label>
 <label class="f">Pasto <select id="grassType"><option value="auto" selected>Automático según la zona (satélite)</option><option value="green">Verde</option><option value="dry">Seco (patagónico)</option></select></label>
@@ -2902,7 +2903,8 @@ const Core = (() => {
         for (const back of [0, 1]) { const c = M.v.length; M.v.push([x - dx, y - dy, z0], [x + dx, y + dy, z0], [x + dx, y + dy, z0 + Ht], [x - dx, y - dy, z0 + Ht]); M.uv.push([u0, 0.004], [u1, 0.004], [u1, 0.992], [u0, 0.992]);
           if (back) M.f.push([c, c + 2, c + 1], [c, c + 3, c + 2]); else M.f.push([c, c + 1, c + 2], [c, c + 2, c + 3]); for (const q of M.v.slice(c)) M.n.push(nn(q[0], q[1], q[2])); } } };
     // reparto por distancia al camino (los más cercanos primero)
-    const ranked = list.map(t => [t, rd(t[0], t[1], 260)]).sort((p, q) => p[1] - q[1]); let nA = 0, nB = 0, iRk = 0, nBibFull = 0;
+    const ranked = list.map(t => [t, rd(t[0], t[1], 260)]).sort((p, q) => p[1] - q[1]); let nA = 0, nB = 0, iRk = 0, nBibFull = 0, nCastor = 0;
+    const hash01 = (a, b, k) => { const v = Math.sin(a * 12.9898 + b * 78.233 + k * 37.719) * 43758.5453; return v - Math.floor(v); };
     // 09/12 (Lucas): árboles inclinados por el viento dominante (oeste → la copa se corre al este)
     const LEAN = Math.max(0, Math.min(1.5, +o.lean || 0)), WAZ = o.windAz != null ? +o.windAz : 0;
     const leanTree = (t, ms) => { if (!LEAN || !ms.length || t[3] === 2) return; const k = LEAN * (0.55 + 0.9 * t[5]), a = WAZ + (t[4] - 0.5) * 0.5, cx = Math.cos(a), cy = Math.sin(a), seen = new Set();
@@ -2911,12 +2913,15 @@ const Core = (() => {
       // cada árbol puede llevar cientos de triángulos: en tramos largos esto tarda minutos, se cede el hilo seguido
       if ((iRk++ & 511) === 511 && (prv = yieldIfOver(t0v)) != null) { if (progress) progress(0.4 + 0.6 * iRk / ranked.length); await prv; t0v = performance.now(); }
       const [x, y, h, kind, ra] = t, tier = dr <= 40 && nA < AMAX ? 'A' : dr <= 200 && nB < BMAX ? 'B' : 'C';
+      // 09/12 (Lucas): bosque afectado por castores — solo junto a agua/mallín (castorAt lo decide la app con el mapa), nunca pegado al camino
+      const cz = o.castorAt && kind === 1 && dr > 20 ? +o.castorAt(x, y) || 0 : 0, dead = cz > 0 && hash01(x, y, 777) < cz;
+      if (dead && tier === 'C' && hash01(x, y, 778) < 0.6) { nCastor++; continue; } // claro abierto en el bosque roído
       const mark = M => { if (M.blocks) M.blocks.push(M.v.length); if (LEAN) leanMs.push([M, M.v.length]); }; let bibFull = false;
       // Biblioteca claude_v1 (Tarea B): registro de instancia por árbol colocado.
       // kind 1 (latifoliada) → L_REN · kind 0 (conífera, rara) → L_ADU · kind 2 (arbusto de borde) → NIRE.
       if (bib && bibRng) {
         try {
-          let sw = bib.sortearArbol(kind === 2 ? 'NIRE' : 'L_REN', bibRng); /* 08/12 (Lucas: árbol pelado feo): L_ADU sale ralo y espinoso, va L_REN tupido */ for (let k = 0; k < 6 && sw.seca && dr < 45; k++) sw = bib.sortearArbol('L_REN', bibRng); // 03/12 (Lucas): nada de árboles secos pelados cerca del camino
+          let sw = bib.sortearArbol(kind === 2 ? 'NIRE' : 'L_REN', bibRng); if (dead) for (let k = 0; k < 12 && !sw.seca; k++) sw = bib.sortearArbol('L_REN', bibRng); /* 08/12 (Lucas: árbol pelado feo): L_ADU sale ralo y espinoso, va L_REN tupido */ for (let k = 0; k < 6 && sw.seca && dr < 45 && !dead; k++) sw = bib.sortearArbol('L_REN', bibRng); // 03/12 (Lucas): nada de árboles secos pelados cerca del camino
           bibInst.push({ x: +x.toFixed(2), y: +y.toFixed(2), z: +h.toFixed(2), tipo: sw.tipo, variante: sw.variante, escala: sw.escala, giro: sw.giro, dr: +dr.toFixed(1) });
           // v17 (Claude 30/11, Lucas: "los árboles no son los que hiciste"): dentro de 40 m (y hasta 400, mismo criterio que
           // BIBLIOTECA.instanciasAMallas) el árbol lo pone la biblioteca; no se dibuja ADEMÁS el procedural encima.
@@ -2926,13 +2931,13 @@ const Core = (() => {
       }
       if (typeof window !== 'undefined' && window.__bibDebug) window.__bibDebug.placed++;
       // tronco caído en el suelo del bosque (cerca del camino, no pegado)
-      if (tier === 'A' && kind === 1 && ra < 0.04 && dr > CL + 2 && dr < 30) { const BM = grp(x, y, 'A0b', 'bark', LOD.full, true), a2 = t[5] * Math.PI * 2, L = 3 + ra * 60, he = hAt(x + Math.cos(a2) * L, y + Math.sin(a2) * L); if (he) { mark(BM);
+      if (tier === 'A' && kind === 1 && ra < (dead ? 0.35 : 0.04) && dr > CL + 2 && dr < (dead ? 40 : 30)) { const BM = grp(x, y, 'A0b', 'bark', LOD.full, true), a2 = t[5] * Math.PI * 2, L = 3 + ra * 60, he = hAt(x + Math.cos(a2) * L, y + Math.sin(a2) * L); if (he) { mark(BM);
           tube(BM, [[x, y, h + 0.15], [x + Math.cos(a2) * L, y + Math.sin(a2) * L, he.h + 0.12]], [0.2 + t[5] * 0.15, 0.12], 6, 2); nLogs++;
           if (bib && bibRng) { try { const sc = bib.sortearArbol('L_CAI', bibRng); bibInst.push({ x: +x.toFixed(2), y: +y.toFixed(2), z: +h.toFixed(2), tipo: 'L_CAI', variante: sc.variante, escala: sc.escala, giro: sc.giro, dr: +dr.toFixed(1) }); } catch (e) { } }
           continue; } }
       if (tier === 'A') { nA++; if (bibFull) { n3d++; continue; } // v17: la geometría es la de la biblioteca (tronco con colisión sigue en WALL)
         if (kind === 2) { const BM = grp(x, y, 'A0b', 'bark', [0, 90], true), LM = grp(x, y, 'A0l', 'leaves', [0, 90], true); mark(BM); mark(LM); shrub(t, BM, LM); nShrub++; const CM = grp(x, y, 'A2', 'tree', [90, 20000], false); mark(CM); card(t, CM); continue; }
-        for (const [tg, full, lod, show] of [['A0', true, LOD.full, true], ['A1', false, LOD.simple, false]]) { const BM = grp(x, y, tg + 'b', 'bark', lod, show), LM = grp(x, y, tg + 'l', 'leaves', lod, show); mark(BM); mark(LM); (kind === 0 ? conifer : broadleaf)(t, full, BM, LM); }
+        for (const [tg, full, lod, show] of [['A0', true, LOD.full, true], ['A1', false, LOD.simple, false]]) { const BM = grp(x, y, tg + 'b', 'bark', lod, show), LM = dead ? { v: [], uv: [], n: [], f: [] } : grp(x, y, tg + 'l', 'leaves', lod, show); mark(BM); mark(LM); (kind === 0 ? conifer : broadleaf)(t, full, BM, LM); }
         // Ramas hacia el camino (Tarea B, decisión de Lucas 16:53): 0..3 ramas de 1,5–3,2 m a
         // 1–3 m de alto, dibujadas como tubos de corteza hacia el eje del camino. SIN colisión:
         // van a la malla visual 'bark', jamás a walls/WALL.
@@ -2950,14 +2955,14 @@ const Core = (() => {
             }
           } catch (e) { /* sin catálogo no se dibujan ramas extra */ }
         }
-        const CM = grp(x, y, 'A2', 'tree', LOD.card, false); mark(CM); card(t, CM); n3d++; continue; }
-      if (tier === 'B' && kind !== 2) { nB++; const BM = grp(x, y, 'B1b', 'bark', LOD.simpleB, true), LM = grp(x, y, 'B1l', 'leaves', LOD.simpleB, true); mark(BM); mark(LM); (kind === 0 ? conifer : broadleaf)(t, false, BM, LM);
-        const CM = grp(x, y, 'B2', 'tree', LOD.card, false); mark(CM); card(t, CM); nSimple++; continue; }
+        if (!dead) { const CM = grp(x, y, 'A2', 'tree', LOD.card, false); mark(CM); card(t, CM); } n3d++; continue; }
+      if (tier === 'B' && kind !== 2) { nB++; if (dead) nCastor++; const BM = grp(x, y, 'B1b', 'bark', LOD.simpleB, true), LM = dead ? { v: [], uv: [], n: [], f: [] } : grp(x, y, 'B1l', 'leaves', LOD.simpleB, true); mark(BM); mark(LM); (kind === 0 ? conifer : broadleaf)(t, false, BM, LM);
+        if (!dead) { const CM = grp(x, y, 'B2', 'tree', LOD.card, false); mark(CM); card(t, CM); } nSimple++; continue; }
       const CM = grp(x, y, 'C2', 'tree', LOD.cardC, true); mark(CM); card(t, CM); nCard++;
     } finally { leanTree(t, leanMs); } }
     // control de calidad: dentro de 40 m del camino no debe quedar ningún árbol de láminas visible de cerca
     const planesNear = ranked.filter(([t, dr]) => dr <= 40).length - Math.min(AMAX, ranked.filter(([t, dr]) => dr <= 40).length);
-    return { meshes, count: list.length, candidates: cand.length, trunks: walls.reduce((a, m) => a + m.f.length / 16, 0), n3d, nLogs, nSimple, nCard, nShrub, planesNear, season,
+    return { meshes, count: list.length, candidates: cand.length, trunks: walls.reduce((a, m) => a + m.f.length / 16, 0), n3d, nLogs, nSimple, nCard, nShrub, planesNear, season, nCastor,
       bibInstancias: bibInst.length ? bibInst : undefined }; // Tarea B: SOLO posición/tipo/variante/escala/giro
   }
 
@@ -10181,6 +10186,7 @@ function opt() {
     veg: $('#veg').checked, density: +$('#density').value, treeHit: $('#treeHit').checked,
     treeClear: Math.max(0.3, +$('#treeClear').value || 0.8), forest: $('#forest').value,
     treeLean: $('#treeLean') ? +$('#treeLean').value || 0 : 0, usnea: $('#usnea') ? +$('#usnea').value || 0 : 0, // 09/12: viento y barba de viejo
+    castor: $('#castor') ? +$('#castor').value || 0 : 0,
     ditch: $('#ditch') ? $('#ditch').value : 'none', autoMargin: !!($('#autoMargin') && $('#autoMargin').checked), freeImg: false, autoRefs: false, rocks: +$('#rocks').value,
   };
 }
@@ -12817,6 +12823,8 @@ async function rebuild(keepCam) {
     TEX.leaves = makeLeafAtlas(($('#season') && $('#season').value) || 'summer'); if (PV.mats && PV.mats.leaves && PV.mats.leaves.map) { PV.mats.leaves.map.image = TEX.leaves; PV.mats.leaves.map.needsUpdate = true; }
     tr = await Core.buildTrees({ season: ($('#season') && $('#season').value) || 'summer',
       trunkDist: o.treeHit ? 30 : 0, wallCounter, clear: o.treeClear, lean: o.treeLean || 0, windAz: 0 /* viento del oeste: copas hacia el este (+x) */,
+      // 09/12: castores — árboles muertos en pie, troncos caídos y claros SOLO en bosque a <35 m de agua o mallín del mapa
+      castorAt: o.castor > 0 ? ((memo) => (x, y) => { const key = Math.round(x / 10) + ',' + Math.round(y / 10); if (memo.has(key)) return memo.get(key); if (B.landAt(x, y) !== 'wood') { memo.set(key, 0); return 0; } let w = 0; for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; for (const r of [12, 25, 35]) { const l = B.landAt(x + Math.cos(a) * r, y + Math.sin(a) * r); if (l === 'water' || l === 'wetland') { w = Math.max(w, 1 - r / 45); } } } const r0 = w * (o.castor >= 2 ? 0.8 : 0.4); memo.set(key, r0); return r0; })(new Map()) : null,
       // Fase 2: grilla menos alineada y franja del camino con claros (evita "paredes" de arbustos).
       seed: vegSeed, jitter: 1.35, edgeBoost: 3, edgeShrub: 0.55,
       ter, bbox: B.bbox, res: o.res, segs: res.segs, base: 3, maxTrees: o.density <= 0 ? 0 : ({ 0.5: 30000, 1: 60000, 1.8: 100000 }[o.density] || 60000),
@@ -15632,6 +15640,7 @@ const HELP = {
   photoTrees: 'Árboles de fotos (experimental): usa árboles recortados de fotos reales. De cerca se ven como paneles; sirven para el fondo.',
   season: 'Época del año: con hojas (primavera/verano), lengas rojas y amarillas (otoño) o lengas peladas (invierno).',
   treeLean: 'Inclina las copas hacia el este, como quedan los árboles por el viento del oeste en Tierra del Fuego. La base y el choque no cambian.',
+  castor: 'Castores: junto a arroyos, lagunas y mallines del mapa aparecen árboles muertos en pie, troncos caídos y claros. Nunca pegado al camino.',
   usnea: 'Barba de viejo: el liquen verde grisáceo que cuelga de las ramas de lengas y ñires. Solo visual, sin choque.',
   grassType: 'Pasto: automático lo toma del color real del suelo en el satélite; o forzá verde o seco patagónico.',
   customTex: 'Texturas propias: reemplazá cualquier textura por una foto tuya (ripio, cuneta, pasto, bosque…).',
