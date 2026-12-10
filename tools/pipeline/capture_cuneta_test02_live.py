@@ -518,7 +518,8 @@ def main() -> int:
                           'weather': args.weather, 'views': list(VIEWS),
                           'profile': str(DEFAULT_PROFILE)}, indent=2))
         return 0
-    print(json.dumps(execute(args), ensure_ascii=False, indent=2))
+    # 10/12: la consola de Windows (cp1252) no imprime '→' de las etiquetas: la captura salía bien pero el proceso terminaba con error
+    print(json.dumps(execute(args), ensure_ascii=True, indent=2))
     return 0
 
 

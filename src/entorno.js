@@ -245,7 +245,7 @@ function cspExtConfig(R) {
     // noche 07/12 (tarea 9): RainFX de CSP = humedad DINÁMICA con el clima del juego (no hace falta otra pista).
     // Charcos procedurales de CSP sobre el camino y bancos/cunetas; el suelo y el pasto se oscurecen con la lluvia.
     `[RAIN_FX]`, `PUDDLES_MATERIALS = ${[...new Set([...has(/^rs_/).length ? ['rs_?'] : [], ...has(/^sb_/).length ? ['sb_?'] : [], ...has(/^(loose|verge|ditch|ditchbot|ditchmud|puddle)$/)])].join(', ')}`,
-    `SOAKING_MATERIALS = ${[...new Set([...has(/^rs_/).length ? ['rs_?'] : [], ...has(/^sb_/).length ? ['sb_?'] : [], ...has(/^(loose|verge|ditch|ditchbot|ditchwall|ditchmud|grass|side_[a-d]|fade_huella|boulder|pebble|stones?|usnea)$/), ...has(/^tc_/).length ? ['tc_?'] : [], ...grass])].join(', ')}`, // 08/12: con lluvia también se mojan el terreno de alrededor (tc_), las huellas y las piedras
+    `SOAKING_MATERIALS = ${[...new Set([...has(/^rs_/).length ? ['rs_?'] : [], ...has(/^sb_/).length ? ['sb_?'] : [], ...has(/^(loose|verge|ditch|ditchbot|ditchwall|ditchmud|grass|side_[a-d]|fade_huella|fade_rodada|fade_rodada_h|fade_rodada_asf|fade_rodada_asfm|fade_rodada_nieve|fade_rodada_hielo|boulder|pebble|stones?|usnea)$/), ...has(/^tc_/).length ? ['tc_?'] : [], ...grass])].join(', ')}`, // 08/12: con lluvia también se mojan el terreno de alrededor (tc_), las huellas y las piedras
     `ROUGH_MATERIALS = ${[...new Set([...grass, ...has(/^(ditchwall|grass|side_[a-d])$/)])].join(', ')}`, ``].join('\r\n');
 }
 

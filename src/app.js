@@ -1269,8 +1269,9 @@ const SURFGEN = {
   clay:    { base: [128, 104, 80], grain: 0.10, agg: 0.06, wear: 0.12, soil: true },
   mud:     { base: [70, 56, 42], grain: 0.08, agg: 0.03, wear: 0.16, soil: true, wetk: 0.62 },
 };
+const SURFGEN_CACHE = {};
 function surfGenCanvas(m) {
-  const G = SURFGEN[m]; if (!G) return null; const N = 1024, cv = document.createElement('canvas'); cv.width = cv.height = N; const x = cv.getContext('2d');
+  const G = SURFGEN[m]; if (!G) return null; const ck = m + '|' + (G.soil && typeof RGLIB !== 'undefined' && RGLIB.item('det_dirt') ? 1 : 0); if (SURFGEN_CACHE[ck]) return SURFGEN_CACHE[ck]; const N = 1024, cv = document.createElement('canvas'); cv.width = cv.height = N; const x = cv.getContext('2d');
   const h = (i, j, s) => { const v = Math.sin(i * 127.1 + j * 311.7 + s * 91.3) * 43758.5453; return v - Math.floor(v); };
   const pn = (u, v, g, s) => { const fx = u * g, fy = v * g, i = Math.floor(fx), j = Math.floor(fy), a = fx - i, b = fy - j, sa = a * a * (3 - 2 * a), sb = b * b * (3 - 2 * b), q = (ii, jj) => h(((ii % g) + g) % g, ((jj % g) + g) % g, s);
     return (q(i, j) * (1 - sa) + q(i + 1, j) * sa) * (1 - sb) + (q(i, j + 1) * (1 - sa) + q(i + 1, j + 1) * sa) * sb; };
@@ -1285,7 +1286,7 @@ function surfGenCanvas(m) {
     if (G.snow) { const tr = Math.abs(Math.sin((u * 2 + pn(u, v, 3, 9) * 0.3) * Math.PI * 3)); const c = 1 - 0.06 * Math.max(0, tr - 0.7) / 0.3 - 0.04 * (fine - 0.5); r *= c; g *= c; b *= c; } // vetas de nieve pisada
     if (G.ice) { const crack = Math.abs(pn(u, v, 24, 11) - 0.5) < 0.012 ? 0.82 : 1, smooth = 0.94 + 0.12 * pn(u, v, 3, 12); r *= crack * smooth; g *= crack * smooth; b *= crack * smooth * 1.02; } // grietas finas y zonas pulidas
     d[o] = Math.max(0, Math.min(255, r)); d[o + 1] = Math.max(0, Math.min(255, g)); d[o + 2] = Math.max(0, Math.min(255, b)); d[o + 3] = 255; }
-  x.putImageData(im, 0, 0); return cv;
+  x.putImageData(im, 0, 0); SURFGEN_CACHE[ck] = cv; return cv;
 }
 // RODADAS (10/12, proyecto de realismo): calco de cada banda de rueda, por material. Atlas 512×2048 de 8 columnas: la columna
 // j lleva la transparencia de una pasada de antigüedad j/7 (la principal = 7). Bordes irregulares (ruido a lo largo, no
@@ -1327,11 +1328,11 @@ function rodadaCanvas(k) {
 function rodadasCfg() {
   const dom = id => { const e = typeof document !== 'undefined' ? document.getElementById(id) : null; return e; }, P0 = S.rodadas || {}, P = { ...P0 };
   if (dom('rod_on')) P.activo = dom('rod_on').checked; if (dom('rod_pasadas') && dom('rod_pasadas').value !== '') P.secundarias = +dom('rod_pasadas').value;
-  if (dom('rod_disp')) P.dispersion = +dom('rod_disp').value; if (dom('rod_trocha') && isFinite(+dom('rod_trocha').value)) P.trocha_m = Math.max(1.1, Math.min(2, +dom('rod_trocha').value)); if (dom('rod_semilla')) P.semilla_extra = +dom('rod_semilla').value | 0;
+  if (dom('rod_disp')) P.dispersion = +dom('rod_disp').value; if (dom('rod_trocha') && dom('rod_trocha').value !== '' && isFinite(+dom('rod_trocha').value)) P.trocha_m = Math.max(1.1, Math.min(2, +dom('rod_trocha').value)); if (dom('rod_semilla')) P.semilla_extra = +dom('rod_semilla').value | 0;
   const E = PHYSG.ent('rodadas') || {}, val = (k, def) => { const v = P[k] ?? (E[k] && typeof E[k] === 'object' ? E[k].valor : E[k]); return v == null || v === '' ? def : v; };
   const wear = typeof RELIEF !== 'undefined' && RELIEF.SD != null ? RELIEF.SD : 1, tr = $('#traffic') ? +$('#traffic').value : 1;
   return { on: val('activo', true) !== false, seed: (wear | 0) * 7 + 3 + (+val('semilla_extra', 0) | 0), trafico: isFinite(tr) ? tr : 1, sep: +val('trocha_m', 1.5), secundarias: P.secundarias ?? null,
-    dispersion: +val('dispersion', 1), ancho: +val('medio_ancho_banda_m', 0.2), filas: LARGO.on ? 2 : 4 /* tramos largos: calco cada 1 m en vez de 0,5 m */, humClima: typeof aguaCfg === 'function' ? aguaCfg().hum : 0 /* lluvia → perfiles húmedos */ };
+    dispersion: +val('dispersion', 1), ancho: +val('medio_ancho_banda_m', 0.2), filas: LARGO.on ? 2 : 4 /* tramos largos: calco cada 1 m en vez de 0,5 m */, humClima: typeof aguaCfg === 'function' ? aguaCfg().hum : 0 /* lluvia → perfiles húmedos */, centrosAt: typeof RGMASK !== 'undefined' && RGMASK.centros ? (d, hw) => RGMASK.centros(d, hw) : null };
 }
 function fadeCanvas(k) {
   if (RODADA_VAR[k]) return rodadaCanvas(k);
@@ -7512,7 +7513,7 @@ async function buildKN5(R, slug, invert, opts) {
     const data = surfGen ? canvasToDDS(surfGen, null, true, false) : EXPORT_MATERIAL_MODE === 'photo' && (m === 'grass' || m === 'side_c') && taludBytes() ? (taludTonedBytes() || taludBytes()) /* test210 */ : EXPORT_MATERIAL_MODE === 'photo' && m === 'verge' && banqBytes() ? banqBytes() : EXPORT_MATERIAL_MODE === 'photo' && /^(ditchwall|ditchbot)$/.test(m) && cunetaBytes() ? cunetaBytes() : OLV ? canvasToDDS(OLV, null, true, false) : EXPORT_MATERIAL_MODE === 'photo' && m.startsWith('rs_') ? rbrPhotoBytes() /* test191: sb_* exporta la banda PINTADA */ /* test46: banquina = misma foto que la calzada */
       : String(m).startsWith('fade_') ? canvasToDDS(TEX[m], null) : EXPORT_MATERIAL_MODE === 'photo' && m === 'tuft' ? canvasToDDS(tuftMuted(TEX[m]), null) : EXPORT_MATERIAL_MODE === 'photo' && String(m).startsWith('tc_') && TEX[m].__dxt ? canvasToDDS(TEX[m], tcGrade(TEX[m]), true, false) : tf ? tf : EXPORT_MATERIAL_MODE === 'photo' && String(m).startsWith('sb_') && TEX[m].__sb ? dxt4Color(canvasToDDS(TEX[m], null, true, false)) /* test191: el canvas ya está en la escala de la foto del camino (calibrada): sin segundo grado (188 salía negra) */ : TEX[m].__dxt ? canvasToDDS(TEX[m], GD, true, soil) : canvasToDDS(TEX[m], soil ? SOIL_GRADE : G, undefined, soil);
     const dataT = EXPORT_MATERIAL_MODE === 'photo' && /^(ditchbot|ditchmud|ditchwall)$/.test(m) && DITCH_TINT.on ? dxtTint(data) : data;
-    const dataW = soil && !/^(water|puddle)$/.test(m) && typeof aguaCfg === 'function' ? dxtWet(dataT, aguaCfg().hum) : dataT; // noche: suelo mojado según el clima
+    const dataW = soil && !/^(water|puddle|mud)$/.test(m) /* 10/12: el barro generado ya viene mojado */ && typeof aguaCfg === 'function' ? dxtWet(dataT, aguaCfg().hum) : dataT; // noche: suelo mojado según el clima
     const SEAS = ($('#season') && $('#season').value) || 'summer', dataS = /^(tree|leaves|leavesb|leavesc|usnea|lenga|line|water|puddle|people|bsign|senal)$/.test(m) ? dataW : ddsSeason(dataW, SEAS);
     const dataO = texUsed(m + '.dds', texOptApply(m + '.dds', dataS)); w.i32(1); w.str(m + '.dds'); w.i32(dataO.length); w.bytes(dataO); sbFullEnd(sbSt);
     if ((prk = Core.yieldIfOver(t0k)) != null) { await prk; t0k = performance.now(); }
@@ -7805,7 +7806,8 @@ async function loadProject(st) {
   $('#snowOpts').style.display = $('#snow').checked ? '' : 'none';
   try { $('#season').onchange(); $('#grassType').onchange(); await $('#gravelStyle').onchange(); } catch (e) { }
   setMode(st.mode || 'route');
-  if (typeof S !== 'undefined' && S) { S.edits = migrarEdits(st.edits || []); S.texOpt = st.texOpt || null; S.rodadas = st.rodadas || null; /* experimental: sin campo = texturas originales */ S.base = null; S.sel = null; S.gpsTrack = st.gps || null; S.gpsRefTrack = st.gpsRef ? st.gpsRef.pts : null; S.gpsRef = st.gpsRef ? { name: st.gpsRef.name } : null; if (S.gpsRefTrack) setTimeout(() => drawGpsRef && drawGpsRef(), 0); }
+  if (typeof S !== 'undefined' && S) { S.edits = migrarEdits(st.edits || []); S.texOpt = st.texOpt || null; S.rodadas = st.rodadas || null; { const dv = { rod_on: true, rod_pasadas: '', rod_disp: '1', rod_trocha: '1.5', rod_semilla: '0' }, IN = st.inputs || {}; // proyectos sin estos controles: valores por defecto (no los del proyecto anterior)
+    for (const [id, v] of Object.entries(dv)) if (!(id in IN)) { const el = document.getElementById(id); if (el) { if (el.type === 'checkbox') el.checked = v; else el.value = v; } } } /* experimental: sin campo = texturas originales */ S.base = null; S.sel = null; S.gpsTrack = st.gps || null; S.gpsRefTrack = st.gpsRef ? st.gpsRef.pts : null; S.gpsRef = st.gpsRef ? { name: st.gpsRef.name } : null; if (S.gpsRefTrack) setTimeout(() => drawGpsRef && drawGpsRef(), 0); }
   if (typeof ED !== 'undefined' && ED) { ED.active = null; ED.cpSel = null; ED.undo = []; ED.redo = []; ED.session = null; }
   if (typeof S !== 'undefined' && S && S.wps) { S.wps.forEach((p, i) => { try { map.removeLayer(S.markers[i]); } catch (e) { } }); S.wps = []; S.markers = []; }
   G.path = st.pick?.path || []; G.steps = st.pick?.steps || []; G.virtual = st.pick?.virtual || [];

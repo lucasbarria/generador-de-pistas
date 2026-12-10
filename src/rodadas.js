@@ -77,20 +77,26 @@
         const on = Math.max(0, Math.min(1, (vis - cont) / 0.18));
         I[i] = edad * on * (0.75 + 0.25 * vn1(dist[i] / 9, sd + 5));
       }
-      passes.push({ c: smoothArr(c, Math.max(1, Math.round(6 / step)), o.closed), I, principal, edad, linea, ancho: (o.ancho || 0.2) * (0.85 + 0.35 * R()) });
+      let cc = smoothArr(c, Math.max(1, Math.round(6 / step)), o.closed), sepArr = null;
+      // la principal sigue EXACTAMENTE la huella hundida y pintada de la máscara del piso (RGMASK.centros), si el llamador la pasa
+      if (principal && typeof o.centrosAt === 'function') { sepArr = new Float32Array(n); for (let i = 0; i < n; i++) { const q = o.centrosAt(dist[i], HW[i]); cc[i] = (q[0] + q[1]) / 2; sepArr[i] = Math.abs(q[0] - q[1]); } }
+      passes.push({ c: cc, sepArr, I, principal, edad, linea, ancho: (o.ancho || 0.2) * (0.85 + 0.35 * R()) });
     }
     const perfilAt = o.perfilAt || (() => 'ripio');
     const st = d => { const f = Math.max(0, Math.min(n - 1.0001, (d - dist[0]) / step)), i = Math.floor(f); return [i, f - i]; };
     const R0 = {
       passes, sep, step, n,
       // compactación (0–1, superpuesta), material desplazado (0–1) y profundidad/alto en metros para (d, s)
-      at(d, s, soloSecundarias) {
+      // geo = true: versión para la MALLA (columnas cada ~0,35 m): banda más ancha y labio más ancho para que la malla no
+      // registre un surco a medias según dónde caiga la rueda entre dos columnas (revisión independiente del 10/12)
+      at(d, s, soloSecundarias, geo) {
         const [i, t] = st(d); let keep = 1, lip = 0;
         for (const P of passes) { const skipC = soloSecundarias && P.principal; // la principal ya la hunde RGMASK: acá solo aporta su labio
-          const I = P.I[i] * (1 - t) + P.I[i + 1] * t; if (I < 0.02) continue; const c = P.c[i] * (1 - t) + P.c[i + 1] * t, wb = P.ancho;
-          for (const ws of [-1, 1]) { const x = Math.abs(s - (c + ws * sep / 2));
+          const I = P.I[i] * (1 - t) + P.I[i + 1] * t; if (I < 0.02) continue; const c = P.c[i] * (1 - t) + P.c[i + 1] * t, wb = geo ? Math.max(P.ancho, 0.34) : P.ancho;
+          const sp = P.sepArr ? P.sepArr[i] * (1 - t) + P.sepArr[i + 1] * t : sep, lw = geo ? 0.16 : 0.09, lo = geo ? 0.12 : 0.08;
+          for (const ws of [-1, 1]) { const x = Math.abs(s - (c + ws * sp / 2));
             if (x < wb) { if (!skipC) { const u = x / wb, b = (1 - u * u) * (1 - u * u); keep *= 1 - I * b; } }
-            else if (x < wb + 0.25) { const u = (x - wb - 0.08) / 0.09; lip = Math.max(lip, I * Math.exp(-u * u)); } } }
+            else if (x < wb + lo + 2.5 * lw) { const u = (x - wb - lo) / lw; lip = Math.max(lip, I * Math.exp(-u * u)); } } }
         const comp = 1 - keep; return { comp, lip: lip * (1 - comp) };
       },
       // perfil en d; si perfilAt devuelve { a, b, t } (cambio de superficie), profundidad y labio se mezclan de a poco
@@ -98,7 +104,8 @@
         const A = PERFIL[q.a] || PERFIL.ninguno, B = PERFIL[q.b] || PERFIL.ninguno, t = q.t || 0;
         return { nombre: t < 0.5 ? q.a : q.b, prof: A.prof * (1 - t) + B.prof * t, labio: A.labio * (1 - t) + B.labio * t, P: t < 0.5 ? A : B }; },
       perfil(d) { return this.perfilMix(d).P; },
-      dz(d, s, soloSecundarias) { const M = this.perfilMix(d); if (!M.prof && !M.labio) return 0; const r = this.at(d, s, soloSecundarias); return -M.prof * r.comp + M.labio * r.lip; },
+      dz(d, s, soloSecundarias) { const M = this.perfilMix(d); if (!M.prof && !M.labio) return 0; const r = this.at(d, s, soloSecundarias, true); return -M.prof * r.comp + M.labio * r.lip; },
+      sepAt(P, i) { return P.sepArr ? P.sepArr[i] : this.sep; },
     };
     return R0;
   }

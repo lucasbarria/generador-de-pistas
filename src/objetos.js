@@ -22,7 +22,7 @@ const OB_TYPES = [
   ['tape', '🎗 Cinta', 'Clic para poner una cinta de público (roja y blanca) con estacas; después ajustá largo y giro.'],
   // 09/12 (Lucas: "alcantarillas, árboles caídos o cortados, carteles y demás debería poder ponerlos yo")
   ['fence', '🪵 Alambrado', 'Clic donde empieza el tramo de alambrado (postes de madera cada 3 m, 5 hilos); después ajustá largo y giro. Va donde vos quieras, no sigue el camino.'],
-  ['gate', '🚪 Tranquera', 'Clic para poner una tranquera de madera de 4 m entre dos postes.'],
+  ['gate', '🚪 Tranquera', 'Clic para poner una tranquera de madera de 3,5 m entre dos postes (largo editable).'],
   ['culvert', '🕳 Alcantarilla', 'Clic sobre el camino: pone las dos cabeceras de hormigón con el caño a los costados, cruzando el camino.'],
   ['stump', '🪓 Tocón (árbol cortado)', 'Clic para poner un tocón de árbol cortado (se choca).'],
   ['cone', '🔶 Cono', 'Clic para poner un cono.'],

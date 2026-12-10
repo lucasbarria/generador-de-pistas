@@ -904,20 +904,30 @@ const Core = (() => {
     // RODADAS (10/12, proyecto de realismo): muchas pasadas de vehículos con su propia línea (src/rodadas.js).
     // Se arman ANTES de la malla porque RELIEF.at les suma su hundimiento y el material desplazado (RODADAS.current).
     const RODA = typeof RODADAS !== 'undefined' ? RODADAS : null, rodCfg = o.rodadas || null;
-    const ROD = RODA && rodCfg && rodCfg.on !== false && o.reliefAt ? RODA.build({ dist, K, W, closed, seed: rodCfg.seed, trafico: rodCfg.trafico, sep: rodCfg.sep, secundarias: rodCfg.secundarias, dispersion: rodCfg.dispersion, ancho: rodCfg.ancho,
+    const ROD = RODA && rodCfg && rodCfg.on !== false && o.reliefAt ? RODA.build({ dist, K, W, closed, seed: rodCfg.seed, trafico: rodCfg.trafico, sep: rodCfg.sep, secundarias: rodCfg.secundarias, dispersion: rodCfg.dispersion, ancho: rodCfg.ancho, centrosAt: rodCfg.centrosAt || null,
       perfilAt: d => { const f = Math.max(0, Math.min(n - 1, Math.round(d / step))), h = Math.max(HUM[f] || 0, (rodCfg.humClima || 0) * 0.9), m = surfMix(d); return m.t ? { a: RODA.perfilDeClave(m.a, h), b: RODA.perfilDeClave(m.b, h), t: m.t } : RODA.perfilDeClave(m.a, h); } }) : null;
     if (RODA && rodCfg) RODA.current = ROD; // solo el camino principal (los caminos laterales no pisan las rodadas)
-    const addRelief = sc => { if (!o.reliefAt) return sc; const c = ctxAt(sc.d), hw = W[sc.cols[0].i] / 2;
+    // 10/12 (revisión independiente): en las filas intermedias cada 0,5 m el índice es fraccionario y W[2.25] no existe → hw NaN →
+    // esas filas quedaban SIN relieve (la malla era un peine: baches y huellas solo en las filas cada 2 m). Ahora el ancho se interpola.
+    const Wat = fi => { const a = Math.max(0, Math.min(n - 1, Math.floor(fi))), b = Math.min(n - 1, a + 1), t = Math.max(0, Math.min(1, fi - a)); return W[a] * (1 - t) + W[b] * t; };
+    const addRelief = sc => { if (!o.reliefAt) return sc; const c = ctxAt(sc.d), hw = Wat(sc.cols[0].i) / 2;
       for (const q of sc.cols) if (Math.abs(q.s) < hw - 0.01) q.h += o.reliefAt(sc.d, q.s, hw, c); return sc; };
     // altura REAL de la calzada (eje + bombeo + peralte + relieve) en (d, índice fraccionario fi, s), interpolada entre columnas como la malla.
     // La usan los calcos de rodadas y los charcos de las huellas para apoyarse en la malla (antes usaban surfH sin el relieve:
     // quedaban flotando o enterrados hasta 3–4 cm según los baches y huellas hundidas).
-    const meshHAt = (d, fi, s) => { const SCRw = o.reliefAt ? SCR : [-1, -0.5, 0, 0.5, 1];
-      const i0 = Math.max(0, Math.min(n - 1, Math.floor(fi))), i1 = Math.min(n - 1, i0 + 1), t = Math.max(0, Math.min(1, fi - i0)), hw = (W[i0] * (1 - t) + W[i1] * t) / 2;
-      const base = (surfH(i0, s) * (1 - t) + surfH(i1, s) * t); if (!o.reliefAt || Math.abs(s) >= hw - 0.01) return base;
-      const f = s / hw; let j = 0; while (j < SCRw.length - 2 && SCRw[j + 1] < f) j++; const sa = SCRw[j] * hw, sb = SCRw[j + 1] * hw, c = ctxAt(d);
-      const ra = Math.abs(sa) < hw - 0.01 ? o.reliefAt(d, sa, hw, c) : 0, rb = Math.abs(sb) < hw - 0.01 ? o.reliefAt(d, sb, hw, c) : 0, u = (s - sa) / ((sb - sa) || 1);
-      return base + ra + (rb - ra) * Math.max(0, Math.min(1, u)); };
+    // OJO (revisión del 10/12): addRelief solo aplica relieve en las filas de las estaciones (cada 2 m); en las filas intermedias
+    // (subSecs) el ancho W[i fraccionario] no existe y el relieve queda en 0. Para apoyarse en la malla REAL, esta función reproduce
+    // eso: relieve en las columnas de cada estación (cacheado) e interpolación lineal entre estaciones y entre columnas.
+    const RCACHE = new Map();
+    const meshHAt = (d, fi, s) => { const i0 = Math.max(0, Math.min(n - 1, Math.floor(fi))), i1 = Math.min(n - 1, i0 + 1), t = Math.max(0, Math.min(1, fi - i0)), hw = Wat(fi) / 2;
+      const base = surfH(i0, s) * (1 - t) + surfH(i1, s) * t; if (!o.reliefAt || Math.abs(s) >= hw - 0.01) return base;
+      // la malla tiene filas cada 0,5 m (4 por estación) y columnas SCR·hw: relieve exacto en esa grilla e interpolación bilineal
+      const q = fi * 4, r0 = Math.floor(q + 1e-9), r1 = r0 + 1, tr = q - r0, f = s / hw; let j = 0; while (j < SCR.length - 2 && SCR[j + 1] < f) j++;
+      const relRC = (r, jj) => { const key = r * 64 + jj; let v = RCACHE.get(key); if (v === undefined) { const fr = r / 4, a = Math.max(0, Math.min(n - 1, Math.floor(fr))), b = Math.min(n - 1, a + 1), u = fr - a, dd = dist[a] * (1 - u) + dist[b] * u, hr = Wat(fr) / 2, sc = SCR[jj] * hr;
+        v = Math.abs(sc) < hr - 0.01 ? o.reliefAt(dd, sc, hr, ctxAt(dd)) : 0; RCACHE.set(key, v); } return v; };
+      const sa = SCR[j] * hw, sb = SCR[j + 1] * hw, u = Math.max(0, Math.min(1, (s - sa) / ((sb - sa) || 1)));
+      const R0 = relRC(r0, j) + (relRC(r0, j + 1) - relRC(r0, j)) * u, R1 = relRC(r1, j) + (relRC(r1, j + 1) - relRC(r1, j)) * u;
+      return base + R0 + (R1 - R0) * tr; };
     // secciones intermedias cada 0,5 m (entre los puntos del eje, que van cada 2 m): los baches necesitan esa resolución
     const subSecs = (A, B, parts) => { const out = []; for (let k = 1; k < parts; k++) { const t = k / parts;
       out.push({ cols: A.cols.map((a, j) => { const b = B.cols[j]; return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, h: a.h + (b.h - a.h) * t, u: a.u + (b.u - a.u) * t, s: a.s + (b.s - a.s) * t, i: b.i === a.i + 1 ? a.i + t : a.i, sc: a.sc + (b.sc - a.sc) * t }; }), /* índice fraccionario: el editor interpola el cambio de altura */ d: A.d + (B.d - A.d) * t, step: A.step / parts }); } return out; };
@@ -1416,7 +1426,7 @@ const Core = (() => {
           // una cinta por material de calco: donde cambia la superficie, la pasada sigue con el calco del piso nuevo
           for (let i = 0; i < n; i++) { const PF = ROD.perfil(dist[i]), I = P.I[i] * (P.principal ? 1 : PF.sec), rt = !!(o.rutAt && o.rutAt(dist[i]));
             if (PF.mat !== MAT || I < 0.06 || rt) { secs.push({ cols: [0, 1, 2].map(() => ({ x: C[i][0], y: C[i][1], h: hs[i], u: u0 })), d: dist[i], step, skip: true }); continue; }
-            const half = PF.ancho * (P.ancho / 0.2) * (0.9 + 0.7 * Math.min(1, I / Math.max(0.05, P.edad))), cs = P.c[i] + ws * ROD.sep / 2;
+            const half = PF.ancho * (P.ancho / 0.2) * (0.9 + 0.7 * Math.min(1, I / Math.max(0.05, P.edad))), hwI = W[i] / 2, cs = Math.max(-hwI + half + 0.05, Math.min(hwI - half - 0.05, P.c[i] + ws * ROD.sepAt(P, i) / 2)); // nunca fuera del camino
             const cols = [-half, 0, half].map((o2, k) => { const sc = cs + o2, [x, y] = pos(i, sc); return { x, y, h: 0, u: k === 0 ? u0 : k === 1 ? (u0 + u1) / 2 : u1, i, sc, s: sc }; });
             secs.push({ cols, d: dist[i], step, skip: false }); }
           if (!secs.some(q => !q.skip)) continue;

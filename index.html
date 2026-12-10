@@ -1943,20 +1943,30 @@ const Core = (() => {
     // RODADAS (10/12, proyecto de realismo): muchas pasadas de vehículos con su propia línea (src/rodadas.js).
     // Se arman ANTES de la malla porque RELIEF.at les suma su hundimiento y el material desplazado (RODADAS.current).
     const RODA = typeof RODADAS !== 'undefined' ? RODADAS : null, rodCfg = o.rodadas || null;
-    const ROD = RODA && rodCfg && rodCfg.on !== false && o.reliefAt ? RODA.build({ dist, K, W, closed, seed: rodCfg.seed, trafico: rodCfg.trafico, sep: rodCfg.sep, secundarias: rodCfg.secundarias, dispersion: rodCfg.dispersion, ancho: rodCfg.ancho,
+    const ROD = RODA && rodCfg && rodCfg.on !== false && o.reliefAt ? RODA.build({ dist, K, W, closed, seed: rodCfg.seed, trafico: rodCfg.trafico, sep: rodCfg.sep, secundarias: rodCfg.secundarias, dispersion: rodCfg.dispersion, ancho: rodCfg.ancho, centrosAt: rodCfg.centrosAt || null,
       perfilAt: d => { const f = Math.max(0, Math.min(n - 1, Math.round(d / step))), h = Math.max(HUM[f] || 0, (rodCfg.humClima || 0) * 0.9), m = surfMix(d); return m.t ? { a: RODA.perfilDeClave(m.a, h), b: RODA.perfilDeClave(m.b, h), t: m.t } : RODA.perfilDeClave(m.a, h); } }) : null;
     if (RODA && rodCfg) RODA.current = ROD; // solo el camino principal (los caminos laterales no pisan las rodadas)
-    const addRelief = sc => { if (!o.reliefAt) return sc; const c = ctxAt(sc.d), hw = W[sc.cols[0].i] / 2;
+    // 10/12 (revisión independiente): en las filas intermedias cada 0,5 m el índice es fraccionario y W[2.25] no existe → hw NaN →
+    // esas filas quedaban SIN relieve (la malla era un peine: baches y huellas solo en las filas cada 2 m). Ahora el ancho se interpola.
+    const Wat = fi => { const a = Math.max(0, Math.min(n - 1, Math.floor(fi))), b = Math.min(n - 1, a + 1), t = Math.max(0, Math.min(1, fi - a)); return W[a] * (1 - t) + W[b] * t; };
+    const addRelief = sc => { if (!o.reliefAt) return sc; const c = ctxAt(sc.d), hw = Wat(sc.cols[0].i) / 2;
       for (const q of sc.cols) if (Math.abs(q.s) < hw - 0.01) q.h += o.reliefAt(sc.d, q.s, hw, c); return sc; };
     // altura REAL de la calzada (eje + bombeo + peralte + relieve) en (d, índice fraccionario fi, s), interpolada entre columnas como la malla.
     // La usan los calcos de rodadas y los charcos de las huellas para apoyarse en la malla (antes usaban surfH sin el relieve:
     // quedaban flotando o enterrados hasta 3–4 cm según los baches y huellas hundidas).
-    const meshHAt = (d, fi, s) => { const SCRw = o.reliefAt ? SCR : [-1, -0.5, 0, 0.5, 1];
-      const i0 = Math.max(0, Math.min(n - 1, Math.floor(fi))), i1 = Math.min(n - 1, i0 + 1), t = Math.max(0, Math.min(1, fi - i0)), hw = (W[i0] * (1 - t) + W[i1] * t) / 2;
-      const base = (surfH(i0, s) * (1 - t) + surfH(i1, s) * t); if (!o.reliefAt || Math.abs(s) >= hw - 0.01) return base;
-      const f = s / hw; let j = 0; while (j < SCRw.length - 2 && SCRw[j + 1] < f) j++; const sa = SCRw[j] * hw, sb = SCRw[j + 1] * hw, c = ctxAt(d);
-      const ra = Math.abs(sa) < hw - 0.01 ? o.reliefAt(d, sa, hw, c) : 0, rb = Math.abs(sb) < hw - 0.01 ? o.reliefAt(d, sb, hw, c) : 0, u = (s - sa) / ((sb - sa) || 1);
-      return base + ra + (rb - ra) * Math.max(0, Math.min(1, u)); };
+    // OJO (revisión del 10/12): addRelief solo aplica relieve en las filas de las estaciones (cada 2 m); en las filas intermedias
+    // (subSecs) el ancho W[i fraccionario] no existe y el relieve queda en 0. Para apoyarse en la malla REAL, esta función reproduce
+    // eso: relieve en las columnas de cada estación (cacheado) e interpolación lineal entre estaciones y entre columnas.
+    const RCACHE = new Map();
+    const meshHAt = (d, fi, s) => { const i0 = Math.max(0, Math.min(n - 1, Math.floor(fi))), i1 = Math.min(n - 1, i0 + 1), t = Math.max(0, Math.min(1, fi - i0)), hw = Wat(fi) / 2;
+      const base = surfH(i0, s) * (1 - t) + surfH(i1, s) * t; if (!o.reliefAt || Math.abs(s) >= hw - 0.01) return base;
+      // la malla tiene filas cada 0,5 m (4 por estación) y columnas SCR·hw: relieve exacto en esa grilla e interpolación bilineal
+      const q = fi * 4, r0 = Math.floor(q + 1e-9), r1 = r0 + 1, tr = q - r0, f = s / hw; let j = 0; while (j < SCR.length - 2 && SCR[j + 1] < f) j++;
+      const relRC = (r, jj) => { const key = r * 64 + jj; let v = RCACHE.get(key); if (v === undefined) { const fr = r / 4, a = Math.max(0, Math.min(n - 1, Math.floor(fr))), b = Math.min(n - 1, a + 1), u = fr - a, dd = dist[a] * (1 - u) + dist[b] * u, hr = Wat(fr) / 2, sc = SCR[jj] * hr;
+        v = Math.abs(sc) < hr - 0.01 ? o.reliefAt(dd, sc, hr, ctxAt(dd)) : 0; RCACHE.set(key, v); } return v; };
+      const sa = SCR[j] * hw, sb = SCR[j + 1] * hw, u = Math.max(0, Math.min(1, (s - sa) / ((sb - sa) || 1)));
+      const R0 = relRC(r0, j) + (relRC(r0, j + 1) - relRC(r0, j)) * u, R1 = relRC(r1, j) + (relRC(r1, j + 1) - relRC(r1, j)) * u;
+      return base + R0 + (R1 - R0) * tr; };
     // secciones intermedias cada 0,5 m (entre los puntos del eje, que van cada 2 m): los baches necesitan esa resolución
     const subSecs = (A, B, parts) => { const out = []; for (let k = 1; k < parts; k++) { const t = k / parts;
       out.push({ cols: A.cols.map((a, j) => { const b = B.cols[j]; return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, h: a.h + (b.h - a.h) * t, u: a.u + (b.u - a.u) * t, s: a.s + (b.s - a.s) * t, i: b.i === a.i + 1 ? a.i + t : a.i, sc: a.sc + (b.sc - a.sc) * t }; }), /* índice fraccionario: el editor interpola el cambio de altura */ d: A.d + (B.d - A.d) * t, step: A.step / parts }); } return out; };
@@ -2455,7 +2465,7 @@ const Core = (() => {
           // una cinta por material de calco: donde cambia la superficie, la pasada sigue con el calco del piso nuevo
           for (let i = 0; i < n; i++) { const PF = ROD.perfil(dist[i]), I = P.I[i] * (P.principal ? 1 : PF.sec), rt = !!(o.rutAt && o.rutAt(dist[i]));
             if (PF.mat !== MAT || I < 0.06 || rt) { secs.push({ cols: [0, 1, 2].map(() => ({ x: C[i][0], y: C[i][1], h: hs[i], u: u0 })), d: dist[i], step, skip: true }); continue; }
-            const half = PF.ancho * (P.ancho / 0.2) * (0.9 + 0.7 * Math.min(1, I / Math.max(0.05, P.edad))), cs = P.c[i] + ws * ROD.sep / 2;
+            const half = PF.ancho * (P.ancho / 0.2) * (0.9 + 0.7 * Math.min(1, I / Math.max(0.05, P.edad))), hwI = W[i] / 2, cs = Math.max(-hwI + half + 0.05, Math.min(hwI - half - 0.05, P.c[i] + ws * ROD.sepAt(P, i) / 2)); // nunca fuera del camino
             const cols = [-half, 0, half].map((o2, k) => { const sc = cs + o2, [x, y] = pos(i, sc); return { x, y, h: 0, u: k === 0 ? u0 : k === 1 ? (u0 + u1) / 2 : u1, i, sc, s: sc }; });
             secs.push({ cols, d: dist[i], step, skip: false }); }
           if (!secs.some(q => !q.skip)) continue;
@@ -7341,6 +7351,11 @@ const RGMASK = (() => {
     //  soil banquina de tierra (fuera de la calzada) · veg pasto y matas · inroad dentro de la calzada · tc centro de la huella (m)
     // geo = true: versión para la MALLA (detalle fino suavizado: la malla tiene una columna cada ~0,35 m y una sección cada 0,5 m;
     // los bordes de manchas de pocos cm, que en la pintura están bien, en la malla serían escalones)
+    // centros laterales de las dos huellas principales en d (los mismos que usa at(): curva + corrimiento, sin el jitter fino).
+    // 10/12: las RODADAS alinean su pasada principal (calco y charcos) con esta huella hundida y pintada.
+    centros(d, hw) {
+      const P = this.P, sd = (P.semilla | 0) * 1000, sep = Math.min(P.separacion_huellas, Math.max(0.6, hw * 2 - 1.2)), cv = cvAt(d), sh = cv ? cv.cut * CV.shift * cv.cs : 0;
+      return [[1, 1], [2, -1]].map(([side, sg]) => sh + sg * (sep / 2 + vY(d, 11, sd + 10 + side) * 0.5 * P.corrimiento_huella)); },
     at(d, s, hw, geo) {
       const P = this.P, sd = (P.semilla | 0) * 1000, X = s, Y = d, vnoise2 = geo ? (x, y, sc, oct, r, w, se) => vnoiseG(x, y, Math.max(sc, 1.2), Math.min(oct, 2), r, w * 0.3, se) : vnoiseG;
       // el ancho de la huella y su separación no pueden pasar el ancho del camino (caminos angostos)
@@ -7478,20 +7493,26 @@ const RGMASK = (() => {
         const on = Math.max(0, Math.min(1, (vis - cont) / 0.18));
         I[i] = edad * on * (0.75 + 0.25 * vn1(dist[i] / 9, sd + 5));
       }
-      passes.push({ c: smoothArr(c, Math.max(1, Math.round(6 / step)), o.closed), I, principal, edad, linea, ancho: (o.ancho || 0.2) * (0.85 + 0.35 * R()) });
+      let cc = smoothArr(c, Math.max(1, Math.round(6 / step)), o.closed), sepArr = null;
+      // la principal sigue EXACTAMENTE la huella hundida y pintada de la máscara del piso (RGMASK.centros), si el llamador la pasa
+      if (principal && typeof o.centrosAt === 'function') { sepArr = new Float32Array(n); for (let i = 0; i < n; i++) { const q = o.centrosAt(dist[i], HW[i]); cc[i] = (q[0] + q[1]) / 2; sepArr[i] = Math.abs(q[0] - q[1]); } }
+      passes.push({ c: cc, sepArr, I, principal, edad, linea, ancho: (o.ancho || 0.2) * (0.85 + 0.35 * R()) });
     }
     const perfilAt = o.perfilAt || (() => 'ripio');
     const st = d => { const f = Math.max(0, Math.min(n - 1.0001, (d - dist[0]) / step)), i = Math.floor(f); return [i, f - i]; };
     const R0 = {
       passes, sep, step, n,
       // compactación (0–1, superpuesta), material desplazado (0–1) y profundidad/alto en metros para (d, s)
-      at(d, s, soloSecundarias) {
+      // geo = true: versión para la MALLA (columnas cada ~0,35 m): banda más ancha y labio más ancho para que la malla no
+      // registre un surco a medias según dónde caiga la rueda entre dos columnas (revisión independiente del 10/12)
+      at(d, s, soloSecundarias, geo) {
         const [i, t] = st(d); let keep = 1, lip = 0;
         for (const P of passes) { const skipC = soloSecundarias && P.principal; // la principal ya la hunde RGMASK: acá solo aporta su labio
-          const I = P.I[i] * (1 - t) + P.I[i + 1] * t; if (I < 0.02) continue; const c = P.c[i] * (1 - t) + P.c[i + 1] * t, wb = P.ancho;
-          for (const ws of [-1, 1]) { const x = Math.abs(s - (c + ws * sep / 2));
+          const I = P.I[i] * (1 - t) + P.I[i + 1] * t; if (I < 0.02) continue; const c = P.c[i] * (1 - t) + P.c[i + 1] * t, wb = geo ? Math.max(P.ancho, 0.34) : P.ancho;
+          const sp = P.sepArr ? P.sepArr[i] * (1 - t) + P.sepArr[i + 1] * t : sep, lw = geo ? 0.16 : 0.09, lo = geo ? 0.12 : 0.08;
+          for (const ws of [-1, 1]) { const x = Math.abs(s - (c + ws * sp / 2));
             if (x < wb) { if (!skipC) { const u = x / wb, b = (1 - u * u) * (1 - u * u); keep *= 1 - I * b; } }
-            else if (x < wb + 0.25) { const u = (x - wb - 0.08) / 0.09; lip = Math.max(lip, I * Math.exp(-u * u)); } } }
+            else if (x < wb + lo + 2.5 * lw) { const u = (x - wb - lo) / lw; lip = Math.max(lip, I * Math.exp(-u * u)); } } }
         const comp = 1 - keep; return { comp, lip: lip * (1 - comp) };
       },
       // perfil en d; si perfilAt devuelve { a, b, t } (cambio de superficie), profundidad y labio se mezclan de a poco
@@ -7499,7 +7520,8 @@ const RGMASK = (() => {
         const A = PERFIL[q.a] || PERFIL.ninguno, B = PERFIL[q.b] || PERFIL.ninguno, t = q.t || 0;
         return { nombre: t < 0.5 ? q.a : q.b, prof: A.prof * (1 - t) + B.prof * t, labio: A.labio * (1 - t) + B.labio * t, P: t < 0.5 ? A : B }; },
       perfil(d) { return this.perfilMix(d).P; },
-      dz(d, s, soloSecundarias) { const M = this.perfilMix(d); if (!M.prof && !M.labio) return 0; const r = this.at(d, s, soloSecundarias); return -M.prof * r.comp + M.labio * r.lip; },
+      dz(d, s, soloSecundarias) { const M = this.perfilMix(d); if (!M.prof && !M.labio) return 0; const r = this.at(d, s, soloSecundarias, true); return -M.prof * r.comp + M.labio * r.lip; },
+      sepAt(P, i) { return P.sepArr ? P.sepArr[i] : this.sep; },
     };
     return R0;
   }
@@ -8991,8 +9013,9 @@ const SURFGEN = {
   clay:    { base: [128, 104, 80], grain: 0.10, agg: 0.06, wear: 0.12, soil: true },
   mud:     { base: [70, 56, 42], grain: 0.08, agg: 0.03, wear: 0.16, soil: true, wetk: 0.62 },
 };
+const SURFGEN_CACHE = {};
 function surfGenCanvas(m) {
-  const G = SURFGEN[m]; if (!G) return null; const N = 1024, cv = document.createElement('canvas'); cv.width = cv.height = N; const x = cv.getContext('2d');
+  const G = SURFGEN[m]; if (!G) return null; const ck = m + '|' + (G.soil && typeof RGLIB !== 'undefined' && RGLIB.item('det_dirt') ? 1 : 0); if (SURFGEN_CACHE[ck]) return SURFGEN_CACHE[ck]; const N = 1024, cv = document.createElement('canvas'); cv.width = cv.height = N; const x = cv.getContext('2d');
   const h = (i, j, s) => { const v = Math.sin(i * 127.1 + j * 311.7 + s * 91.3) * 43758.5453; return v - Math.floor(v); };
   const pn = (u, v, g, s) => { const fx = u * g, fy = v * g, i = Math.floor(fx), j = Math.floor(fy), a = fx - i, b = fy - j, sa = a * a * (3 - 2 * a), sb = b * b * (3 - 2 * b), q = (ii, jj) => h(((ii % g) + g) % g, ((jj % g) + g) % g, s);
     return (q(i, j) * (1 - sa) + q(i + 1, j) * sa) * (1 - sb) + (q(i, j + 1) * (1 - sa) + q(i + 1, j + 1) * sa) * sb; };
@@ -9007,7 +9030,7 @@ function surfGenCanvas(m) {
     if (G.snow) { const tr = Math.abs(Math.sin((u * 2 + pn(u, v, 3, 9) * 0.3) * Math.PI * 3)); const c = 1 - 0.06 * Math.max(0, tr - 0.7) / 0.3 - 0.04 * (fine - 0.5); r *= c; g *= c; b *= c; } // vetas de nieve pisada
     if (G.ice) { const crack = Math.abs(pn(u, v, 24, 11) - 0.5) < 0.012 ? 0.82 : 1, smooth = 0.94 + 0.12 * pn(u, v, 3, 12); r *= crack * smooth; g *= crack * smooth; b *= crack * smooth * 1.02; } // grietas finas y zonas pulidas
     d[o] = Math.max(0, Math.min(255, r)); d[o + 1] = Math.max(0, Math.min(255, g)); d[o + 2] = Math.max(0, Math.min(255, b)); d[o + 3] = 255; }
-  x.putImageData(im, 0, 0); return cv;
+  x.putImageData(im, 0, 0); SURFGEN_CACHE[ck] = cv; return cv;
 }
 // RODADAS (10/12, proyecto de realismo): calco de cada banda de rueda, por material. Atlas 512×2048 de 8 columnas: la columna
 // j lleva la transparencia de una pasada de antigüedad j/7 (la principal = 7). Bordes irregulares (ruido a lo largo, no
@@ -9049,11 +9072,11 @@ function rodadaCanvas(k) {
 function rodadasCfg() {
   const dom = id => { const e = typeof document !== 'undefined' ? document.getElementById(id) : null; return e; }, P0 = S.rodadas || {}, P = { ...P0 };
   if (dom('rod_on')) P.activo = dom('rod_on').checked; if (dom('rod_pasadas') && dom('rod_pasadas').value !== '') P.secundarias = +dom('rod_pasadas').value;
-  if (dom('rod_disp')) P.dispersion = +dom('rod_disp').value; if (dom('rod_trocha') && isFinite(+dom('rod_trocha').value)) P.trocha_m = Math.max(1.1, Math.min(2, +dom('rod_trocha').value)); if (dom('rod_semilla')) P.semilla_extra = +dom('rod_semilla').value | 0;
+  if (dom('rod_disp')) P.dispersion = +dom('rod_disp').value; if (dom('rod_trocha') && dom('rod_trocha').value !== '' && isFinite(+dom('rod_trocha').value)) P.trocha_m = Math.max(1.1, Math.min(2, +dom('rod_trocha').value)); if (dom('rod_semilla')) P.semilla_extra = +dom('rod_semilla').value | 0;
   const E = PHYSG.ent('rodadas') || {}, val = (k, def) => { const v = P[k] ?? (E[k] && typeof E[k] === 'object' ? E[k].valor : E[k]); return v == null || v === '' ? def : v; };
   const wear = typeof RELIEF !== 'undefined' && RELIEF.SD != null ? RELIEF.SD : 1, tr = $('#traffic') ? +$('#traffic').value : 1;
   return { on: val('activo', true) !== false, seed: (wear | 0) * 7 + 3 + (+val('semilla_extra', 0) | 0), trafico: isFinite(tr) ? tr : 1, sep: +val('trocha_m', 1.5), secundarias: P.secundarias ?? null,
-    dispersion: +val('dispersion', 1), ancho: +val('medio_ancho_banda_m', 0.2), filas: LARGO.on ? 2 : 4 /* tramos largos: calco cada 1 m en vez de 0,5 m */, humClima: typeof aguaCfg === 'function' ? aguaCfg().hum : 0 /* lluvia → perfiles húmedos */ };
+    dispersion: +val('dispersion', 1), ancho: +val('medio_ancho_banda_m', 0.2), filas: LARGO.on ? 2 : 4 /* tramos largos: calco cada 1 m en vez de 0,5 m */, humClima: typeof aguaCfg === 'function' ? aguaCfg().hum : 0 /* lluvia → perfiles húmedos */, centrosAt: typeof RGMASK !== 'undefined' && RGMASK.centros ? (d, hw) => RGMASK.centros(d, hw) : null };
 }
 function fadeCanvas(k) {
   if (RODADA_VAR[k]) return rodadaCanvas(k);
@@ -15234,7 +15257,7 @@ async function buildKN5(R, slug, invert, opts) {
     const data = surfGen ? canvasToDDS(surfGen, null, true, false) : EXPORT_MATERIAL_MODE === 'photo' && (m === 'grass' || m === 'side_c') && taludBytes() ? (taludTonedBytes() || taludBytes()) /* test210 */ : EXPORT_MATERIAL_MODE === 'photo' && m === 'verge' && banqBytes() ? banqBytes() : EXPORT_MATERIAL_MODE === 'photo' && /^(ditchwall|ditchbot)$/.test(m) && cunetaBytes() ? cunetaBytes() : OLV ? canvasToDDS(OLV, null, true, false) : EXPORT_MATERIAL_MODE === 'photo' && m.startsWith('rs_') ? rbrPhotoBytes() /* test191: sb_* exporta la banda PINTADA */ /* test46: banquina = misma foto que la calzada */
       : String(m).startsWith('fade_') ? canvasToDDS(TEX[m], null) : EXPORT_MATERIAL_MODE === 'photo' && m === 'tuft' ? canvasToDDS(tuftMuted(TEX[m]), null) : EXPORT_MATERIAL_MODE === 'photo' && String(m).startsWith('tc_') && TEX[m].__dxt ? canvasToDDS(TEX[m], tcGrade(TEX[m]), true, false) : tf ? tf : EXPORT_MATERIAL_MODE === 'photo' && String(m).startsWith('sb_') && TEX[m].__sb ? dxt4Color(canvasToDDS(TEX[m], null, true, false)) /* test191: el canvas ya está en la escala de la foto del camino (calibrada): sin segundo grado (188 salía negra) */ : TEX[m].__dxt ? canvasToDDS(TEX[m], GD, true, soil) : canvasToDDS(TEX[m], soil ? SOIL_GRADE : G, undefined, soil);
     const dataT = EXPORT_MATERIAL_MODE === 'photo' && /^(ditchbot|ditchmud|ditchwall)$/.test(m) && DITCH_TINT.on ? dxtTint(data) : data;
-    const dataW = soil && !/^(water|puddle)$/.test(m) && typeof aguaCfg === 'function' ? dxtWet(dataT, aguaCfg().hum) : dataT; // noche: suelo mojado según el clima
+    const dataW = soil && !/^(water|puddle|mud)$/.test(m) /* 10/12: el barro generado ya viene mojado */ && typeof aguaCfg === 'function' ? dxtWet(dataT, aguaCfg().hum) : dataT; // noche: suelo mojado según el clima
     const SEAS = ($('#season') && $('#season').value) || 'summer', dataS = /^(tree|leaves|leavesb|leavesc|usnea|lenga|line|water|puddle|people|bsign|senal)$/.test(m) ? dataW : ddsSeason(dataW, SEAS);
     const dataO = texUsed(m + '.dds', texOptApply(m + '.dds', dataS)); w.i32(1); w.str(m + '.dds'); w.i32(dataO.length); w.bytes(dataO); sbFullEnd(sbSt);
     if ((prk = Core.yieldIfOver(t0k)) != null) { await prk; t0k = performance.now(); }
@@ -15527,7 +15550,8 @@ async function loadProject(st) {
   $('#snowOpts').style.display = $('#snow').checked ? '' : 'none';
   try { $('#season').onchange(); $('#grassType').onchange(); await $('#gravelStyle').onchange(); } catch (e) { }
   setMode(st.mode || 'route');
-  if (typeof S !== 'undefined' && S) { S.edits = migrarEdits(st.edits || []); S.texOpt = st.texOpt || null; S.rodadas = st.rodadas || null; /* experimental: sin campo = texturas originales */ S.base = null; S.sel = null; S.gpsTrack = st.gps || null; S.gpsRefTrack = st.gpsRef ? st.gpsRef.pts : null; S.gpsRef = st.gpsRef ? { name: st.gpsRef.name } : null; if (S.gpsRefTrack) setTimeout(() => drawGpsRef && drawGpsRef(), 0); }
+  if (typeof S !== 'undefined' && S) { S.edits = migrarEdits(st.edits || []); S.texOpt = st.texOpt || null; S.rodadas = st.rodadas || null; { const dv = { rod_on: true, rod_pasadas: '', rod_disp: '1', rod_trocha: '1.5', rod_semilla: '0' }, IN = st.inputs || {}; // proyectos sin estos controles: valores por defecto (no los del proyecto anterior)
+    for (const [id, v] of Object.entries(dv)) if (!(id in IN)) { const el = document.getElementById(id); if (el) { if (el.type === 'checkbox') el.checked = v; else el.value = v; } } } /* experimental: sin campo = texturas originales */ S.base = null; S.sel = null; S.gpsTrack = st.gps || null; S.gpsRefTrack = st.gpsRef ? st.gpsRef.pts : null; S.gpsRef = st.gpsRef ? { name: st.gpsRef.name } : null; if (S.gpsRefTrack) setTimeout(() => drawGpsRef && drawGpsRef(), 0); }
   if (typeof ED !== 'undefined' && ED) { ED.active = null; ED.cpSel = null; ED.undo = []; ED.redo = []; ED.session = null; }
   if (typeof S !== 'undefined' && S && S.wps) { S.wps.forEach((p, i) => { try { map.removeLayer(S.markers[i]); } catch (e) { } }); S.wps = []; S.markers = []; }
   G.path = st.pick?.path || []; G.steps = st.pick?.steps || []; G.virtual = st.pick?.virtual || [];
@@ -17565,7 +17589,7 @@ const OB_TYPES = [
   ['tape', '🎗 Cinta', 'Clic para poner una cinta de público (roja y blanca) con estacas; después ajustá largo y giro.'],
   // 09/12 (Lucas: "alcantarillas, árboles caídos o cortados, carteles y demás debería poder ponerlos yo")
   ['fence', '🪵 Alambrado', 'Clic donde empieza el tramo de alambrado (postes de madera cada 3 m, 5 hilos); después ajustá largo y giro. Va donde vos quieras, no sigue el camino.'],
-  ['gate', '🚪 Tranquera', 'Clic para poner una tranquera de madera de 4 m entre dos postes.'],
+  ['gate', '🚪 Tranquera', 'Clic para poner una tranquera de madera de 3,5 m entre dos postes (largo editable).'],
   ['culvert', '🕳 Alcantarilla', 'Clic sobre el camino: pone las dos cabeceras de hormigón con el caño a los costados, cruzando el camino.'],
   ['stump', '🪓 Tocón (árbol cortado)', 'Clic para poner un tocón de árbol cortado (se choca).'],
   ['cone', '🔶 Cono', 'Clic para poner un cono.'],
@@ -18320,8 +18344,8 @@ function aguaMeshes(B, res) {
     // tapa los bordes (la orilla sale sola, como en la cuneta).
     const RD = res.rodadas, MH = (i, s) => res.meshH ? res.meshH(res.dist[i], i, s) : res.surfH(i, s);
     const tracks = RD ? RD.passes.flatMap(P => [-1, 1].map(w => ({ P, w }))) : [-0.8, 0.8].map(s0 => ({ s0 }));
-    for (const T0 of tracks) { const sAt = i => T0.P ? T0.P.c[i] + T0.w * RD.sep / 2 : T0.s0, vis = i => T0.P ? T0.P.I[i] : 1, h = []; for (let i = 0; i < res.n; i++) h.push(MH(i, sAt(i)));
-      for (let i = 3; i < res.n - 3; i++) { if (vis(i) < 0.3) continue; if (!(h[i] <= h[i - 2] && h[i] <= h[i + 2] && h[i] <= h[i - 3] && h[i] <= h[i + 3])) continue; if (rn() > Math.min(0.9, 0.35 * hum(i) * C.dens * (T0.P ? 0.5 + 0.5 * vis(i) : 1))) continue;
+    for (const T0 of tracks) { const sAt = i => T0.P ? T0.P.c[i] + T0.w * (RD.sepAt ? RD.sepAt(T0.P, i) : RD.sep) / 2 : T0.s0, vis = i => T0.P ? T0.P.I[i] : 1, h = []; for (let i = 0; i < res.n; i++) h.push(MH(i, sAt(i)));
+      for (let i = 3; i < res.n - 3; i++) { if (vis(i) < 0.3) continue; if (!(h[i] <= h[i - 2] && h[i] <= h[i + 2] && h[i] <= h[i - 3] && h[i] <= h[i + 3])) continue; if (rn() > Math.min(0.9, 0.35 * hum(i) * C.dens * (T0.P ? (T0.P.principal ? 1 : 0.25) * (0.5 + 0.5 * vis(i)) : 1) /* las secundarias juntan menos agua: misma cantidad total aprox. que con 2 huellas */)) continue;
         const s = sAt(i), [nx, ny] = nrm(i), tx = res.T[i][0], ty = res.T[i][1], along = (rn() - 0.5) * 2, ds = (rn() - 0.5) * 0.12, cx = res.C[i][0] + nx * (s + ds) + tx * along, cy = res.C[i][1] + ny * (s + ds) + ty * along;
         const len = (0.8 + 2.2 * rn()) * C.tam * (0.7 + 0.5 * hum(i)), wid = (0.2 + 0.18 * rn()) * C.tam, nivel = h[i] + 0.004 + 0.008 * hum(i);
         blob(m, cx, cy, nivel, len, wid, Math.atan2(ty, tx) + (rn() - 0.5) * 0.15, 14); nHue++; } } }
@@ -18608,7 +18632,7 @@ function cspExtConfig(R) {
     // noche 07/12 (tarea 9): RainFX de CSP = humedad DINÁMICA con el clima del juego (no hace falta otra pista).
     // Charcos procedurales de CSP sobre el camino y bancos/cunetas; el suelo y el pasto se oscurecen con la lluvia.
     `[RAIN_FX]`, `PUDDLES_MATERIALS = ${[...new Set([...has(/^rs_/).length ? ['rs_?'] : [], ...has(/^sb_/).length ? ['sb_?'] : [], ...has(/^(loose|verge|ditch|ditchbot|ditchmud|puddle)$/)])].join(', ')}`,
-    `SOAKING_MATERIALS = ${[...new Set([...has(/^rs_/).length ? ['rs_?'] : [], ...has(/^sb_/).length ? ['sb_?'] : [], ...has(/^(loose|verge|ditch|ditchbot|ditchwall|ditchmud|grass|side_[a-d]|fade_huella|boulder|pebble|stones?|usnea)$/), ...has(/^tc_/).length ? ['tc_?'] : [], ...grass])].join(', ')}`, // 08/12: con lluvia también se mojan el terreno de alrededor (tc_), las huellas y las piedras
+    `SOAKING_MATERIALS = ${[...new Set([...has(/^rs_/).length ? ['rs_?'] : [], ...has(/^sb_/).length ? ['sb_?'] : [], ...has(/^(loose|verge|ditch|ditchbot|ditchwall|ditchmud|grass|side_[a-d]|fade_huella|fade_rodada|fade_rodada_h|fade_rodada_asf|fade_rodada_asfm|fade_rodada_nieve|fade_rodada_hielo|boulder|pebble|stones?|usnea)$/), ...has(/^tc_/).length ? ['tc_?'] : [], ...grass])].join(', ')}`, // 08/12: con lluvia también se mojan el terreno de alrededor (tc_), las huellas y las piedras
     `ROUGH_MATERIALS = ${[...new Set([...grass, ...has(/^(ditchwall|grass|side_[a-d])$/)])].join(', ')}`, ``].join('\r\n');
 }
 
