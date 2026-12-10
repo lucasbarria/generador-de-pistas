@@ -28,10 +28,10 @@ test('orden de agarre en seco: asfalto > ripio > barro > nieve > hielo', () => {
 test('lluvia: el agarre baja y nunca sube; sin lluvia no cambia', () => {
   const wet = X(1); for (const k of KEYS) { const d = dry.surfDef(k); if (!d) continue; assert.equal(dry.wetFriction(k, d), 1, k); assert.ok(wet.wetFriction(k, d) <= 1, k); } });
 test('toda superficie de MATDEF tiene física en SURF', () => { for (const k of Object.keys(dry.MATDEF)) assert.ok(dry.SURF[k], k); });
-test('tira continua del camino: asfalto, mojado, nieve y hielo conservan su material; ripio/tierra/barro van en la tira', () => {
+test('tira continua del camino: asfalto, mojado, nieve, hielo, tierra y barro conservan su material; solo ripio y pedregoso van en la tira de ripio', () => {
   const i = L.findIndex(l => l.startsWith('const STRIP_OWN_MAT')); assert.ok(i >= 0);
   const f = new Function(L[i] + '\n' + L[i + 1] + '\nreturn onRoadStrip;')();
-  for (const m of ['asphalt', 'wet', 'snow', 'ice']) assert.equal(f({ road: true, ds: [], mat: m }), false, m);
-  for (const m of ['gravel', 'loose', 'clay', 'mud']) assert.equal(f({ road: true, ds: [], mat: m }), true, m);
+  for (const m of ['asphalt', 'wet', 'snow', 'ice', 'clay', 'mud']) assert.equal(f({ road: true, ds: [], mat: m }), false, m);
+  for (const m of ['gravel', 'loose']) assert.equal(f({ road: true, ds: [], mat: m }), true, m);
   assert.equal(f({ road: true, mat: 'gravel' }), false); // sin coordenadas de camino (ds) no se puede tirar
   const src = L.join('\n'); assert.match(src, /roads = r\.meshes\.filter\(onRoadStrip\)/); assert.match(src, /r\.meshes\.filter\(m => !onRoadStrip\(m\)\)/); });

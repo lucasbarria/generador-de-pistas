@@ -304,17 +304,20 @@ function obMeshes(B, ter, meshes) {
       const pts = Array.from({ length: nSeg + 1 }, (_, i) => { const u = L * i / nSeg, px = x + ca * u, py = y + sa * u; return [px, py, hAt(px, py)]; });
       for (let i = 0; i < nSeg; i++) { const [ax, ay, ah] = pts[i], [bx, by, bh] = pts[i + 1]; face(wire, [ax, ay, ah + 0.05], [bx, by, bh + 0.05], [bx, by, bh + 1.25], [ax, ay, ah + 1.25], [0, 1, 0, 1], [-sa, ca, 0]); face(wire, [bx, by, bh + 0.05], [ax, ay, ah + 0.05], [ax, ay, ah + 1.25], [bx, by, bh + 1.25], [0, 1, 0, 1], [sa, -ca, 0]); }
       pts.forEach(([px, py, ph], i) => box(post, px, py, ang, i % 5 ? 0.05 : 0.08, i % 5 ? 0.05 : 0.08, ph - 0.4, ph + 1.3));
-    } else if (o.k === 'gate') { // tranquera 4 m × 1,3 m entre dos postes de 15 cm
-      const post = pool('fpost', i => M('OBJECTS_FENCE_POSTS_' + i, 'fpost')), g = pool('fgate', i => M('OBJECTS_GATE_' + i, 'fgate')), ca = Math.cos(ang), sa = Math.sin(ang), W = 4 * s;
+    } else if (o.k === 'gate') { // tranquera de 3,5 m × 1,3 m (10/12: antes 4 m; tranqueras de campo y «tipo Vialidad» del mercado argentino: 2,5–3,5 m) entre dos postes de 15 cm; largo editable
+      const post = pool('fpost', i => M('OBJECTS_FENCE_POSTS_' + i, 'fpost')), g = pool('fgate', i => M('OBJECTS_GATE_' + i, 'fgate')), ca = Math.cos(ang), sa = Math.sin(ang), W = (o.len || 3.5) * s;
       const A = [x - ca * W / 2, y - sa * W / 2], B = [x + ca * W / 2, y + sa * W / 2];
       face(g, [A[0], A[1], h + 0.15], [B[0], B[1], h + 0.15], [B[0], B[1], h + 1.45], [A[0], A[1], h + 1.45], [0, 1, 0, 1], [-sa, ca, 0]); face(g, [B[0], B[1], h + 0.15], [A[0], A[1], h + 0.15], [A[0], A[1], h + 1.45], [B[0], B[1], h + 1.45], [1, 0, 0, 1], [sa, -ca, 0]);
       for (const [px, py] of [A, B]) box(post, px - ca * 0.1 * Math.sign(px - x || 1), py, ang, 0.08, 0.08, hAt(px, py) - 0.5, hAt(px, py) + 1.6);
     } else if (o.k === 'culvert') { // alcantarilla: cabecera de hormigón a cada lado del camino con la boca del caño (Ø 0,8 m)
       const conc = pool('bconc', i => M('OBJECTS_PLACED_CULVERT_' + i, 'bconc')), dark = pool('bsign', i => M('OBJECTS_SIGNS_' + i, 'bsign')), ca = Math.cos(ang), sa = Math.sin(ang), half = (o.w || 12) / 2;
+      // 10/12: cabecera proporcional al caño (antes fija 2,6 × 1,3 m para Ø 0,8). Referencia: plano de Santa Fe, alas L 1,20 × H 1,20 m para
+      // caños de 1,00 m → largo ≈ 2·Ø + 0,4 y alto ≈ Ø + 0,4 (Ø 0,8: 2,0 × 1,2 m). Diámetro editable: 0,6 / 0,8 / 1,0 m.
+      const D = Math.max(0.4, Math.min(1.5, o.diam || 0.8)), hl = (2 * D + 0.4) / 2, ht = D + 0.4;
       for (const sd of [-1, 1]) { const cx = x - sa * half * sd, cy = y + ca * half * sd, hz = hAt(cx, cy) - 0.4;
-        box(conc, cx, cy, ang, 1.3, 0.15, hz - 0.3, hz + 1.0); box(conc, cx - sa * 0.6 * sd, cy + ca * 0.6 * sd, ang, 1.5, 0.45, hz - 0.35, hz - 0.15); // muro y solera
-        const ox = cx - sa * 0.16 * sd, oy = cy + ca * 0.16 * sd, r = 0.4, nrm = [-sa * sd, ca * sd, 0];
-        face(dark, [ox - ca * r, oy - sa * r, hz - 0.15], [ox + ca * r, oy + sa * r, hz - 0.15], [ox + ca * r, oy + sa * r, hz + 0.6], [ox - ca * r, oy - sa * r, hz + 0.6], signUVpipe(), nrm); }
+        box(conc, cx, cy, ang, hl, 0.15, hz - 0.3, hz - 0.3 + ht); box(conc, cx - sa * 0.6 * sd, cy + ca * 0.6 * sd, ang, hl + 0.2, 0.45, hz - 0.35, hz - 0.15); // muro y solera
+        const ox = cx - sa * 0.16 * sd, oy = cy + ca * 0.16 * sd, r = D / 2, nrm = [-sa * sd, ca * sd, 0];
+        face(dark, [ox - ca * r, oy - sa * r, hz - 0.15], [ox + ca * r, oy + sa * r, hz - 0.15], [ox + ca * r, oy + sa * r, hz - 0.15 + D * 0.94], [ox - ca * r, oy - sa * r, hz - 0.15 + D * 0.94], signUVpipe(), nrm); }
     } else if (o.k === 'stump') { const m = pool('stumpw', i => M(`${9250 + i}WALL`, 'nbark')), r = 0.22 * s; // WALL: se choca
       cyl(m, [x, y, h - 0.2], [x + 0.03, y + 0.02, h + 0.45 * s], r * 1.15, r, 10); // eje apenas inclinado: con el eje vertical exacto cyl() arma anillos degenerados
     } else if (o.k === 'cone') {
@@ -548,6 +551,8 @@ function obPanel(light) {
     if (o.k === 'tape') html += num('obBl', 'Largo', o.len || 20, 1, 'm', 2, 300);
     if (o.k === 'fence') html += num('obBl', 'Largo', o.len || 60, 3, 'm', 3, 1500);
     if (o.k === 'culvert') html += num('obBw', 'Distancia entre cabeceras', o.w || 12, 0.5, 'm', 6, 40);
+    if (o.k === 'culvert') html += num('obDiam', 'Diámetro del caño', o.diam || 0.8, 0.1, 'm', 0.4, 1.5);
+    if (o.k === 'gate') html += num('obBl', 'Largo de la tranquera', o.len || 3.5, 0.1, 'm', 1.2, 5);
     if (o.k === 'cone') html += num('obS', 'Tamaño', o.s || 1, 0.1, '×', 0.3, 4);
     if (o.k === 'crowd') html += num('obN', 'Personas', o.n || 12, 1, '', 1, 200) + num('obCr', 'Radio del grupo', o.r || 4, 0.5, 'm', 1, 60);
     if (o.k === 'lake') html += num('obLr', 'Radio', o.r, 1, 'm', 3, 300) + num('obLd', 'Profundidad', o.depth || 2, 0.5, 'm', 0.3, 20);
@@ -584,7 +589,7 @@ function obPanel(light) {
     on('obLr', ch(v => { o.r = v; }, true)); on('obLd', ch(v => { o.depth = v; }, true));
     { const e = $('#obSt'); if (e) e.onchange = () => { edPushUndoPlaced(); o.t = e.value; OB.signT = e.value; if (SIGN_T[o.t][1] < 0 && !o.txt) o.txt = SIGN_DEF_TXT[o.t]; obRefresh(); obPanel(); }; }
     { const e = $('#obTxt'); if (e) e.onchange = () => { edPushUndoPlaced(); o.txt = e.value.trim().slice(0, 40) || SIGN_DEF_TXT[o.t]; obRefresh(); obPanel(); }; }
-    on('obBl', ch(v => { o.len = v; })); on('obBw', ch(v => { o.w = v; })); on('obBt', ch(v => { o.top = v - S.result.h0; o.lift = 0; }));
+    on('obBl', ch(v => { o.len = v; })); on('obBw', ch(v => { o.w = v; })); on('obDiam', ch(v => { o.diam = v; })); on('obBt', ch(v => { o.top = v - S.result.h0; o.lift = 0; }));
   }
   $('#obClrT').onclick = () => { edPushUndoPlaced(); S.placed = S.placed.filter(q => q.k !== 'tree'); if (OB.sel && OB.sel.k === 'tree') OB.sel = null; obRefresh(); obPanel(); };
   $('#obClrZ').onclick = () => { if (!S.placed.some(q => q.k === 'clear')) return; edPushUndoPlaced(); S.placed = S.placed.filter(q => q.k !== 'clear'); OB.clearXY = []; log('Las zonas borradas vuelven a tener árboles automáticos al regenerar (botón Generar).'); obPanel(); };

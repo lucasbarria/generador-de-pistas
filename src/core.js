@@ -901,6 +901,12 @@ const Core = (() => {
     const surfMix = d => { const a = keyAt(d - 8), b = keyAt(d + 8); if (a === b) return { a, b, t: 0 };
       let j = Math.max(0, Math.floor((d - 8) / step)); while (j < segCount - 1 && SURF[j] === a) j++; const t = Math.max(0, Math.min(1, (d - (j * step - 8)) / 16)); return { a, b, t: t * t * (3 - 2 * t) }; };
     const ctxAt = d => { const f = Math.max(0, Math.min(n - 1.001, d / step)), k = Math.floor(f), u = f - k; return { key: surfMix(d), hum: HUM[k] * (1 - u) + HUM[k + 1] * u, hollow: HO[k] * (1 - u) + HO[k + 1] * u, forest: FOR[k], K: K[k] * (1 - u) + K[k + 1] * u, G: GR[k] * (1 - u) + GR[k + 1] * u, BZ: BZ[k] * (1 - u) + BZ[k + 1] * u }; };
+    // RODADAS (10/12, proyecto de realismo): muchas pasadas de vehículos con su propia línea (src/rodadas.js).
+    // Se arman ANTES de la malla porque RELIEF.at les suma su hundimiento y el material desplazado (RODADAS.current).
+    const RODA = typeof RODADAS !== 'undefined' ? RODADAS : null, rodCfg = o.rodadas || null;
+    const ROD = RODA && rodCfg && rodCfg.on !== false && o.reliefAt ? RODA.build({ dist, K, W, closed, seed: rodCfg.seed, trafico: rodCfg.trafico, sep: rodCfg.sep, secundarias: rodCfg.secundarias, dispersion: rodCfg.dispersion, ancho: rodCfg.ancho,
+      perfilAt: d => { const f = Math.max(0, Math.min(n - 1, Math.round(d / step))), h = Math.max(HUM[f] || 0, (rodCfg.humClima || 0) * 0.9), m = surfMix(d); return m.t ? { a: RODA.perfilDeClave(m.a, h), b: RODA.perfilDeClave(m.b, h), t: m.t } : RODA.perfilDeClave(m.a, h); } }) : null;
+    if (RODA && rodCfg) RODA.current = ROD; // solo el camino principal (los caminos laterales no pisan las rodadas)
     const addRelief = sc => { if (!o.reliefAt) return sc; const c = ctxAt(sc.d), hw = W[sc.cols[0].i] / 2;
       for (const q of sc.cols) if (Math.abs(q.s) < hw - 0.01) q.h += o.reliefAt(sc.d, q.s, hw, c); return sc; };
     // secciones intermedias cada 0,5 m (entre los puntos del eje, que van cada 2 m): los baches necesitan esa resolución
@@ -968,6 +974,9 @@ const Core = (() => {
             // densidad por m² — física / visual — según la zona (camino de camiones: huellas compactas, piedras sueltas a los costados)
             const D = { huella: [0.008, 0.5], centro: [0.06, 3.2] /* test233: el tránsito acumula ripio suelto entre las huellas */, entreHuellaYBorde: [0.07, 3.5], banquina: [0.22, 10], banco: [0.35 * bk, 30 * bk] }[zone], cell = 0.5 * dl / 6; // 6 intentos por celda
             const r0 = hash2(sd, 9, 532), t = hash2(sd, 10, 533), P = at(t, s); if (!P || !isFinite(P.h)) continue;
+            // RODADAS (10/12): la gravilla VISUAL sale de las bandas que pisan las pasadas y se junta a sus costados (material desplazado,
+            // en manchones: el labio varía a lo largo). Las piedras físicas no cambian (no se toca la física por un efecto visual).
+            if (ROD && zone !== 'banco' && zone !== 'banquina') { const q = ROD.at(A.d + dl * t, s); D[1] = D[1] * (1 - 0.85 * q.comp) * (1 + 1.6 * q.lip); }
             if (r0 < D[0] * amt * cell) { // piedra que la goma toca
               const big = hash2(sd, 11, 534) < (zone === 'banquina' ? 0.07 : zone === 'banco' ? 0.06 * STONY[key] : zone === 'huella' ? 0 : 0.025);
               let r = Math.max(0.02, big ? 0.12 + 0.08 * hash2(sd, 12, 535) : 0.035 + (zone === 'banquina' || zone === 'banco' ? 0.05 : 0.03) * hash2(sd, 12, 535) ** 1.4); // Etapa 5: más chicas (foto 6885: 1–5 cm, alguna de 10–20)
@@ -1386,7 +1395,32 @@ const Core = (() => {
         for (const m of ribbonMeshes(mk(side, dashed), closed, 'LINE', 'line', 1, lc)) { m.name = 'LINES_' + m.name.replace(/LINE$/, ''); meshes.push(m); }
     }
     // test55 (Claude 1/12, Lucas: "dos huellas compactas, más oscuras y lisas, menos lineales"): calco alfa sobre cada surco.
-    if (o.huellas !== false && typeof o.rutAt === 'function') {
+    // RODADAS: un calco alfa angosto por rueda y por pasada, apoyado sobre la malla REAL (mismo relieve, interpolado entre
+    // columnas como la malla) para que no quede enterrado ni flotando. Nivel de transparencia por antigüedad de la pasada
+    // (atlas de 8 columnas en fade_rodada) y ancho que se afina donde la pasada se borra.
+    if (o.huellas !== false && ROD) {
+      const SCRw = o.reliefAt ? SCR : [-1, -0.5, 0, 0.5, 1];
+      const meshH = (d, fi, s) => { const i0 = Math.max(0, Math.min(n - 1, Math.floor(fi))), i1 = Math.min(n - 1, i0 + 1), t = fi - i0, hw = (W[i0] * (1 - t) + W[i1] * t) / 2;
+        const base = (surfH(i0, s) * (1 - t) + surfH(i1, s) * t); if (!o.reliefAt || Math.abs(s) >= hw - 0.01) return base;
+        const f = s / hw; let j = 0; while (j < SCRw.length - 2 && SCRw[j + 1] < f) j++; const sa = SCRw[j] * hw, sb = SCRw[j + 1] * hw, c = ctxAt(d);
+        const ra = Math.abs(sa) < hw - 0.01 ? o.reliefAt(d, sa, hw, c) : 0, rb = Math.abs(sb) < hw - 0.01 ? o.reliefAt(d, sb, hw, c) : 0, u = (s - sa) / ((sb - sa) || 1);
+        return base + ra + (rb - ra) * Math.max(0, Math.min(1, u)); };
+      const rc = counterFrom(0), mats = new Set();
+      for (let i = 0; i < n; i++) { const M = ROD.perfil(dist[i]).mat; if (M) mats.add(M); }
+      for (let p = 0; p < ROD.passes.length; p++) { const P = ROD.passes[p], lvl = Math.max(1, Math.min(7, Math.round(P.edad * 7))), u0 = lvl / 8, u1 = (lvl + 1) / 8;
+        for (const ws of [-1, 1]) for (const MAT of mats) { const secs = [];
+          // una cinta por material de calco: donde cambia la superficie, la pasada sigue con el calco del piso nuevo
+          for (let i = 0; i < n; i++) { const PF = ROD.perfil(dist[i]), I = P.I[i] * (P.principal ? 1 : PF.sec), rt = !!(o.rutAt && o.rutAt(dist[i]));
+            if (PF.mat !== MAT || I < 0.06 || rt) { secs.push({ cols: [0, 1, 2].map(() => ({ x: C[i][0], y: C[i][1], h: hs[i], u: u0 })), d: dist[i], step, skip: true }); continue; }
+            const half = PF.ancho * (P.ancho / 0.2) * (0.9 + 0.7 * Math.min(1, I / Math.max(0.05, P.edad))), cs = P.c[i] + ws * ROD.sep / 2;
+            const cols = [-half, 0, half].map((o2, k) => { const sc = cs + o2, [x, y] = pos(i, sc); return { x, y, h: 0, u: k === 0 ? u0 : k === 1 ? (u0 + u1) / 2 : u1, i, sc, s: sc }; });
+            secs.push({ cols, d: dist[i], step, skip: false }); }
+          if (!secs.some(q => !q.skip)) continue;
+          // filas intermedias cada 0,5 m como la malla, y altura sobre la malla real + 8 mm
+          const fine = []; for (let k = 0; k < secs.length; k++) { const A = secs[k], B = secs[k + 1]; fine.push(A); if (B && !A.skip && !B.skip) for (const q of subSecs(A, B, Math.max(1, (rodCfg && rodCfg.filas) || 4))) { q.skip = false; fine.push(q); } }
+          for (const q of fine) if (!q.skip) for (const c of q.cols) c.h = meshH(q.d, c.i, c.s) + 0.008;
+          for (const m of ribbonMeshes(fine, closed, 'RODADA', MAT, 6, rc)) { m.name = 'DECAL_' + m.name; m.sideVis = true; m.blend = true; meshes.push(m); } } }
+    } else if (o.huellas !== false && typeof o.rutAt === 'function') {
       const hsh = x => { const v = Math.sin(x * 127.1 + 31.7) * 43758.5453; return v - Math.floor(v); };
       const vn = x => { const i = Math.floor(x), f = x - i, t = f * f * (3 - 2 * f); return hsh(i) * (1 - t) + hsh(i + 1) * t; };
       const mk = side => {
@@ -1409,7 +1443,7 @@ const Core = (() => {
     }
     const segs = routeSegs();
     for (const m of meshes) m.route = true;
-    return { meshes, segs, C, T, hs, raw, dist, total, n, K, W, SL, SURF, PAT, SCR, closed, CS, DL: DLs, DR: DRs, EX, surfH, SP, CKL, CKR, CF, cuts, CROWN, crownAt, tipos: BTT, pesos: BTW, variantes: VTT, HUM, HO, FOR, accessPts, ctxAt, stones: stats, cordonDetalle: stats.cordon, sideBands: o.sideVis ? sideBands : null, SB: { W: SB_W, P: SB_P, M: SB_M } };
+    return { rodadas: ROD, meshes, segs, C, T, hs, raw, dist, total, n, K, W, SL, SURF, PAT, SCR, closed, CS, DL: DLs, DR: DRs, EX, surfH, SP, CKL, CKR, CF, cuts, CROWN, crownAt, tipos: BTT, pesos: BTW, variantes: VTT, HUM, HO, FOR, accessPts, ctxAt, stones: stats, cordonDetalle: stats.cordon, sideBands: o.sideVis ? sideBands : null, SB: { W: SB_W, P: SB_P, M: SB_M } };
   }
 
   // ---------- Modo ZONA (mundo abierto) ----------

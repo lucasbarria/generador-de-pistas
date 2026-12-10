@@ -121,6 +121,15 @@
  },
  "geometria": {
   "_descripcion": "Relieve de la malla del camino (superficie física en RBR y Assetto Corsa). Alturas en metros sobre el perfil del eje GPS (que no cambia).",
+  "rodadas": {
+   "activo": true,
+   "estado": "PROVISIONAL",
+   "descripcion": "Huellas de muchas pasadas (src/rodadas.js, 10/12/2026): trayectoria principal + secundarias con su propia línea (cortan o abren las curvas), antigüedad y continuidad; perfiles por superficie. Valores a ojo de las fotos de referencia de Lucas, sin medición.",
+   "trocha_m": { "valor": 1.5, "unidad": "m", "estado": "PROVISIONAL", "descripcion": "Distancia entre centros de las ruedas de una pasada. Igual a la separación de huellas que ya usa la máscara (1,5 m). Editable por proyecto." },
+   "medio_ancho_banda_m": { "valor": 0.2, "unidad": "m", "estado": "PROVISIONAL", "descripcion": "Medio ancho de la banda compactada de una rueda (antes del perfil del material)." },
+   "dispersion": { "valor": 1.0, "unidad": "0–2", "estado": "PROVISIONAL", "descripcion": "Cuánto se separan las pasadas secundarias de la principal (0 = todas juntas)." },
+   "semilla_extra": { "valor": 0, "unidad": "entero", "estado": "fijo", "descripcion": "Suma a la semilla del desgaste: otro patrón de rodadas con la misma variante." }
+  },
   "columnas_calzada": {
    "valor": 21,
    "unidad": "columnas",
