@@ -1,0 +1,373 @@
+{
+ "kn5": "D:\\steam\\steamapps\\common\\assettocorsa\\content\\tracks\\rio_grande_ux254\\rio_grande_ux254.kn5",
+ "n_mallas": 2050,
+ "n_fisicas": 1117,
+ "sin_clave": [],
+ "ambiguas": [],
+ "por_clave": {
+  "BANK": {
+   "mallas": 2,
+   "triangulos": 208,
+   "materiales": {
+    "rs_13": 1,
+    "rs_14": 1
+   }
+  },
+  "BANQ": {
+   "mallas": 64,
+   "triangulos": 16464,
+   "materiales": {
+    "verge": 64
+   }
+  },
+  "BL_OO_SE": {
+   "mallas": 29,
+   "triangulos": 14394,
+   "materiales": {
+    "loose": 29
+   }
+  },
+  "CLAY": {
+   "mallas": 27,
+   "triangulos": 21648,
+   "materiales": {
+    "stone": 9,
+    "rs_23": 2,
+    "rs_24": 4,
+    "rs_25": 4,
+    "rs_26": 6,
+    "rs_27": 2
+   }
+  },
+  "CORDON": {
+   "mallas": 90,
+   "triangulos": 15312,
+   "materiales": {
+    "loose": 48,
+    "ditchwall": 42
+   }
+  },
+  "DBOT": {
+   "mallas": 47,
+   "triangulos": 7170,
+   "materiales": {
+    "ditchbot": 47
+   }
+  },
+  "DSLOPE": {
+   "mallas": 29,
+   "triangulos": 7304,
+   "materiales": {
+    "loose": 29
+   }
+  },
+  "DW_AL_L": {
+   "mallas": 13,
+   "triangulos": 1674,
+   "materiales": {
+    "grass": 13
+   }
+  },
+  "GRASS": {
+   "mallas": 376,
+   "triangulos": 210023,
+   "materiales": {
+    "side_c": 130,
+    "side_a": 2,
+    "tc_0_0": 6,
+    "tc_60_0": 8,
+    "tc_120_0": 7,
+    "tc_180_0": 9,
+    "tc_240_0": 7,
+    "tc_300_0": 7,
+    "tc_360_0": 1,
+    "tc_480_0": 3,
+    "tc_540_0": 3,
+    "tc_600_0": 4,
+    "tc_660_0": 1,
+    "tc_0_60": 7,
+    "tc_60_60": 9,
+    "tc_120_60": 6,
+    "tc_180_60": 7,
+    "tc_240_60": 5,
+    "tc_300_60": 9,
+    "tc_360_60": 13,
+    "tc_420_60": 9,
+    "tc_480_60": 13,
+    "tc_540_60": 9,
+    "tc_600_60": 9,
+    "tc_660_60": 10,
+    "tc_300_120": 1,
+    "tc_360_120": 6,
+    "tc_420_120": 6,
+    "tc_480_120": 6,
+    "tc_600_120": 4,
+    "tc_660_120": 12,
+    "tc_720_120": 9,
+    "tc_780_120": 5,
+    "tc_660_180": 7,
+    "tc_720_180": 8,
+    "tc_780_180": 11,
+    "tc_840_180": 6,
+    "tc_840_240": 1
+   }
+  },
+  "GRAVEL": {
+   "mallas": 37,
+   "triangulos": 12436,
+   "materiales": {
+    "stone": 10,
+    "rs_9": 1,
+    "rs_10": 4,
+    "rs_11": 2,
+    "rs_12": 2,
+    "rs_13": 3,
+    "rs_14": 1,
+    "rs_18": 1,
+    "rs_19": 2,
+    "rs_20": 2,
+    "rs_21": 2,
+    "rs_22": 2,
+    "rs_23": 1,
+    "rs_41": 1,
+    "rs_42": 2,
+    "rs_43": 1
+   }
+  },
+  "GR_AV_EL_N": {
+   "mallas": 15,
+   "triangulos": 38298,
+   "materiales": {
+    "rs_9": 1,
+    "rs_10": 1,
+    "rs_11": 1,
+    "rs_12": 1,
+    "rs_13": 1,
+    "rs_14": 1,
+    "rs_18": 1,
+    "rs_19": 1,
+    "rs_20": 1,
+    "rs_21": 1,
+    "rs_22": 1,
+    "rs_23": 1,
+    "rs_41": 1,
+    "rs_42": 1,
+    "rs_43": 1
+   }
+  },
+  "ICE": {
+   "mallas": 9,
+   "triangulos": 29440,
+   "materiales": {
+    "rs_37": 2,
+    "rs_38": 2,
+    "rs_39": 1,
+    "rs_40": 2,
+    "rs_41": 2
+   }
+  },
+  "LOOSE": {
+   "mallas": 77,
+   "triangulos": 43028,
+   "materiales": {
+    "stone": 14,
+    "loose": 5,
+    "rs_9": 1,
+    "rs_10": 4,
+    "rs_11": 2,
+    "rs_12": 2,
+    "rs_13": 4,
+    "rs_14": 1,
+    "rs_18": 1,
+    "rs_19": 3,
+    "rs_20": 2,
+    "rs_21": 2,
+    "rs_22": 2,
+    "rs_23": 4,
+    "rs_24": 6,
+    "rs_25": 6,
+    "rs_26": 9,
+    "rs_27": 3,
+    "rs_41": 1,
+    "rs_42": 3,
+    "rs_43": 2
+   }
+  },
+  "MUD": {
+   "mallas": 11,
+   "triangulos": 29440,
+   "materiales": {
+    "rs_28": 2,
+    "rs_29": 3,
+    "rs_30": 1,
+    "rs_31": 3,
+    "rs_32": 2
+   }
+  },
+  "POOL": {
+   "mallas": 16,
+   "triangulos": 404,
+   "materiales": {
+    "puddle": 16
+   }
+  },
+  "PUDDLE": {
+   "mallas": 29,
+   "triangulos": 630,
+   "materiales": {
+    "puddle": 29
+   }
+  },
+  "ROAD": {
+   "mallas": 10,
+   "triangulos": 29440,
+   "materiales": {
+    "rs_0": 1,
+    "rs_1": 2,
+    "rs_2": 2,
+    "rs_3": 3,
+    "rs_4": 2
+   }
+  },
+  "SNOW": {
+   "mallas": 9,
+   "triangulos": 29440,
+   "materiales": {
+    "rs_32": 1,
+    "rs_33": 2,
+    "rs_34": 1,
+    "rs_35": 2,
+    "rs_36": 2,
+    "rs_37": 1
+   }
+  },
+  "STONY": {
+   "mallas": 18,
+   "triangulos": 11454,
+   "materiales": {
+    "stone": 9,
+    "rs_0": 1,
+    "rs_14": 1,
+    "rs_15": 2,
+    "rs_16": 2,
+    "rs_17": 2,
+    "rs_18": 1
+   }
+  },
+  "ST_ON_YB": {
+   "mallas": 1,
+   "triangulos": 136,
+   "materiales": {
+    "rs_14": 1
+   }
+  },
+  "ST_ON_YL": {
+   "mallas": 6,
+   "triangulos": 10676,
+   "materiales": {
+    "rs_0": 1,
+    "rs_14": 1,
+    "rs_15": 1,
+    "rs_16": 1,
+    "rs_17": 1,
+    "rs_18": 1
+   }
+  },
+  "ST_ON_YN": {
+   "mallas": 6,
+   "triangulos": 16934,
+   "materiales": {
+    "rs_0": 1,
+    "rs_14": 1,
+    "rs_15": 1,
+    "rs_16": 1,
+    "rs_17": 1,
+    "rs_18": 1
+   }
+  },
+  "VE_RG_EG_RA_VE_L": {
+   "mallas": 1,
+   "triangulos": 16,
+   "materiales": {
+    "bank": 1
+   }
+  },
+  "VE_RG_EI_CE": {
+   "mallas": 1,
+   "triangulos": 20,
+   "materiales": {
+    "bank": 1
+   }
+  },
+  "VE_RG_EL_OO_SE": {
+   "mallas": 1,
+   "triangulos": 16,
+   "materiales": {
+    "bank": 1
+   }
+  },
+  "VE_RG_EM_UD": {
+   "mallas": 1,
+   "triangulos": 20,
+   "materiales": {
+    "bank": 1
+   }
+  },
+  "VE_RG_ES_NO_W": {
+   "mallas": 1,
+   "triangulos": 20,
+   "materiales": {
+    "bank": 1
+   }
+  },
+  "WALL": {
+   "mallas": 48,
+   "triangulos": 5560,
+   "materiales": {
+    "bark": 47,
+    "banner": 1
+   }
+  },
+  "WATER": {
+   "mallas": 134,
+   "triangulos": 51014,
+   "materiales": {
+    "tc_180_60": 5,
+    "tc_240_60": 9,
+    "tc_300_60": 5,
+    "tc_480_60": 1,
+    "tc_540_60": 5,
+    "tc_600_60": 4,
+    "tc_660_60": 1,
+    "tc_240_120": 3,
+    "tc_300_120": 6,
+    "tc_360_120": 11,
+    "tc_420_120": 6,
+    "tc_480_120": 9,
+    "tc_540_120": 6,
+    "tc_600_120": 9,
+    "tc_780_120": 3,
+    "tc_840_120": 2,
+    "tc_600_180": 4,
+    "tc_660_180": 8,
+    "tc_720_180": 8,
+    "tc_780_180": 12,
+    "tc_840_180": 8,
+    "tc_720_240": 3,
+    "tc_780_240": 4,
+    "tc_840_240": 2
+   }
+  },
+  "WET": {
+   "mallas": 9,
+   "triangulos": 29440,
+   "materiales": {
+    "rs_5": 2,
+    "rs_6": 1,
+    "rs_7": 2,
+    "rs_8": 3,
+    "rs_9": 1
+   }
+  }
+ }
+}

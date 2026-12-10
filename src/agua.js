@@ -60,16 +60,23 @@ function aguaMeshes(B, res) {
       ids.push(add(m, cx + lu * ca - lv * sa, cy + lu * sa + lv * ca, z)); }
     for (let k = 0; k < N; k++) m.f.push([c, ids[k], ids[(k + 1) % N]]); };
   if (C.hue && res.surfH) { const m = M('9602PUDDLE');
-    for (const s of [-0.8, 0.8]) { const h = []; for (let i = 0; i < res.n; i++) h.push(res.surfH(i, s));
-      for (let i = 3; i < res.n - 3; i++) { if (!(h[i] <= h[i - 2] && h[i] <= h[i + 2] && h[i] <= h[i - 3] && h[i] <= h[i + 3])) continue; if (rn() > Math.min(0.9, 0.35 * hum(i) * C.dens)) continue;
-        const [nx, ny] = nrm(i), tx = res.T[i][0], ty = res.T[i][1], along = (rn() - 0.5) * 2, cx = res.C[i][0] + nx * (s + (rn() - 0.5) * 0.2) + tx * along, cy = res.C[i][1] + ny * (s + (rn() - 0.5) * 0.2) + ty * along;
-        const len = (0.8 + 2.2 * rn()) * C.tam * (0.7 + 0.5 * hum(i)), wid = (0.2 + 0.18 * rn()) * C.tam;
-        blob(m, cx, cy, h[i] + 0.01, len, wid, Math.atan2(ty, tx) + (rn() - 0.5) * 0.15, 14); nHue++; } } }
+    // 10/12 (proyecto de realismo): los charcos siguen las RODADAS (cada rueda de cada pasada que se ve en ese punto) y se apoyan en la
+    // malla REAL (res.meshH: con el hundimiento de las huellas y los baches). Antes iban a ±0,8 m fijos y a surfH + 1 cm, sin el relieve:
+    // podían quedar flotando 1–4 cm como una franja gris plana. Ahora el agua es un nivel apenas sobre el fondo del surco y la malla
+    // tapa los bordes (la orilla sale sola, como en la cuneta).
+    const RD = res.rodadas, MH = (i, s) => res.meshH ? res.meshH(res.dist[i], i, s) : res.surfH(i, s);
+    const tracks = RD ? RD.passes.flatMap(P => [-1, 1].map(w => ({ P, w }))) : [-0.8, 0.8].map(s0 => ({ s0 }));
+    for (const T0 of tracks) { const sAt = i => T0.P ? T0.P.c[i] + T0.w * RD.sep / 2 : T0.s0, vis = i => T0.P ? T0.P.I[i] : 1, h = []; for (let i = 0; i < res.n; i++) h.push(MH(i, sAt(i)));
+      for (let i = 3; i < res.n - 3; i++) { if (vis(i) < 0.3) continue; if (!(h[i] <= h[i - 2] && h[i] <= h[i + 2] && h[i] <= h[i - 3] && h[i] <= h[i + 3])) continue; if (rn() > Math.min(0.9, 0.35 * hum(i) * C.dens * (T0.P ? 0.5 + 0.5 * vis(i) : 1))) continue;
+        const s = sAt(i), [nx, ny] = nrm(i), tx = res.T[i][0], ty = res.T[i][1], along = (rn() - 0.5) * 2, ds = (rn() - 0.5) * 0.12, cx = res.C[i][0] + nx * (s + ds) + tx * along, cy = res.C[i][1] + ny * (s + ds) + ty * along;
+        const len = (0.8 + 2.2 * rn()) * C.tam * (0.7 + 0.5 * hum(i)), wid = (0.2 + 0.18 * rn()) * C.tam, nivel = h[i] + 0.004 + 0.008 * hum(i);
+        blob(m, cx, cy, nivel, len, wid, Math.atan2(ty, tx) + (rn() - 0.5) * 0.15, 14); nHue++; } } }
   if (C.dep && typeof RELIEF !== 'undefined' && RELIEF.POZOS && res.surfH) { const m = M('9603PUDDLE');
     for (const p of RELIEF.POZOS) { let i = Math.max(0, Math.min(res.n - 2, Math.round(p.d / 2))); while (i > 0 && res.dist[i] > p.d) i--; while (i < res.n - 2 && res.dist[i + 1] <= p.d) i++;
       if (rn() > Math.min(0.95, 0.75 * hum(i) * C.dens)) continue; const hw = W2(i), ss = Math.max(-hw + 0.4, Math.min(hw - 0.4, p.s)), [nx, ny] = nrm(i), tx = res.T[i][0], ty = res.T[i][1];
       const cx = res.C[i][0] + tx * (p.d - res.dist[i]) + nx * ss, cy = res.C[i][1] + ty * (p.d - res.dist[i]) + ny * ss;
-      blob(m, cx, cy, res.surfH(i, ss) + 0.008, p.r * p.el * 0.8 * C.tam, p.r * 0.8 * C.tam, Math.atan2(ty, tx) + p.rot, 12); nPoz++; } }
+      const fondo = res.meshH ? res.meshH(p.d, i + (p.d - res.dist[i]) / ((res.dist[i + 1] - res.dist[i]) || 2), ss) : res.surfH(i, ss) - 0.02, borde = res.surfH(i, ss); // 10/12: el pozo se llena hasta ~60 % (antes tapa plana al nivel del camino)
+      blob(m, cx, cy, Math.min(borde + 0.008, fondo + Math.max(0.006, (borde - fondo) * 0.6)), p.r * p.el * 0.8 * C.tam, p.r * 0.8 * C.tam, Math.atan2(ty, tx) + p.rot, 12); nPoz++; } }
   if (typeof log === 'function') log(`Agua (${C.clima}): ${nCun} charcos en cunetas, ${nHue} en huellas, ${nPoz} en pozos (semilla ${C.seed}).`);
   return out.filter(m => m.f.length);
 }

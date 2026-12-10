@@ -78,7 +78,7 @@ Estado: **IMPLEMENTADO Y VALIDADO EN CÓDIGO** (inventario efectivo). **PENDIENT
 
 ## Mallas del KN5 → clave de superficie
 - Reproducción en la nube (pista de superficies de 0,43 km, mismo código): 543 mallas, 271 físicas (nombre con número), **0 sin clave, 0 ambiguas**. Detalle por clave y material: `evidencias/nube_kn5_mallas_por_clave.json`. Herramienta: `python -m tools.pipeline.kn5_mallas <kn5> <surfaces.ini> <salida.json>` (lee en streaming, sirve para KN5 de >1 GB).
-- KN5 instalado de ux254 (1,14 GB): la lectura de solo lectura quedó en la cola de la PC (`claude_test275z_kn5mallas.ps1`, después del tramo de 20 km). Resultado en `_tmp_e2e\claude_kn5mallas_ux254.json`. Estado: **PENDIENTE (en cola)**.
+- **KN5 instalado de `rio_grande_ux254` (1,14 GB), leído en la PC en solo lectura (20:01): 2050 mallas, 1117 físicas, 0 sin clave, 0 ambiguas.** Cada piso tiene sus mallas con su clave (ROAD 10, WET 9, GRAVEL 37, STONY 18, LOOSE 77, CLAY 27, MUD 11, SNOW 9, ICE 9) y **todas las del camino usan materiales `rs_*`** (la tira con la foto de ripio): la física estaba bien asignada y lo visual era igual en todos los pisos. Evidencia: `evidencias/ux254_kn5_mallas_por_clave.json`. Estado: **APROBADO (asignación física en el KN5)**.
 
 ## CSP
 `extension\config\surfaces_fx.ini` (configuración base): `ENABLED=0` → `_EXT_SURFACE_TYPE` no cambia la física. No se tocó ninguna configuración global. Si Lucas activó SurfacesFX en `Documentos\Assetto Corsa\cfg\extension\`, cambia: no se pudo ver (carpeta no conectada).

@@ -909,6 +909,15 @@ const Core = (() => {
     if (RODA && rodCfg) RODA.current = ROD; // solo el camino principal (los caminos laterales no pisan las rodadas)
     const addRelief = sc => { if (!o.reliefAt) return sc; const c = ctxAt(sc.d), hw = W[sc.cols[0].i] / 2;
       for (const q of sc.cols) if (Math.abs(q.s) < hw - 0.01) q.h += o.reliefAt(sc.d, q.s, hw, c); return sc; };
+    // altura REAL de la calzada (eje + bombeo + peralte + relieve) en (d, índice fraccionario fi, s), interpolada entre columnas como la malla.
+    // La usan los calcos de rodadas y los charcos de las huellas para apoyarse en la malla (antes usaban surfH sin el relieve:
+    // quedaban flotando o enterrados hasta 3–4 cm según los baches y huellas hundidas).
+    const meshHAt = (d, fi, s) => { const SCRw = o.reliefAt ? SCR : [-1, -0.5, 0, 0.5, 1];
+      const i0 = Math.max(0, Math.min(n - 1, Math.floor(fi))), i1 = Math.min(n - 1, i0 + 1), t = Math.max(0, Math.min(1, fi - i0)), hw = (W[i0] * (1 - t) + W[i1] * t) / 2;
+      const base = (surfH(i0, s) * (1 - t) + surfH(i1, s) * t); if (!o.reliefAt || Math.abs(s) >= hw - 0.01) return base;
+      const f = s / hw; let j = 0; while (j < SCRw.length - 2 && SCRw[j + 1] < f) j++; const sa = SCRw[j] * hw, sb = SCRw[j + 1] * hw, c = ctxAt(d);
+      const ra = Math.abs(sa) < hw - 0.01 ? o.reliefAt(d, sa, hw, c) : 0, rb = Math.abs(sb) < hw - 0.01 ? o.reliefAt(d, sb, hw, c) : 0, u = (s - sa) / ((sb - sa) || 1);
+      return base + ra + (rb - ra) * Math.max(0, Math.min(1, u)); };
     // secciones intermedias cada 0,5 m (entre los puntos del eje, que van cada 2 m): los baches necesitan esa resolución
     const subSecs = (A, B, parts) => { const out = []; for (let k = 1; k < parts; k++) { const t = k / parts;
       out.push({ cols: A.cols.map((a, j) => { const b = B.cols[j]; return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, h: a.h + (b.h - a.h) * t, u: a.u + (b.u - a.u) * t, s: a.s + (b.s - a.s) * t, i: b.i === a.i + 1 ? a.i + t : a.i, sc: a.sc + (b.sc - a.sc) * t }; }), /* índice fraccionario: el editor interpola el cambio de altura */ d: A.d + (B.d - A.d) * t, step: A.step / parts }); } return out; };
@@ -1399,12 +1408,7 @@ const Core = (() => {
     // columnas como la malla) para que no quede enterrado ni flotando. Nivel de transparencia por antigüedad de la pasada
     // (atlas de 8 columnas en fade_rodada) y ancho que se afina donde la pasada se borra.
     if (o.huellas !== false && ROD) {
-      const SCRw = o.reliefAt ? SCR : [-1, -0.5, 0, 0.5, 1];
-      const meshH = (d, fi, s) => { const i0 = Math.max(0, Math.min(n - 1, Math.floor(fi))), i1 = Math.min(n - 1, i0 + 1), t = fi - i0, hw = (W[i0] * (1 - t) + W[i1] * t) / 2;
-        const base = (surfH(i0, s) * (1 - t) + surfH(i1, s) * t); if (!o.reliefAt || Math.abs(s) >= hw - 0.01) return base;
-        const f = s / hw; let j = 0; while (j < SCRw.length - 2 && SCRw[j + 1] < f) j++; const sa = SCRw[j] * hw, sb = SCRw[j + 1] * hw, c = ctxAt(d);
-        const ra = Math.abs(sa) < hw - 0.01 ? o.reliefAt(d, sa, hw, c) : 0, rb = Math.abs(sb) < hw - 0.01 ? o.reliefAt(d, sb, hw, c) : 0, u = (s - sa) / ((sb - sa) || 1);
-        return base + ra + (rb - ra) * Math.max(0, Math.min(1, u)); };
+      const meshH = meshHAt;
       const rc = counterFrom(0), mats = new Set();
       for (let i = 0; i < n; i++) { const M = ROD.perfil(dist[i]).mat; if (M) mats.add(M); }
       for (let p = 0; p < ROD.passes.length; p++) { const P = ROD.passes[p], lvl = Math.max(1, Math.min(7, Math.round(P.edad * 7))), u0 = lvl / 8, u1 = (lvl + 1) / 8;
@@ -1443,7 +1447,7 @@ const Core = (() => {
     }
     const segs = routeSegs();
     for (const m of meshes) m.route = true;
-    return { rodadas: ROD, meshes, segs, C, T, hs, raw, dist, total, n, K, W, SL, SURF, PAT, SCR, closed, CS, DL: DLs, DR: DRs, EX, surfH, SP, CKL, CKR, CF, cuts, CROWN, crownAt, tipos: BTT, pesos: BTW, variantes: VTT, HUM, HO, FOR, accessPts, ctxAt, stones: stats, cordonDetalle: stats.cordon, sideBands: o.sideVis ? sideBands : null, SB: { W: SB_W, P: SB_P, M: SB_M } };
+    return { rodadas: ROD, meshH: meshHAt, meshes, segs, C, T, hs, raw, dist, total, n, K, W, SL, SURF, PAT, SCR, closed, CS, DL: DLs, DR: DRs, EX, surfH, SP, CKL, CKR, CF, cuts, CROWN, crownAt, tipos: BTT, pesos: BTW, variantes: VTT, HUM, HO, FOR, accessPts, ctxAt, stones: stats, cordonDetalle: stats.cordon, sideBands: o.sideVis ? sideBands : null, SB: { W: SB_W, P: SB_P, M: SB_M } };
   }
 
   // ---------- Modo ZONA (mundo abierto) ----------
