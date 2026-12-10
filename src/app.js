@@ -4868,8 +4868,12 @@ function repaintStrips(range) { const C = S.stripCtx; if (!C || !range) return 0
   C.strips.forEach((st, k) => { if (st.d0 + STRIP_LEN < range[0] || st.d0 > range[1]) return; C.paint(k, TEX[st.name]); names.push(st.name); });
   stripsRefresh(names); return names.length; }
 function hashU(a, b, s) { const v = Math.sin(a * 127.1 + b * 311.7 + s * 74.7) * 43758.5453; return v - Math.floor(v); }
+const STRIP_OWN_MAT = new Set(['asphalt', 'wet', 'snow', 'ice']); // pisos que no son de tierra/ripio: no van en la tira de ripio
+const onRoadStrip = m => !!(m.road && m.ds) && !STRIP_OWN_MAT.has(m.mat);
 async function buildRoadStrips(B, res, o = {}, opt = {}) {
-  const r = res, total = r.total, nSeg = Math.max(1, Math.ceil(total / STRIP_LEN)), roads = r.meshes.filter(m => m.road && m.ds);
+  // 10/12 auditoría de superficies: la tira continua se pinta SIEMPRE con la foto de ripio (no mira la superficie).
+  // Asfalto, asfalto mojado, nieve y hielo quedaban pintados de ripio en el export: ahora conservan su propio material.
+  const r = res, total = r.total, nSeg = Math.max(1, Math.ceil(total / STRIP_LEN)), roads = r.meshes.filter(onRoadStrip);
   if (!roads.length) return null;
   const matAt = new Array(Math.ceil(total / 2) + 2).fill(null);
   for (const m of roads) for (let i = 0; i < m.ds.length; i++) { const k = Math.round(m.ds[i][0] / 2); if (k >= 0 && k < matAt.length && !matAt[k]) matAt[k] = m.mat; }
@@ -4981,7 +4985,7 @@ async function buildRoadStrips(B, res, o = {}, opt = {}) {
     }
     for (const P of parts.values()) out.push(P.m);
   }
-  r.meshes = r.meshes.filter(m => !(m.road && m.ds)).concat(out);
+  r.meshes = r.meshes.filter(m => !onRoadStrip(m)).concat(out);
   return { n: strips.length, real: 1, ab: false, lib: !!RGL };
 }
 // mapa de normales (relieve fino de la superficie) a partir de la textura: es generado, no medido
@@ -6181,7 +6185,7 @@ function materialsReport() {
   return ['MATERIALES DE LA PISTA — una sola definición por superficie (la clave KEY de surfaces.ini)', '',
     'Física: FRICTION (agarre, igual en todas las direcciones: AC no separa longitudinal y lateral), DAMPING (frena el auto: resistencia a la rodadura), SIN_HEIGHT/SIN_LENGTH (vibración del piso).',
     'Geometría: cuánto de cada irregularidad lleva la malla del camino (1 = ripio normal): ondul(ación), rut (huellas), berm (bordo de grava), corrug (serrucho), hole (baches), deep (pozos hondos), mound (montoncitos), erosion, water (surcos), morro, patch (parches de asfalto).',
-    'Entre dos superficies, la geometría cambia de a poco en ~16 m; la textura del camino mezcla los dos materiales en manchas de ~10 m.', '',
+    'Entre dos superficies, la geometría cambia de a poco en ~16 m; en la textura, ripio, tierra y barro comparten la tira continua del camino (la foto de ripio) y asfalto, mojado, nieve y hielo usan su propio material con borde neto.', '',
     ...Object.values(MATDEF).filter(m => m.phys).map(m => `${m.key} — ${m.name}\n  ${m.desc || ''}\n  física: FRICTION ${m.phys.mu} · DAMPING ${m.phys.damp} · SIN ${m.phys.sin.join(' / ')}\n  geometría: ${G(m.geo)}${m.lib.det ? `\n  detalle de la biblioteca: ${m.lib.det}` : ''}\n`)].join('\n');
 }
 // costados del camino: la cuneta, la cuneta húmeda y la banquina toman el agarre del suelo del medio del camino, apenas menor

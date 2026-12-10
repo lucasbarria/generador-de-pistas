@@ -68,6 +68,14 @@ POWDER, SAND, WALL, PUDDLE, POOL, WATER: tienen física pero no textura de detal
 
 ## Texturas y procedencia
 
+**Corrección del 10/12 (segunda pasada):** la columna 7 (`MATDEF.lib.det`) **no decide qué se ve**. Solo se usa en el informe de materiales. Lo que se ve en el camino exportado es esto:
+- Ripio, pedregoso, ripio suelto, banco, tierra arcillosa y barro: la **tira continua del camino** (`rs_*`), pintada con la biblioteca de Río Grande (`RGLIB`), más la multicapa `ml_*` del modo foto.
+- Asfalto, asfalto mojado, nieve y hielo: desde el arreglo de esta auditoría, su propio material (`asphalt`, `wet`, `snow`, `ice`). Antes también salían en la tira de ripio (ver `AUDITORIA_TRANSICIONES.md`, X1).
+- Cunetas, banquinas y cordón: bandas laterales `sb_*` y texturas `ditchwall`, `ditchbot`, `verge`, `side_c`.
+
+Por eso, el «asfalto con textura de detalle de ripio» del inventario es solo una etiqueta del informe, no un defecto visual por sí mismo. El defecto real era la tira.
+
+
 La cadena de respaldo (columna 7) se resuelve en `RGLIB.PREF`: se usa la primera que exista. En la exportación normal (Río Grande y, desde el 10/12, cualquier lugar que no sea asfalto) gana siempre la primera `rg_*`, derivada de fotos propias de Lucas (fotos 6865/6866/6902 y otras, ver `assets/MANIFIESTO.csv` y `docs/LICENCIAS_ASSETS.md`). Las de respaldo (`maasto`, `ruoho`, `kallio`, `oja`, `rajatievix`…) vienen de la carpeta de Nikolas: permiso confirmado de palabra el 18/11/2026, **falta el permiso por escrito**.
 
 No hay texturas duplicadas por lugar: cada superficie usa la misma textura en cualquier zona (pedido del 10/12).
