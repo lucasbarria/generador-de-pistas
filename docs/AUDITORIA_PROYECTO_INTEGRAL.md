@@ -36,7 +36,14 @@ Leyenda: **HAY** = ya existe en el código · **NUEVO** = agregado en esta sesi�
 | Barba de viejo | PENDIENTE: en test243 se ven mechones chicos en la copa del renoval, falta verlos en una lenga adulta; no se distingue en las capturas (árbol de prueba ralo); en test240 salía blanca en bloques → atenuada | test240/242 |
 | Rombos de curva | APROBADO (visual) tras corregir el símbolo acostado | test241/242 |
 | Chevron blanco | APROBADO (visual) | test242 |
-| Cartel con texto | APROBADO (visible); KM y chevron amarillo PENDIENTE (muy chicos / tapados en la cámara) | test242 |
+| Carteles: texto, KM, chevron blanco y amarillo, rombos | APROBADO (visual) | test250 |
+| Alambrado, alcantarilla, tocón puestos a mano | APROBADO (visual) tras apoyarlos en el talud visible (antes quedaban enterrados); tranquera PENDIENTE (fuera de cámara) | test249/250 |
+| Lengas renovales cerca del camino | Variantes 2000/2004 (palo con copa en paraguas) fuera del sorteo; siguen ralas → PENDIENTE mejorar | test244 |
+| Ñire de la biblioteca | RECHAZADO: en AC sale sin hojas (en el navegador sí); no se usa cerca del camino hasta resolverlo | test245/246 |
+| Notas del copiloto editables | APROBADO (prueba de interfaz automatizada en navegador: borrar, editar, mover, agregar, volver) | navegador |
+| Vista previa Rápida/Media/Final | IMPLEMENTADO; tiempos reales PENDIENTES de medir en la PC de Lucas (acá no hay GPU) | navegador |
+| Importar alambrado GeoJSON/KML/GPX | APROBADO (prueba de parseo); visual en juego PENDIENTE | node |
+| Vista 3D: recuperación si se pierde la placa de video | APROBADO (forzando la pérdida en navegador) | navegador |
 | Objetos automáticos apagados | APROBADO (sin piedras al costado, troncos ni carteles de curva automáticos) | test240 |
 | Castores | PENDIENTE: requiere pista con agua o mallín junto a bosque | — |
 | Física (ripio suelto, barro, serrucho) | PENDIENTE: requiere manejar | — |
