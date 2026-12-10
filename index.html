@@ -17330,7 +17330,7 @@ function obMeshes(B, ter) {
     billboard(m, px, py, z0 - 0.05, Ht * (0.7 + 0.5 * rnd(sd, k + 3)), W * (0.6 + 0.4 * rnd(sd, k + 5)), a, 0, 0.5); } };
   // spec objetos §4: corteza propia (procedural, sin depender de los árboles de la biblioteca): vetas verticales,
   // grietas oscuras y variación gris-marrón de lenga/ñire seca. 256×512, se repite a lo largo del tronco.
-  if (S.placed.some(q => q.k === 'nat') && !TEX.nbark) { const W = 256, H = 512, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d'), im = g.createImageData(W, H), d = im.data;
+  if (S.placed.some(q => q.k === 'nat' || q.k === 'stump') && !TEX.nbark) { const W = 256, H = 512, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d'), im = g.createImageData(W, H), d = im.data;
     const hs = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); }, vn = (x, y, gx, gy) => { const fx = x * gx, fy = y * gy, i = Math.floor(fx), j = Math.floor(fy), a = fx - i, b = fy - j, sa = a * a * (3 - 2 * a), sb = b * b * (3 - 2 * b), h = (ii, jj) => hs(((ii % gx) + gx) % gx, ((jj % gy) + gy) % gy); return (h(i, j) * (1 - sa) + h(i + 1, j) * sa) * (1 - sb) + (h(i, j + 1) * (1 - sa) + h(i + 1, j + 1) * sa) * sb; };
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const u = x / W, v = y / H, fib = vn(u, v, 48, 6) * 0.6 + vn(u, v, 96, 12) * 0.4, crack = Math.pow(1 - Math.abs(vn(u, v, 24, 3) - 0.5) * 2, 10), tone = vn(u, v, 6, 2);
       const L = 0.42 + 0.35 * fib - 0.3 * crack, o = (y * W + x) * 4; d[o] = 255 * L * (0.78 + 0.12 * tone); d[o + 1] = 255 * L * (0.7 + 0.08 * tone); d[o + 2] = 255 * L * 0.6; d[o + 3] = 255; }
