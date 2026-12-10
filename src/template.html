@@ -269,6 +269,7 @@ body.simple .adv{display:none!important}body:not(.simple) .simple-only{display:n
 </details>
 <details class="texbox"><summary>Objetos al costado</summary>
 <label class="f">Piedras al costado <select id="rocks"><option value="0">Ninguna</option><option value="0.6">Pocas</option><option value="1" selected>Según el terreno</option><option value="1.8">Muchas</option></select></label>
+<label class="f">Piedras del cordón de ripio (por metro) <input type="range" id="cordon_piedras" min="0" max="3" step="0.1" value="1.2"><span id="cordon_piedras_val">1.2</span></label>
 </details>
 </details>
       <details class="texbox"><summary>Avanzado: vegetación y objetos</summary>
@@ -301,7 +302,6 @@ body.simple .adv{display:none!important}body:not(.simple) .simple-only{display:n
 <label class="row" title="Ramas de 1,5–3,2 m hacia el camino, a 1–3 m de alto. Decisión de Lucas (16:53): SIN colisión ni golpe — solo se ven."><input type="checkbox" id="envRamas" checked> Ramas sobre el camino (sin colisión)</label>
 <label class="f" title="Máximo de ramas por árbol del borde. El catálogo trae variantes con 0 a 3 ramas.">Ramas por árbol del borde (máx.) <select id="envRamasN"><option value="0">0 (sin ramas)</option><option value="1">Hasta 1</option><option value="2">Hasta 2</option><option value="3" selected>Hasta 3</option></select></label>
 <label class="f" title="Piedras de los 5 tipos al pie del cordón, en la cuneta y en los taludes. 0 = ninguna · 50 = según el terreno (como hoy) · 100 = lo más denso.">Piedras: densidad <span><input type="range" id="envRocasDens" min="0" max="100" step="1" value="50" style="width:110px"></span></label>
-<label class="f">Piedras del cordón (por metro) <input type="range" id="cordon_piedras" min="0" max="3" step="0.1" value="1.2"><span id="cordon_piedras_val">1.2</span></label>
 <div class="mut" style="margin-top:6px">Mezcla de rocas (los % se renormalizan solos a 100): P1 bloque anguloso y P3 laja plana salen solo en cuneta y cordón; P5, P4 y P2 también en taludes.</div>
 <label class="f" title="0,40–0,65 m. Solo en cuneta y cordón.">P1 bloque anguloso (%) <input id="envP1" type="number" min="0" max="100" step="1" value="5" style="width:70px"></label>
 <label class="f" title="0,15–0,28 m.">P2 canto redondeado (%) <input id="envP2" type="number" min="0" max="100" step="1" value="12" style="width:70px"></label>

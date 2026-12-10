@@ -1,299 +1,307 @@
-# UX v2 — Matriz de trazabilidad de controles
+# UX v2 — Matriz de trazabilidad de controles (auditada)
 
-Generada automáticamente desde `src/template.html` y los handlers JS (commit actual). 271 controles con id.
-Estado de implementación v2: **Pendiente (Fase 3)** para todos. Test de regresión: se escribe al implementar cada paso; hoy no hay ninguno.
-«Conexión» = el id aparece en el JS (handler o lectura). No prueba que la acción llegue a la generación; eso se verifica control por control en Fase 3.
+Generada por `tools/pipeline/ux_auditoria_controles.py` (evidencia automática + reglas revisadas a mano). **271 controles con id.** Datos crudos: `docs/evidence/ux_v2/controles.json`.
 
-## Controles por paso y modo
+- **Handler / Lee / Escribe**: archivo JS donde hay `on*=`/`addEventListener`, lectura `.value/.checked` o escritura. **Delegación**: `PHYSG.on(k)` → `geo_k`; `data-rp-*` → `render_profiles.js`; `ENTORNO_UI`.
+- **Persistencia**: «proyecto» = `projectState()` guarda todo `aside input/select` (menos archivo, contraseña y token).
+- **Funcional confirmado** = ejercitado por una prueba real (tester 30/30, partes A/B/C o tests node; la prueba figura en «Evidencia»). Lo demás conectado queda «Conectado pero no validado» hasta que la Etapa E lo pruebe.
+
+## Resumen por clasificación
+
+| Clasificación | Controles |
+|---|---|
+| Conectado pero no validado | 191 |
+| Funcional confirmado | 31 |
+| Funcional mediante delegación | 27 |
+| Experimental | 18 |
+| Funcional indirectamente | 3 |
+| Obsoleto | 1 |
+
+## Controles por paso y modo (configuración + acciones)
 
 | Paso | Simple | Avanzado | Diagnóstico |
 |---|---|---|---|
-| 1 Proyecto | 1 | 7 | 12 |
-| 2 Recorrido | 8 | 12 | 0 |
-| 3 Entorno | 0 | 64 | 30 |
-| 3 Entorno / Generar | 10 | 7 | 1 |
-| 4 Edición | 0 | 64 | 2 |
-| 4 Edición (visor 3D) | 21 | 4 | 0 |
-| 5 Validación | 0 | 2 | 0 |
-| 6 Exportación | 4 | 16 | 6 |
+| 1 Proyecto | 8 | 1 | 13 |
+| 2 Recorrido | 4 | 15 | 4 |
+| 3 Entorno | 10 | 45 | 58 |
+| 4 Edición | 32 | 50 | 4 |
+| 5 Revisión | 1 | 2 | 0 |
+| 6 Exportación | 1 | 10 | 13 |
 
-Los pasos con más de 12 controles en Simple tienen que bajar a Avanzado en el diseño (ver `UX_V2_DESIGN_SPEC.md`).
+Simple cuenta acciones (botones) y configuraciones; el límite de 12 de la spec se aplica a **controles de configuración visibles**: 1 Proyecto 1, 2 Recorrido 1, 3 Entorno 9, 4 Edición 5, 5 Revisión 0, 6 Exportación 0. El paso 4 (visor) son herramientas, no configuración.
 
 ## Matriz completa
 
-| ID | Nombre actual | Sección actual | Handler | Conexión | Paso v2 | Nombre v2 | Modo v2 | Estado v2 | Test |
-|---|---|---|---|---|---|---|---|---|---|
-| `q` | Buscar lugar o coordenadas (ej. Paso de Jama) | (encabezado) | app.js:615 | OK | 1 Proyecto | = | Simple | Pendiente | — |
-| `closeViewer` | ← Mapa | (visor 3D) | app.js:6740 | OK | 4 Edición (visor 3D) | = | Simple | Pendiente | — |
-| `drive` | ▶ Recorrer | (visor 3D) | app.js:6727 | OK | 4 Edición (visor 3D) | = | Simple | Pendiente | — |
-| `editCurves` | ✏️ Editor | (visor 3D) | editor3d.js:809 | OK | 4 Edición (visor 3D) | = | Simple | Pendiente | — |
-| `navLow` | 👁 Piso | (visor 3D) | editor3d.js:1259 | OK | 4 Edición (visor 3D) | = | Simple | Pendiente | — |
-| `navTop` | ⬇ Arriba | (visor 3D) | editor3d.js:1258 | OK | 4 Edición (visor 3D) | = | Simple | Pendiente | — |
-| `mapBtn` | 🗺 | (visor 3D) | editor3d.js:1248 | OK | 4 Edición (visor 3D) | = | Simple | Pendiente | — |
-| `profBtn` | 📈 | (visor 3D) | editor3d.js:1249 | OK | 4 Edición (visor 3D) | = | Simple | Pendiente | — |
-| `helpBtn` | ? | (visor 3D) | editor3d.js:1242 | OK | 4 Edición (visor 3D) | = | Simple | Pendiente | — |
-| `cielo` | Cielo Nublado TdF · HDRI gris en capas Nublado claro · HDRI Nublado (d | (visor 3D) | app.js:6689 | OK | 4 Edición (visor 3D) | = | Simple | Pendiente | — |
-| `pvQual` | Vista Rápida Media Final | (visor 3D) | app.js:6701 | OK | 4 Edición (visor 3D) | = | Simple | Pendiente | — |
-| `dragR` | Alcance 15 m 30 m 50 m 100 m 200 m | (visor 3D) | editor3d.js:585 | OK | 4 Edición (visor 3D) | = | Simple | Pendiente | — |
-| `edUndoB` | ↶ | (visor 3D) | editor3d.js:227 | OK | 4 Edición (visor 3D) | = | Simple | Pendiente | — |
-| `edRedoB` | ↷ | (visor 3D) | editor3d.js:227 | OK | 4 Edición (visor 3D) | = | Simple | Pendiente | — |
-| `edHistB` | Historial | (visor 3D) | editor3d.js:1236 | OK | 4 Edición (visor 3D) | = | Simple | Pendiente | — |
-| `edCancel` | ✕ Cancelar | (visor 3D) | editor3d.js:228 | OK | 4 Edición (visor 3D) | = | Simple | Pendiente | — |
-| `edOk` | ✓ OK | (visor 3D) | editor3d.js:228 | OK | 4 Edición (visor 3D) | = | Simple | Pendiente | — |
-| `vhelpX` | ✕ | (visor 3D) | editor3d.js:1253 | OK | 4 Edición (visor 3D) | = | Avanzado (hoy oculto) | Pendiente | — |
-| `vpMin` | ▾ | (visor 3D) | editor3d.js:1250 | OK | 4 Edición (visor 3D) | = | Avanzado (hoy oculto) | Pendiente | — |
-| `navKm` | Ir al 0.00 km | (visor 3D) | app.js:1864 | OK | 4 Edición (visor 3D) | = | Simple | Pendiente | — |
-| `modeSimple` | Simple | (visor 3D) | app.js:7066 | OK | 4 Edición (visor 3D) | = | Simple | Pendiente | — |
-| `modeAdv` | Avanzado | (visor 3D) | app.js:7066 | OK | 4 Edición (visor 3D) | = | Simple | Pendiente | — |
-| `recoverYes` | Recuperar | (visor 3D) | app.js:8116 | OK | 4 Edición (visor 3D) | = | Avanzado (hoy oculto) | Pendiente | — |
-| `recoverNo` | Descartar | (visor 3D) | app.js:8117 | OK | 4 Edición (visor 3D) | = | Avanzado (hoy oculto) | Pendiente | — |
-| `saveProj` | 💾 Guardar proyecto | (visor 3D) | app.js:8091 | OK | 4 Edición (visor 3D) | = | Simple | Pendiente | — |
-| `openProj` | 📂 Abrir proyecto | (visor 3D) | app.js:8096 | OK | 4 Edición (visor 3D) | = | Simple | Pendiente | — |
-| `reconName` | Nombre del proyecto | 0 · Proyecto de reconstrucción | app.js:7640 | OK | 1 Proyecto | = | Avanzado | Pendiente | — |
-| `reconNew` | Nuevo proyecto | 0 · Proyecto de reconstrucción | app.js:7662 | OK | 1 Proyecto | = | Avanzado | Pendiente | — |
-| `reconPilot` | Cargar piloto Aguas Blancas | 0 · Proyecto de reconstrucción | app.js:7670 | OK | 1 Proyecto | = | Diagnóstico | Pendiente | — |
-| `reconElev` | Descargar elevación | 0 · Proyecto de reconstrucción | app.js:7680 | OK | 1 Proyecto | = | Avanzado | Pendiente | — |
-| `reconPhotos` | Buscar fotos | 0 · Proyecto de reconstrucción | app.js:7693 | OK | 1 Proyecto | = | Diagnóstico | Pendiente | — |
-| `reconValidate` | Validar tramo | 0 · Proyecto de reconstrucción | app.js:7706 | OK | 1 Proyecto | Revisar la pista | Avanzado | Pendiente | — |
-| `reconTif` | 📐 Importar GeoTIFF al proyecto | 0 · Proyecto de reconstrucción | app.js:7800 | OK | 1 Proyecto | = | Diagnóstico | Pendiente | — |
-| `reconTifCrs` | CRS alternativa | 0 · Proyecto de reconstrucción | app.js:7802 | OK | 1 Proyecto | = | Diagnóstico | Pendiente | — |
-| `reconReviewer` | Revisado por | 0 · Proyecto de reconstrucción | app.js:7780 | OK | 1 Proyecto | = | Avanzado (hoy oculto) | Pendiente | — |
-| `reconDerive` | Derivar materiales y vegetación | 0 · Proyecto de reconstrucción | app.js:7832 | OK | 1 Proyecto | = | Avanzado (hoy oculto) | Pendiente | — |
-| `reconApplyEvidence` | Aplicar evidencia a la vista 3D | 0 · Proyecto de reconstrucción | app.js:7842 | OK | 1 Proyecto | = | Avanzado (hoy oculto) | Pendiente | — |
-| `mlyToken` | Mapillary Client Token | 0 · Proyecto de reconstrucción | app.js:7549 | OK | 1 Proyecto | = | Diagnóstico | Pendiente | — |
-| `reconMlyLicense` | Acepto los Mapillary Terms of Use para usar sus fotos como referencia | 0 · Proyecto de reconstrucción | app.js:7752 | OK | 1 Proyecto | = | Diagnóstico | Pendiente | — |
-| `reconMlyStatus` | Estado Mapillary | 0 · Proyecto de reconstrucción | app.js:7874 | OK | 1 Proyecto | = | Diagnóstico | Pendiente | — |
-| `reconMlySearch` | Buscar fotos cerca | 0 · Proyecto de reconstrucción | app.js:7880 | OK | 1 Proyecto | = | Diagnóstico | Pendiente | — |
-| `reconOvTag` | Overpass: etiqueta highway natural landuse waterway | 0 · Proyecto de reconstrucción | app.js:7897 | OK | 1 Proyecto | = | Diagnóstico | Pendiente | — |
-| `reconOvRadius` | Radio de búsqueda (m) | 0 · Proyecto de reconstrucción | app.js:7897 | OK | 1 Proyecto | = | Diagnóstico | Pendiente | — |
-| `reconOverpass` | Consultar OpenStreetMap | 0 · Proyecto de reconstrucción | app.js:7893 | OK | 1 Proyecto | = | Diagnóstico | Pendiente | — |
-| `reconDetect` | Detectar problemas | 0 · Proyecto de reconstrucción | app.js:8079 | OK | 1 Proyecto | = | Diagnóstico | Pendiente | — |
-| `undo` | Deshacer punto | 1 · Trazado y mapa | app.js:89 | OK | 2 Recorrido | = | Simple | Pendiente | — |
-| `clear` | Borrar todo | 1 · Trazado y mapa | app.js:100 | OK | 2 Recorrido | = | Simple | Pendiente | — |
-| `traceMode` | Cómo marcar Calle por calle Línea libre Ruta automática | 1 · Trazado y mapa | app.js:77 | OK | 2 Recorrido | = | Avanzado | Pendiente | — |
-| `stA` | Inicio: -54.6262612, -67.2421884 | 1 · Trazado y mapa | app.js:3554 | OK | 2 Recorrido | = | Avanzado | Pendiente | — |
-| `stB` | Fin (opcional) | 1 · Trazado y mapa | app.js:3554 | OK | 2 Recorrido | = | Avanzado | Pendiente | — |
-| `goStage` | Ir al tramo | 1 · Trazado y mapa | app.js:6886 | OK | 2 Recorrido | = | Avanzado | Pendiente | — |
-| `avoidMain` | Evitar rutas principales | 1 · Trazado y mapa | app.js:3556 | OK | 2 Recorrido | = | Avanzado | Pendiente | — |
-| `findAlt` | Buscar caminos reales | 1 · Trazado y mapa | app.js:8246 | OK | 2 Recorrido | = | Avanzado | Pendiente | — |
-| `gpsRef` | 🧭 GPX / KML de referencia | 1 · Trazado y mapa | app.js:7012 | OK | 2 Recorrido | Agregar alturas de otro GPX | Simple | Pendiente | — |
-| `gpsFile` |  | 1 · Trazado y mapa | app.js:7011 | OK | 2 Recorrido | = | Avanzado (hoy oculto) | Pendiente | — |
-| `gpsRefClear` | ✕ | 1 · Trazado y mapa | app.js:7094 | OK | 2 Recorrido | = | Simple | Pendiente | — |
-| `variante` | Variante de la pista 1 2 3 | 1 · Trazado y mapa | app.js:2717 | OK | 2 Recorrido | = | Simple | Pendiente | — |
-| `closed` | Circuito cerrado | 1 · Trazado y mapa | app.js:114 | OK | 2 Recorrido | = | Avanzado | Pendiente | — |
-| `loadNet` | Recargar calles de la vista | 1 · Trazado y mapa | app.js:110 | OK | 2 Recorrido | = | Avanzado | Pendiente | — |
-| `freePts` | Puntos libres (tramo sin calle en el mapa) | 1 · Trazado y mapa | app.js:464 | OK | 2 Recorrido | = | Avanzado | Pendiente | — |
-| `sideRoads` | Marcar caminos laterales | 1 · Trazado y mapa | app.js:537 | OK | 2 Recorrido | = | Avanzado | Pendiente | — |
-| `clearSide` | Borrar laterales | 1 · Trazado y mapa | app.js:590 | OK | 2 Recorrido | = | Avanzado | Pendiente | — |
-| `drawRect` | Dibujar zona | 1 · Trazado y mapa | app.js:593 | OK | 2 Recorrido | = | Simple | Pendiente | — |
-| `loadWays` | Ver calles | 1 · Trazado y mapa | app.js:595 | OK | 2 Recorrido | = | Simple | Pendiente | — |
-| `pickSpawn` | Marcar salida | 1 · Trazado y mapa | app.js:594 | OK | 2 Recorrido | = | Simple | Pendiente | — |
-| `biome` | Bioma / región Automático (según el satélite del lugar) Patagonia bosq | 2 · Entorno y bioma | app.js:2725 | OK | 3 Entorno | Tipo de paisaje | Avanzado | Pendiente | — |
-| `relief` | Relieve del piso (baches, surcos, morros) Liso Suave Real (según humed | 2 · Entorno y bioma | app.js:4343 | OK | 3 Entorno | Estado del camino | Avanzado | Pendiente | — |
-| `wear` | Desgaste del camino (0 = nuevo · 2 = muy castigado) | 2 · Entorno y bioma | app.js:4367 | OK | 3 Entorno | Estado del camino | Avanzado | Pendiente | — |
-| `geo_ondulacion_general` | Ondulación general | 2 · Entorno y bioma | — | SIN HANDLER (revisar) | 3 Entorno | = | Diagnóstico | Pendiente | — |
-| `geo_ondulacion_longitudinal` | Ondulación longitudinal | 2 · Entorno y bioma | — | SIN HANDLER (revisar) | 3 Entorno | = | Diagnóstico | Pendiente | — |
-| `geo_roderas` | Roderas (huellas hundidas) | 2 · Entorno y bioma | — | SIN HANDLER (revisar) | 3 Entorno | = | Diagnóstico | Pendiente | — |
-| `geo_lomo_central` | Lomo central | 2 · Entorno y bioma | — | SIN HANDLER (revisar) | 3 Entorno | = | Diagnóstico | Pendiente | — |
-| `geo_cordones` | Cordones de ripio | 2 · Entorno y bioma | — | SIN HANDLER (revisar) | 3 Entorno | = | Diagnóstico | Pendiente | — |
-| `geo_serrucho` | Serrucho (calaminas) | 2 · Entorno y bioma | — | SIN HANDLER (revisar) | 3 Entorno | = | Diagnóstico | Pendiente | — |
-| `geo_baches` | Baches (húmedo) | 2 · Entorno y bioma | — | SIN HANDLER (revisar) | 3 Entorno | = | Diagnóstico | Pendiente | — |
-| `geo_baches_sueltos` | Baches sueltos | 2 · Entorno y bioma | — | SIN HANDLER (revisar) | 3 Entorno | = | Diagnóstico | Pendiente | — |
-| `geo_pozos_hondos` | Pozos hondos | 2 · Entorno y bioma | app.js:6033 | OK | 3 Entorno | Pozos y baches | Diagnóstico | Pendiente | — |
-| `geo_montoncitos` | Montoncitos | 2 · Entorno y bioma | — | SIN HANDLER (revisar) | 3 Entorno | = | Diagnóstico | Pendiente | — |
-| `geo_erosion` | Surcos de erosión | 2 · Entorno y bioma | — | SIN HANDLER (revisar) | 3 Entorno | = | Diagnóstico | Pendiente | — |
-| `geo_surcos_agua` | Surcos de agua | 2 · Entorno y bioma | — | SIN HANDLER (revisar) | 3 Entorno | = | Diagnóstico | Pendiente | — |
-| `geo_morros` | Morros | 2 · Entorno y bioma | — | SIN HANDLER (revisar) | 3 Entorno | = | Diagnóstico | Pendiente | — |
-| `geo_deformaciones_locales` | Deformaciones locales (grava) | 2 · Entorno y bioma | — | SIN HANDLER (revisar) | 3 Entorno | = | Diagnóstico | Pendiente | — |
-| `geo_cunetas` | Cunetas (profundidad automática) | 2 · Entorno y bioma | — | SIN HANDLER (revisar) | 3 Entorno | = | Diagnóstico | Pendiente | — |
-| `geo_serrucho_zonas` | Serrucho en zonas al azar | 2 · Entorno y bioma | — | SIN HANDLER (revisar) | 3 Entorno | = | Diagnóstico | Pendiente | — |
-| `geo_cunetas_v5` | Cuneta con caída suave (fotos) | 2 · Entorno y bioma | — | SIN HANDLER (revisar) | 3 Entorno | = | Diagnóstico | Pendiente | — |
-| `geo_taludes` | Taludes (encajonado / terraplén) | 2 · Entorno y bioma | — | SIN HANDLER (revisar) | 3 Entorno | = | Diagnóstico | Pendiente | — |
-| `geo_terreno` | Terreno: suavizado y microrrelieve | 2 · Entorno y bioma | — | SIN HANDLER (revisar) | 3 Entorno | = | Diagnóstico | Pendiente | — |
-| `geo_curvas` | Curvas: banco de ripio y huellas adentro | 2 · Entorno y bioma | — | SIN HANDLER (revisar) | 3 Entorno | = | Diagnóstico | Pendiente | — |
-| `traffic` | Tránsito Poco (camino rural) Normal Camiones / mucho tránsito | 2 · Entorno y bioma | app.js:4367 | OK | 3 Entorno | Estado del camino | Avanzado | Pendiente | — |
-| `stones` | Piedras en el ripio (0 = sin · 1 = normal · 2 = muchas) | 2 · Entorno y bioma | app.js:3680 | OK | 3 Entorno | = | Avanzado | Pendiente | — |
-| `wearSeed` | Semilla del desgaste (mismo número = mismos baches) | 2 · Entorno y bioma | app.js:2718 | OK | 3 Entorno | Semilla del proyecto (Diagnóstico: por sistema) | Diagnóstico | Pendiente | — |
-| `veg` | Vegetación y suelos reales | 2 · Entorno y bioma | app.js:2642 | OK | 3 Entorno | = | Avanzado | Pendiente | — |
-| `snow` | Nieve | 2 · Entorno y bioma | app.js:1377 | OK | 3 Entorno | = | Avanzado | Pendiente | — |
-| `snowAlt` | Nieve desde (m s.n.m.) | 2 · Entorno y bioma | app.js:2641 | OK | 3 Entorno | = | Avanzado (hoy oculto) | Pendiente | — |
-| `snowRoad` | Nieve también en el camino | 2 · Entorno y bioma | app.js:2641 | OK | 3 Entorno | = | Avanzado (hoy oculto) | Pendiente | — |
-| `autoWidth` | Ancho automático (satélite) | 2 · Entorno y bioma | app.js:2639 | OK | 3 Entorno | = | Avanzado | Pendiente | — |
-| `width` | Ancho fijo / por defecto (m) | 2 · Entorno y bioma | app.js:2637 | OK | 3 Entorno | = | Avanzado | Pendiente | — |
-| `autobank` | Peralte en curvas, máximo (°) | 2 · Entorno y bioma | app.js:2640 | OK | 3 Entorno | = | Avanzado | Pendiente | — |
-| `hsmooth` | Suavizado de subidas y bajadas (m) | 2 · Entorno y bioma | app.js:2638 | OK | 3 Entorno | Perfil del camino: suavizado | Avanzado | Pendiente | — |
-| `gpsAlt` | Altura del camino desde el GPS (si hay) | 2 · Entorno y bioma | app.js:2639 | OK | 3 Entorno | = | Avanzado | Pendiente | — |
-| `edgeFix` | Terreno de los costados según la altura real | 2 · Entorno y bioma | app.js:2639 | OK | 3 Entorno | = | Avanzado | Pendiente | — |
-| `ditch` | Cunetas Sin cunetas Automática (según la ladera) Ambos lados | 2 · Entorno y bioma | app.js:1349 | OK | 3 Entorno | = | Avanzado | Pendiente | — |
-| `cunVar` | Forma de la cuneta Automática (sorteo por tramos) A · con cordón A cor | 2 · Entorno y bioma | app.js:5039 | OK | 3 Entorno | = | Avanzado | Pendiente | — |
-| `access` | Accesos y entradas laterales (cortan la cuneta) | 2 · Entorno y bioma | app.js:5040 | OK | 3 Entorno | = | Avanzado | Pendiente | — |
-| `surface` | Superficie Automática (mapa + satélite) Asfalto Tierra / ripio | 2 · Entorno y bioma | app.js:2637 | OK | 3 Entorno | = | Avanzado | Pendiente | — |
-| `clay` | Tierra en el ripio (arcilla) Automático (por tramo) Poco (ripio suelto | 2 · Entorno y bioma | app.js:1939 | OK | 3 Entorno | = | Avanzado | Pendiente | — |
-| `lines` | Líneas pintadas | 2 · Entorno y bioma | app.js:2638 | OK | 3 Entorno | = | Avanzado | Pendiente | — |
-| `rocks` | Piedras al costado Ninguna Pocas Según el terreno Muchas | 2 · Entorno y bioma | app.js:2646 | OK | 3 Entorno | = | Avanzado | Pendiente | — |
-| `forest` | Tipo de bosque Automático (según altura) De hoja (lenga, ñire, eucalip | 2 · Entorno y bioma | app.js:312 | OK | 3 Entorno | = | Avanzado | Pendiente | — |
-| `season` | Época del año Primavera (brotes verde claro) Verano (con hojas) Otoño  | 2 · Entorno y bioma | app.js:983 | OK | 3 Entorno | = | Avanzado | Pendiente | — |
-| `density` | Densidad de árboles Sin árboles (estepa) Baja Media Alta | 2 · Entorno y bioma | app.js:2642 | OK | 3 Entorno | = | Avanzado | Pendiente | — |
-| `treeClear` | Árboles desde el borde (m) | 2 · Entorno y bioma | app.js:2643 | OK | 3 Entorno | = | Avanzado | Pendiente | — |
-| `treeHit` | Árboles con choque | 2 · Entorno y bioma | app.js:2642 | OK | 3 Entorno | = | Avanzado | Pendiente | — |
-| `treeLean` | Árboles inclinados por el viento No Poco Normal (viento del oeste, com | 2 · Entorno y bioma | app.js:2644 | OK | 3 Entorno | = | Avanzado | Pendiente | — |
-| `castor` | Bosque afectado por castores No Moderado (solo junto al agua) Fuerte | 2 · Entorno y bioma | app.js:2645 | OK | 3 Entorno | = | Avanzado | Pendiente | — |
-| `usnea` | Barba de viejo en las ramas Sin Normal Mucha | 2 · Entorno y bioma | app.js:2644 | OK | 3 Entorno | = | Avanzado | Pendiente | — |
-| `photoTrees` | Árboles de fotos (experimental) | 2 · Entorno y bioma | app.js:1727 | OK | 3 Entorno | = | Diagnóstico | Pendiente | — |
-| `grassType` | Pasto Automático según la zona (satélite) Verde Seco (patagónico) | 2 · Entorno y bioma | app.js:929 | OK | 3 Entorno | = | Avanzado | Pendiente | — |
-| `pisoPreset` | Preset de piso Automático (según la zona) Ripio – Río Grande (Tierra d | 2 · Entorno y bioma | app.js:2703 | OK | 3 Entorno | Piso medido de la zona | Avanzado | Pendiente | — |
-| `gravelStyle` | Tipo de ripio Automático según la zona (satélite) Bosque (marrón, con  | 2 · Entorno y bioma | app.js:1980 | OK | 3 Entorno | = | Avanzado | Pendiente | — |
-| `autoObj` | Objetos automáticos (carteles, troncos, alambrados) | 2 · Entorno y bioma | app.js:2651 | OK | 3 Entorno | = | Avanzado | Pendiente | — |
-| `objects` | Objetos reales (casas, alambrados, tranqueras) | 2 · Entorno y bioma | app.js:2639 | OK | 3 Entorno | = | Avanzado | Pendiente | — |
-| `water` | Ríos, arroyos y puentes | 2 · Entorno y bioma | app.js:304 | OK | 3 Entorno | = | Avanzado | Pendiente | — |
-| `bridgeRamp` | Rampas de los puentes Sin desnivel Suave (1 m) Empinada (2 m) Muy empi | 2 · Entorno y bioma | app.js:2639 | OK | 3 Entorno | = | Avanzado | Pendiente | — |
-| `fences` | Alambrados Automático (campo/estepa, no en bosque) En todo el tramo Si | 2 · Entorno y bioma | app.js:2639 | OK | 3 Entorno | = | Avanzado | Pendiente | — |
-| `envBosque` | Tipo de bosque Renoval (matas de lenga) Adulto (lengas grandes) Mixto  | 2 · Entorno y bioma | entorno_ui.js:38 | OK | 3 Entorno | = | Avanzado (hoy oculto) | Pendiente | — |
-| `envDens` | Densidad del bosque | 2 · Entorno y bioma | entorno_ui.js:38 | OK | 3 Entorno | = | Avanzado (hoy oculto) | Pendiente | — |
-| `envSecas` | % de secas | 2 · Entorno y bioma | entorno_ui.js:38 | OK | 3 Entorno | = | Avanzado (hoy oculto) | Pendiente | — |
-| `envCaidos` | % de caídos | 2 · Entorno y bioma | entorno_ui.js:38 | OK | 3 Entorno | = | Avanzado (hoy oculto) | Pendiente | — |
-| `envRamas` | Ramas sobre el camino (sin colisión) | 2 · Entorno y bioma | entorno_ui.js:39 | OK | 3 Entorno | = | Avanzado (hoy oculto) | Pendiente | — |
-| `envRamasN` | Ramas por árbol del borde (máx.) 0 (sin ramas) Hasta 1 Hasta 2 Hasta 3 | 2 · Entorno y bioma | entorno_ui.js:39 | OK | 3 Entorno | = | Avanzado (hoy oculto) | Pendiente | — |
-| `envRocasDens` | Piedras: densidad | 2 · Entorno y bioma | entorno_ui.js:39 | OK | 3 Entorno | = | Avanzado (hoy oculto) | Pendiente | — |
-| `cordon_piedras` | Piedras del cordón (por metro) 1.2 | 2 · Entorno y bioma | app.js:4281 | OK | 3 Entorno | = | Avanzado (hoy oculto) | Pendiente | — |
-| `envP1` | P1 bloque anguloso (%) | 2 · Entorno y bioma | — | SIN HANDLER (revisar) | 3 Entorno | = | Avanzado (hoy oculto) | Pendiente | — |
-| `envP2` | P2 canto redondeado (%) | 2 · Entorno y bioma | — | SIN HANDLER (revisar) | 3 Entorno | = | Avanzado (hoy oculto) | Pendiente | — |
-| `envP3` | P3 laja plana (%) | 2 · Entorno y bioma | — | SIN HANDLER (revisar) | 3 Entorno | = | Avanzado (hoy oculto) | Pendiente | — |
-| `envP4` | P4 piedra partida (%) | 2 · Entorno y bioma | — | SIN HANDLER (revisar) | 3 Entorno | = | Avanzado (hoy oculto) | Pendiente | — |
-| `envP5` | P5 piedrita (%) | 2 · Entorno y bioma | — | SIN HANDLER (revisar) | 3 Entorno | = | Avanzado (hoy oculto) | Pendiente | — |
-| `envMezclaRec` | Mezcla recomendada | 2 · Entorno y bioma | entorno_ui.js:160 | OK | 3 Entorno | = | Avanzado (hoy oculto) | Pendiente | — |
-| `envCordAlto` | Cordón: alto (m) | 2 · Entorno y bioma | entorno_ui.js:40 | OK | 3 Entorno | = | Avanzado (hoy oculto) | Pendiente | — |
-| `envCordBase` | Cordón: base (m) | 2 · Entorno y bioma | entorno_ui.js:40 | OK | 3 Entorno | = | Avanzado (hoy oculto) | Pendiente | — |
-| `envCordCortes` | % de cortes del cordón | 2 · Entorno y bioma | entorno_ui.js:40 | OK | 3 Entorno | = | Avanzado (hoy oculto) | Pendiente | — |
-| `bordeSeed` | Semilla de bordes (variantes de cuneta) | 2 · Entorno y bioma | app.js:2718 | OK | 3 Entorno | Semilla del proyecto (Diagnóstico: por sistema) | Diagnóstico | Pendiente | — |
-| `bordeOtra` | Otra variante | 2 · Entorno y bioma | app.js:4277 | OK | 3 Entorno | = | Avanzado (hoy oculto) | Pendiente | — |
-| `envSem` | Semilla del entorno 🎲 | 2 · Entorno y bioma | app.js:2718 | OK | 3 Entorno | Semilla del proyecto (Diagnóstico: por sistema) | Diagnóstico | Pendiente | — |
-| `envSemRnd` | Semilla del entorno 🎲 | 2 · Entorno y bioma | entorno_ui.js:161 | OK | 3 Entorno | Semilla del proyecto (Diagnóstico: por sistema) | Diagnóstico | Pendiente | — |
-| `envPreview` | Vista previa ligera | 2 · Entorno y bioma | entorno_ui.js:162 | OK | 3 Entorno | = | Avanzado (hoy oculto) | Pendiente | — |
-| `photoMat` | Usar materiales de fotos reales Automático (tramos de Aguas Blancas) S | 2 · Entorno y bioma | app.js:4539 | OK | 3 Entorno | = | Diagnóstico | Pendiente | — |
-| `roadTex` | Textura continua del camino | 2 · Entorno y bioma | app.js:2639 | OK | 3 Entorno | = | Avanzado | Pendiente | — |
-| `packFiles` | Elegir archivos | 2 · Entorno y bioma | app.js:2621 | OK | 3 Entorno | = | Diagnóstico | Pendiente | — |
-| `packDir` | Elegir carpeta | 2 · Entorno y bioma | app.js:2626 | OK | 3 Entorno | = | Diagnóstico | Pendiente | — |
-| `packClear` | Quitar todas | 2 · Entorno y bioma | app.js:2628 | OK | 3 Entorno | = | Diagnóstico | Pendiente | — |
-| `packOn` | Usar el pack | 2 · Entorno y bioma | app.js:2575 | OK | 3 Entorno | = | Diagnóstico | Pendiente | — |
-| `rgSect` | 0,545 E
-0,996 E
-2,148 O
-2,568 O | 2 · Entorno y bioma | app.js:2317 | OK | 3 Entorno | = | Avanzado | Pendiente | — |
-| `rgTrans` | Largo de la transición (m; 0 = todo el tramo sin datos) | 2 · Entorno y bioma | app.js:2317 | OK | 3 Entorno | = | Avanzado | Pendiente | — |
-| `rgStones` | Piedras sueltas extra del este (por m²) | 2 · Entorno y bioma | app.js:2317 | OK | 3 Entorno | = | Avanzado | Pendiente | — |
-| `rgTracks` | Intensidad de las huellas | 2 · Entorno y bioma | app.js:2317 | OK | 3 Entorno | = | Avanzado | Pendiente | — |
-| `demSrc` | Elevación base Copernicus GLO-30 (si no hay, Terrarium) Terrarium (SRT | 2 · Entorno y bioma | app.js:683 | OK | 3 Entorno | = | Avanzado (hoy oculto) | Pendiente | — |
-| `demFile` | 📐 Importar elevación (GeoTIFF: MDE-Ar del IGN, LiDAR…) | 2 · Entorno y bioma | app.js:8247 | OK | 3 Entorno | = | Avanzado | Pendiente | — |
-| `tname` | Nombre de la pista | 3 · Generación y exportación | app.js:2637 | OK | 6 Exportación | = | Simple | Pendiente | — |
-| `gen` | Generar pista | 3 · Generación y exportación | app.js:2656 | OK | 3 Entorno / Generar | = | Simple | Pendiente | — |
-| `resetDefaults` | Volver a los valores por defecto | 3 · Generación y exportación | — | SIN HANDLER (revisar) | 3 Entorno / Generar | = | Avanzado | Pendiente | — |
-| `valBtn` | Validar contra los datos | 3 · Generación y exportación | app.js:2711 | OK | 5 Validación | Revisar la pista | Avanzado | Pendiente | — |
-| `valOk` | Revisé las zonas y apruebo el tramo | 3 · Generación y exportación | app.js:5455 | OK | 5 Validación | = | Avanzado | Pendiente | — |
-| `zipBtn` | Preparar descarga (ZIP) | 3 · Generación y exportación | app.js:5356 | OK | 6 Exportación | = | Avanzado (hoy oculto) | Pendiente | — |
-| `exportResumeZip` | Reanudar ZIP desde checkpoint | 3 · Generación y exportación | app.js:5524 | OK | 6 Exportación | = | Diagnóstico | Pendiente | — |
-| `exportSaveKn5` | Guardar KN5 del checkpoint | 3 · Generación y exportación | app.js:5530 | OK | 6 Exportación | = | Diagnóstico | Pendiente | — |
-| `exportClearCheckpoint` | Descartar checkpoint | 3 · Generación y exportación | app.js:5531 | OK | 6 Exportación | = | Diagnóstico | Pendiente | — |
-| `openViewer` | Ver en 3D | 3 · Generación y exportación | app.js:2711 | OK | 3 Entorno / Generar | = | Simple | Pendiente | — |
-| `pozos` | Pozos en la ruta Ninguno Pocos Normal Muchos | 3 · Generación y exportación | app.js:4358 | OK | 3 Entorno / Generar | Pozos y baches | Simple | Pendiente | — |
-| `paisaje` | Región Como el satélite (sin agregar) Estepa (Río Grande): lomas bajas | 3 · Generación y exportación | app.js:5811 | OK | 6 Exportación | = | Simple | Pendiente | — |
-| `suavizado` | Suavizado de cunetas % | 3 · Generación y exportación | app.js:5039 | OK | 3 Entorno / Generar | = | Simple | Pendiente | — |
-| `paisajeK` | Intensidad | 3 · Generación y exportación | app.js:5811 | OK | 6 Exportación | = | Simple | Pendiente | — |
-| `paisajeSeed` | Semilla | 3 · Generación y exportación | app.js:5811 | OK | 6 Exportación | Semilla del proyecto (Diagnóstico: por sistema) | Diagnóstico | Pendiente | — |
-| `agua_clima` | Clima Seco (sin charcos) Húmedo Lluvia Después de la lluvia | 3 · Generación y exportación | agua.js:14 | OK | 3 Entorno / Generar | Condición del día | Simple | Pendiente | — |
-| `agua_dens` | Cantidad de charcos | 3 · Generación y exportación | agua.js:15 | OK | 3 Entorno / Generar | = | Simple | Pendiente | — |
-| `agua_tam` | Tamaño | 3 · Generación y exportación | agua.js:15 | OK | 3 Entorno / Generar | = | Simple | Pendiente | — |
-| `agua_seed` | Semilla | 3 · Generación y exportación | agua.js:15 | OK | 3 Entorno / Generar | Semilla del proyecto (Diagnóstico: por sistema) | Diagnóstico | Pendiente | — |
-| `agua_cun` | en cunetas | 3 · Generación y exportación | agua.js:15 | OK | 3 Entorno / Generar | = | Simple | Pendiente | — |
-| `agua_hue` | en huellas | 3 · Generación y exportación | agua.js:15 | OK | 3 Entorno / Generar | = | Simple | Pendiente | — |
-| `agua_dep` | en pozos | 3 · Generación y exportación | agua.js:15 | OK | 3 Entorno / Generar | Pozos y baches | Simple | Pendiente | — |
-| `withRBRs` | También para Richard Burns Rally | 3 · Generación y exportación | app.js:7069 | OK | 6 Exportación | = | Simple | Pendiente | — |
-| `rallyZones` | Largada, llegada y controles (pancartas y reloj) | 3 · Generación y exportación | app.js:2639 | OK | 3 Entorno / Generar | = | Avanzado | Pendiente | — |
-| `layouts` | Layouts ida y vuelta | 3 · Generación y exportación | app.js:6360 | OK | 6 Exportación | = | Avanzado | Pendiente | — |
-| `aiRacing` | IA con trazada de carrera | 3 · Generación y exportación | app.js:6200 | OK | 6 Exportación | = | Avanzado | Pendiente | — |
-| `pits` | Lugares de salida | 3 · Generación y exportación | app.js:2639 | OK | 6 Exportación | = | Avanzado | Pendiente | — |
-| `mlDetail` | Detalle fino de cerca (shader multicapa) | 3 · Generación y exportación | app.js:2387 | OK | 6 Exportación | = | Diagnóstico | Pendiente | — |
-| `invertSpawn` | Invertir dirección de salida | 3 · Generación y exportación | app.js:6368 | OK | 6 Exportación | = | Avanzado | Pendiente | — |
-| `withSrc` | Incluir archivos fuente (OBJ) | 3 · Generación y exportación | app.js:6330 | OK | 3 Entorno / Generar | = | Avanzado | Pendiente | — |
-| `withRBR` | Incluir paquete para Richard Burns Rally | 3 · Generación y exportación | app.js:6345 | OK | 6 Exportación | = | Avanzado | Pendiente | — |
-| `res` | Resolución del terreno (m) 2 3 4 6 8 12 | 3 · Generación y exportación | app.js:2638 | OK | 3 Entorno / Generar | = | Avanzado | Pendiente | — |
-| `zoom` | Detalle de elevación Bajo Medio Alto Máximo | 3 · Generación y exportación | app.js:2639 | OK | 3 Entorno / Generar | = | Avanzado | Pendiente | — |
-| `autoMargin` | Terreno automático (menos en bosque) | 3 · Generación y exportación | app.js:2646 | OK | 3 Entorno / Generar | = | Avanzado | Pendiente | — |
-| `margin` | Terreno a cada lado (m) | 3 · Generación y exportación | app.js:2638 | OK | 3 Entorno / Generar | = | Avanzado | Pendiente | — |
-| `rpDestino` | Assetto Corsa (ZIP) Richard Burns Rally | Luz y color (perfil segun destino) | render_profiles.js:415 | OK | 6 Exportación | = | Avanzado | Pendiente | — |
-| `rpGlobalBrightness` |  | Luz y color (perfil segun destino) | — | SIN HANDLER (revisar) | 6 Exportación | = | Avanzado | Pendiente | — |
-| `rpGlobalContrast` |  | Luz y color (perfil segun destino) | — | SIN HANDLER (revisar) | 6 Exportación | = | Avanzado | Pendiente | — |
-| `rpGlobalSaturation` |  | Luz y color (perfil segun destino) | — | SIN HANDLER (revisar) | 6 Exportación | = | Avanzado | Pendiente | — |
-| `rpGlobalWarmth` |  | Luz y color (perfil segun destino) | — | SIN HANDLER (revisar) | 6 Exportación | = | Avanzado | Pendiente | — |
-| `rpClase` | Clase calzada banquina cordon cuneta talud pasto campo_lejano objeto_m | Luz y color (perfil segun destino) | render_profiles.js:427 | OK | 6 Exportación | = | Avanzado | Pendiente | — |
-| `rpClassBrightness` |  | Luz y color (perfil segun destino) | — | SIN HANDLER (revisar) | 6 Exportación | = | Avanzado | Pendiente | — |
-| `rpClassContrast` |  | Luz y color (perfil segun destino) | — | SIN HANDLER (revisar) | 6 Exportación | = | Avanzado | Pendiente | — |
-| `rpClassTint` |  | Luz y color (perfil segun destino) | — | SIN HANDLER (revisar) | 6 Exportación | = | Avanzado | Pendiente | — |
-| `rpUpdateLight` | Actualizar solo luz (AC) | Luz y color (perfil segun destino) | render_profiles.js:442 | OK | 6 Exportación | = | Diagnóstico | Pendiente | — |
-| `rpRestore` | Restaurar perfil | Luz y color (perfil segun destino) | render_profiles.js:458 | OK | 6 Exportación | = | Avanzado | Pendiente | — |
-| `edUndo2` | ↶ | 4 · Editar el camino | editor3d.js:231 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
-| `edRedo2` | ↷ | 4 · Editar el camino | editor3d.js:231 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
-| `edCancel2` | Cancelar | 4 · Editar el camino | editor3d.js:231 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
-| `edOk2` | OK | 4 · Editar el camino | editor3d.js:231 | OK | 4 Edición | = | Diagnóstico | Pendiente | — |
-| `viewSel` | Ver selección en 3D | 4 · Editar el camino | app.js:2711 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
-| `dh` | metros (negativo = bajar) | 4 · Editar el camino | app.js:5660 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
-| `tRaise` | Subir / bajar | 4 · Editar el camino | app.js:5660 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
-| `tSmooth` | Suavizar | 4 · Editar el camino | app.js:5661 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
-| `flatRef` | a la altura inicial a la altura final al promedio a una altura (m s.n. | 4 · Editar el camino | app.js:5662 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
-| `flatH` | m | 4 · Editar el camino | app.js:5662 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
-| `flatK` | intensidad % | 4 · Editar el camino | app.js:5662 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
-| `tFlat` | Aplanar | 4 · Editar el camino | app.js:5662 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
-| `gradeV` |  | 4 · Editar el camino | app.js:5663 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
-| `gradeMode` | % m de desnivel | 4 · Editar el camino | app.js:5663 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
-| `tUp` | Subida constante | 4 · Editar el camino | app.js:5665 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
-| `tDown` | Bajada constante | 4 · Editar el camino | app.js:5666 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
-| `flatF` | metros de transición a cada lado | 4 · Editar el camino | app.js:5662 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
-| `fh` | altura en metros | 4 · Editar el camino | app.js:5667 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
-| `tBump` | Lomada | 4 · Editar el camino | app.js:5667 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
-| `tJump` | Salto | 4 · Editar el camino | app.js:5668 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
-| `tPot` | Bache | 4 · Editar el camino | app.js:5669 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
-| `ew` | metros | 4 · Editar el camino | app.js:5701 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
-| `tWidth` | Aplicar ancho | 4 · Editar el camino | app.js:5701 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
-| `spRoad` | camino sin cambiar | 4 · Editar el camino | app.js:5688 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
-| `spCun` | cuneta igual al camino cuneta de tierra cuneta con pasto cuneta con pi | 4 · Editar el camino | app.js:5689 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
-| `spSide` | los dos lados izquierda derecha | 4 · Editar el camino | app.js:5689 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
-| `tPiso` | Aplicar al tramo | 4 · Editar el camino | app.js:5688 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
-| `eb` | grados; negativo = en contra | 4 · Editar el camino | app.js:5702 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
-| `tBank` | Aplicar peralte | 4 · Editar el camino | app.js:5702 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
-| `surfKey` |  | 4 · Editar el camino | app.js:826 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
-| `tSurf` | Aplicar | 4 · Editar el camino | app.js:5708 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
-| `floorType` | Pedregoso (piedras grandes) Ripio suelto | 4 · Editar el camino | app.js:5704 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
-| `floorLen` | largo de cada transición (m, PROVISIONAL) | 4 · Editar el camino | app.js:5703 | OK | 4 Edición | = | Diagnóstico | Pendiente | — |
-| `floorIrr` | irregularidad del borde de la transición (0 = recto, 1 = muy | 4 · Editar el camino | app.js:5703 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
-| `tFloor` | Aplicar al tramo | 4 · Editar el camino | app.js:5703 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
-| `tFloorMove` | Mover el elegido | 4 · Editar el camino | app.js:5705 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
-| `tFloorMap` | Mapa de pisos | 4 · Editar el camino | app.js:5707 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
-| `secSide` | ambos lados izquierda derecha | Sección transversal | app.js:5672 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
-| `secDitch` | automática sin cuneta profundidad → | Sección transversal | app.js:5671 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
-| `secD` | profundidad de la cuneta (m) | Sección transversal | app.js:5672 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
-| `secW` | ancho × | Sección transversal | app.js:5672 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
-| `secB` | banquina m | Sección transversal | app.js:5672 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
-| `secE` | erosión × | Sección transversal | app.js:5672 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
-| `secS` | suavizado % | Sección transversal | app.js:5672 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
-| `secH` | alto talud m | Sección transversal | app.js:5672 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
-| `secT` | talud H:V | Sección transversal | app.js:5672 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
-| `tSec` | Aplicar al tramo | Sección transversal | app.js:5671 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
-| `estrTipo` | Puente Túnel | Sección transversal | app.js:5684 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
-| `estrProf` | Puente: cuánto se cava el terreno debajo (m) | Sección transversal | app.js:5684 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
-| `tEstr` | Aplicar al tramo | Sección transversal | app.js:5683 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
-| `barrTipo` | Guardarraíl Muro de hormigón Alambrado Quitar | Sección transversal | app.js:5690 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
-| `barrSide` | ambos lados izquierda derecha | Sección transversal | app.js:5690 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
-| `tBarr` | Aplicar al tramo | Sección transversal | app.js:5690 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
-| `segPasto` | auto con pasto sin pasto | Sección transversal | app.js:5692 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
-| `segDens` | densidad × | Sección transversal | app.js:5692 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
-| `segAlt` | altura m | Sección transversal | app.js:5692 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
-| `tSeg` | Aplicar al tramo | Sección transversal | app.js:5691 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
-| `segForma` | forma auto A · con cordón A · cordón con cortes B · honda B · suave C  | Sección transversal | app.js:5680 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
-| `segMorro` | morro auto tierra sola con piedras al azar | Sección transversal | app.js:5680 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
-| `segPied` | piedras × | Sección transversal | app.js:5679 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
-| `tSegC` | Aplicar al tramo | Sección transversal | app.js:5679 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
-| `tLockDato` | Al dato medido | Sección transversal | app.js:5699 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
-| `tLockNow` | A la altura actual | Sección transversal | app.js:5700 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
-| `showGrip` | Mostrar mapa de agarre en el mapa | Agarre | app.js:5597 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
-| `tApply` | Aplicar ajustes de arriba | Cambios ( 0 ) | app.js:5710 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
-| `tClearEd` | Borrar todos los cambios | Cambios ( 0 ) | app.js:5709 | OK | 4 Edición | = | Avanzado (hoy oculto) | Pendiente | — |
+| ID | Nombre actual | Tipo | Clase | Handler | Lee | Delegación | opt() | Persistencia | Ayuda | Oculto | Paso V2 | Modo V2 | Clasificación | Evidencia | Estado V2 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `q` | Buscar lugar o coordenadas (ej. Paso de Jama) | input:text | configuración | — | app.js | — | — | — | — | — | 2 Recorrido | Simple | Funcional confirmado | parte A (búsqueda) | Pendiente (D) |
+| `closeViewer` | ← Mapa | button | acción | app.js | app.js(helper) | — | — | — | sí | — | 4 Edición | Avanzado | Funcional confirmado | parte B | Pendiente (D) |
+| `drive` | ▶ Recorrer | button | acción | app.js | app.js(helper) | — | — | — | sí | — | 4 Edición | Simple | Conectado pero no validado | app.js, app.js(helper) | Pendiente (D) |
+| `editCurves` | ✏️ Editor | button | acción | editor3d.js | editor3d.js(helper) | — | — | — | sí | — | 4 Edición | Simple | Conectado pero no validado | editor3d.js, editor3d.js(helper) | Pendiente (D) |
+| `navLow` | 👁 Piso | button | acción | editor3d.js | editor3d.js(helper) | — | — | — | — | — | 4 Edición | Simple | Conectado pero no validado | editor3d.js, editor3d.js(helper) | Pendiente (D) |
+| `navTop` | ⬇ Arriba | button | acción | editor3d.js | editor3d.js(helper) | — | — | — | — | — | 4 Edición | Simple | Conectado pero no validado | editor3d.js, editor3d.js(helper) | Pendiente (D) |
+| `mapBtn` | 🗺 | button | acción | — | editor3d.js(helper) | — | — | — | — | — | 4 Edición | Simple | Conectado pero no validado | editor3d.js(helper) | Pendiente (D) |
+| `profBtn` | 📈 | button | acción | — | editor3d.js(helper) | — | — | — | — | — | 4 Edición | Avanzado | Conectado pero no validado | editor3d.js(helper) | Pendiente (D) |
+| `helpBtn` | ? | button | acción | editor3d.js | editor3d.js(helper) | — | — | — | — | — | 4 Edición | Simple | Conectado pero no validado | editor3d.js, editor3d.js(helper) | Pendiente (D) |
+| `cielo` | Cielo Nublado TdF · HDRI gris en capas Nublado claro · HDRI  | select | configuración del visor | — | app.js(helper) | — | — | localStorage | — | — | 4 Edición | Simple | Conectado pero no validado | app.js(helper) | Pendiente (D) |
+| `pvQual` | Vista Rápida Media Final | select | configuración del visor | — | app.js(helper) | — | — | localStorage | — | — | 4 Edición | Simple | Conectado pero no validado | app.js(helper) | Pendiente (D) |
+| `dragR` | Alcance 15 m 30 m 50 m 100 m 200 m | select | configuración del visor | editor3d.js | editor3d.js | — | — | — | sí | — | 4 Edición | Avanzado | Conectado pero no validado | editor3d.js | Pendiente (D) |
+| `edUndoB` | ↶ | button | acción | editor3d.js | editor3d.js(helper) | — | — | — | — | — | 4 Edición | Simple | Conectado pero no validado | editor3d.js, editor3d.js(helper) | Pendiente (D) |
+| `edRedoB` | ↷ | button | acción | editor3d.js | editor3d.js(helper) | — | — | — | — | — | 4 Edición | Simple | Conectado pero no validado | editor3d.js, editor3d.js(helper) | Pendiente (D) |
+| `edHistB` | Historial | button | acción | editor3d.js | editor3d.js(helper) | — | — | — | — | — | 4 Edición | Avanzado | Conectado pero no validado | editor3d.js, editor3d.js(helper) | Pendiente (D) |
+| `edCancel` | ✕ Cancelar | button | acción | editor3d.js | editor3d.js(helper) | — | — | — | — | — | 4 Edición | Simple | Conectado pero no validado | editor3d.js, editor3d.js(helper) | Pendiente (D) |
+| `edOk` | ✓ OK | button | acción | editor3d.js | editor3d.js(helper) | — | — | — | — | — | 4 Edición | Simple | Conectado pero no validado | editor3d.js, editor3d.js(helper) | Pendiente (D) |
+| `vhelpX` | ✕ | button | acción | editor3d.js | editor3d.js(helper) | — | — | — | — | sí | 4 Edición | Simple | Conectado pero no validado | editor3d.js, editor3d.js(helper) | Pendiente (D) |
+| `vpMin` | ▾ | button | acción | — | editor3d.js(helper) | — | — | — | — | sí | 4 Edición | Simple | Conectado pero no validado | editor3d.js(helper) | Pendiente (D) |
+| `navKm` | Ir al 0.00 km | input:range | configuración del visor | — | app.js(helper),editor3d.js(helper),objetos.js(helper) | — | — | — | — | — | 4 Edición | Avanzado | Conectado pero no validado | app.js(helper), editor3d.js(helper), objetos.js(helper) | Pendiente (D) |
+| `modeSimple` | Simple | button | acción | app.js | app.js(helper) | — | — | — | — | — | 1 Proyecto | Simple | Funcional confirmado | parte A | Pendiente (D) |
+| `modeAdv` | Avanzado | button | acción | app.js | app.js(helper) | — | — | — | — | — | 1 Proyecto | Simple | Funcional confirmado | parte A | Pendiente (D) |
+| `recoverYes` | Recuperar | button | acción | app.js | app.js(helper) | — | — | — | — | sí | 1 Proyecto | Simple | Funcional confirmado | tester | Pendiente (D) |
+| `recoverNo` | Descartar | button | acción | app.js | app.js(helper) | — | — | — | — | sí | 1 Proyecto | Simple | Funcional confirmado | tester + parte A | Pendiente (D) |
+| `saveProj` | 💾 Guardar proyecto | button | acción | app.js | app.js(helper) | — | — | — | sí | — | 1 Proyecto | Simple | Funcional confirmado | tester (projectState) | Pendiente (D) |
+| `openProj` | 📂 Abrir proyecto | input:file | acción | app.js | app.js(helper) | — | — | — | sí | — | 1 Proyecto | Simple | Funcional confirmado | tester (loadProject) | Pendiente (D) |
+| `reconName` | Nombre del proyecto | input:text | configuración | app.js | app.js | — | — | proyecto | — | — | 1 Proyecto | Avanzado | Conectado pero no validado | app.js | Pendiente (D) |
+| `reconNew` | Nuevo proyecto | button | acción | app.js | app.js(helper) | — | — | — | — | — | 1 Proyecto | Simple | Conectado pero no validado | app.js, app.js(helper) | Pendiente (D) |
+| `reconPilot` | Cargar piloto Aguas Blancas | button | acción | app.js | app.js(helper) | — | — | — | — | — | 1 Proyecto | Diagnóstico | Conectado pero no validado | app.js, app.js(helper) | Pendiente (D) |
+| `reconElev` | Descargar elevación | button | acción | app.js | app.js(helper) | — | — | — | — | — | 2 Recorrido | Avanzado | Conectado pero no validado | app.js, app.js(helper) | Pendiente (D) |
+| `reconPhotos` | Buscar fotos | button | acción | app.js | app.js(helper) | — | — | — | — | sí | 1 Proyecto | Diagnóstico | Conectado pero no validado | oculto por decisión de Lucas (sin fotos, 10/12) | Pendiente (D) |
+| `reconValidate` | Validar tramo | button | acción | app.js | app.js(helper) | — | — | — | — | — | 5 Revisión | Avanzado | Conectado pero no validado | app.js, app.js(helper) | Pendiente (D) |
+| `reconTif` | 📐 Importar GeoTIFF al proyecto | input:file | acción | app.js | app.js(helper) | — | — | — | sí | — | 2 Recorrido | Avanzado | Conectado pero no validado | app.js, app.js(helper) | Pendiente (D) |
+| `reconTifCrs` | CRS alternativa | input:text | configuración | — | app.js | — | — | proyecto | — | — | 2 Recorrido | Avanzado | Conectado pero no validado | app.js | Pendiente (D) |
+| `reconReviewer` | Revisado por | input:text | configuración | — | app.js | — | — | proyecto | — | sí | 1 Proyecto | Diagnóstico | Conectado pero no validado | oculto por decisión de Lucas (sin fotos, 10/12) | Pendiente (D) |
+| `reconDerive` | Derivar materiales y vegetación | button | acción | app.js | app.js(helper) | — | — | — | sí | sí | 1 Proyecto | Diagnóstico | Conectado pero no validado | oculto por decisión de Lucas (sin fotos, 10/12) | Pendiente (D) |
+| `reconApplyEvidence` | Aplicar evidencia a la vista 3D | button | acción | app.js | app.js(helper) | — | — | — | sí | sí | 1 Proyecto | Diagnóstico | Conectado pero no validado | oculto por decisión de Lucas (sin fotos, 10/12) | Pendiente (D) |
+| `mlyToken` | Mapillary Client Token | input:password | configuración | app.js | app.js | — | — | localStorage | sí | sí | 1 Proyecto | Diagnóstico | Funcional confirmado | tester (fuera del proyecto) | Pendiente (D) |
+| `reconMlyLicense` | Acepto los Mapillary Terms of Use para usar sus fotos como r | input:checkbox | configuración | app.js | app.js | — | — | proyecto | — | sí | 1 Proyecto | Diagnóstico | Conectado pero no validado | oculto por decisión de Lucas (sin fotos, 10/12) | Pendiente (D) |
+| `reconMlyStatus` | Estado Mapillary | button | acción | app.js | app.js(helper) | — | — | — | — | sí | 1 Proyecto | Diagnóstico | Conectado pero no validado | oculto por decisión de Lucas (sin fotos, 10/12) | Pendiente (D) |
+| `reconMlySearch` | Buscar fotos cerca | button | acción | app.js | app.js(helper) | — | — | — | — | sí | 1 Proyecto | Diagnóstico | Conectado pero no validado | oculto por decisión de Lucas (sin fotos, 10/12) | Pendiente (D) |
+| `reconOvTag` | Overpass: etiqueta highway natural landuse waterway | select | configuración | — | app.js | — | — | proyecto | — | sí | 1 Proyecto | Diagnóstico | Conectado pero no validado | app.js | Pendiente (D) |
+| `reconOvRadius` | Radio de búsqueda (m) | input:number | configuración | — | app.js | — | — | proyecto | — | sí | 1 Proyecto | Diagnóstico | Conectado pero no validado | app.js | Pendiente (D) |
+| `reconOverpass` | Consultar OpenStreetMap | button | acción | app.js | app.js(helper) | — | — | — | sí | sí | 1 Proyecto | Diagnóstico | Conectado pero no validado | app.js, app.js(helper) | Pendiente (D) |
+| `reconDetect` | Detectar problemas | button | acción | app.js | app.js(helper) | — | — | — | sí | — | 1 Proyecto | Diagnóstico | Conectado pero no validado | app.js, app.js(helper) | Pendiente (D) |
+| `undo` | Deshacer punto | button | acción | app.js | app.js(helper) | — | — | — | sí | — | 2 Recorrido | Simple | Funcional confirmado | tester | Pendiente (D) |
+| `clear` | Borrar todo | button | acción | app.js | app.js(helper),objetos.js(helper) | — | — | — | sí | — | 2 Recorrido | Simple | Funcional confirmado | tester | Pendiente (D) |
+| `traceMode` | Cómo marcar Calle por calle Línea libre Ruta automática | select | configuración | app.js | app.js | — | — | proyecto | — | — | 2 Recorrido | Avanzado | Funcional confirmado | tester | Pendiente (D) |
+| `stA` | Inicio: -54.6262612, -67.2421884 | input:text | configuración | — | app.js | — | — | proyecto | sí | — | 2 Recorrido | Diagnóstico | Conectado pero no validado | app.js | Pendiente (D) |
+| `stB` | Fin (opcional) | input:text | configuración | — | app.js | — | — | proyecto | sí | — | 2 Recorrido | Diagnóstico | Conectado pero no validado | app.js | Pendiente (D) |
+| `goStage` | Ir al tramo | button | acción | app.js | app.js(helper) | — | — | — | sí | — | 2 Recorrido | Diagnóstico | Conectado pero no validado | app.js, app.js(helper) | Pendiente (D) |
+| `avoidMain` | Evitar rutas principales | input:checkbox | configuración | — | app.js | — | — | proyecto | sí | — | 2 Recorrido | Avanzado | Conectado pero no validado | app.js | Pendiente (D) |
+| `findAlt` | Buscar caminos reales | button | acción | app.js | app.js(helper) | — | — | — | sí | — | 2 Recorrido | Avanzado | Conectado pero no validado | app.js, app.js(helper) | Pendiente (D) |
+| `gpsRef` | 🧭 GPX / KML de referencia | input:file | acción | app.js | app.js(helper) | — | — | — | — | — | 2 Recorrido | Avanzado | Funcional confirmado | tester | Pendiente (D) |
+| `gpsFile` |  | input:file | acción | app.js | app.js(helper) | — | — | — | sí | sí | 2 Recorrido | Simple | Funcional confirmado | tester + parte A | Pendiente (D) |
+| `gpsRefClear` | ✕ | button | acción | app.js | app.js(helper) | — | — | — | — | — | 2 Recorrido | Avanzado | Conectado pero no validado | app.js, app.js(helper) | Pendiente (D) |
+| `variante` | Variante de la pista 1 2 3 | select | configuración | — | app.js | — | — | proyecto | — | — | 3 Entorno | Simple | Funcional confirmado | parte B (bordes cambian) + test ux_fase1 | Pendiente (D) |
+| `closed` | Circuito cerrado | input:checkbox | configuración | app.js | app.js | — | sí | proyecto | sí | — | 2 Recorrido | Avanzado | Conectado pero no validado | app.js | Pendiente (D) |
+| `loadNet` | Recargar calles de la vista | button | acción | app.js | app.js(helper) | — | — | — | sí | — | 2 Recorrido | Diagnóstico | Conectado pero no validado | app.js, app.js(helper) | Pendiente (D) |
+| `freePts` | Puntos libres (tramo sin calle en el mapa) | input:checkbox | configuración | — | app.js | — | — | proyecto | sí | — | 2 Recorrido | Avanzado | Conectado pero no validado | app.js | Pendiente (D) |
+| `sideRoads` | Marcar caminos laterales | input:checkbox | configuración | app.js | app.js | — | — | proyecto | sí | — | 2 Recorrido | Avanzado | Conectado pero no validado | app.js | Pendiente (D) |
+| `clearSide` | Borrar laterales | button | acción | app.js | app.js(helper) | — | — | — | sí | — | 2 Recorrido | Avanzado | Conectado pero no validado | app.js, app.js(helper) | Pendiente (D) |
+| `drawRect` | Dibujar zona | button | acción | app.js | app.js(helper) | — | — | — | sí | — | 2 Recorrido | Avanzado | Conectado pero no validado | app.js, app.js(helper) | Pendiente (D) |
+| `loadWays` | Ver calles | button | acción | app.js | app.js(helper) | — | — | — | sí | — | 2 Recorrido | Avanzado | Conectado pero no validado | app.js, app.js(helper) | Pendiente (D) |
+| `pickSpawn` | Marcar salida | button | acción | app.js | app.js(helper) | — | — | — | sí | — | 2 Recorrido | Avanzado | Conectado pero no validado | app.js, app.js(helper) | Pendiente (D) |
+| `biome` | Bioma / región Automático (según el satélite del lugar) Pata | select | configuración | app.js | app.js | — | — | proyecto | sí | — | 3 Entorno | Simple | Funcional confirmado | tester + parte A | Pendiente (D) |
+| `relief` | Relieve del piso (baches, surcos, morros) Liso Suave Real (s | select | configuración | — | app.js | — | — | proyecto | sí | — | 3 Entorno | Simple | Funcional confirmado | tester (precedencia) | Pendiente (D) |
+| `wear` | Desgaste del camino (0 = nuevo · 2 = muy castigado) | input:range | configuración | — | app.js(helper) | — | — | proyecto | — | — | 3 Entorno | Simple | Conectado pero no validado | app.js(helper) | Pendiente (D) |
+| `geo_ondulacion_general` | Ondulación general | input:checkbox | configuración | — | — | PHYSG.on/k('ondulacion_general') ×5 | — | proyecto | — | — | 3 Entorno | Diagnóstico | Funcional mediante delegación | PHYSG.on/k('ondulacion_general') ×5 | Pendiente (D) |
+| `geo_ondulacion_longitudinal` | Ondulación longitudinal | input:checkbox | configuración | — | — | PHYSG.on/k('ondulacion_longitudinal') ×3 | — | proyecto | — | — | 3 Entorno | Diagnóstico | Funcional mediante delegación | PHYSG.on/k('ondulacion_longitudinal') ×3 | Pendiente (D) |
+| `geo_roderas` | Roderas (huellas hundidas) | input:checkbox | configuración | — | — | PHYSG.on/k('roderas') ×5 | — | proyecto | — | — | 3 Entorno | Diagnóstico | Funcional mediante delegación | PHYSG.on/k('roderas') ×5 | Pendiente (D) |
+| `geo_lomo_central` | Lomo central | input:checkbox | configuración | — | — | PHYSG.on/k('lomo_central') ×2 | — | proyecto | — | — | 3 Entorno | Diagnóstico | Funcional mediante delegación | PHYSG.on/k('lomo_central') ×2 | Pendiente (D) |
+| `geo_cordones` | Cordones de ripio | input:checkbox | configuración | — | — | PHYSG.on/k('cordones') ×5 | — | proyecto | — | — | 3 Entorno | Diagnóstico | Funcional mediante delegación | PHYSG.on/k('cordones') ×5 | Pendiente (D) |
+| `geo_serrucho` | Serrucho (calaminas) | input:checkbox | configuración | — | — | PHYSG.on/k('serrucho') ×4 | — | proyecto | — | — | 3 Entorno | Diagnóstico | Funcional mediante delegación | PHYSG.on/k('serrucho') ×4 | Pendiente (D) |
+| `geo_baches` | Baches (húmedo) | input:checkbox | configuración | — | — | PHYSG.on/k('baches') ×3 | — | proyecto | — | — | 3 Entorno | Diagnóstico | Funcional mediante delegación | PHYSG.on/k('baches') ×3 | Pendiente (D) |
+| `geo_baches_sueltos` | Baches sueltos | input:checkbox | configuración | — | — | PHYSG.on/k('baches_sueltos') ×5 | — | proyecto | — | — | 3 Entorno | Diagnóstico | Funcional mediante delegación | PHYSG.on/k('baches_sueltos') ×5 | Pendiente (D) |
+| `geo_pozos_hondos` | Pozos hondos | input:checkbox | configuración | — | app.js(helper) | PHYSG.on/k('pozos_hondos') ×5 | — | proyecto | — | — | 3 Entorno | Diagnóstico | Funcional mediante delegación | PHYSG.on/k('pozos_hondos') ×5 | Pendiente (D) |
+| `geo_montoncitos` | Montoncitos | input:checkbox | configuración | — | — | PHYSG.on/k('montoncitos') ×4 | — | proyecto | — | — | 3 Entorno | Diagnóstico | Funcional mediante delegación | PHYSG.on/k('montoncitos') ×4 | Pendiente (D) |
+| `geo_erosion` | Surcos de erosión | input:checkbox | configuración | — | — | PHYSG.on/k('erosion') ×2 | — | proyecto | — | — | 3 Entorno | Diagnóstico | Funcional mediante delegación | PHYSG.on/k('erosion') ×2 | Pendiente (D) |
+| `geo_surcos_agua` | Surcos de agua | input:checkbox | configuración | — | — | PHYSG.on/k('surcos_agua') ×2 | — | proyecto | — | — | 3 Entorno | Diagnóstico | Funcional mediante delegación | PHYSG.on/k('surcos_agua') ×2 | Pendiente (D) |
+| `geo_morros` | Morros | input:checkbox | configuración | — | — | PHYSG.on/k('morros') ×4 | — | proyecto | — | — | 3 Entorno | Diagnóstico | Funcional mediante delegación | PHYSG.on/k('morros') ×4 | Pendiente (D) |
+| `geo_deformaciones_locales` | Deformaciones locales (grava) | input:checkbox | configuración | — | — | PHYSG.on/k('deformaciones_locales') ×4 | — | proyecto | — | — | 3 Entorno | Diagnóstico | Funcional mediante delegación | PHYSG.on/k('deformaciones_locales') ×4 | Pendiente (D) |
+| `geo_cunetas` | Cunetas (profundidad automática) | input:checkbox | configuración | — | — | PHYSG.on/k('cunetas') ×5 | — | proyecto | — | — | 3 Entorno | Diagnóstico | Funcional mediante delegación | PHYSG.on/k('cunetas') ×5 | Pendiente (D) |
+| `geo_serrucho_zonas` | Serrucho en zonas al azar | input:checkbox | configuración | — | — | PHYSG.on/k('serrucho_zonas') ×2 | — | proyecto | — | — | 3 Entorno | Diagnóstico | Funcional mediante delegación | PHYSG.on/k('serrucho_zonas') ×2 | Pendiente (D) |
+| `geo_cunetas_v5` | Cuneta con caída suave (fotos) | input:checkbox | configuración | — | — | PHYSG.on/k('cunetas_v5') ×2 | — | proyecto | — | — | 3 Entorno | Diagnóstico | Funcional mediante delegación | PHYSG.on/k('cunetas_v5') ×2 | Pendiente (D) |
+| `geo_taludes` | Taludes (encajonado / terraplén) | input:checkbox | configuración | — | — | PHYSG.on/k('taludes') ×3 | — | proyecto | — | — | 3 Entorno | Diagnóstico | Funcional mediante delegación | PHYSG.on/k('taludes') ×3 | Pendiente (D) |
+| `geo_terreno` | Terreno: suavizado y microrrelieve | input:checkbox | configuración | — | — | PHYSG.on/k('terreno') ×4 | — | proyecto | — | — | 3 Entorno | Diagnóstico | Funcional mediante delegación | PHYSG.on/k('terreno') ×4 | Pendiente (D) |
+| `geo_curvas` | Curvas: banco de ripio y huellas adentro | input:checkbox | configuración | — | — | PHYSG.on/k('curvas') ×6 | — | proyecto | — | — | 3 Entorno | Diagnóstico | Funcional mediante delegación | PHYSG.on/k('curvas') ×6 | Pendiente (D) |
+| `traffic` | Tránsito Poco (camino rural) Normal Camiones / mucho tránsit | select | configuración | — | app.js(helper) | — | — | proyecto | — | — | 3 Entorno | Simple | Conectado pero no validado | app.js(helper) | Pendiente (D) |
+| `stones` | Piedras en el ripio (0 = sin · 1 = normal · 2 = muchas) | input:range | configuración | — | app.js | — | — | proyecto | — | — | 3 Entorno | Avanzado | Conectado pero no validado | app.js | Pendiente (D) |
+| `wearSeed` | Semilla del desgaste (mismo número = mismos baches) | input:number | configuración | — | app.js | — | — | proyecto | — | sí | 3 Entorno | Diagnóstico | Funcional indirectamente | fijado por #variante en generate() (aplicarVariante) | Pendiente (D) |
+| `veg` | Vegetación y suelos reales | input:checkbox | configuración | — | app.js | — | sí | proyecto | sí | — | 3 Entorno | Avanzado | Conectado pero no validado | app.js | Pendiente (D) |
+| `snow` | Nieve | input:checkbox | configuración | app.js | app.js | — | sí | proyecto | sí | — | 3 Entorno | Simple | Conectado pero no validado | app.js | Pendiente (D) |
+| `snowAlt` | Nieve desde (m s.n.m.) | input:number | configuración | — | app.js | — | sí | proyecto | sí | sí | 3 Entorno | Avanzado | Conectado pero no validado | app.js | Pendiente (D) |
+| `snowRoad` | Nieve también en el camino | input:checkbox | configuración | — | app.js | — | sí | proyecto | sí | sí | 3 Entorno | Avanzado | Conectado pero no validado | app.js | Pendiente (D) |
+| `autoWidth` | Ancho automático (satélite) | input:checkbox | configuración | — | app.js | — | sí | proyecto | sí | — | 3 Entorno | Avanzado | Conectado pero no validado | app.js | Pendiente (D) |
+| `width` | Ancho fijo / por defecto (m) | input:number | configuración | — | app.js | — | sí | proyecto | sí | — | 3 Entorno | Avanzado | Conectado pero no validado | app.js | Pendiente (D) |
+| `autobank` | Peralte en curvas, máximo (°) | input:number | configuración | — | app.js | — | sí | proyecto | sí | — | 3 Entorno | Avanzado | Conectado pero no validado | app.js | Pendiente (D) |
+| `hsmooth` | Suavizado de subidas y bajadas (m) | input:number | configuración | — | app.js | — | sí | proyecto | sí | — | 3 Entorno | Avanzado | Conectado pero no validado | app.js | Pendiente (D) |
+| `gpsAlt` | Altura del camino desde el GPS (si hay) | input:checkbox | configuración | — | app.js | — | sí | proyecto | sí | — | 3 Entorno | Avanzado | Conectado pero no validado | app.js | Pendiente (D) |
+| `edgeFix` | Terreno de los costados según la altura real | input:checkbox | configuración | — | app.js | — | sí | proyecto | sí | — | 3 Entorno | Avanzado | Conectado pero no validado | app.js | Pendiente (D) |
+| `ditch` | Cunetas Sin cunetas Automática (según la ladera) Ambos lados | select | configuración | — | app.js | — | sí | proyecto | sí | — | 3 Entorno | Avanzado | Conectado pero no validado | app.js | Pendiente (D) |
+| `cunVar` | Forma de la cuneta Automática (sorteo por tramos) A · con co | select | configuración | — | app.js | — | — | proyecto | — | — | 3 Entorno | Avanzado | Funcional confirmado | tester | Pendiente (D) |
+| `access` | Accesos y entradas laterales (cortan la cuneta) | input:checkbox | configuración | — | app.js | — | — | proyecto | sí | — | 3 Entorno | Avanzado | Conectado pero no validado | app.js | Pendiente (D) |
+| `surface` | Superficie Automática (mapa + satélite) Asfalto Tierra / rip | select | configuración | — | app.js | — | sí | proyecto | sí | — | 3 Entorno | Simple | Conectado pero no validado | app.js | Pendiente (D) |
+| `clay` | Tierra en el ripio (arcilla) Automático (por tramo) Poco (ri | select | configuración | — | app.js | — | sí | proyecto | sí | — | 3 Entorno | Avanzado | Conectado pero no validado | app.js | Pendiente (D) |
+| `lines` | Líneas pintadas | input:checkbox | configuración | — | app.js | — | sí | proyecto | sí | — | 3 Entorno | Avanzado | Conectado pero no validado | app.js | Pendiente (D) |
+| `rocks` | Piedras al costado Ninguna Pocas Según el terreno Muchas | select | configuración | — | app.js | — | sí | proyecto | sí | — | 3 Entorno | Avanzado | Conectado pero no validado | app.js | Pendiente (D) |
+| `cordon_piedras` | Piedras del cordón de ripio (por metro) 1.2 | input:range | configuración | — | app.js | — | — | proyecto | — | — | 3 Entorno | Avanzado | Conectado pero no validado | app.js | Pendiente (D) |
+| `forest` | Tipo de bosque Automático (según altura) De hoja (lenga, ñir | select | configuración | — | app.js | — | sí | proyecto | sí | — | 3 Entorno | Avanzado | Conectado pero no validado | app.js | Pendiente (D) |
+| `season` | Época del año Primavera (brotes verde claro) Verano (con hoj | select | configuración | app.js | app.js | — | — | proyecto | sí | — | 3 Entorno | Simple | Conectado pero no validado | app.js | Pendiente (D) |
+| `density` | Densidad de árboles Sin árboles (estepa) Baja Media Alta | select | configuración | — | app.js | — | sí | proyecto | sí | — | 3 Entorno | Avanzado | Funcional confirmado | parte B (árboles 41) | Pendiente (D) |
+| `treeClear` | Árboles desde el borde (m) | input:number | configuración | — | app.js | — | sí | proyecto | sí | — | 3 Entorno | Avanzado | Conectado pero no validado | app.js | Pendiente (D) |
+| `treeHit` | Árboles con choque | input:checkbox | configuración | — | app.js | — | sí | proyecto | sí | — | 3 Entorno | Avanzado | Conectado pero no validado | app.js | Pendiente (D) |
+| `treeLean` | Árboles inclinados por el viento No Poco Normal (viento del  | select | configuración | — | app.js | — | sí | proyecto | sí | — | 3 Entorno | Avanzado | Funcional confirmado | tests arboles_tdf | Pendiente (D) |
+| `castor` | Bosque afectado por castores No Moderado (solo junto al agua | select | configuración | — | app.js | — | sí | proyecto | sí | — | 3 Entorno | Avanzado | Funcional confirmado | tester (auto por zona) | Pendiente (D) |
+| `usnea` | Barba de viejo en las ramas Sin Normal Mucha | select | configuración | — | app.js | — | sí | proyecto | sí | — | 3 Entorno | Avanzado | Funcional confirmado | tests arboles_tdf | Pendiente (D) |
+| `photoTrees` | Árboles de fotos (experimental) | input:checkbox | configuración | app.js | app.js | — | — | proyecto | sí | sí | 3 Entorno | Diagnóstico | Conectado pero no validado | oculto por decisión de Lucas (sin fotos, 10/12) | Pendiente (D) |
+| `grassType` | Pasto Automático según la zona (satélite) Verde Seco (patagó | select | configuración | app.js | app.js | — | — | proyecto | sí | — | 3 Entorno | Avanzado | Conectado pero no validado | app.js | Pendiente (D) |
+| `pisoPreset` | Preset de piso Automático (según la zona) Ripio – Río Grande | select | configuración | — | app.js | — | — | proyecto | — | — | 3 Entorno | Avanzado | Conectado pero no validado | app.js | Pendiente (D) |
+| `gravelStyle` | Tipo de ripio Automático según la zona (satélite) Bosque (ma | select | configuración | app.js | app.js | — | — | proyecto | sí | — | 3 Entorno | Avanzado | Conectado pero no validado | app.js | Pendiente (D) |
+| `autoObj` | Objetos automáticos (carteles, troncos, alambrados) | input:checkbox | configuración | — | app.js | — | — | proyecto | — | — | 3 Entorno | Avanzado | Funcional confirmado | tester | Pendiente (D) |
+| `objects` | Objetos reales (casas, alambrados, tranqueras) | input:checkbox | configuración | — | app.js | — | sí | proyecto | sí | — | 3 Entorno | Avanzado | Funcional confirmado | tester | Pendiente (D) |
+| `water` | Ríos, arroyos y puentes | input:checkbox | configuración | — | app.js | — | sí | proyecto | sí | — | 3 Entorno | Avanzado | Conectado pero no validado | app.js | Pendiente (D) |
+| `bridgeRamp` | Rampas de los puentes Sin desnivel Suave (1 m) Empinada (2 m | select | configuración | — | app.js | — | sí | proyecto | sí | — | 3 Entorno | Avanzado | Conectado pero no validado | app.js | Pendiente (D) |
+| `fences` | Alambrados Automático (campo/estepa, no en bosque) En todo e | select | configuración | — | app.js | — | sí | proyecto | sí | — | 3 Entorno | Avanzado | Funcional confirmado | tester | Pendiente (D) |
+| `envBosque` | Tipo de bosque Renoval (matas de lenga) Adulto (lengas grand | select | configuración | — | entorno_ui.js(helper) | — | — | proyecto | — | sí | 3 Entorno | Diagnóstico | Experimental | panel «Entorno nuevo» oculto: ENTORNO_UI guarda/restaura, la generación no lo lee (UX-001) | Pendiente (D) |
+| `envDens` | Densidad del bosque | input:range | configuración | — | entorno_ui.js(helper) | — | — | proyecto | — | sí | 3 Entorno | Diagnóstico | Experimental | panel «Entorno nuevo» oculto: ENTORNO_UI guarda/restaura, la generación no lo lee (UX-001) | Pendiente (D) |
+| `envSecas` | % de secas | input:range | configuración | — | entorno_ui.js(helper) | — | — | proyecto | — | sí | 3 Entorno | Diagnóstico | Experimental | panel «Entorno nuevo» oculto: ENTORNO_UI guarda/restaura, la generación no lo lee (UX-001) | Pendiente (D) |
+| `envCaidos` | % de caídos | input:range | configuración | — | entorno_ui.js(helper) | — | — | proyecto | — | sí | 3 Entorno | Diagnóstico | Experimental | panel «Entorno nuevo» oculto: ENTORNO_UI guarda/restaura, la generación no lo lee (UX-001) | Pendiente (D) |
+| `envRamas` | Ramas sobre el camino (sin colisión) | input:checkbox | configuración | — | entorno_ui.js(helper) | — | — | proyecto | — | sí | 3 Entorno | Diagnóstico | Experimental | panel «Entorno nuevo» oculto: ENTORNO_UI guarda/restaura, la generación no lo lee (UX-001) | Pendiente (D) |
+| `envRamasN` | Ramas por árbol del borde (máx.) 0 (sin ramas) Hasta 1 Hasta | select | configuración | — | entorno_ui.js(helper) | — | — | proyecto | — | sí | 3 Entorno | Diagnóstico | Experimental | panel «Entorno nuevo» oculto: ENTORNO_UI guarda/restaura, la generación no lo lee (UX-001) | Pendiente (D) |
+| `envRocasDens` | Piedras: densidad | input:range | configuración | — | entorno_ui.js(helper) | — | — | proyecto | — | sí | 3 Entorno | Diagnóstico | Experimental | panel «Entorno nuevo» oculto: ENTORNO_UI guarda/restaura, la generación no lo lee (UX-001) | Pendiente (D) |
+| `envP1` | P1 bloque anguloso (%) | input:number | configuración | — | — | — | — | proyecto | — | sí | 3 Entorno | Diagnóstico | Experimental | panel «Entorno nuevo» oculto: ENTORNO_UI guarda/restaura, la generación no lo lee (UX-001) | Pendiente (D) |
+| `envP2` | P2 canto redondeado (%) | input:number | configuración | — | — | — | — | proyecto | — | sí | 3 Entorno | Diagnóstico | Experimental | panel «Entorno nuevo» oculto: ENTORNO_UI guarda/restaura, la generación no lo lee (UX-001) | Pendiente (D) |
+| `envP3` | P3 laja plana (%) | input:number | configuración | — | — | — | — | proyecto | — | sí | 3 Entorno | Diagnóstico | Experimental | panel «Entorno nuevo» oculto: ENTORNO_UI guarda/restaura, la generación no lo lee (UX-001) | Pendiente (D) |
+| `envP4` | P4 piedra partida (%) | input:number | configuración | — | — | — | — | proyecto | — | sí | 3 Entorno | Diagnóstico | Experimental | panel «Entorno nuevo» oculto: ENTORNO_UI guarda/restaura, la generación no lo lee (UX-001) | Pendiente (D) |
+| `envP5` | P5 piedrita (%) | input:number | configuración | — | — | — | — | proyecto | — | sí | 3 Entorno | Diagnóstico | Experimental | panel «Entorno nuevo» oculto: ENTORNO_UI guarda/restaura, la generación no lo lee (UX-001) | Pendiente (D) |
+| `envMezclaRec` | Mezcla recomendada | button | acción | — | entorno_ui.js(helper) | — | — | — | — | sí | 3 Entorno | Diagnóstico | Experimental | panel «Entorno nuevo» oculto: ENTORNO_UI guarda/restaura, la generación no lo lee (UX-001) | Pendiente (D) |
+| `envCordAlto` | Cordón: alto (m) | input:number | configuración | — | entorno_ui.js(helper) | — | — | proyecto | — | sí | 3 Entorno | Diagnóstico | Experimental | panel «Entorno nuevo» oculto: ENTORNO_UI guarda/restaura, la generación no lo lee (UX-001) | Pendiente (D) |
+| `envCordBase` | Cordón: base (m) | input:number | configuración | — | entorno_ui.js(helper) | — | — | proyecto | — | sí | 3 Entorno | Diagnóstico | Experimental | panel «Entorno nuevo» oculto: ENTORNO_UI guarda/restaura, la generación no lo lee (UX-001) | Pendiente (D) |
+| `envCordCortes` | % de cortes del cordón | input:range | configuración | — | entorno_ui.js(helper) | — | — | proyecto | — | sí | 3 Entorno | Diagnóstico | Experimental | panel «Entorno nuevo» oculto: ENTORNO_UI guarda/restaura, la generación no lo lee (UX-001) | Pendiente (D) |
+| `bordeSeed` | Semilla de bordes (variantes de cuneta) | input:number | configuración | — | app.js(helper) | — | — | proyecto | — | sí | 3 Entorno | Diagnóstico | Funcional indirectamente | fijado por #variante en generate() (aplicarVariante) | Pendiente (D) |
+| `bordeOtra` | Otra variante | button | acción | app.js | app.js(helper) | — | — | — | — | sí | 3 Entorno | Diagnóstico | Obsoleto | reemplazado por Variante 1·2·3 (oculto); la Variante fija bordeSeed al generar | Pendiente (D) |
+| `envSem` | Semilla del entorno 🎲 | input:number | configuración | — | app.js(helper),entorno_ui.js(helper) | — | — | proyecto | — | sí | 3 Entorno | Diagnóstico | Funcional indirectamente | fijado por #variante en generate() (aplicarVariante); envSem no lo lee la generación (solo ENTORNO_UI) | Pendiente (D) |
+| `envSemRnd` | Semilla del entorno 🎲 | button | acción | — | entorno_ui.js(helper) | — | — | — | — | sí | 3 Entorno | Diagnóstico | Experimental | panel «Entorno nuevo» oculto: ENTORNO_UI guarda/restaura, la generación no lo lee (UX-001) | Pendiente (D) |
+| `envPreview` | Vista previa ligera | button | acción | — | entorno_ui.js(helper) | — | — | — | — | sí | 3 Entorno | Diagnóstico | Experimental | panel «Entorno nuevo» oculto: ENTORNO_UI guarda/restaura, la generación no lo lee (UX-001) | Pendiente (D) |
+| `photoMat` | Usar materiales de fotos reales Automático (tramos de Aguas  | select | configuración | — | app.js | — | — | proyecto | — | — | 3 Entorno | Diagnóstico | Conectado pero no validado | app.js | Pendiente (D) |
+| `roadTex` | Textura continua del camino | input:checkbox | configuración | — | app.js | — | sí | proyecto | sí | — | 3 Entorno | Avanzado | Conectado pero no validado | app.js | Pendiente (D) |
+| `packFiles` | Elegir archivos | input:file | acción | app.js | app.js(helper) | — | — | — | — | sí | 3 Entorno | Diagnóstico | Conectado pero no validado | app.js, app.js(helper) | Pendiente (D) |
+| `packDir` | Elegir carpeta | input:file | acción | app.js | app.js(helper) | — | — | — | — | sí | 3 Entorno | Diagnóstico | Conectado pero no validado | app.js, app.js(helper) | Pendiente (D) |
+| `packClear` | Quitar todas | button | acción | app.js | app.js(helper) | — | — | — | — | — | 3 Entorno | Diagnóstico | Conectado pero no validado | app.js, app.js(helper) | Pendiente (D) |
+| `packOn` | Usar el pack | input:checkbox | configuración | app.js | app.js | — | — | proyecto | — | — | 3 Entorno | Diagnóstico | Conectado pero no validado | app.js | Pendiente (D) |
+| `rgSect` | 0,545 E 0,996 E 2,148 O 2,568 O | textarea | configuración | — | app.js(helper) | — | — | — | — | — | 3 Entorno | Diagnóstico | Conectado pero no validado | app.js(helper) | Pendiente (D) |
+| `rgTrans` | Largo de la transición (m; 0 = todo el tramo sin datos) | input:number | configuración | — | app.js(helper) | — | — | proyecto | — | — | 3 Entorno | Diagnóstico | Conectado pero no validado | app.js(helper) | Pendiente (D) |
+| `rgStones` | Piedras sueltas extra del este (por m²) | input:number | configuración | — | app.js(helper) | — | — | proyecto | — | — | 3 Entorno | Diagnóstico | Conectado pero no validado | app.js(helper) | Pendiente (D) |
+| `rgTracks` | Intensidad de las huellas | input:range | configuración | — | app.js(helper) | — | — | proyecto | — | — | 3 Entorno | Diagnóstico | Conectado pero no validado | app.js(helper) | Pendiente (D) |
+| `demSrc` | Elevación base Copernicus GLO-30 (si no hay, Terrarium) Terr | select | configuración | — | app.js | — | — | proyecto | sí | sí | 3 Entorno | Avanzado | Conectado pero no validado | app.js | Pendiente (D) |
+| `demFile` | 📐 Importar elevación (GeoTIFF: MDE-Ar del IGN, LiDAR…) | input:file | acción | app.js | app.js(helper) | — | — | — | sí | — | 3 Entorno | Diagnóstico | Conectado pero no validado | app.js, app.js(helper) | Pendiente (D) |
+| `tname` | Nombre de la pista | input:text | configuración | — | app.js,render_profiles.js | — | sí | proyecto | sí | — | 1 Proyecto | Simple | Funcional confirmado | parte B | Pendiente (D) |
+| `gen` | Generar pista | button | acción | app.js | app.js(helper) | — | — | — | sí | — | 3 Entorno | Simple | Funcional confirmado | parte B (genera) | Pendiente (D) |
+| `resetDefaults` | Volver a los valores por defecto | button | acción | app.js | app.js(helper) | — | — | — | — | — | 3 Entorno | Avanzado | Funcional confirmado | tester + parte C | Pendiente (D) |
+| `valBtn` | Validar contra los datos | button | acción | app.js | app.js(helper) | — | — | — | — | — | 5 Revisión | Simple | Funcional confirmado | parte B (valida) + tester | Pendiente (D) |
+| `valOk` | Revisé las zonas y apruebo el tramo | input:checkbox | configuración | — | app.js | — | — | proyecto | — | — | 5 Revisión | Avanzado | Conectado pero no validado | app.js | Pendiente (D) |
+| `zipBtn` | Preparar descarga (ZIP) | button | acción | app.js | app.js(helper) | — | — | — | sí | sí | 6 Exportación | Simple | Funcional confirmado | parte B (ZIP 252,7 MB) | Pendiente (D) |
+| `exportResumeZip` | Reanudar ZIP desde checkpoint | button | acción | app.js | app.js(helper) | — | — | — | — | sí | 6 Exportación | Diagnóstico | Conectado pero no validado | app.js, app.js(helper) | Pendiente (D) |
+| `exportSaveKn5` | Guardar KN5 del checkpoint | button | acción | app.js | app.js(helper) | — | — | — | — | sí | 6 Exportación | Diagnóstico | Conectado pero no validado | app.js, app.js(helper) | Pendiente (D) |
+| `exportClearCheckpoint` | Descartar checkpoint | button | acción | app.js | app.js(helper) | — | — | — | — | sí | 6 Exportación | Diagnóstico | Conectado pero no validado | app.js, app.js(helper) | Pendiente (D) |
+| `openViewer` | Ver en 3D | button | acción | app.js | app.js(helper) | — | — | — | sí | — | 4 Edición | Simple | Funcional confirmado | parte B + tester | Pendiente (D) |
+| `pozos` | Pozos en la ruta Ninguno Pocos Normal Muchos | select | configuración | — | app.js | — | — | proyecto | — | — | 3 Entorno | Avanzado | Conectado pero no validado | app.js | Pendiente (D) |
+| `paisaje` | Región Como el satélite (sin agregar) Estepa (Río Grande): l | select | configuración | — | app.js(helper) | — | — | proyecto | — | — | 3 Entorno | Avanzado | Conectado pero no validado | app.js(helper) | Pendiente (D) |
+| `suavizado` | Suavizado de cunetas % | input:number | configuración | — | app.js | — | — | proyecto | — | — | 3 Entorno | Avanzado | Conectado pero no validado | app.js | Pendiente (D) |
+| `paisajeK` | Intensidad | input:number | configuración | — | app.js(helper) | — | — | proyecto | — | — | 3 Entorno | Avanzado | Conectado pero no validado | app.js(helper) | Pendiente (D) |
+| `paisajeSeed` | Semilla | input:number | configuración | — | app.js(helper) | — | — | proyecto | — | — | 3 Entorno | Diagnóstico | Conectado pero no validado | app.js(helper) | Pendiente (D) |
+| `agua_clima` | Clima Seco (sin charcos) Húmedo Lluvia Después de la lluvia | select | configuración | — | agua.js(helper) | — | — | proyecto | — | — | 3 Entorno | Simple | Conectado pero no validado | agua.js(helper) | Pendiente (D) |
+| `agua_dens` | Cantidad de charcos | input:number | configuración | — | agua.js(helper) | — | — | proyecto | — | — | 3 Entorno | Avanzado | Conectado pero no validado | agua.js(helper) | Pendiente (D) |
+| `agua_tam` | Tamaño | input:number | configuración | — | agua.js(helper) | — | — | proyecto | — | — | 3 Entorno | Diagnóstico | Conectado pero no validado | agua.js(helper) | Pendiente (D) |
+| `agua_seed` | Semilla | input:number | configuración | — | agua.js(helper) | — | — | proyecto | — | — | 3 Entorno | Diagnóstico | Conectado pero no validado | agua.js(helper) | Pendiente (D) |
+| `agua_cun` | en cunetas | input:checkbox | configuración | — | agua.js(helper) | — | — | proyecto | — | — | 3 Entorno | Avanzado | Conectado pero no validado | agua.js(helper) | Pendiente (D) |
+| `agua_hue` | en huellas | input:checkbox | configuración | — | agua.js(helper) | — | — | proyecto | — | — | 3 Entorno | Avanzado | Conectado pero no validado | agua.js(helper) | Pendiente (D) |
+| `agua_dep` | en pozos | input:checkbox | configuración | — | agua.js(helper) | — | — | proyecto | — | — | 3 Entorno | Avanzado | Conectado pero no validado | agua.js(helper) | Pendiente (D) |
+| `withRBRs` | También para Richard Burns Rally | input:checkbox | configuración | app.js | app.js | — | — | proyecto | — | — | 6 Exportación | Avanzado | Conectado pero no validado | app.js | Pendiente (D) |
+| `rallyZones` | Largada, llegada y controles (pancartas y reloj) | input:checkbox | configuración | — | app.js | — | sí | proyecto | sí | — | 6 Exportación | Avanzado | Conectado pero no validado | app.js | Pendiente (D) |
+| `layouts` | Layouts ida y vuelta | input:checkbox | configuración | — | app.js | — | — | proyecto | — | — | 6 Exportación | Avanzado | Conectado pero no validado | app.js | Pendiente (D) |
+| `aiRacing` | IA con trazada de carrera | input:checkbox | configuración | — | app.js | — | — | proyecto | — | — | 6 Exportación | Avanzado | Conectado pero no validado | app.js | Pendiente (D) |
+| `pits` | Lugares de salida | input:number | configuración | — | app.js | — | sí | proyecto | sí | — | 6 Exportación | Avanzado | Conectado pero no validado | app.js | Pendiente (D) |
+| `mlDetail` | Detalle fino de cerca (shader multicapa) | input:checkbox | configuración | app.js | app.js(helper) | — | — | proyecto | sí | — | 6 Exportación | Diagnóstico | Conectado pero no validado | app.js, app.js(helper) | Pendiente (D) |
+| `invertSpawn` | Invertir dirección de salida | input:checkbox | configuración | — | app.js | — | — | proyecto | sí | — | 6 Exportación | Avanzado | Conectado pero no validado | app.js | Pendiente (D) |
+| `withSrc` | Incluir archivos fuente (OBJ) | input:checkbox | configuración | — | app.js | — | — | proyecto | sí | — | 6 Exportación | Avanzado | Conectado pero no validado | app.js | Pendiente (D) |
+| `withRBR` | Incluir paquete para Richard Burns Rally | input:checkbox | configuración | app.js | app.js | — | — | proyecto | — | — | 6 Exportación | Avanzado | Conectado pero no validado | app.js | Pendiente (D) |
+| `res` | Resolución del terreno (m) 2 3 4 6 8 12 | select | configuración | — | app.js | — | sí | proyecto | sí | — | 3 Entorno | Diagnóstico | Conectado pero no validado | app.js | Pendiente (D) |
+| `zoom` | Detalle de elevación Bajo Medio Alto Máximo | select | configuración | — | app.js | — | sí | proyecto | sí | — | 3 Entorno | Diagnóstico | Conectado pero no validado | app.js | Pendiente (D) |
+| `autoMargin` | Terreno automático (menos en bosque) | input:checkbox | configuración | — | app.js | — | sí | proyecto | sí | — | 3 Entorno | Avanzado | Conectado pero no validado | app.js | Pendiente (D) |
+| `margin` | Terreno a cada lado (m) | input:number | configuración | — | app.js | — | sí | proyecto | sí | — | 3 Entorno | Avanzado | Conectado pero no validado | app.js | Pendiente (D) |
+| `rpDestino` | Assetto Corsa (ZIP) Richard Burns Rally | select | configuración | — | render_profiles.js(helper) | — | — | proyecto | — | — | 6 Exportación | Avanzado | Conectado pero no validado | render_profiles.js(helper) | Pendiente (D) |
+| `rpGlobalBrightness` |  | input:range | configuración | — | — | render_profiles data-rp-* | — | proyecto | — | — | 6 Exportación | Diagnóstico | Funcional mediante delegación | render_profiles.js:419-476 | Pendiente (D) |
+| `rpGlobalContrast` |  | input:range | configuración | — | — | render_profiles data-rp-* | — | proyecto | — | — | 6 Exportación | Diagnóstico | Funcional mediante delegación | render_profiles.js:419-476 | Pendiente (D) |
+| `rpGlobalSaturation` |  | input:range | configuración | — | — | render_profiles data-rp-* | — | proyecto | — | — | 6 Exportación | Diagnóstico | Funcional mediante delegación | render_profiles.js:419-476 | Pendiente (D) |
+| `rpGlobalWarmth` |  | input:range | configuración | — | — | render_profiles data-rp-* | — | proyecto | — | — | 6 Exportación | Diagnóstico | Funcional mediante delegación | render_profiles.js:419-476 | Pendiente (D) |
+| `rpClase` | Clase calzada banquina cordon cuneta talud pasto campo_lejan | select | configuración | — | render_profiles.js(helper) | — | — | proyecto | — | — | 6 Exportación | Diagnóstico | Conectado pero no validado | render_profiles.js(helper) | Pendiente (D) |
+| `rpClassBrightness` |  | input:range | configuración | — | — | render_profiles data-rp-* | — | proyecto | — | — | 6 Exportación | Diagnóstico | Funcional mediante delegación | render_profiles.js:419-476 | Pendiente (D) |
+| `rpClassContrast` |  | input:range | configuración | — | — | render_profiles data-rp-* | — | proyecto | — | — | 6 Exportación | Diagnóstico | Funcional mediante delegación | render_profiles.js:419-476 | Pendiente (D) |
+| `rpClassTint` |  | input:range | configuración | — | — | render_profiles data-rp-* | — | proyecto | — | — | 6 Exportación | Diagnóstico | Funcional mediante delegación | render_profiles.js:419-476 | Pendiente (D) |
+| `rpUpdateLight` | Actualizar solo luz (AC) | button | acción | — | render_profiles.js(helper) | — | — | — | — | — | 6 Exportación | Diagnóstico | Conectado pero no validado | render_profiles.js(helper) | Pendiente (D) |
+| `rpRestore` | Restaurar perfil | button | acción | — | render_profiles.js(helper) | — | — | — | — | — | 6 Exportación | Avanzado | Conectado pero no validado | render_profiles.js(helper) | Pendiente (D) |
+| `edUndo2` | ↶ | button | acción | editor3d.js | editor3d.js(helper) | — | — | — | — | sí | 4 Edición | Simple | Conectado pero no validado | editor3d.js, editor3d.js(helper) | Pendiente (D) |
+| `edRedo2` | ↷ | button | acción | editor3d.js | editor3d.js(helper) | — | — | — | — | sí | 4 Edición | Simple | Conectado pero no validado | editor3d.js, editor3d.js(helper) | Pendiente (D) |
+| `edCancel2` | Cancelar | button | acción | editor3d.js | editor3d.js(helper) | — | — | — | — | sí | 4 Edición | Simple | Conectado pero no validado | editor3d.js, editor3d.js(helper) | Pendiente (D) |
+| `edOk2` | OK | button | acción | editor3d.js | editor3d.js(helper) | — | — | — | — | sí | 4 Edición | Simple | Conectado pero no validado | editor3d.js, editor3d.js(helper) | Pendiente (D) |
+| `viewSel` | Ver selección en 3D | button | acción | app.js | app.js(helper) | — | — | — | — | sí | 4 Edición | Avanzado | Conectado pero no validado | app.js, app.js(helper) | Pendiente (D) |
+| `dh` | metros (negativo = bajar) | input:number | configuración | — | app.js(helper) | — | — | proyecto | — | sí | 4 Edición | Simple | Conectado pero no validado | app.js(helper) | Pendiente (D) |
+| `tRaise` | Subir / bajar | button | acción | app.js | app.js(helper) | — | — | — | sí | sí | 4 Edición | Simple | Conectado pero no validado | app.js, app.js(helper) | Pendiente (D) |
+| `tSmooth` | Suavizar | button | acción | app.js | app.js(helper) | — | — | — | — | sí | 4 Edición | Avanzado | Conectado pero no validado | app.js, app.js(helper) | Pendiente (D) |
+| `flatRef` | a la altura inicial a la altura final al promedio a una altu | select | configuración | — | app.js | — | — | proyecto | — | sí | 4 Edición | Avanzado | Conectado pero no validado | app.js | Pendiente (D) |
+| `flatH` | m | input:number | configuración | — | app.js(helper) | — | — | proyecto | — | sí | 4 Edición | Avanzado | Conectado pero no validado | app.js(helper) | Pendiente (D) |
+| `flatK` | intensidad % | input:number | configuración | — | app.js(helper) | — | — | proyecto | — | sí | 4 Edición | Avanzado | Conectado pero no validado | app.js(helper) | Pendiente (D) |
+| `tFlat` | Aplanar | button | acción | app.js | app.js(helper) | — | — | — | — | sí | 4 Edición | Avanzado | Conectado pero no validado | app.js, app.js(helper) | Pendiente (D) |
+| `gradeV` |  | input:number | configuración | — | app.js(helper) | — | — | proyecto | — | sí | 4 Edición | Avanzado | Conectado pero no validado | app.js(helper) | Pendiente (D) |
+| `gradeMode` | % m de desnivel | select | configuración | — | app.js | — | — | proyecto | — | sí | 4 Edición | Avanzado | Conectado pero no validado | app.js | Pendiente (D) |
+| `tUp` | Subida constante | button | acción | app.js | app.js(helper) | — | — | — | — | sí | 4 Edición | Avanzado | Conectado pero no validado | app.js, app.js(helper) | Pendiente (D) |
+| `tDown` | Bajada constante | button | acción | app.js | app.js(helper) | — | — | — | — | sí | 4 Edición | Avanzado | Conectado pero no validado | app.js, app.js(helper) | Pendiente (D) |
+| `flatF` | metros de transición a cada lado | input:number | configuración | — | app.js(helper) | — | — | proyecto | — | sí | 4 Edición | Avanzado | Conectado pero no validado | app.js(helper) | Pendiente (D) |
+| `fh` | altura en metros | input:number | configuración | — | app.js(helper) | — | — | proyecto | — | sí | 4 Edición | Simple | Conectado pero no validado | app.js(helper) | Pendiente (D) |
+| `tBump` | Lomada | button | acción | app.js | app.js(helper) | — | — | — | — | sí | 4 Edición | Simple | Conectado pero no validado | app.js, app.js(helper) | Pendiente (D) |
+| `tJump` | Salto | button | acción | app.js | app.js(helper) | — | — | — | — | sí | 4 Edición | Simple | Conectado pero no validado | app.js, app.js(helper) | Pendiente (D) |
+| `tPot` | Bache | button | acción | app.js | app.js(helper) | — | — | — | — | sí | 4 Edición | Simple | Conectado pero no validado | app.js, app.js(helper) | Pendiente (D) |
+| `ew` | metros | input:number | configuración | — | app.js(helper) | — | — | proyecto | — | sí | 4 Edición | Simple | Conectado pero no validado | app.js(helper) | Pendiente (D) |
+| `tWidth` | Aplicar ancho | button | acción | app.js | app.js(helper) | — | — | — | sí | sí | 4 Edición | Simple | Conectado pero no validado | app.js, app.js(helper) | Pendiente (D) |
+| `spRoad` | camino sin cambiar | select | configuración | — | app.js | — | — | proyecto | — | sí | 4 Edición | Avanzado | Conectado pero no validado | app.js | Pendiente (D) |
+| `spCun` | cuneta igual al camino cuneta de tierra cuneta con pasto cun | select | configuración | — | app.js | — | — | proyecto | — | sí | 4 Edición | Avanzado | Conectado pero no validado | app.js | Pendiente (D) |
+| `spSide` | los dos lados izquierda derecha | select | configuración | — | app.js | — | — | proyecto | — | sí | 4 Edición | Avanzado | Conectado pero no validado | app.js | Pendiente (D) |
+| `tPiso` | Aplicar al tramo | button | acción | app.js | app.js(helper) | — | — | — | — | sí | 4 Edición | Simple | Conectado pero no validado | app.js, app.js(helper) | Pendiente (D) |
+| `eb` | grados; negativo = en contra | input:number | configuración | — | app.js(helper) | — | — | proyecto | — | sí | 4 Edición | Avanzado | Conectado pero no validado | app.js(helper) | Pendiente (D) |
+| `tBank` | Aplicar peralte | button | acción | app.js | app.js(helper) | — | — | — | — | sí | 4 Edición | Avanzado | Conectado pero no validado | app.js, app.js(helper) | Pendiente (D) |
+| `surfKey` |  | select | configuración | app.js | app.js,editor3d.js | — | — | proyecto | — | sí | 4 Edición | Avanzado | Conectado pero no validado | app.js, editor3d.js | Pendiente (D) |
+| `tSurf` | Aplicar | button | acción | app.js | app.js(helper) | — | — | — | — | sí | 4 Edición | Avanzado | Conectado pero no validado | app.js, app.js(helper) | Pendiente (D) |
+| `floorType` | Pedregoso (piedras grandes) Ripio suelto | select | configuración | — | app.js | — | — | proyecto | — | sí | 4 Edición | Avanzado | Conectado pero no validado | app.js | Pendiente (D) |
+| `floorLen` | largo de cada transición (m, PROVISIONAL) | input:number | configuración | — | app.js | — | — | proyecto | — | sí | 4 Edición | Diagnóstico | Conectado pero no validado | app.js | Pendiente (D) |
+| `floorIrr` | irregularidad del borde de la transición (0 = recto, 1 = muy | input:number | configuración | — | app.js | — | — | proyecto | — | sí | 4 Edición | Diagnóstico | Conectado pero no validado | app.js | Pendiente (D) |
+| `tFloor` | Aplicar al tramo | button | acción | app.js | app.js(helper) | — | — | — | — | sí | 4 Edición | Avanzado | Conectado pero no validado | app.js, app.js(helper) | Pendiente (D) |
+| `tFloorMove` | Mover el elegido | button | acción | app.js | app.js(helper) | — | — | — | — | sí | 4 Edición | Avanzado | Conectado pero no validado | app.js, app.js(helper) | Pendiente (D) |
+| `tFloorMap` | Mapa de pisos | button | acción | app.js | app.js(helper) | — | — | — | — | sí | 4 Edición | Diagnóstico | Conectado pero no validado | app.js, app.js(helper) | Pendiente (D) |
+| `secSide` | ambos lados izquierda derecha | select | configuración | — | app.js | — | — | proyecto | — | sí | 4 Edición | Avanzado | Conectado pero no validado | app.js | Pendiente (D) |
+| `secDitch` | automática sin cuneta profundidad → | select | configuración | — | app.js | — | — | proyecto | — | sí | 4 Edición | Avanzado | Conectado pero no validado | app.js | Pendiente (D) |
+| `secD` | profundidad de la cuneta (m) | input:number | configuración | — | app.js(helper) | — | — | proyecto | — | sí | 4 Edición | Avanzado | Conectado pero no validado | app.js(helper) | Pendiente (D) |
+| `secW` | ancho × | input:number | configuración | — | app.js(helper) | — | — | proyecto | — | sí | 4 Edición | Avanzado | Conectado pero no validado | app.js(helper) | Pendiente (D) |
+| `secB` | banquina m | input:number | configuración | — | app.js(helper) | — | — | proyecto | — | sí | 4 Edición | Avanzado | Conectado pero no validado | app.js(helper) | Pendiente (D) |
+| `secE` | erosión × | input:number | configuración | — | app.js(helper) | — | — | proyecto | — | sí | 4 Edición | Avanzado | Conectado pero no validado | app.js(helper) | Pendiente (D) |
+| `secS` | suavizado % | input:number | configuración | — | app.js(helper) | — | — | proyecto | — | sí | 4 Edición | Avanzado | Conectado pero no validado | app.js(helper) | Pendiente (D) |
+| `secH` | alto talud m | input:number | configuración | — | app.js(helper) | — | — | proyecto | — | sí | 4 Edición | Avanzado | Conectado pero no validado | app.js(helper) | Pendiente (D) |
+| `secT` | talud H:V | input:number | configuración | — | app.js(helper) | — | — | proyecto | — | sí | 4 Edición | Avanzado | Conectado pero no validado | app.js(helper) | Pendiente (D) |
+| `tSec` | Aplicar al tramo | button | acción | app.js | app.js(helper) | — | — | — | — | sí | 4 Edición | Avanzado | Conectado pero no validado | app.js, app.js(helper) | Pendiente (D) |
+| `estrTipo` | Puente Túnel | select | configuración | — | app.js | — | — | proyecto | — | sí | 4 Edición | Simple | Conectado pero no validado | app.js | Pendiente (D) |
+| `estrProf` | Puente: cuánto se cava el terreno debajo (m) | input:number | configuración | — | app.js | — | — | proyecto | — | sí | 4 Edición | Avanzado | Conectado pero no validado | app.js | Pendiente (D) |
+| `tEstr` | Aplicar al tramo | button | acción | app.js | app.js(helper) | — | — | — | — | sí | 4 Edición | Simple | Conectado pero no validado | app.js, app.js(helper) | Pendiente (D) |
+| `barrTipo` | Guardarraíl Muro de hormigón Alambrado Quitar | select | configuración | — | app.js | — | — | proyecto | — | sí | 4 Edición | Simple | Conectado pero no validado | app.js | Pendiente (D) |
+| `barrSide` | ambos lados izquierda derecha | select | configuración | — | app.js | — | — | proyecto | — | sí | 4 Edición | Avanzado | Conectado pero no validado | app.js | Pendiente (D) |
+| `tBarr` | Aplicar al tramo | button | acción | app.js | app.js(helper) | — | — | — | — | sí | 4 Edición | Simple | Conectado pero no validado | app.js, app.js(helper) | Pendiente (D) |
+| `segPasto` | auto con pasto sin pasto | select | configuración | — | app.js | — | — | proyecto | — | sí | 4 Edición | Avanzado | Conectado pero no validado | app.js | Pendiente (D) |
+| `segDens` | densidad × | input:number | configuración | — | app.js(helper) | — | — | proyecto | — | sí | 4 Edición | Avanzado | Conectado pero no validado | app.js(helper) | Pendiente (D) |
+| `segAlt` | altura m | input:number | configuración | — | app.js(helper) | — | — | proyecto | — | sí | 4 Edición | Avanzado | Conectado pero no validado | app.js(helper) | Pendiente (D) |
+| `tSeg` | Aplicar al tramo | button | acción | app.js | app.js(helper) | — | — | — | — | sí | 4 Edición | Avanzado | Conectado pero no validado | app.js, app.js(helper) | Pendiente (D) |
+| `segForma` | forma auto A · con cordón A · cordón con cortes B · honda B  | select | configuración | — | app.js | — | — | proyecto | — | sí | 4 Edición | Avanzado | Conectado pero no validado | app.js | Pendiente (D) |
+| `segMorro` | morro auto tierra sola con piedras al azar | select | configuración | — | app.js | — | — | proyecto | — | sí | 4 Edición | Avanzado | Conectado pero no validado | app.js | Pendiente (D) |
+| `segPied` | piedras × | input:number | configuración | — | app.js | — | — | proyecto | — | sí | 4 Edición | Avanzado | Conectado pero no validado | app.js | Pendiente (D) |
+| `tSegC` | Aplicar al tramo | button | acción | app.js | app.js(helper) | — | — | — | — | sí | 4 Edición | Avanzado | Conectado pero no validado | app.js, app.js(helper) | Pendiente (D) |
+| `tLockDato` | Al dato medido | button | acción | app.js | app.js(helper) | — | — | — | — | sí | 4 Edición | Avanzado | Conectado pero no validado | app.js, app.js(helper) | Pendiente (D) |
+| `tLockNow` | A la altura actual | button | acción | app.js | app.js(helper) | — | — | — | — | sí | 4 Edición | Avanzado | Conectado pero no validado | app.js, app.js(helper) | Pendiente (D) |
+| `showGrip` | Mostrar mapa de agarre en el mapa | input:checkbox | configuración | app.js | app.js | — | — | proyecto | sí | sí | 4 Edición | Diagnóstico | Conectado pero no validado | app.js | Pendiente (D) |
+| `tApply` | Aplicar ajustes de arriba | button | acción | app.js | app.js(helper) | — | — | — | sí | sí | 4 Edición | Avanzado | Conectado pero no validado | app.js, app.js(helper) | Pendiente (D) |
+| `tClearEd` | Borrar todos los cambios | button | acción | app.js | app.js(helper) | — | — | — | — | sí | 4 Edición | Avanzado | Conectado pero no validado | app.js, app.js(helper) | Pendiente (D) |
