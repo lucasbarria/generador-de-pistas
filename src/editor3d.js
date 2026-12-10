@@ -386,7 +386,7 @@ function liveCommit() {
   }
   if (L.stripRange) { try { repaintStrips(L.stripRange); } catch (e) { console.warn('tiras del camino', e); } L.stripRange = null; }
   // análisis y paneles
-  R.info.grip = gripAnalysis(r); r.bridges = r.bridges || []; R.info.notes = paceNotes(r, R.info.grip);
+  R.info.grip = gripAnalysis(r); r.bridges = r.bridges || []; R.info.notes = (typeof notesWithUser === 'function' ? notesWithUser(r, paceNotes(r, R.info.grip)) : paceNotes(r, R.info.grip));
   R.spawnList = routeEmpties(r, R.o, r.closed);
   drawProfile(); drawHeat(); renderCrit(); renderEdits(); drawSel(); renderNotes(); edRefresh();
 }

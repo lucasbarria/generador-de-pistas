@@ -12612,7 +12612,7 @@ async function rebuild(keepCam) {
     }
     spawnList = routeEmpties(res, o, B.closed);
     info.grip = gripAnalysis(res);
-    info.notes = paceNotes(res, info.grip);
+    info.notes = notesWithUser(res, paceNotes(res, info.grip));
     info.ll = res.C.map(p => B.P.inv(p[0], p[1]));
   } else {
     log('Construyendo calles…'); await tick();
@@ -15026,12 +15026,28 @@ function paceNotes(r, grip) {
   }
   return notes;
 }
+// 09/12 (pedido de Lucas: notas editables). Las notas automáticas son una propuesta: si el usuario edita, borra o agrega,
+// la lista completa queda en S.userNotes (se guarda en el proyecto como notasUsuario) y reemplaza a la automática.
+// Las distancias entre notas se recalculan; la exportación a RBR usa esta misma lista.
+function notesGaps(r, notes) { let prevEnd = 0; for (const o of notes) { o.i = Math.max(0, Math.min(r.n - 1, Math.round(o.d / 2))); if (o.i1 == null && o.len) o.i1 = Math.min(r.n - 1, o.i + Math.round(o.len / 2));
+    const gap = o.d - prevEnd, rd = gap < 100 ? Math.round(gap / 10) * 10 : Math.round(gap / 50) * 50; o.gap = gap < 20 ? 'y' : String(rd); prevEnd = o.i1 != null ? r.dist[o.i1] : Math.max(prevEnd, o.d); } return notes; }
+function notesWithUser(r, auto) { if (!S.userNotes || !Array.isArray(S.userNotes)) return auto;
+  const N = S.userNotes.filter(o => o && isFinite(o.d) && o.d >= 0 && o.d <= r.total).map(o => ({ d: +o.d, txt: String(o.txt || '').slice(0, 60), kind: o.kind || 'usuario', len: o.len || 0, aviso: o.aviso })).sort((a, b) => a.d - b.d); return notesGaps(r, N); }
+function notesSaveUser(N) { S.userNotes = N.map(o => ({ d: +(+o.d).toFixed(1), txt: o.txt, kind: o.kind, len: o.i1 != null && S.result ? +(S.result.res.dist[o.i1] - o.d).toFixed(1) : o.len || 0, aviso: o.aviso })); const R = S.result; if (R) R.info.notes = notesWithUser(R.res, []); renderNotes(); }
 function renderNotes() {
   const R = S.result, el = $('#notes'); if (!el) return;
   if (!R || R.mode !== 'route') { el.innerHTML = ''; return; }
-  const N = R.info.notes || [];
-  $('#notesCount').textContent = N.filter(o => o.kind === 'curva').length + ' curvas';
-  el.innerHTML = N.map((o, k) => `<div class="note" data-k="${k}"><span class="mut">${(o.d / 1000).toFixed(2)}</span> <b>${o.gap}</b> ${o.txt}</div>`).join('') || '<div class="mut">Sin curvas marcadas.</div>';
+  const N = R.info.notes || [], esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  $('#notesCount').textContent = N.filter(o => o.kind === 'curva').length + ' curvas' + (S.userNotes ? ' · editadas por vos' : '');
+  el.innerHTML = (N.map((o, k) => `<div class="note" data-k="${k}"><span class="mut">${(o.d / 1000).toFixed(2)}</span> <b>${o.gap}</b> <input class="ntxt" data-k="${k}" value="${esc(o.txt)}" title="Texto de la nota (Enter para guardar)" style="width:9.5em"> <button class="b sm nup" data-k="${k}" title="Mover 10 m antes">−10</button><button class="b sm ndn" data-k="${k}" title="Mover 10 m después">+10</button><button class="b sm ndel" data-k="${k}" title="Borrar nota">✕</button></div>`).join('') || '<div class="mut">Sin curvas marcadas.</div>')
+    + `<div class="row"><button class="b sm" id="noteAdd" title="Agrega una nota al comienzo de lo que tengas elegido (o al principio del tramo)">＋ Nota</button>${S.userNotes ? '<button class="b sm" id="noteAuto" title="Descarta tus cambios y vuelve a las notas calculadas del trazado">↺ Volver a las automáticas</button>' : ''}</div>`
+    + '<div class="mut">Las notas automáticas son una propuesta: revisalas manejando. Cambiá el texto, movelas ±10 m o borralas.</div>';
+  const edit = fn => { const L = N.map(o => Object.assign({}, o)); fn(L); notesSaveUser(L); };
+  el.querySelectorAll('.ntxt').forEach(inp => { inp.onclick = ev => ev.stopPropagation(); inp.onchange = () => edit(L => { L[+inp.dataset.k].txt = inp.value.trim() || L[+inp.dataset.k].txt; }); });
+  el.querySelectorAll('.nup,.ndn').forEach(b => b.onclick = ev => { ev.stopPropagation(); edit(L => { const o = L[+b.dataset.k]; o.d = Math.max(0, Math.min(R.res.total, o.d + (b.classList.contains('nup') ? -10 : 10))); }); });
+  el.querySelectorAll('.ndel').forEach(b => b.onclick = ev => { ev.stopPropagation(); edit(L => { L.splice(+b.dataset.k, 1); }); });
+  if ($('#noteAdd')) $('#noteAdd').onclick = () => edit(L => { L.push({ d: S.sel ? S.sel.d0 : 0, txt: 'nota', kind: 'usuario' }); });
+  if ($('#noteAuto')) $('#noteAuto').onclick = () => { S.userNotes = null; R.info.notes = paceNotes(R.res, R.info.grip); renderNotes(); };
   el.querySelectorAll('.note').forEach(div => div.onclick = () => {
     const o = N[+div.dataset.k]; S.sel = { d0: Math.max(0, o.d - 20), d1: Math.min(R.res.total, (o.i1 != null ? R.res.dist[o.i1] : o.d) + 20) };
     selInfo(); drawSel(); drawProfile();
@@ -15058,7 +15074,7 @@ function projectState() {
     gpsRef: S.gpsRefTrack ? { name: S.gpsRef ? S.gpsRef.name : '', pts: S.gpsRefTrack.map(p => [+p[0].toFixed(7), +p[1].toFixed(7), +(+p[2] || 0).toFixed(1)]) } : null,
     rect: b ? [b.getSouth(), b.getWest(), b.getNorth(), b.getEast()] : null,
     spawn: S.spawn ? [S.spawn.lat, S.spawn.lng] : null,
-    side: S.side, placed: ED.session ? JSON.parse(ED.session.base).p || [] : S.placed,
+    side: S.side, notasUsuario: S.userNotes || null, placed: ED.session ? JSON.parse(ED.session.base).p || [] : S.placed,
     recon: S.recon ? Recon.normalizeProjectWithEvidence(S.recon) : null,
     view: map.getCenter ? [map.getCenter().lat, map.getCenter().lng, map.getZoom()] : null,
   };
@@ -15094,7 +15110,7 @@ async function loadProject(st) {
   if (typeof ED !== 'undefined' && ED) { ED.active = null; ED.cpSel = null; ED.undo = []; ED.redo = []; ED.session = null; }
   if (typeof S !== 'undefined' && S && S.wps) { S.wps.forEach((p, i) => { try { map.removeLayer(S.markers[i]); } catch (e) { } }); S.wps = []; S.markers = []; }
   G.path = st.pick?.path || []; G.steps = st.pick?.steps || []; G.virtual = st.pick?.virtual || [];
-  if (typeof S !== 'undefined' && S) { S.side = st.side || []; S.placed = st.placed || []; }
+  if (typeof S !== 'undefined' && S) { S.side = st.side || []; S.placed = st.placed || []; S.userNotes = st.notasUsuario || null; }
   try { drawSide(); } catch (e) { }
   if (typeof OB !== 'undefined' && OB) OB.sel = null;
   if (st.rect) {
@@ -16227,7 +16243,7 @@ function liveCommit() {
   }
   if (L.stripRange) { try { repaintStrips(L.stripRange); } catch (e) { console.warn('tiras del camino', e); } L.stripRange = null; }
   // análisis y paneles
-  R.info.grip = gripAnalysis(r); r.bridges = r.bridges || []; R.info.notes = paceNotes(r, R.info.grip);
+  R.info.grip = gripAnalysis(r); r.bridges = r.bridges || []; R.info.notes = (typeof notesWithUser === 'function' ? notesWithUser(r, paceNotes(r, R.info.grip)) : paceNotes(r, R.info.grip));
   R.spawnList = routeEmpties(r, R.o, r.closed);
   drawProfile(); drawHeat(); renderCrit(); renderEdits(); drawSel(); renderNotes(); edRefresh();
 }
