@@ -13,7 +13,9 @@ Variantes exportadas **en la PC de Lucas** con el mismo proyecto (Río Grande 0,
 | D2 | Solo cuneta (fondo y pared) 1024² | 297.7 | −4.2 MB (1 %) | −4.2 MB |
 | E | Todo (B2 + pancarta + banquina + cuneta) | 215.9 | −86.0 MB (28 %) |  |
 
-La variante F (carteles 512×2048) está en la cola. Se agrega al terminar.
+| F | Carteles (`bsign`) 512×2048 | 285.1 | −16.8 MB (6 %) | −16.8 MB |
+
+F: el atlas de carteles es la textura más pesada (22,4 MB). En la captura `carteles` del juego (`cmp_carteles.jpg`) no hay diferencia visible a la distancia de manejo. Falta ver de cerca la legibilidad de los textos y los km: IMPLEMENTADO, NO VALIDADO.
 
 ## Lectura
 - **El 85 % del ahorro posible sale de no repetir texturas (B1, −72 MB, −24 %), y eso no cambia ni un píxel.** Se activó por defecto el 10/12, cuando Lucas pidió optimizar para tramos largos. El ahorro crece con el largo: 3,4 km = −500 MB.
@@ -25,4 +27,5 @@ Los shaders estándar de AC que usa el exportador (`ksPerPixel`, `ksPerPixelAT`,
 
 ## Recomendación
 1. **Dedupe:** ya activo. Aprobado por medición (mismos bytes, misma geometría, integridad OK con `check_texopt_zips.py`).
-2. **Camino 4096×2048, pancarta 512, banquina y cuneta 1024:** IMPLEMENTADO, NO VALIDADO en conducción. En las capturas del juego no hay diferencias visibles, pero el ahorro es chico. Quedan disponibles como `texOpt` experimental; no conviene activarlas hasta que Lucas las maneje (`rio_grande_texe`).
+2. **Carteles 512×2048 (F):** el mayor ahorro después del dedupe (−16,8 MB por pista). Candidato a activar si Lucas lee bien los carteles de cerca.
+3. **Camino 4096×2048, pancarta 512, banquina y cuneta 1024:** IMPLEMENTADO, NO VALIDADO en conducción. En las capturas del juego no hay diferencias visibles, pero el ahorro es chico. Quedan disponibles como `texOpt` experimental; no conviene activarlas hasta que Lucas las maneje (`rio_grande_texe`).

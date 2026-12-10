@@ -30,7 +30,13 @@ Cada perfil fija: resolución (por las reglas), compresión (se mantiene la del 
    - `tools/pipeline/check_texopt_zips.py` (sin referencias faltantes, sin materiales a placeholders, misma geometría, mismos materiales y texturas, mipmaps presentes);
    - una exportación por perfil en el pipeline de la PC.
 
-## Hallazgo aparte (bug que ya existía)
-Exportar **dos veces seguidas** la misma pista generada cambia las normales y tangentes de unos 7 vértices en 74 mallas (cunetas, pasto, cordón, bandas). Pasa **sin `texOpt`**: las exportaciones A1 ≠ A2 ≠ A3 en `/tmp/texexp2`, con la misma secuencia de hashes en dos corridas. Algo del export modifica el estado de las mallas.
-- No afecta a las variantes de la PC, porque cada una genera y exporta una sola vez.
-- Queda **PENDIENTE de investigar**: posible mutación en `Core.computeNormals` o en el ajuste `flatN` sobre datos cacheados.
+## Hallazgo aparte (bug que ya existía): CORREGIDO 10/12
+Exportar dos veces la misma pista cambiaba las normales de unos 7 vértices en 74 mallas de suelo.
+
+**Causa:** el paso «normales promediadas en las uniones» guardaba el resultado en `m.n`. En la exportación siguiente, `Core.computeNormals(m)` devolvía ese `m.n` ya promediado y se volvía a promediar.
+
+**Arreglo:** se guarda la normal propia original (`m.__nOrig`) y el promedio se calcula siempre desde ella.
+
+**Verificado:** dos exportaciones seguidas dan la sección de nodos idéntica (`2dc6f24803`), la misma que antes daba la primera exportación.
+
+**Aparte:** `ml_det_v6_firme*` y `ml_t_nm` varían entre generaciones distintas (no entre exportaciones). No es un problema de exportación; queda registrado.
