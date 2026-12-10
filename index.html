@@ -14187,6 +14187,11 @@ async function showPreview(R, keepCam) {
   if (!PV.renderer) {
     PV.renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
     host.appendChild(PV.renderer.domElement);
+    // 09/12 (video de Lucas: la vista 3D quedó con el cielo y solo las piedras, sin suelo ni camino): si la placa de video
+    // se queda sin memoria (p. ej. con Assetto Corsa abierto) el navegador corta el contexto WebGL y las mallas grandes
+    // (terreno, camino) no vuelven. Ahora se detecta y la vista se arma de nuevo sola.
+    PV.renderer.domElement.addEventListener('webglcontextlost', ev => { ev.preventDefault(); PV.ctxLost = true; log('La vista 3D se quedó sin memoria de video (¿hay otro juego abierto?). La vuelvo a armar en cuanto el navegador la devuelva…', 'warn'); }, false);
+    PV.renderer.domElement.addEventListener('webglcontextrestored', () => { PV.ctxLost = false; setTimeout(async () => { try { exportReleasePreview({ disposeRenderer: true }); if (S.result) await showPreview(S.result, true); log('Vista 3D recuperada.', 'ok'); } catch (e) { log('No pude rearmar la vista 3D (' + e.message + '). Tocá «Ver en 3D» de nuevo.', 'err'); } }, 300); }, false);
     PV.scene = new THREE.Scene(); PV.scene.fog = new THREE.Fog(0xc6cdd3, 220, 2600); // aire húmedo fueguino: los cerros del fondo se aclaran y pierden contraste
     try { const sk = makeSkyTex(); PV.scene.background = THREE.CanvasTexture ? new THREE.CanvasTexture(sk) : new THREE.Color(0x9fc3e0); } catch (e) { PV.scene.background = new THREE.Color(0x9fc3e0); }
     PV.camera = new THREE.PerspectiveCamera(55, 1, 0.3, 30000);
@@ -16511,7 +16516,11 @@ function camStep() {
     if (c.target.distanceTo(cam.position) < 1) { const dir = c.target.clone().sub(cam.position).normalize(); c.target.copy(cam.position).addScaledVector(dir, 1.5); }
   } else ED.zoom = null;
   // --- nunca debajo del terreno, y nunca demasiado lejos
-  const gc = camH(cam.position.x, cam.position.z); if (gc != null && cam.position.y < gc + 1.2) { const up = gc + 1.2 - cam.position.y; cam.position.y += up; }
+  // 09/12: si no hay función de altura (proyecto sin terreno cargado) se mide el piso con un rayo hacia abajo;
+  // antes la cámara podía quedar debajo del terreno y se veía el cielo con las piedras flotando (video de Lucas).
+  let gc = camH(cam.position.x, cam.position.z);
+  if (gc == null && PV.byMesh) { const q = ED.gcRay; if (q && Math.abs(q.x - cam.position.x) < 0.5 && Math.abs(q.z - cam.position.z) < 0.5) gc = q.h; else { ED.rcDown = ED.rcDown || new THREE.Raycaster(); ED.rcDown.set(new THREE.Vector3(cam.position.x, cam.position.y + 3000, cam.position.z), new THREE.Vector3(0, -1, 0)); const hp = camGroundHit(ED.rcDown, 6000); gc = hp ? hp.y : null; ED.gcRay = { x: cam.position.x, z: cam.position.z, h: gc }; } }
+  if (gc != null && cam.position.y < gc + 1.2) { const up = gc + 1.2 - cam.position.y; cam.position.y += up; if (c.target.y < gc) c.target.y += up; }
   if (cam.position.distanceTo(c.target) > 12000) { const off = cam.position.clone().sub(c.target).setLength(12000); cam.position.copy(c.target).add(off); }
 }
 // franja celeste sobre la selección

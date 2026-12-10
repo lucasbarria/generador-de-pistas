@@ -6624,6 +6624,11 @@ async function showPreview(R, keepCam) {
   if (!PV.renderer) {
     PV.renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
     host.appendChild(PV.renderer.domElement);
+    // 09/12 (video de Lucas: la vista 3D quedó con el cielo y solo las piedras, sin suelo ni camino): si la placa de video
+    // se queda sin memoria (p. ej. con Assetto Corsa abierto) el navegador corta el contexto WebGL y las mallas grandes
+    // (terreno, camino) no vuelven. Ahora se detecta y la vista se arma de nuevo sola.
+    PV.renderer.domElement.addEventListener('webglcontextlost', ev => { ev.preventDefault(); PV.ctxLost = true; log('La vista 3D se quedó sin memoria de video (¿hay otro juego abierto?). La vuelvo a armar en cuanto el navegador la devuelva…', 'warn'); }, false);
+    PV.renderer.domElement.addEventListener('webglcontextrestored', () => { PV.ctxLost = false; setTimeout(async () => { try { exportReleasePreview({ disposeRenderer: true }); if (S.result) await showPreview(S.result, true); log('Vista 3D recuperada.', 'ok'); } catch (e) { log('No pude rearmar la vista 3D (' + e.message + '). Tocá «Ver en 3D» de nuevo.', 'err'); } }, 300); }, false);
     PV.scene = new THREE.Scene(); PV.scene.fog = new THREE.Fog(0xc6cdd3, 220, 2600); // aire húmedo fueguino: los cerros del fondo se aclaran y pierden contraste
     try { const sk = makeSkyTex(); PV.scene.background = THREE.CanvasTexture ? new THREE.CanvasTexture(sk) : new THREE.Color(0x9fc3e0); } catch (e) { PV.scene.background = new THREE.Color(0x9fc3e0); }
     PV.camera = new THREE.PerspectiveCamera(55, 1, 0.3, 30000);

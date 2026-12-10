@@ -675,7 +675,11 @@ function camStep() {
     if (c.target.distanceTo(cam.position) < 1) { const dir = c.target.clone().sub(cam.position).normalize(); c.target.copy(cam.position).addScaledVector(dir, 1.5); }
   } else ED.zoom = null;
   // --- nunca debajo del terreno, y nunca demasiado lejos
-  const gc = camH(cam.position.x, cam.position.z); if (gc != null && cam.position.y < gc + 1.2) { const up = gc + 1.2 - cam.position.y; cam.position.y += up; }
+  // 09/12: si no hay función de altura (proyecto sin terreno cargado) se mide el piso con un rayo hacia abajo;
+  // antes la cámara podía quedar debajo del terreno y se veía el cielo con las piedras flotando (video de Lucas).
+  let gc = camH(cam.position.x, cam.position.z);
+  if (gc == null && PV.byMesh) { const q = ED.gcRay; if (q && Math.abs(q.x - cam.position.x) < 0.5 && Math.abs(q.z - cam.position.z) < 0.5) gc = q.h; else { ED.rcDown = ED.rcDown || new THREE.Raycaster(); ED.rcDown.set(new THREE.Vector3(cam.position.x, cam.position.y + 3000, cam.position.z), new THREE.Vector3(0, -1, 0)); const hp = camGroundHit(ED.rcDown, 6000); gc = hp ? hp.y : null; ED.gcRay = { x: cam.position.x, z: cam.position.z, h: gc }; } }
+  if (gc != null && cam.position.y < gc + 1.2) { const up = gc + 1.2 - cam.position.y; cam.position.y += up; if (c.target.y < gc) c.target.y += up; }
   if (cam.position.distanceTo(c.target) > 12000) { const off = cam.position.clone().sub(c.target).setLength(12000); cam.position.copy(c.target).add(off); }
 }
 // franja celeste sobre la selección
