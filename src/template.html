@@ -47,6 +47,7 @@ input[type=checkbox]{width:auto}
 #viewer{display:none;position:absolute;inset:0;z-index:900;background:#000}
 body.v3d .leaflet-control-container{display:none}
 button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:2px solid #ffd54a !important;outline-offset:2px}
 #viewer3d{position:absolute;inset:0}#viewer3d canvas{width:100%;height:100%;display:block}
 #vtop{position:absolute;top:10px;left:10px;right:300px;z-index:4;display:flex;flex-wrap:wrap;gap:6px;align-items:center;pointer-events:none}#vtop>*{pointer-events:auto}
 #vbar{display:flex;flex-wrap:wrap;gap:5px;align-items:center}.vsep{width:1px;height:22px;background:#fff3;margin:0 2px}
@@ -527,14 +528,7 @@ body.simple .adv{display:none!important}body:not(.simple) .simple-only{display:n
 </script>
 <script>
 /* v18 (UI P1-10): volver a los valores por defecto del panel. */
-(function () { var b = document.getElementById('resetDefaults'); if (!b) return; b.addEventListener('click', function () {
-  if (!confirm('¿Volver todos los controles a sus valores por defecto?')) return;
-  document.querySelectorAll('aside input, aside select, #side input, #side select, section input, section select').forEach(function (el) {
-    if (el.id === 'tname') return;
-    if (el.type === 'checkbox' || el.type === 'radio') el.checked = el.defaultChecked;
-    else if (el.tagName === 'SELECT') { for (var i = 0; i < el.options.length; i++) el.options[i].selected = el.options[i].defaultSelected; }
-    else if (el.type !== 'file' && el.type !== 'button') el.value = el.defaultValue;
-    el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); }); }); })();
+/* UX-007: el reset vive en app.js (resetDefaults), basado en la configuración real */
 </script>
 </body>
 </html>

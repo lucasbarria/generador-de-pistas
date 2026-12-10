@@ -108,12 +108,14 @@ $('#traceMode').onchange = () => {
   const pick = traceMode() === 'pick';
   S.markers.forEach(m => pick ? map.removeLayer(m) : m.addTo(map));
   $('#loadNet').style.display = pick ? '' : 'none';
-  if (pick) { drawNet(); drawTrace(); loadView().catch(e => setInfo(e.message)); } else { clearTraceLayers(); refreshRoute(); if (sideOn()) { drawNet(); loadView().catch(e => setInfo(e.message)); } }
+  if (pick) { drawNet(); drawTrace(); loadView().catch(netInfo); } else { clearTraceLayers(); refreshRoute(); if (sideOn()) { drawNet(); loadView().catch(e => setInfo(e.message)); } }
   updateHint();
 };
 $('#closed').onchange = () => traceMode() === 'pick' ? drawTrace() : refreshRoute();
 $('#loadNet').onclick = () => loadView().catch(e => setInfo(e.message));
 const setInfo = t => $('#routeInfo').textContent = t;
+// UX-025: sin recorrido, un mapa alejado no es un error: mensaje inicial neutro
+function netInfo(e) { setInfo(/muy grande/i.test(e.message) && !(G.path && G.path.length) && !S.wps.length ? 'Buscá un lugar o subí un GPX para empezar. Acercá el mapa para ver las calles.' : e.message); }
 
 let routeReq = 0;
 async function refreshRoute() {
@@ -364,7 +366,7 @@ async function loadView() {
   drawTrace();
 }
 let viewTimer = null;
-map.on('moveend', () => { clearTimeout(viewTimer); viewTimer = setTimeout(() => loadView().catch(e => setInfo(e.message)), 400); });
+map.on('moveend', () => { clearTimeout(viewTimer); viewTimer = setTimeout(() => loadView().catch(netInfo), 400); });
 
 function buildGraph() {
   G.nodes = new Map(); G.edges = new Map(); G.adj = new Map();
@@ -2704,11 +2706,12 @@ const PRESETS = { list: { ripio_rio_grande: { nombre: 'Ripio – Río Grande (Ti
     const G = S.routeGeom || []; if (G.length < 2) return null; const la = G.reduce((a, p) => a + p[0], 0) / G.length, lo = G.reduce((a, p) => a + p[1], 0) / G.length;
     for (const [id, P] of Object.entries(this.list)) if (this.inZone(P.zona, la, lo)) return id; return null; },
   async apply() { const id = this.pick(); this.cur = id; try { await this.loadTex(id); } catch (e) { log('Texturas del preset: ' + e.message, 'err'); } if (!id) { log('Preset de piso: genérico.'); return; } const P = this.list[id], d = $('#density');
-    /* UX-003: el preset de zona ya no apaga los árboles; manda el usuario, después el bioma (auto = satélite tramo por tramo) */ log(`Preset de piso: ${P.nombre}${$('#pisoPreset') && $('#pisoPreset').value === 'auto' ? ' (elegido solo por la zona)' : ''}. Estepa: ${d && d.value === '0' ? 'sin árboles' : 'árboles según lo elegido a mano'}.`); } };
+    /* UX-003: el preset de zona ya no apaga los árboles; manda el usuario, después el bioma (auto = satélite tramo por tramo) */ if (d && P.arboles === 0 && !d.dataset.manual && +d.value > 0) zonaBanner(P); log(`Preset de piso: ${P.nombre}${$('#pisoPreset') && $('#pisoPreset').value === 'auto' ? ' (elegido solo por la zona)' : ''}. Estepa: ${d && d.value === '0' ? 'sin árboles' : 'árboles según lo elegido a mano'}.`); } };
 
 // ---------- UX-005/010/015: estado de los controles según lo que existe de verdad ----------
 function syncUI() { try {
   const hay = !!S.result; for (const id of ['openViewer', 'valBtn', 'viewSel']) { const b = $('#' + id); if (b) { b.disabled = !hay; b.title = hay ? (b.dataset.t0 || b.title) : 'Primero generá la pista'; if (hay && !b.dataset.t0) b.dataset.t0 = b.title; } }
+  { const cv = $('#cunVar'); if (cv && typeof PRESETS !== 'undefined') { const rg = (PRESETS.pick && PRESETS.pick()) === 'ripio_rio_grande'; cv.disabled = !rg; const lb = cv.closest('label'); if (lb) { lb.style.opacity = rg ? '' : '0.5'; lb.dataset.why = rg ? '' : 'Solo en el piso medido de Río Grande: fuera de esa zona las variantes de cuneta no existen.'; if (!rg) lb.title = lb.dataset.why; } } }
   const ao = AUTO_OBJ(); for (const id of ['objects', 'fences']) { const el = $('#' + id); if (el) { el.disabled = !ao; const lb = el.closest('label'); if (lb) lb.style.opacity = ao ? '' : '0.5'; } }
   document.body.classList.toggle('v3d', !!($('#viewer') && $('#viewer').style.display !== 'none' && $('#viewer').style.display !== ''));
 } catch (e) { } }
@@ -2728,6 +2731,47 @@ function autoRegion() { if (!$('#biome') || $('#biome').value !== 'auto') return
   const msg = `Zona detectada: ${z.nombre}. Árboles, piso y costados los decide el satélite tramo por tramo.`;
   if ($('#biomeInfo')) $('#biomeInfo').textContent = msg; if ($('#zonaInfo')) $('#zonaInfo').textContent = msg; log(msg); }
 for (const id of ['castor', 'usnea', 'treeLean', 'density']) { const el = typeof document !== 'undefined' && $('#' + id); if (el) el.addEventListener('change', ev => { if (ev.isTrusted) el.dataset.manual = '1'; }); }
+
+// UX-003: la zona avisa en lugar de pisar en silencio (Río Grande = estepa sin árboles)
+function zonaBanner(P) { const host = $('#zonaInfo'); if (!host) return; let b = $('#zonaBanner'); if (!b) { b = document.createElement('div'); b.id = 'zonaBanner'; b.setAttribute('role', 'status'); b.style.cssText = 'margin:6px 0;padding:6px 8px;border-radius:6px;background:#3a3216;font-size:12px'; host.after(b); }
+  b.innerHTML = `La zona de ${P.nombre} usa piso de estepa (sin árboles). <button type="button" class="b" id="zbKeep">Mantener árboles del paisaje</button> <button type="button" class="b" id="zbSteppe">Usar estepa</button>`;
+  $('#zbKeep').onclick = () => { const d = $('#density'); d.dataset.manual = '1'; d.dataset.origen = 'usuario'; b.remove(); log('Se mantienen los árboles.'); };
+  $('#zbSteppe').onclick = () => { const d = $('#density'); d.value = '0'; d.dataset.manual = '1'; d.dataset.origen = 'zona'; d.dispatchEvent(new Event('change', { bubbles: true })); b.remove(); log('Estepa: sin árboles. Tocá «Generar pista» para aplicarlo.'); };
+  log(`La zona de ${P.nombre} usa piso de estepa (sin árboles). Los árboles se mantienen salvo que elijas «Usar estepa».`, 'warn'); }
+
+// ---------- UX-007: «Volver a los valores por defecto» desde la configuración real, con resumen y deshacer ----------
+const RESET_SKIP = new Set(['tname', 'mlyToken', 'reconName', 'reconReviewer', 'variante']);
+function resetDefaults() {
+  const prev = [], cambios = [];
+  document.querySelectorAll('aside input[id], aside select[id], section input[id], section select[id]').forEach(el => {
+    if (RESET_SKIP.has(el.id) || SECRET_INPUT(el.id, el) || el.type === 'file' || el.type === 'button') return;
+    const cur = el.type === 'checkbox' || el.type === 'radio' ? el.checked : el.value;
+    let def; if (el.type === 'checkbox' || el.type === 'radio') def = el.defaultChecked; else if (el.tagName === 'SELECT') { const o = [...el.options].find(o => o.defaultSelected) || el.options[0]; def = o ? o.value : el.value; } else def = el.defaultValue;
+    if (String(cur) === String(def) && !el.dataset.manual) return;
+    prev.push([el, cur, el.dataset.manual, el.dataset.origen]); if (String(cur) !== String(def)) cambios.push(el.id);
+    if (el.type === 'checkbox' || el.type === 'radio') el.checked = def; else el.value = def; delete el.dataset.manual; el.dataset.origen = 'auto';
+    el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); });
+  if ($('#biome')) applyBiome($('#biome').value, true);
+  log(cambios.length ? `Valores por defecto: ${cambios.length} cambio(s) (${cambios.slice(0, 12).map(nombreCtl).join(', ')}${cambios.length > 12 ? '…' : ''}). El nombre, el token y el recorrido no se tocan.` : 'Ya estaba todo en los valores por defecto.');
+  if (prev.length) { const u = document.createElement('button'); u.className = 'b'; u.textContent = 'Deshacer el reset'; u.onclick = () => { for (const [el, v, m, o] of prev) { if (el.type === 'checkbox' || el.type === 'radio') el.checked = v; else el.value = v; if (m) el.dataset.manual = m; if (o) el.dataset.origen = o; el.dispatchEvent(new Event('change', { bubbles: true })); } u.remove(); log('Reset deshecho.'); }; try { logEl().after(u); setTimeout(() => u.remove(), 30000); } catch (e) { } }
+  return cambios; }
+if (typeof document !== 'undefined' && $('#resetDefaults')) $('#resetDefaults').onclick = () => { if (confirm('¿Volver los controles a los valores por defecto? (Se puede deshacer)')) resetDefaults(); };
+
+// ---------- UX-013/030: accesibilidad básica (cargas de archivo con teclado, nombres accesibles, estados anunciados) ----------
+const ICON_NAMES = { mapBtn: 'Mostrar el mapa', profBtn: 'Perfil de alturas', helpBtn: 'Ayuda de controles', edUndoB: 'Deshacer', edRedoB: 'Rehacer', vhelpX: 'Cerrar ayuda', vpMin: 'Minimizar panel', gpsRefClear: 'Quitar el GPX de referencia', envSemRnd: 'Semilla al azar' };
+function a11yPass(root) { try {
+  (root || document).querySelectorAll('label.b:not([data-a11y]), label.gpsbtn:not([data-a11y])').forEach(lb => { lb.dataset.a11y = 1; const f = lb.querySelector('input[type=file]'); if (!f) return;
+    lb.tabIndex = 0; lb.setAttribute('role', 'button'); lb.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); f.click(); } }); });
+  (root || document).querySelectorAll('button:not([data-a11y])').forEach(b => { b.dataset.a11y = 1; if (b.getAttribute('aria-label')) return; const txt = (b.textContent || '').replace(/[^\p{L}\p{N}]+/gu, ''); if (txt.length >= 2) return;
+    const n = ICON_NAMES[b.id] || b.title || (b.id ? b.id : ''); if (n) b.setAttribute('aria-label', n.slice(0, 80)); });
+  (root || document).querySelectorAll('input:not([type=hidden]):not([data-a11y]), select:not([data-a11y]), textarea:not([data-a11y])').forEach(el => { el.dataset.a11y = 1;
+    if (el.closest('label') || el.getAttribute('aria-label') || (el.id && document.querySelector(`label[for="${el.id}"]`))) return;
+    let n = el.title || el.placeholder || ''; if (!n) { const pv = el.previousElementSibling || el.parentElement; n = pv ? (pv.textContent || '').trim().slice(0, 60) : ''; } if (!n) n = el.id || 'campo'; el.setAttribute('aria-label', n); });
+  const lg = $('#log'); if (lg && !lg.getAttribute('aria-live')) lg.setAttribute('aria-live', 'polite');
+  const ri = $('#routeInfo'); if (ri && !ri.getAttribute('role')) ri.setAttribute('role', 'status');
+} catch (e) { } }
+if (typeof document !== 'undefined') { const go = () => { a11yPass(); new MutationObserver(() => { clearTimeout(a11yPass.t); a11yPass.t = setTimeout(() => a11yPass(), 300); }).observe(document.body, { childList: true, subtree: true }); };
+  document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', go) : go(); }
 async function generate() {
   logEl().innerHTML = ''; busy(true);
   if (!(await uiAssetsOk())) { busy(false); return; }
@@ -3991,9 +4035,22 @@ const BIOMES = {
   tdfo: { name: 'Tierra del Fuego (otoño)', info: 'Lengas y ñires rojos, naranjas y amarillos, barba de viejo, árboles inclinados por el viento y piso más húmedo.', set: { forest: 'broad', season: 'autumn', density: '1.8', gravelStyle: 'forest', grassType: 'dry', rocks: '0.6', ditch: 'auto', relief: '1.2', fences: 'auto', treeLean: '1', usnea: '1' } },
   mountain: { name: 'Montaña', info: 'Montaña boscosa: costados como en el bosque fueguino; arriba del límite de los árboles, roca y tierra. Ripio suelto, cunetas con piedra y nieve en lo alto.', set: { forest: 'pine', season: 'summer', density: '0.5', gravelStyle: 'steppe', grassType: 'dry', rocks: '1.8', ditch: 'auto', relief: '1', fences: 'none', snow: true } },
 };
+
+// ---------- UX-003: origen de cada valor (usuario > bioma > zona > automático) ----------
+function nombreCtl(id) { const el = $('#' + id), lb = el && el.closest('label'); return lb ? (lb.childNodes[0] && lb.childNodes[0].textContent || id).trim().replace(/[:(].*$/, '').trim() || id : id; }
+if (typeof document !== 'undefined') document.addEventListener('change', ev => { const el = ev.target; if (!ev.isTrusted || !el || !el.id || !el.closest || !el.closest('aside')) return; if (el.type === 'file' || SECRET_INPUT(el.id, el)) return; el.dataset.manual = '1'; el.dataset.origen = 'usuario'; }, true);
+function origenes() { const o = {}; document.querySelectorAll('aside [data-origen]').forEach(el => { if (el.id) o[el.id] = el.dataset.origen; }); return o; }
+function volverAlAutomatico() { const ids = []; document.querySelectorAll('aside [data-manual]').forEach(el => { delete el.dataset.manual; el.dataset.origen = 'auto'; ids.push(el.id); }); if ($('#biome')) applyBiome($('#biome').value, true); log(ids.length ? `Volvieron al automático: ${ids.map(nombreCtl).join(', ')}.` : 'No había valores manuales.'); return ids; }
+// UX-022: el banco de ripio usaba kind:'bank' igual que el peralte. Proyectos viejos: {kind:'bank', d, int, side} sin d0/d1 = banco de ripio.
+function migrarEdits(ed) { let n = 0; const out = ed.map(e => { if (e && e.kind === 'bank' && e.d != null && e.d0 == null && e.d1 == null) { n++; return { ...e, kind: 'gbank', migrado: 'bank→gbank' }; } return e; });
+  if (n && typeof log === 'function') log(`Proyecto viejo: ${n} banco(s) de ripio migrados a su propio tipo (no cambia la pista).`); return out; }
 function applyBiome(v, quiet) {
   const B0 = BIOMES[v] || BIOMES.auto;
-  for (const [id, val] of Object.entries(B0.set)) { const el = $('#' + id); if (!el) continue; if (el.type === 'checkbox') el.checked = !!val; else el.value = val; el.dispatchEvent(new Event('change', { bubbles: true })); }
+  const kept = [];
+  for (const [id, val] of Object.entries(B0.set)) { const el = $('#' + id); if (!el) continue;
+    if (el.dataset.manual) { if (String(el.type === 'checkbox' ? el.checked : el.value) !== String(el.type === 'checkbox' ? !!val : val)) kept.push(id); continue; } // UX-003: lo manual no se pisa
+    if (el.type === 'checkbox') el.checked = !!val; else el.value = val; el.dataset.origen = v === 'auto' ? 'auto' : 'bioma'; el.dispatchEvent(new Event('change', { bubbles: true })); }
+  if (kept.length && !quiet) log(`Paisaje «${B0.name}»: se mantuvieron tus valores manuales en ${kept.map(nombreCtl).join(', ')}. «Volver al automático» los libera.`, 'warn');
   if (v !== 'mountain' && $('#snow') && $('#snow').checked && !quiet) { $('#snow').checked = false; $('#snow').dispatchEvent(new Event('change', { bubbles: true })); }
   if ($('#biomeInfo')) $('#biomeInfo').textContent = B0.info + (v === 'auto' ? '' : ' Lo podés retocar en "Avanzado".');
 }
@@ -4265,7 +4322,7 @@ const PHYSG = {
   cols() { const v = +this.ent('columnas_calzada').valor; return isFinite(v) && v >= 15 ? Math.round(v) | 1 : 21; },
 };
 // los interruptores de la interfaz arrancan como dice el archivo
-if (typeof document !== 'undefined') { const f = () => { for (const el of document.querySelectorAll('input[id^="geo_"]')) el.checked = PHYSG.ent(el.id.slice(4)).activo !== false; };
+if (typeof document !== 'undefined') { const f = () => { for (const el of document.querySelectorAll('input[id^="geo_"]')) { el.checked = PHYSG.ent(el.id.slice(4)).activo !== false; el.defaultChecked = el.checked; /* UX-007: el default es el del config */ } };
   document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', f) : f(); }
 // superficie física según el tipo de piso (Etapa 5): en las transiciones se intercalan franjas de cada superficie (largo
 // 'mancha_m') con la proporción del piso pintado en el eje: el agarre cambia de a poco y coincide con lo que se ve
@@ -4299,7 +4356,7 @@ const CURVAS = {
       while (j < n && Math.abs(K[j]) >= kDet && Math.sign(K[j]) === sg) { if (Math.abs(K[j]) > km) { km = Math.abs(K[j]); im = j; } j++; }
       if (dist[j - 1] - dist[i] >= 6) list.push({ d0: dist[i], d1: dist[j - 1], dA: dist[im], R: 1 / km, sg }); i = j; }
     const N = Math.ceil(total) + 2, B = new Float32Array(N), BS = new Int8Array(N), CUT = new Float32Array(N), CS = new Int8Array(N), ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / ((b - a) || 1e-9))); return t * t * (3 - 2 * t); };
-    const EDs = S.edits.filter(e => e.kind === 'bank'), hsh = k => { const v = Math.sin(k * 91.37 + 17.1) * 43758.5453; return v - Math.floor(v); };
+    const EDs = S.edits.filter(e => e.kind === 'gbank'), hsh = k => { const v = Math.sin(k * 91.37 + 17.1) * 43758.5453; return v - Math.floor(v); };
     for (const c of list) {
       c.id = Math.round(c.dA); c.auto = Math.pow(Math.max(0, Math.min(1, (1 / c.R - 1 / Rth) / (1 / Rmax - 1 / Rth))), 0.6); // cuanto más cerrada, más ripio
       const e = EDs.find(q => Math.abs(q.d - c.dA) < 15); c.edit = e || null; c.int = e ? +e.int : 1; c.sideOut = e && e.side === 'L' ? 1 : e && e.side === 'R' ? -1 : -c.sg;
@@ -4332,7 +4389,7 @@ function curvasPanel() { const el = document.getElementById('curvasList'); if (!
     <select data-ci="${c.dA}" title="intensidad del banco">${[[0, 'apagado'], [0.5, '×0,5'], [1, 'auto'], [1.5, '×1,5'], [2, '×2']].map(([v, t]) => `<option value="${v}"${+c.int === v ? ' selected' : ''}>${t}</option>`).join('')}</select>
     <select data-cs="${c.dA}" title="lado del banco"><option value="auto"${!c.edit || c.edit.side === 'auto' ? ' selected' : ''}>afuera (auto)</option><option value="L"${c.edit && c.edit.side === 'L' ? ' selected' : ''}>izquierda</option><option value="R"${c.edit && c.edit.side === 'R' ? ' selected' : ''}>derecha</option></select>
     <button class="b" data-cg="${c.dA}" title="ver la curva">ver</button></div>`).join('') : '<div class="mut">No hay curvas cerradas (o el banco está apagado).</div>';
-  const set = (dA, ch) => { edPushUndo(); let e = S.edits.find(q => q.kind === 'bank' && Math.abs(q.d - dA) < 15); if (!e) { e = { kind: 'bank', d: +dA, int: 1, side: 'auto' }; S.edits.push(e); } Object.assign(e, ch); editsChanged(); };
+  const set = (dA, ch) => { edPushUndo(); let e = S.edits.find(q => q.kind === 'gbank' && Math.abs(q.d - dA) < 15); if (!e) { e = { kind: 'gbank', d: +dA, int: 1, side: 'auto' }; S.edits.push(e); } Object.assign(e, ch); editsChanged(); };
   el.querySelectorAll('[data-ci]').forEach(q => q.onchange = () => set(+q.dataset.ci, { int: +q.value }));
   el.querySelectorAll('[data-cs]').forEach(q => q.onchange = () => set(+q.dataset.cs, { side: q.value }));
   el.querySelectorAll('[data-cg]').forEach(q => q.onclick = () => { const d = +q.dataset.cg; S.sel = { d0: Math.max(0, d - 40), d1: d + 40 }; if (typeof selInfo === 'function') selInfo(); if (typeof drawSel === 'function') drawSel(); if (typeof drawProfile === 'function') drawProfile(); }); }
@@ -7552,7 +7609,7 @@ function projectState() {
   document.querySelectorAll('aside input[id], aside select[id]').forEach(el => { if (el.type === 'file' || el.type === 'password' || el.id === 'mlyToken') return; inputs[el.id] = el.type === 'checkbox' ? el.checked : el.value; });
   const b = S.rectBounds;
   return {
-    v: 1, app: 'generador-de-pistas', saved: new Date().toISOString(), mode: S.mode, inputs,
+    v: 1, app: 'generador-de-pistas', saved: new Date().toISOString(), mode: S.mode, inputs, origenes: origenes(), // UX-003: campo opcional; proyectos viejos sin él = nada marcado como manual
     exportMaterial: EXPORT_MATERIAL_MODE,
     renderOverrides: (typeof RenderProfiles !== 'undefined' ? RenderProfiles.serializeOverrides() : {}),
     entorno: (typeof ENTORNO_UI !== 'undefined' && ENTORNO_UI.valores) ? ENTORNO_UI.valores() : null, // tarea D
@@ -7576,7 +7633,7 @@ async function loadProject(st) {
   if (!st || st.app !== 'generador-de-pistas') throw new Error('No es un proyecto del generador.');
   if (typeof setExportMaterialMode === 'function') try { setExportMaterialMode(st.exportMaterial); } catch (e) { }
   if (typeof RenderProfiles !== 'undefined') RenderProfiles.setOverrides(st.renderOverrides || {});
-  for (const [id, v] of Object.entries(st.inputs || {})) { const el = document.getElementById(id); if (!el) continue; if (SECRET_INPUT(id, el)) continue; if (el.type === 'checkbox') el.checked = v; else el.value = v; }
+  for (const [id, v] of Object.entries(st.inputs || {})) { const el = document.getElementById(id); if (!el) continue; if (SECRET_INPUT(id, el)) continue; delete el.dataset.manual; const og = st.origenes && st.origenes[id]; if (og) el.dataset.origen = og; if (og === 'usuario') el.dataset.manual = '1'; if (el.type === 'checkbox') el.checked = v; else el.value = v; }
   if (st.entorno && typeof ENTORNO_UI !== 'undefined') ENTORNO_UI.restaurar(st); // tarea D: panel de entorno
   // Tarea J (24/11/2026): si el proyecto trae una densidad explícita (inputs o entorno),
   // se respeta como elección manual: PRESETS.apply() pone density='0' cuando el preset
@@ -7594,7 +7651,7 @@ async function loadProject(st) {
   $('#snowOpts').style.display = $('#snow').checked ? '' : 'none';
   try { $('#season').onchange(); $('#grassType').onchange(); await $('#gravelStyle').onchange(); } catch (e) { }
   setMode(st.mode || 'route');
-  if (typeof S !== 'undefined' && S) { S.edits = st.edits || []; S.base = null; S.sel = null; S.gpsTrack = st.gps || null; S.gpsRefTrack = st.gpsRef ? st.gpsRef.pts : null; S.gpsRef = st.gpsRef ? { name: st.gpsRef.name } : null; if (S.gpsRefTrack) setTimeout(() => drawGpsRef && drawGpsRef(), 0); }
+  if (typeof S !== 'undefined' && S) { S.edits = migrarEdits(st.edits || []); S.base = null; S.sel = null; S.gpsTrack = st.gps || null; S.gpsRefTrack = st.gpsRef ? st.gpsRef.pts : null; S.gpsRef = st.gpsRef ? { name: st.gpsRef.name } : null; if (S.gpsRefTrack) setTimeout(() => drawGpsRef && drawGpsRef(), 0); }
   if (typeof ED !== 'undefined' && ED) { ED.active = null; ED.cpSel = null; ED.undo = []; ED.redo = []; ED.session = null; }
   if (typeof S !== 'undefined' && S && S.wps) { S.wps.forEach((p, i) => { try { map.removeLayer(S.markers[i]); } catch (e) { } }); S.wps = []; S.markers = []; }
   G.path = st.pick?.path || []; G.steps = st.pick?.steps || []; G.virtual = st.pick?.virtual || [];

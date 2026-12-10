@@ -1,4 +1,4 @@
-# Backlog UX · Fase 1 «Que no mienta» — resultados (10/12/2026)
+# UX · Informe Fase 1 «Que no mienta» (10/12/2026)
 
 Rama `integration/phase-2-final`. Verificado en el código actual antes de cada cambio. Pruebas: `node --test tests/*.test.js` → 135 bien / 17 fallas. Las 17 fallas ya existían antes (línea base 131/17); hay 4 pruebas nuevas en `tests/ux_fase1.test.js`. Hay además una prueba en el navegador sin pantalla (Playwright), con los resultados de abajo.
 
@@ -25,3 +25,13 @@ Rama `integration/phase-2-final`. Verificado en el código actual antes de cada 
 ## Bloqueos
 - Las instrucciones recibidas terminan en el ítem 7 de la Fase 1 («Restaurarlos…»). Las Fases 2 a 4 no llegaron, así que no se implementaron.
 - No se generó ni exportó Parque Nacional ni `rio_grande_produccion`. Sin releases ni GitHub Pages.
+
+## Validación de Fase 1 (scripts de la auditoría re-ejecutados)
+Copias en `docs/evidence/ux_fase1/scripts/` (la evidencia original de la auditoría no se pisa), salida en `docs/evidence/ux_fase1/evidencia/`.
+- Parte A: `token_en_projectState` «MLY|…» → **null**; `token_en_autoguardado` true → **false**; `recover_visible_tras_descartar` true → **false**; el primer Tab ahora arranca en el encabezado (antes en el panel oculto «Entorno nuevo»). Alto del panel Avanzado: 4453 → 3200 px. Adaptaciones del script: clics por JS sobre controles ocultos; el GPX ya no define el recorrido (decisión de Lucas, 10/12 13:18).
+- Parte B (generación real + ZIP, Río Grande, 0,41 km): con variante 1 los bordes son **idénticos** a la auditoría (`209:417:AAAA…`, izq A 209 / der C 152 D 57), o sea que el default no cambió la geometría. Con variante 2: izq A 115 B 94 / der D 101 B 68 C 40, **cambio real**. Árboles: 0 → 41 instancias (pedido de Lucas, ver «Cambios de defaults»). ZIP 252,7 MB, 60 archivos, sin token. Sin errores de página.
+- Parte C: `apagados_tras_reset` = `apagados_al_iniciar` (`geo_lomo_central`, `geo_cunetas_v5`) → **igual al config** (antes el reset los prendía).
+- `tools/pipeline/ux_tester.py`: 30/30 (incluye fases 1 y 2).
+- `node --test`: 135 bien / 17 fallas que ya existían.
+
+Estado: **APROBADO por pruebas automáticas.** Validación visual y en Assetto Corsa: PENDIENTE (Lucas).
