@@ -17624,7 +17624,7 @@ function obPanel(light) {
     html += natSel('obScT', SC.t, `<option value="mezcla"${SC.t === 'mezcla' ? ' selected' : ''}>Mezcla natural</option>`)
       + `<label class="vp-p">Zona <select id="obScZ">${Object.entries(NAT_ZONA).map(([k, n]) => `<option value="${k}"${k === SC.zona ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`
       + num('obScD', 'Densidad', SC.dens, 5, 'grupos / km', 1, 400) + num('obScE', 'Escala', SC.esc, 0.1, '×', 0.3, 3) + num('obScS', 'Semilla', SC.seed, 1, '', 1, 99999)
-      + `<div class="row"><button class="b sm" id="obScGo">🎲 Repartir en todo el camino</button><button class="b sm" id="obScClr">Quitar los automáticos</button></div><div class="row"><button class="b sm" id="obKmGo" title="Una placa verde por kilómetro a la derecha del sentido de marcha (hasta el km ${KM_MAX}). Después se pueden mover o borrar.">📍 Mojones cada km</button></div><div class="mut">Grupos irregulares (no a intervalos fijos). Después se pueden mover, girar, duplicar o borrar uno por uno.</div>`; }
+      + `<div class="row"><button class="b sm" id="obScGo">🎲 Repartir en todo el camino</button><button class="b sm" id="obScClr">Quitar los automáticos</button></div><div class="row"><button class="b sm" id="obKmGo" title="Una placa verde por kilómetro a la derecha del sentido de marcha (hasta el km ${KM_MAX}). Después se pueden mover o borrar.">📍 Mojones cada km</button><button class="b sm" id="obFenceImp" title="Alambrados desde un archivo GeoJSON, KML o GPX (líneas o polígonos). Es una referencia dibujada: no es un límite legal verificado.">🪵 Importar alambrado (GeoJSON/KML/GPX)</button><input type="file" id="obFenceFile" accept=".geojson,.json,.kml,.gpx" style="display:none"></div><div class="mut">Grupos irregulares (no a intervalos fijos). Después se pueden mover, girar, duplicar o borrar uno por uno.</div>`; }
   if (OB.type === 'brush' || OB.type === 'erase') html += num('obR', 'Radio del pincel', OB.radius, 1, 'm', 2, 80);
   if (OB.type === 'brush') html += num('obD', 'Densidad', OB.density, 0.5, 'árboles / 100 m²', 0.5, 40) + `<div class="mut">Shift + arrastrar = borrar. Mientras pintás, la cámara se mueve con el botón derecho, la rueda o WASD.</div>`;
   if (o) {
@@ -17656,6 +17656,10 @@ function obPanel(light) {
   if (OB.type === 'scatter') { const SC = OB.sc; { const e = $('#obScT'); if (e) e.onchange = () => { SC.t = e.value; }; } { const e = $('#obScZ'); if (e) e.onchange = () => { SC.zona = e.value; }; }
     on('obScD', v => { SC.dens = v; }); on('obScE', v => { SC.esc = v; }); on('obScS', v => { SC.seed = Math.round(v); });
     $('#obScGo').onclick = () => { edPushUndoPlaced(); const n = natScatter(SC); obRefresh(); obPanel(); log(`Ambientación: ${n} elementos repartidos (semilla ${SC.seed}).`, 'ok'); };
+    $('#obFenceImp').onclick = () => $('#obFenceFile').click();
+    $('#obFenceFile').onchange = async ev => { const f = ev.target.files && ev.target.files[0]; if (!f) return; try { const txt = await f.text(); edPushUndoPlaced(); const r = fenceImport(txt); obRefresh(); obPanel();
+      log(`Alambrado importado de ${f.name}: ${r.segs} tramos, ${Math.round(r.m)} m en total${r.cut ? ' (recortado a 3000 tramos)' : ''}. Es una referencia dibujada, no un límite legal verificado; cada tramo se puede mover, girar o borrar.`, r.segs ? 'ok' : 'warn'); }
+      catch (e) { log('No pude leer el alambrado: ' + e.message, 'err'); } ev.target.value = ''; };
     $('#obKmGo').onclick = () => { edPushUndoPlaced(); const n = kmPosts(); obRefresh(); obPanel(); log(`Mojones: ${n} placas de kilómetro.`, 'ok'); };
     $('#obScClr').onclick = () => { edPushUndoPlaced(); S.placed = S.placed.filter(q => !(q.k === 'nat' && q.auto)); obRefresh(); obPanel(); }; }
   on('obR', v => { OB.radius = Math.max(1, v); }); on('obD', v => { OB.density = Math.max(0.1, v); });
@@ -17753,6 +17757,22 @@ function kmPosts() {
     S.placed.push({ k: 'sign', t: 'km', txt: 'KM ' + k, ll: obLL(x, y), rot: Math.round(Math.atan2(T[1], T[0]) * 180 / Math.PI + 180), s: 1, auto: 'km' }); cnt++;
   }
   return cnt;
+}
+// 09/12: alambrados con recorrido propio desde GeoJSON (LineString/Polygon y sus Multi), KML (<coordinates>) o GPX (trkpt/rtept).
+// Cada lado de la línea pasa a ser un tramo 'fence' (largo y giro editables). No se inventan límites: solo lo que trae el archivo.
+function fenceImport(txt) {
+  const lines = [], t = String(txt || '').trim();
+  if (t[0] === '{' || t[0] === '[') { const J = JSON.parse(t), add = (ty, c) => { if (ty === 'LineString') lines.push(c); else if (ty === 'MultiLineString' || ty === 'Polygon') c.forEach(l => lines.push(l)); else if (ty === 'MultiPolygon') c.forEach(p => p.forEach(l => lines.push(l))); };
+    const walk = g => { if (!g) return; if (g.type === 'FeatureCollection') g.features.forEach(walk); else if (g.type === 'Feature') walk(g.geometry); else if (g.type === 'GeometryCollection') g.geometries.forEach(walk); else add(g.type, g.coordinates); };
+    walk(J); lines.forEach((l, i) => { lines[i] = l.map(c => [+c[1], +c[0]]); }); }
+  else { const kml = [...t.matchAll(/<coordinates>([\s\S]*?)<\/coordinates>/gi)].map(m => m[1].trim().split(/\s+/).map(p => { const q = p.split(','); return [+q[1], +q[0]]; }));
+    lines.push(...kml); const pts = [...t.matchAll(/<(?:trkpt|rtept)[^>]*lat="([-\d.]+)"[^>]*lon="([-\d.]+)"/gi)].map(m => [+m[1], +m[2]]); if (pts.length > 1) lines.push(pts); }
+  let segs = 0, m = 0, cut = false;
+  for (const l of lines) for (let i = 1; i < l.length; i++) { const a = l[i - 1], b = l[i]; if (![a[0], a[1], b[0], b[1]].every(Number.isFinite)) continue;
+    const [ax, ay] = S.base.P.fwd(a[0], a[1]), [bx, by] = S.base.P.fwd(b[0], b[1]), L = Math.hypot(bx - ax, by - ay); if (L < 1) continue;
+    if (segs >= 3000) { cut = true; break; }
+    S.placed.push({ k: 'fence', ll: [+a[0].toFixed(7), +a[1].toFixed(7)], rot: Math.round(Math.atan2(by - ay, bx - ax) / D2R), len: +L.toFixed(1), imp: 1 }); segs++; m += L; }
+  return { segs, m, cut };
 }
 function natScatter(SC) {
   const R = S.result && S.result.res; if (!R || !R.n) { log('Generá la pista primero.', 'warn'); return 0; }
