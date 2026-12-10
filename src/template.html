@@ -45,6 +45,8 @@ input[type=checkbox]{width:auto}
 #search button{border:0;background:var(--acc);border-radius:6px;padding:0 12px;font-weight:700;cursor:pointer}
 #mapwrap{flex:1;position:relative;min-width:0;display:flex}
 #viewer{display:none;position:absolute;inset:0;z-index:900;background:#000}
+body.v3d .leaflet-control-container{display:none}
+button:disabled{opacity:.45;cursor:not-allowed}
 #viewer3d{position:absolute;inset:0}#viewer3d canvas{width:100%;height:100%;display:block}
 #vtop{position:absolute;top:10px;left:10px;right:300px;z-index:4;display:flex;flex-wrap:wrap;gap:6px;align-items:center;pointer-events:none}#vtop>*{pointer-events:auto}
 #vbar{display:flex;flex-wrap:wrap;gap:5px;align-items:center}.vsep{width:1px;height:22px;background:#fff3;margin:0 2px}

@@ -87,6 +87,8 @@ function addWp(ll) {
   S.markers.push(m); refreshRoute();
 }
 $('#undo').onclick = () => {
+  if (clearUndo && !G.path.length && !S.wps.length) { const c = clearUndo; clearUndo = null; G.path = c.path; G.steps = c.steps; G.virtual = c.virtual; S.side = c.side; buildGraph(); drawSide(); c.wps.forEach(ll => addWp(ll)); traceMode() === 'pick' ? drawTrace() : refreshRoute(); log('Recorrido recuperado.'); return; }
+  clearUndo = null;
   if (traceMode() === 'pick') {
     if (G.steps.length) G.path.length = G.steps.pop();
     if (!G.path.length) { G.virtual = []; buildGraph(); }
@@ -94,7 +96,10 @@ $('#undo').onclick = () => {
   }
   if (!S.wps.length) return; S.wps.pop(); map.removeLayer(S.markers.pop()); refreshRoute();
 };
+let clearUndo = null; // UX-011: «Borrar todo» se puede deshacer
 $('#clear').onclick = () => {
+  clearUndo = { path: G.path.slice(), steps: G.steps.slice(), virtual: (G.virtual || []).slice(), side: S.side.slice(), wps: S.wps.slice() };
+  if (G.path.length || S.wps.length || S.side.length) log('Recorrido borrado. «Deshacer punto» lo vuelve a poner.');
   G.path = []; G.steps = []; G.virtual = []; buildGraph(); S.side = []; drawSide();
   S.wps = []; S.markers.forEach(m => map.removeLayer(m)); S.markers = [];
   traceMode() === 'pick' ? drawTrace() : refreshRoute();
@@ -2701,6 +2706,13 @@ const PRESETS = { list: { ripio_rio_grande: { nombre: 'Ripio – Río Grande (Ti
   async apply() { const id = this.pick(); this.cur = id; try { await this.loadTex(id); } catch (e) { log('Texturas del preset: ' + e.message, 'err'); } if (!id) { log('Preset de piso: genérico.'); return; } const P = this.list[id], d = $('#density');
     /* UX-003: el preset de zona ya no apaga los árboles; manda el usuario, después el bioma (auto = satélite tramo por tramo) */ log(`Preset de piso: ${P.nombre}${$('#pisoPreset') && $('#pisoPreset').value === 'auto' ? ' (elegido solo por la zona)' : ''}. Estepa: ${d && d.value === '0' ? 'sin árboles' : 'árboles según lo elegido a mano'}.`); } };
 
+// ---------- UX-005/010/015: estado de los controles según lo que existe de verdad ----------
+function syncUI() { try {
+  const hay = !!S.result; for (const id of ['openViewer', 'valBtn', 'viewSel']) { const b = $('#' + id); if (b) { b.disabled = !hay; b.title = hay ? (b.dataset.t0 || b.title) : 'Primero generá la pista'; if (hay && !b.dataset.t0) b.dataset.t0 = b.title; } }
+  const ao = AUTO_OBJ(); for (const id of ['objects', 'fences']) { const el = $('#' + id); if (el) { el.disabled = !ao; const lb = el.closest('label'); if (lb) lb.style.opacity = ao ? '' : '0.5'; } }
+  document.body.classList.toggle('v3d', !!($('#viewer') && $('#viewer').style.display !== 'none' && $('#viewer').style.display !== ''));
+} catch (e) { } }
+if (typeof document !== 'undefined') setInterval(syncUI, 500);
 // ---------- Variante 1·2·3 (Lucas 10/12): una sola elección en lugar de tres semillas ----------
 function aplicarVariante() { const v = $('#variante') ? +$('#variante').value || 1 : null; if (v == null) return;
   for (const id of ['wearSeed', 'bordeSeed', 'envSem']) { const el = $('#' + id); if (el) el.value = String(v); } try { RELIEF.SD = v; } catch (e) { } }
@@ -7068,7 +7080,7 @@ if ($('#gpsRef')) $('#gpsRef').onchange = async ev => {
     const clean = []; for (const p of pts) { const last = clean[clean.length - 1]; if (!last) { clean.push(p); continue; } const d = map.distance([last[0], last[1]], [p[0], p[1]]); if (d < 3 || d > 300) continue; clean.push(p); }
     const conAlt = clean.filter(p => isFinite(p[2]) && p[2] !== 0).length;
     if (clean.length < 2) throw new Error('no tiene suficientes puntos válidos');
-    S.gpsRefTrack = clean; S.gpsRef = { name: file.name }; drawGpsRef(); try { map.fitBounds(L.latLngBounds(clean.map(p => [p[0], p[1]])).pad(0.1)); } catch (e) { }
+    S.gpsRefTrack = clean; S.gpsRef = { name: file.name }; drawGpsRef(); try { map.fitBounds(L.latLngBounds(clean.map(p => [p[0], p[1]])).pad(0.1), { maxZoom: 16 }); updateHint(); } catch (e) { }
     if ($('#gpsAlt')) $('#gpsAlt').checked = true;
     let len = 0; for (let i = 1; i < clean.length; i++) len += map.distance([clean[i - 1][0], clean[i - 1][1]], [clean[i][0], clean[i][1]]);
     log(`GPX de referencia: ${file.name}, ${(len / 1000).toFixed(2)} km${conAlt ? '' : ' (SIN alturas: no aporta relieve)'}. No cambia el recorrido: marcá el tramo en el mapa; donde pase cerca del GPX (línea naranja punteada) la altura sale del GPX.`, conAlt ? 'ok' : 'warn');
@@ -7533,6 +7545,8 @@ function notesText(R) {
 }
 
 // ---------- Proyectos: guardar, abrir y recuperar automáticamente ----------
+// UX-004: las credenciales nunca viajan en el proyecto (el token de Mapillary queda solo en localStorage)
+function SECRET_INPUT(id, el) { return id === 'mlyToken' || (el && el.type === 'password'); }
 function projectState() {
   const inputs = {};
   document.querySelectorAll('aside input[id], aside select[id]').forEach(el => { if (el.type === 'file' || el.type === 'password' || el.id === 'mlyToken') return; inputs[el.id] = el.type === 'checkbox' ? el.checked : el.value; });
@@ -7562,7 +7576,7 @@ async function loadProject(st) {
   if (!st || st.app !== 'generador-de-pistas') throw new Error('No es un proyecto del generador.');
   if (typeof setExportMaterialMode === 'function') try { setExportMaterialMode(st.exportMaterial); } catch (e) { }
   if (typeof RenderProfiles !== 'undefined') RenderProfiles.setOverrides(st.renderOverrides || {});
-  for (const [id, v] of Object.entries(st.inputs || {})) { const el = document.getElementById(id); if (!el) continue; if (el.type === 'checkbox') el.checked = v; else el.value = v; }
+  for (const [id, v] of Object.entries(st.inputs || {})) { const el = document.getElementById(id); if (!el) continue; if (SECRET_INPUT(id, el)) continue; if (el.type === 'checkbox') el.checked = v; else el.value = v; }
   if (st.entorno && typeof ENTORNO_UI !== 'undefined') ENTORNO_UI.restaurar(st); // tarea D: panel de entorno
   // Tarea J (24/11/2026): si el proyecto trae una densidad explícita (inputs o entorno),
   // se respeta como elección manual: PRESETS.apply() pone density='0' cuando el preset
@@ -8100,7 +8114,8 @@ try {
     const bar = $('#recover'); bar.style.display = '';
     $('#recoverInfo').textContent = `Hay un trabajo sin guardar de ${new Date(prev.saved).toLocaleString()}.`;
     $('#recoverYes').onclick = () => { bar.style.display = 'none'; loadProject(prev).catch(e => log('No se pudo recuperar: ' + e.message, 'err')); };
-    $('#recoverNo').onclick = () => { bar.style.display = 'none'; };
+    $('#recoverNo').onclick = () => { bar.style.display = 'none'; try { localStorage.setItem('generador-pistas-auto-descartado', localStorage.getItem('generador-pistas-auto') || ''); localStorage.removeItem('generador-pistas-auto'); } catch (e) { } log('Trabajo sin guardar descartado. Si fue sin querer: «Recuperar lo descartado» (abajo del log).');
+      const u = document.createElement('button'); u.className = 'b'; u.textContent = 'Recuperar lo descartado'; u.onclick = () => { try { const d = JSON.parse(localStorage.getItem('generador-pistas-auto-descartado') || 'null'); if (d) loadProject(d); u.remove(); } catch (e) { } }; try { logEl().after(u); } catch (e) { } };
   }
 } catch (e) { }
 
