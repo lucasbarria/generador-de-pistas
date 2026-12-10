@@ -13656,6 +13656,15 @@ function acKeyMap(keys) { const all = ['ROAD', 'GRASS', 'KERB', 'SAND', ...keys]
   for (const k of all) M[k] = all.some(j => j !== k && k.includes(j)) ? k.match(/.{1,2}/g).join('_') : k;
   const v = Object.values(M), bad = v.filter(a => v.some(b => b !== a && b.includes(a))); if (bad.length) log('Claves de superficie que AC puede confundir: ' + bad.join(', '), 'warn');
   return M; }
+// 10/12 (Lucas: lluvia sin Custom Shaders Patch). Sin CSP no hay lluvia que caiga ni secado, pero sí se puede exportar
+// una PISTA MOJADA fija: texturas oscurecidas (dxtWet), charcos con geometría y menos agarre en surfaces.ini.
+// Solo con Clima «Lluvia» (hum 1) o «Después de la lluvia» (0,7); «Húmedo» y «Seco» no tocan la física.
+// Valores ESTIMADOS (a validar manejando): ripio/tierra −10 %, barro/arcilla −18 %, pasto −15 % con lluvia plena.
+function wetFriction(k, s) {
+  const hum = typeof aguaCfg === 'function' ? aguaCfg().hum : 0; if (!(hum >= 0.7) || (s && s.off)) return 1;
+  const base = /^(MUD|CLAY|SOFT)/.test(k) ? 0.18 : /^(GRASS|VERGE|SIDE)/.test(k) || (s && s.side) ? 0.15 : /^(ROAD|KERB|ASPH)/.test(k) ? 0.12 : 0.10;
+  return 1 - base * hum;
+}
 function surfacesIni(keys, AK) {
   AK = AK || acKeyMap(keys);
   const list = ['ROAD', 'GRASS', 'KERB', 'SAND', ...keys.filter(k => !['ROAD', 'GRASS', 'SAND'].includes(k))];
@@ -13663,7 +13672,8 @@ function surfacesIni(keys, AK) {
   return `; Superficies de la pista. FRICTION = agarre (1 = asfalto seco). Podés ajustar los valores.\n; Ripio: DAMPING 0 y DIRT_ADDITIVE 0 en el camino (en AC sin CSP, DIRT_ADDITIVE=1 ensucia las cubiertas en ~250 m y el auto se queda sin agarre). Frenan el banco de las curvas y la cuneta.\n; DAMPING frena el auto (barro, nieve profunda). SIN_HEIGHT/SIN_LENGTH = irregularidad del suelo.\n; El camino de ripio está partido a lo ancho: huellas firmes (GRAVEL) y lomo central + bordes de ripio suelto con piedras (LOOSE),\n; así cada rueda tiene el agarre de lo que pisa. Baches, huellas hundidas, serrucho y pozos están en la malla (la suspensión los copia).\n\n` +
     list.map((k, i) => {
       const s = surfDef(k) || extra[k] || (() => { log(`Superficie desconocida "${k}" en la malla; se usa GRAVEL`, 'warn'); return SURF.GRAVEL; })();
-      return `${MATDEF[k] && MATDEF[k].desc ? '; ' + MATDEF[k].desc + '\n' : s.side ? `; ${s.name}: ${SIDE_SURF[s.side].drop * 100} % menos agarre que el camino, sin frenado fuerte\n` : ''}[SURFACE_${i}]\nKEY=${AK[k] || k}\nFRICTION=${s.mu.toFixed(3)}\nDAMPING=${s.damp}\nWAV=\nWAV_PITCH=0\nFF_EFFECT=NULL\nDIRT_ADDITIVE=${s.dirtAdd !== undefined ? s.dirtAdd : ['CLAY', 'MUD', 'GRASS', 'SAND', 'SOFT'].includes(k) || s.dirt ? 1 : 0}\nIS_VALID_TRACK=${s.off ? 0 : 1}\nBLACK_FLAG_TIME=0\nBLACK_FLAG=0\nSIN_HEIGHT=${s.sin[0]}\nSIN_LENGTH=${s.sin[1]}\nIS_PITLANE=0\nVIBRATION_GAIN=${s.sin[0] ? 0.2 : 0}\nVIBRATION_LENGTH=${s.sin[0] ? 0.5 : 0}\n${s.csp ? `_EXT_SURFACE_TYPE=${s.csp}\n_EXT_SURFACE_TYPE_MODIFIER=${s.cspMod || 'REGULAR'}\n` : ''}`;
+      const wf = wetFriction(k, s);
+      return `${MATDEF[k] && MATDEF[k].desc ? '; ' + MATDEF[k].desc + '\n' : s.side ? `; ${s.name}: ${SIDE_SURF[s.side].drop * 100} % menos agarre que el camino, sin frenado fuerte\n` : ''}${wf < 1 ? `; pista mojada (clima del generador): agarre × ${wf.toFixed(3)}\n` : ''}[SURFACE_${i}]\nKEY=${AK[k] || k}\nFRICTION=${(s.mu * wf).toFixed(3)}\nDAMPING=${s.damp}\nWAV=\nWAV_PITCH=0\nFF_EFFECT=NULL\nDIRT_ADDITIVE=${s.dirtAdd !== undefined ? s.dirtAdd : ['CLAY', 'MUD', 'GRASS', 'SAND', 'SOFT'].includes(k) || s.dirt ? 1 : 0}\nIS_VALID_TRACK=${s.off ? 0 : 1}\nBLACK_FLAG_TIME=0\nBLACK_FLAG=0\nSIN_HEIGHT=${s.sin[0]}\nSIN_LENGTH=${s.sin[1]}\nIS_PITLANE=0\nVIBRATION_GAIN=${s.sin[0] ? 0.2 : 0}\nVIBRATION_LENGTH=${s.sin[0] ? 0.5 : 0}\n${s.csp ? `_EXT_SURFACE_TYPE=${s.csp}\n_EXT_SURFACE_TYPE_MODIFIER=${s.cspMod || 'REGULAR'}\n` : ''}`;
     }).join('\n');
 }
 
