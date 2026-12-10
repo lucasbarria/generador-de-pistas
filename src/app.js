@@ -3687,7 +3687,10 @@ function sideToTerrain(list) {
 // (R ripio suelto/piedras · G tierra del canal y del cordón · B pasto · A banquina de tierra compactada con piedras, fotos 6891/6893) y encima los
 // detalles de las fotos del preset a escala real (DETAIL 'side': 0,8 m por repetición). Límites entre franjas irregulares (ruido de 5 cm a 1,7 m),
 // el tipo de borde se mezcla por manchas donde cambia y los terrones se sombrean con el MISMO ruido que levanta la malla (Core.clodN).
-const SBP = { NU: 512, NV: 8192, MU: 64, MV: 1024 }; // test226: 160 px/m no cambió nada (4× más pesado): vuelve a 80 // test203: 80 px/m a lo largo (antes 20: borroso) // test193: 512 px a lo ancho (más grano) // Etapa 7: 2,5 cm/px a lo ancho (antes 5 cm)
+const SBP = { NU: 512, NV: 8192, MU: 64, MV: 1024 };
+// Tramos largos (10/12): la vista previa y el editor usan las bandas a 1/4 × 1/8 (≈0,5 MB por pieza en vez de 16 MB); el ZIP las pinta
+// a resolución completa de a una al exportar (withFullSideBand) y las suelta: el resultado exportado es el mismo píxel a píxel.
+const SB_PREVIEW = { NU: 128, NV: 1024, on: true }; // test226: 160 px/m no cambió nada (4× más pesado): vuelve a 80 // test203: 80 px/m a lo largo (antes 20: borroso) // test193: 512 px a lo ancho (más grano) // Etapa 7: 2,5 cm/px a lo ancho (antes 5 cm)
 // test28 (Claude 30/11, rechazo test27): canvas de la FOTO DEL CAMINO para pintar la banda de la cuneta.
 let _ROAD_PHOTO_CV = null;
 function roadPhotoCanvas() {
@@ -3718,8 +3721,12 @@ function sbMeans() { const stamp = PACK.stamp + '|' + EXPORT_MATERIAL_MODE; if (
 function sbDetails() { const S0 = sbMeans(); if (SBP.det && SBP.det.stamp === S0.stamp) return SBP.det;
   const mk = (cv, seed) => bombDetail(normDetail(cv, 512), 256, 4096, 256, seed), T = { cv: mk(S0.src.loose, 71), g: mk(S0.src.dirt, 73), b: mk(S0.src.grass, 79), a: mk(S0.src.shoulder, 83) };
   T.nm = normalFromCanvas(T.g, 2.2, 0.5); return (SBP.det = { stamp: S0.stamp, T }); }
+// Exporta una banda de costado a resolución completa sin dejarla en memoria (tramos largos): pinta, usa y vuelve a la de vista previa.
+function sbFullBegin(m) { const low = TEX[m]; if (!/^sb_[LR]_\d+$/.test(m) || !low || !low.__lowres || !S.result || !S.result.res) return null;
+  const st = { m, low, lowMk: TEX['mk_' + m] }; TEX[m] = null; TEX['mk_' + m] = null; paintSideBands(S.result.res, new Set([m]), { full: true, noPreview: true }); return st; }
+function sbFullEnd(st) { if (!st) return; const full = TEX[st.m]; if (full && full !== st.low) full.width = full.height = 1; TEX[st.m] = st.low; if (st.lowMk) TEX['mk_' + st.m] = st.lowMk; }
 function paintSideBands(res, only, opt = {}) {
-  const SB = res.sideBands; if (!SB) return 0; const S0 = sbMeans(), Wb = res.SB.W, PL = res.SB.P, MG = res.SB.M || 0, NU = SBP.NU, NV = SBP.NV, MU = SBP.MU, MV = SBP.MV; let np = 0;
+  const SB = res.sideBands; if (!SB) return 0; const lo = SB_PREVIEW.on && !opt.full; const S0 = sbMeans(), Wb = res.SB.W, PL = res.SB.P, MG = res.SB.M || 0, NU = lo ? SB_PREVIEW.NU : SBP.NU, NV = lo ? SB_PREVIEW.NV : SBP.NV, MU = SBP.MU, MV = SBP.MV; let np = 0;
   const vn = (x, y, s) => vn2(x, y, s), sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   const MAT = { A: ['loose', 'loose', 'canal', 'canal', 'cordon'], B: ['loose', 'loose', 'canal', 'canal', 'wall'], C: ['weed', 'shoulder', 'shoulder', 'shoulder', 'cordon'], D: EXPORT_MATERIAL_MODE === 'photo' ? ['loose', 'loose', 'canal', 'wall', 'grass'] /* test195: tierra antes del pasto, como la foto modelo */ : ['stones', 'stones', 'grass', 'grass', 'grass'] };
   // canal de la máscara de cada material: [R ripio, G tierra, B pasto, A banquina]
@@ -3794,9 +3801,9 @@ function paintSideBands(res, only, opt = {}) {
         for (let px = 0; px < MU; px++) { const arc = (px + 0.5) / MU * Wb, q = (py * MU + px) * 4, acc = [0, 0, 0, 0];
           for (const da of [-0.05, 0, 0.05]) { sample(d, arc + da, R.ak, R.W, R.old, side); for (let c = 0; c < 4; c++) acc[c] += msk[c] / 3; }
           for (let c = 0; c < 4; c++) mraw[q + c] = Math.round(acc[c] * 255); } }
-      cx.putImageData(im, 0, 0); roadSanitize(cv, 16); cv.__dxt = true; cv.__sb = true; TEX[name] = cv;
+      cx.putImageData(im, 0, 0); roadSanitize(cv, 16); cv.__dxt = true; cv.__sb = true; cv.__lowres = lo; TEX[name] = cv;
       mk.__raw = mraw; mk.__rgA = true; { const mi = mk.getContext('2d').createImageData(MU, MV); mi.data.set(mraw); for (let i = 3; i < mi.data.length; i += 4) mi.data[i] = 255; mk.getContext('2d').putImageData(mi, 0, 0); } TEX['mk_' + name] = mk; np++;
-      if (PV.mats && PV.mats[name]) { pvDispose(PV.mats[name]); delete PV.mats[name]; if (PV.byMesh) for (const [m, mesh] of PV.byMesh) if (m.mat === name) mesh.material = pvMat(name); } } }
+      if (!opt.noPreview && PV.mats && PV.mats[name]) { pvDispose(PV.mats[name]); delete PV.mats[name]; if (PV.byMesh) for (const [m, mesh] of PV.byMesh) if (m.mat === name) mesh.material = pvMat(name); } } }
   return np;
 }
 function terrainLibOn() {
@@ -6052,7 +6059,7 @@ async function addRBRPackage(R, target, slug) {
   for (const mat of used) {
     if (!TEX[mat]) continue;
     $('#prog').textContent = `RBR: texturas DDS ${++k}/${used.size}…`; await tick();
-    const t = rbrTexture(mat); let alfa = false; for (let i = 3; i < t.d.length; i += 16) if (t.d[i] < 245) { alfa = true; break; }
+    const sbSt = sbFullBegin(mat); let t; try { t = rbrTexture(mat); } finally { sbFullEnd(sbSt); } let alfa = false; for (let i = 3; i < t.d.length; i += 16) if (t.d[i] < 245) { alfa = true; break; }
     await f.file(`texturas/${mat}.dds`, rgbaToDDS(t.d, t.w, t.h, alfa), { compression: 'STORE' });
     texturas[mat] = { dds: `texturas/${mat}.dds`, alfa, w: t.w, h: t.h };
   }
@@ -7155,19 +7162,21 @@ if ($('#gpsRefClear')) $('#gpsRefClear').onclick = () => { S.gpsRefTrack = null;
 // Estructura según el lector/escritor de Content Manager (AcTools, Kn5Writer): versión 5,
 // coordenadas Y arriba (X = este, Z = sur), UV con V invertida, índices de 16 bits.
 class BinW {
-  constructor() { this.parts = []; this.buf = new DataView(new ArrayBuffer(1 << 20)); this.p = 0; this.size = 0; }
+  constructor() { this.parts = []; this.blobs = []; this.pend = 0; this.buf = new DataView(new ArrayBuffer(1 << 20)); this.p = 0; this.size = 0; }
+  // Tramos largos (10/12): cada ~256 MB lo escrito pasa a un Blob (el navegador lo puede llevar a disco) y se suelta de la memoria de JS
+  spill() { if (this.pend >= 256 * 1048576) { this.blobs.push(new Blob(this.parts)); this.parts = []; this.pend = 0; } }
   need(n) { if (this.p + n > this.buf.byteLength) { this.flush(); if (n > this.buf.byteLength) this.buf = new DataView(new ArrayBuffer(n)); } }
-  flush() { if (this.p) { this.parts.push(new Uint8Array(this.buf.buffer.slice(0, this.p))); this.size += this.p; this.p = 0; } }
+  flush() { if (this.p) { this.parts.push(new Uint8Array(this.buf.buffer.slice(0, this.p))); this.size += this.p; this.pend += this.p; this.p = 0; this.spill(); } }
   i32(v) { this.need(4); this.buf.setInt32(this.p, v, true); this.p += 4; }
   u32(v) { this.need(4); this.buf.setUint32(this.p, v, true); this.p += 4; }
   u16(v) { this.need(2); this.buf.setUint16(this.p, v, true); this.p += 2; }
   f32(v) { this.need(4); this.buf.setFloat32(this.p, v, true); this.p += 4; }
   u8(v) { this.need(1); this.buf.setUint8(this.p, v); this.p += 1; }
-  bytes(u8) { this.flush(); this.parts.push(u8); this.size += u8.length; }
+  bytes(u8) { this.flush(); this.parts.push(u8); this.size += u8.length; this.pend += u8.length; this.spill(); }
   str(s) { const b = new TextEncoder().encode(s); this.i32(b.length); this.bytes(b); }
   ascii(s) { for (const c of s) this.u8(c.charCodeAt(0)); }
-  blob() { this.flush(); return new Blob(this.parts, { type: 'application/octet-stream' }); }
-  reset() { this.parts.length = 0; this.p = 0; this.size = 0; }
+  blob() { this.flush(); return new Blob(this.blobs.concat(this.parts), { type: 'application/octet-stream' }); }
+  reset() { this.parts.length = 0; this.blobs = []; this.pend = 0; this.p = 0; this.size = 0; }
 }
 
 // ---------- Exportación B+C: medición, checkpoint y ZIP streaming ----------
@@ -7362,6 +7371,7 @@ async function buildKN5(R, slug, invert, opts) {
   for (const m of nmats) { if (EXPORT.isAborted()) throw new Error(EXPORT.active?.abortReason || 'Exportación cancelada'); const nm = normalOf(m), data = texOptApply(m + '_nm.dds', canvasToDDS(nm, null, m.startsWith('rs_'))); w.i32(1); w.str(m + '_nm.dds'); w.i32(data.length); w.bytes(data); if ((prk = Core.yieldIfOver(t0k)) != null) { await prk; t0k = performance.now(); } }
   for (const m of mats) {
     if (EXPORT.isAborted()) throw new Error(EXPORT.active?.abortReason || 'Exportación cancelada');
+    const sbSt = sbFullBegin(m); // tramos largos: banda a resolución completa solo mientras se escribe
     // en Assetto Corsa el sol pega más fuerte que en la vista previa y la luz ambiente es azulada:
     // oscurecemos y entibiamos las texturas de suelo para que el ripio no quede blanco y las banquinas no se vean azules
     const G = m === 'tree' || m === 'tuft' || m === 'lenga' || m === 'leaves' || m === 'leavesb' || m === 'leavesc' || m === 'usnea' || m === 'line' ? null : ['gravel', 'loose', 'asphalt', 'wet', 'ice', 'snow', 'powder'].includes(m) ? [0.7, 0.68, 0.62] : [0.8, 0.79, 0.72];
@@ -7380,7 +7390,7 @@ async function buildKN5(R, slug, invert, opts) {
     const dataT = EXPORT_MATERIAL_MODE === 'photo' && /^(ditchbot|ditchmud|ditchwall)$/.test(m) && DITCH_TINT.on ? dxtTint(data) : data;
     const dataW = soil && !/^(water|puddle)$/.test(m) && typeof aguaCfg === 'function' ? dxtWet(dataT, aguaCfg().hum) : dataT; // noche: suelo mojado según el clima
     const SEAS = ($('#season') && $('#season').value) || 'summer', dataS = /^(tree|leaves|leavesb|leavesc|usnea|lenga|line|water|puddle|people|bsign|senal)$/.test(m) ? dataW : ddsSeason(dataW, SEAS);
-    const dataO = texOptApply(m + '.dds', dataS); w.i32(1); w.str(m + '.dds'); w.i32(dataO.length); w.bytes(dataO);
+    const dataO = texOptApply(m + '.dds', dataS); w.i32(1); w.str(m + '.dds'); w.i32(dataO.length); w.bytes(dataO); sbFullEnd(sbSt);
     if ((prk = Core.yieldIfOver(t0k)) != null) { await prk; t0k = performance.now(); }
   }
   if (prof) EXPORT.mark('kn5_textures', { textures: mats.length + nmats.length + extra.length, bytes: w.size });
@@ -7505,15 +7515,15 @@ function dxt1DecodeTop(b, w, h) { const img = new Uint8ClampedArray(w * h * 4), 
 function ddsHalveAxis(b, axis) { const I = ddsInfo(b); if (!I || I.fmt !== 'DXT1') return b; const src = dxt1DecodeTop(b, I.w, I.h), nw = axis === 'w' ? I.w >> 1 : I.w, nh = axis === 'h' ? I.h >> 1 : I.h, img = new Uint8ClampedArray(nw * nh * 4);
   for (let y = 0; y < nh; y++) for (let x = 0; x < nw; x++) for (let c = 0; c < 4; c++) { const a = axis === 'w' ? (y * I.w + 2 * x) * 4 + c : (2 * y * I.w + x) * 4 + c, d = axis === 'w' ? a + 4 : a + I.w * 4; img[(y * nw + x) * 4 + c] = (src[a] + src[d]) / 2; }
   return canvasToDDS({ width: nw, height: nh, __raw: img }, null, true); }
-function texOptApply(name, bytes) { const cfg = typeof S !== 'undefined' && S.texOpt; if (!cfg || !bytes) return bytes;
+function texOptApply(name, bytes) { const cfg = typeof S !== 'undefined' && S.texOpt; if (!bytes) return bytes; if (!cfg) return texDedupe(name, bytes);
   let op = null; for (const [pat, o] of Object.entries(cfg)) { if (pat === 'dedupe') continue; if (pat === name || (pat.endsWith('*') && name.startsWith(pat.slice(0, -1)))) { op = o; break; } } if (!op) return texDedupe(name, bytes);
   const before = ddsInfo(bytes); let out = bytes; if (op === 'mip1') out = ddsDropTop(bytes); else if (op === 'w/2') out = ddsHalveAxis(bytes, 'w'); else if (op === 'h/2') out = ddsHalveAxis(bytes, 'h');
   (S.texOptLog = S.texOptLog || []).push({ name, op, antes: before && `${before.w}x${before.h} ${before.fmt} ${before.mips}mips ${bytes.length}B`, despues: (i => i && `${i.w}x${i.h} ${i.fmt} ${i.mips}mips ${out.length}B`)(ddsInfo(out)) });
   return texDedupe(name, out); }
-// dedupe (experimental): si una textura es BYTE A BYTE igual a otra ya escrita, el material apunta a la primera y en su lugar va un DDS de 4×4 sin uso
+// dedupe (activo por defecto desde el 10/12, sin pérdida): si una textura es BYTE A BYTE igual a otra ya escrita, el material apunta a la primera y en su lugar va un DDS de 4×4 sin uso
 const TEXDEDUP = { seen: new Map(), alias: new Map() };
 function texAlias(n) { return TEXDEDUP.alias.get(n) || n; }
-function texDedupe(name, b) { const cfg = typeof S !== 'undefined' && S.texOpt; if (!cfg || !cfg.dedupe || !b || b.length < 4096) return b;
+function texDedupe(name, b) { const cfg = typeof S !== 'undefined' && S.texOpt; if ((cfg && cfg.dedupe === false) || !b || b.length < 4096) return b; // 10/12 (tramos largos, Lucas): sin pérdida → activo por defecto; texOpt.dedupe=false lo apaga
   let h = 0x811c9dc5; for (let i = 0; i < b.length; i += 1) { h ^= b[i]; h = Math.imul(h, 16777619); } const key = b.length + ':' + (h >>> 0);
   const prev = TEXDEDUP.seen.get(key); if (prev && prev.b.length === b.length && prev.b.every((v, i) => v === b[i])) { TEXDEDUP.alias.set(name, prev.name);
     (S.texOptLog = S.texOptLog || []).push({ name, op: 'dedupe', antes: b.length + 'B', despues: 'alias de ' + prev.name });

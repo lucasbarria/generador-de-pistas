@@ -18,5 +18,5 @@ test('ddsDropTop no toca texturas sin mipmaps ni bytes que no son DDS', () => { 
 test('dxt1DecodeTop: bloque de un color decodifica a ese color', () => {
   const b = new Uint8Array(128 + 8); b[128] = 0x00; b[129] = 0xf8; b[130] = 0x00; b[131] = 0xf8; // c0=c1=rojo puro → modo 3 colores; índice 0
   const img = H.dxt1DecodeTop(b, 4, 4); assert.equal(img[0], 255); assert.equal(img[1], 0); assert.equal(img[2], 0); assert.equal(img[3], 255); });
-test('sin S.texOpt el export no cambia: texOptApply sale antes de tocar bytes', () => { assert.match(pick('texOptApply'), /if \(!cfg \|\| !bytes\) return bytes;/); assert.match(pick('texDedupe'), /if \(!cfg \|\| !cfg\.dedupe/); });
+test('sin S.texOpt: solo dedupe (sin pérdida); ninguna textura se achica', () => { assert.match(pick('texOptApply'), /if \(!cfg\) return texDedupe\(name, bytes\);/); assert.match(pick('texDedupe'), /cfg\.dedupe === false/); });
 test('proyectos viejos: sin campo texOpt → null (texturas originales)', () => { assert.match(src, /S\.texOpt = st\.texOpt \|\| null;/); });
