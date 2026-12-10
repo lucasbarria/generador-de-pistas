@@ -37,9 +37,9 @@ Leyenda: **HAY** = ya existe en el código · **NUEVO** = agregado en esta sesi�
 | Rombos de curva | APROBADO (visual) tras corregir el símbolo acostado | test241/242 |
 | Chevron blanco | APROBADO (visual) | test242 |
 | Carteles: texto, KM, chevron blanco y amarillo, rombos | APROBADO (visual) | test250 |
-| Alambrado, alcantarilla, tocón puestos a mano | APROBADO (visual) tras apoyarlos en el talud visible (antes quedaban enterrados); tranquera PENDIENTE (fuera de cámara) | test249/250 |
+| Alambrado (postes e hilos), alcantarilla, tocón puestos a mano | APROBADO (visual) tras apoyarlos en el talud visible (antes quedaban enterrados); tranquera PENDIENTE (fuera de cámara) | test249/250 |
 | Lengas renovales cerca del camino | Variantes 2000/2004 (palo con copa en paraguas) fuera del sorteo; siguen ralas → PENDIENTE mejorar | test244 |
-| Ñire de la biblioteca | RECHAZADO: en AC sale sin hojas (en el navegador sí); no se usa cerca del camino hasta resolverlo | test245/246 |
+| Ñire de la biblioteca | APROBADO (visual): la causa era la UV de las hojas (índice de vértice en vez del de textura) y el pie corrido hasta 9 m; corregido, copa tupida | test251 |
 | Notas del copiloto editables | APROBADO (prueba de interfaz automatizada en navegador: borrar, editar, mover, agregar, volver) | navegador |
 | Vista previa Rápida/Media/Final | IMPLEMENTADO; tiempos reales PENDIENTES de medir en la PC de Lucas (acá no hay GPU) | navegador |
 | Importar alambrado GeoJSON/KML/GPX | APROBADO (prueba de parseo); visual en juego PENDIENTE | node |
