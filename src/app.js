@@ -2638,7 +2638,7 @@ function opt() {
     treeClear: Math.max(0.3, +$('#treeClear').value || 0.8), forest: $('#forest').value,
     treeLean: $('#treeLean') ? +$('#treeLean').value || 0 : 0, usnea: $('#usnea') ? +$('#usnea').value || 0 : 0, // 09/12: viento y barba de viejo
     castor: $('#castor') ? +$('#castor').value || 0 : 0,
-    ditch: $('#ditch') ? $('#ditch').value : 'none', autoMargin: !!($('#autoMargin') && $('#autoMargin').checked), freeImg: false, autoRefs: false, rocks: AUTO_OBJ() ? +$('#rocks').value : 0, autoObj: AUTO_OBJ(),
+    ditch: $('#ditch') ? $('#ditch').value : 'none', autoMargin: !!($('#autoMargin') && $('#autoMargin').checked), freeImg: false, autoRefs: false, rocks: +$('#rocks').value, autoObj: AUTO_OBJ(),
   };
 }
 // 09/12 (Lucas): el generador pone SOLO árboles y piso; carteles, piedras al costado, troncos caídos/cortados, alambrados,
@@ -2699,7 +2699,23 @@ const PRESETS = { list: { ripio_rio_grande: { nombre: 'Ripio – Río Grande (Ti
     const G = S.routeGeom || []; if (G.length < 2) return null; const la = G.reduce((a, p) => a + p[0], 0) / G.length, lo = G.reduce((a, p) => a + p[1], 0) / G.length;
     for (const [id, P] of Object.entries(this.list)) if (this.inZone(P.zona, la, lo)) return id; return null; },
   async apply() { const id = this.pick(); this.cur = id; try { await this.loadTex(id); } catch (e) { log('Texturas del preset: ' + e.message, 'err'); } if (!id) { log('Preset de piso: genérico.'); return; } const P = this.list[id], d = $('#density');
-    if (d && !d.dataset.manual && !(typeof window !== 'undefined' && window.__densityManual) && P.arboles === 0) { d.value = '0'; } log(`Preset de piso: ${P.nombre}${$('#pisoPreset') && $('#pisoPreset').value === 'auto' ? ' (elegido solo por la zona)' : ''}. Estepa: ${d && d.value === '0' ? 'sin árboles' : 'árboles según lo elegido a mano'}.`); } };
+    /* UX-003: el preset de zona ya no apaga los árboles; manda el usuario, después el bioma (auto = satélite tramo por tramo) */ log(`Preset de piso: ${P.nombre}${$('#pisoPreset') && $('#pisoPreset').value === 'auto' ? ' (elegido solo por la zona)' : ''}. Estepa: ${d && d.value === '0' ? 'sin árboles' : 'árboles según lo elegido a mano'}.`); } };
+
+// ---------- Variante 1·2·3 (Lucas 10/12): una sola elección en lugar de tres semillas ----------
+function aplicarVariante() { const v = $('#variante') ? +$('#variante').value || 1 : null; if (v == null) return;
+  for (const id of ['wearSeed', 'bordeSeed', 'envSem']) { const el = $('#' + id); if (el) el.value = String(v); } try { RELIEF.SD = v; } catch (e) { } }
+// ---------- Bioma automático por la zona del tramo (Lucas 10/12): sin elegir a mano ----------
+function zonaDelTramo() { const G = S.routeGeom || []; if (G.length < 2) return null;
+  const la = G.reduce((a, p) => a + p[0], 0) / G.length, lo = G.reduce((a, p) => a + p[1], 0) / G.length;
+  if (la < -52.6 && la > -55.2 && lo > -68.8 && lo < -63.5) return { id: 'tdf', nombre: la < -54.0 ? 'Tierra del Fuego (bosque)' : 'Tierra del Fuego (norte, estepa)', la, lo };
+  if (la < -39 && lo < -63) return { id: 'pat', nombre: 'Patagonia', la, lo };
+  return { id: 'otra', nombre: 'Fuera de Patagonia', la, lo }; }
+function autoRegion() { if (!$('#biome') || $('#biome').value !== 'auto') return; const z = zonaDelTramo(); if (!z) return;
+  const set = (id, v) => { const el = $('#' + id); if (el && !el.dataset.manual) el.value = v; };
+  set('castor', z.id === 'tdf' ? '1' : '0'); set('usnea', z.id === 'otra' ? '0' : '1'); set('treeLean', z.id === 'otra' ? '0' : '1');
+  const msg = `Zona detectada: ${z.nombre}. Árboles, piso y costados los decide el satélite tramo por tramo.`;
+  if ($('#biomeInfo')) $('#biomeInfo').textContent = msg; if ($('#zonaInfo')) $('#zonaInfo').textContent = msg; log(msg); }
+for (const id of ['castor', 'usnea', 'treeLean', 'density']) { const el = typeof document !== 'undefined' && $('#' + id); if (el) el.addEventListener('change', ev => { if (ev.isTrusted) el.dataset.manual = '1'; }); }
 async function generate() {
   logEl().innerHTML = ''; busy(true);
   if (!(await uiAssetsOk())) { busy(false); return; }
@@ -2709,6 +2725,7 @@ async function generate() {
   if (S.mode === 'route' && S.routeGeom && S.routeGeom.length > 1) { const km = routeLen(); kmCheck(km);
     if (km > MAX_KM) throw new Error(`El recorrido mide ${km.toFixed(1)} km y el máximo es ${MAX_KM} km por tramo: más largo, el navegador se queda sin memoria y se tilda. Acortalo o dividilo en dos tramos.`);
     if (km > WARN_KM) log(`Tramo largo (${km.toFixed(1)} km): puede tardar unos ${Math.ceil(km * 0.25)} minutos. No cierres la pestaña.`); }
+  aplicarVariante(); autoRegion();
   await PRESETS.apply();
   const o = opt(), key = dataKey(o);
   if (!S.base || S.base.key !== key) await fetchBase(o, key);
@@ -5007,7 +5024,7 @@ async function rebuild(keepCam) {
             const cr = tx * (q[1] - a[1]) - ty * (q[0] - a[0]), sd = cr > 0 ? 1 : -1, w = ln.cls === 'track' || ln.cls === 'path' ? 4 : 6;
             if (!ACCS.some(z => Math.abs(z.d - cum[bi]) < 12 && z.sd === sd)) ACCS.push({ d: cum[bi], sd, w, osm: true }); } }
       } }
-    const routeArgs = { ditchTypeAt: (d, sd) => { const e = SEGC_AT(d, sd, 'forma'); return e ? e.forma : null; }, ditchFloorAt: (d, sd) => PISO_AT(d, sd), bankAt: (d, s, hw) => { const m = RGMASK.at(d, s, hw); return m.bank || 0; }, ditchBotMat: 'ditchbot', ditchWallMat: 'ditchwall', onCurv: (K, dist, step, closed, total) => CURVAS.build(K, dist, step, closed, total), bandClass: (d, s, hw) => CURVAS.bandClass(d, s, hw), cun5: PHYSG.on('cunetas_v5') ? PHYSG.ent('cunetas_v5') : null, sbExactV: EXPORT_MATERIAL_MODE === 'photo', suavizado: ($('#suavizado') && $('#suavizado').value !== '' ? Math.max(0, Math.min(100, +$('#suavizado').value)) : 60) / 100 /* test187: suavizado general de las cunetas y taludes (0 = aristas, 100 = muy redondeado) */, sideVis: PHYSG.on('bordes_rio_grande') /* test183: banda pintada única (sin franjas con corte) también fuera del preset */, bordes: PHYSG.on('bordes_rio_grande') && (typeof PRESETS === 'undefined' || PRESETS.cur === 'ripio_rio_grande') ? { ...PHYSG.ent('bordes_rio_grande'), seed: (typeof RELIEF !== 'undefined' && RELIEF.SD) || 1, forzar: (typeof $ !== 'undefined' && $('#cunVar') && $('#cunVar').value !== 'auto') ? $('#cunVar').value : null } : null, tal: PHYSG.on('taludes') ? { ...PHYSG.ent('taludes'), k: PHYSG.k('taludes'), fp: d => RGMASK.FL.pBase(d).w } : null, bareAt: S.autoW ? S.autoW.bare : null, clearAt: S.autoW ? S.autoW.clear : null, roadH, raise, bridge: BRs.length ? (x, y) => BRs.some(b => Math.hypot(x - b.p[0], y - b.p[1]) < b.half) : null, pts: rPts, closed: B.closed, width: o.width, hSmooth: o.hSmooth, height: B.height, lines: o.lines, ditch: o.ditch, terrRes: o.res, shoulder: Math.min(3.5, o.res * 1.5 + 1),
+    const routeArgs = { semillaBordes: bordeSeed(), ditchTypeAt: (d, sd) => { const e = SEGC_AT(d, sd, 'forma'); return e ? e.forma : null; }, ditchFloorAt: (d, sd) => PISO_AT(d, sd), bankAt: (d, s, hw) => { const m = RGMASK.at(d, s, hw); return m.bank || 0; }, ditchBotMat: 'ditchbot', ditchWallMat: 'ditchwall', onCurv: (K, dist, step, closed, total) => CURVAS.build(K, dist, step, closed, total), bandClass: (d, s, hw) => CURVAS.bandClass(d, s, hw), cun5: PHYSG.on('cunetas_v5') ? PHYSG.ent('cunetas_v5') : null, sbExactV: EXPORT_MATERIAL_MODE === 'photo', suavizado: ($('#suavizado') && $('#suavizado').value !== '' ? Math.max(0, Math.min(100, +$('#suavizado').value)) : 60) / 100 /* test187: suavizado general de las cunetas y taludes (0 = aristas, 100 = muy redondeado) */, sideVis: PHYSG.on('bordes_rio_grande') /* test183: banda pintada única (sin franjas con corte) también fuera del preset */, bordes: PHYSG.on('bordes_rio_grande') && (typeof PRESETS === 'undefined' || PRESETS.cur === 'ripio_rio_grande') ? { ...PHYSG.ent('bordes_rio_grande'), seed: (typeof RELIEF !== 'undefined' && RELIEF.SD) || 1, forzar: (typeof $ !== 'undefined' && $('#cunVar') && $('#cunVar').value !== 'auto') ? $('#cunVar').value : null } : null, tal: PHYSG.on('taludes') ? { ...PHYSG.ent('taludes'), k: PHYSG.k('taludes'), fp: d => RGMASK.FL.pBase(d).w } : null, bareAt: S.autoW ? S.autoW.bare : null, clearAt: S.autoW ? S.autoW.clear : null, roadH, raise, bridge: BRs.length ? (x, y) => BRs.some(b => Math.hypot(x - b.p[0], y - b.p[1]) < b.half) : null, pts: rPts, closed: B.closed, width: o.width, hSmooth: o.hSmooth, height: B.height, lines: o.lines, ditch: o.ditch, terrRes: o.res, shoulder: Math.min(3.5, o.res * 1.5 + 1),
       humAt: RELIEF.humAt, forestAt: RELIEF.forestAt, bankMat: TEX.bank && PACK.on ? 'bank' : null, bankLen: 5, sideMatAt: SIDECAT.on ? (d, sd) => SIDECAT.typeAt(d, sd) : null, sideLumpAt: SIDECAT.on ? (d, sd, e) => SIDECAT.lumpAt(d, sd, e) : null, reliefAt: RELIEF.A ? (d, s, hw, c) => RELIEF.at(d, s, hw, c) : null, roadCols: PHYSG.cols(), ditchP: { k: PHYSG.k('cunetas'), bmin: PHYSG.v('cunetas', 'profundidad_bosque_min_m', 0.38), bext: PHYSG.v('cunetas', 'profundidad_bosque_extra_m', 0.22), cmin: PHYSG.v('cunetas', 'profundidad_campo_min_m', 0.16), cext: PHYSG.v('cunetas', 'profundidad_campo_extra_m', 0.12) }, stones: RELIEF.A && $('#stones') ? +$('#stones').value : (RELIEF.A ? 1 : 0), accesses: ACCS, procAccess: !$('#access') || $('#access').checked };
     S.live = { routeArgs, cache: { keyFn: () => JSON.stringify(S.edits.filter(e => e.kind === 'shape' || e.kind === 'segc' || e.kind === 'piso')) }, sideArgs: null, sideSegs: [] };
     { const ra = { ...routeArgs, ...editFns(o, S.lastTotal, B.closed), cache: S.live.cache }; res = Core.buildRoute(ra);
@@ -6980,6 +6997,7 @@ function gpsFromText(txt, name) {
 }
 { const dd = document.getElementById('density'); if (dd) dd.addEventListener('change', ev => { if (ev.isTrusted) dd.dataset.manual = '1'; }); }
 $('#gpsFile').onchange = async ev => {
+  if ($('#gpsRef') && $('#gpsRef').onchange) return $('#gpsRef').onchange(ev); // Lucas 10/12: GPX/KML solo de referencia, nunca como recorrido
   const file = ev.target.files[0]; if (!file) return;
   logEl().innerHTML = ''; log(`Leyendo ${file.name} (${(file.size / 1e6).toFixed(0)} MB)…`);
   try {
@@ -7050,7 +7068,7 @@ if ($('#gpsRef')) $('#gpsRef').onchange = async ev => {
     const clean = []; for (const p of pts) { const last = clean[clean.length - 1]; if (!last) { clean.push(p); continue; } const d = map.distance([last[0], last[1]], [p[0], p[1]]); if (d < 3 || d > 300) continue; clean.push(p); }
     const conAlt = clean.filter(p => isFinite(p[2]) && p[2] !== 0).length;
     if (clean.length < 2) throw new Error('no tiene suficientes puntos válidos');
-    S.gpsRefTrack = clean; S.gpsRef = { name: file.name }; drawGpsRef();
+    S.gpsRefTrack = clean; S.gpsRef = { name: file.name }; drawGpsRef(); try { map.fitBounds(L.latLngBounds(clean.map(p => [p[0], p[1]])).pad(0.1)); } catch (e) { }
     if ($('#gpsAlt')) $('#gpsAlt').checked = true;
     let len = 0; for (let i = 1; i < clean.length; i++) len += map.distance([clean[i - 1][0], clean[i - 1][1]], [clean[i][0], clean[i][1]]);
     log(`GPX de referencia: ${file.name}, ${(len / 1000).toFixed(2)} km${conAlt ? '' : ' (SIN alturas: no aporta relieve)'}. No cambia el recorrido: marcá el tramo en el mapa; donde pase cerca del GPX (línea naranja punteada) la altura sale del GPX.`, conAlt ? 'ok' : 'warn');
@@ -7517,7 +7535,7 @@ function notesText(R) {
 // ---------- Proyectos: guardar, abrir y recuperar automáticamente ----------
 function projectState() {
   const inputs = {};
-  document.querySelectorAll('aside input[id], aside select[id]').forEach(el => { if (el.type === 'file') return; inputs[el.id] = el.type === 'checkbox' ? el.checked : el.value; });
+  document.querySelectorAll('aside input[id], aside select[id]').forEach(el => { if (el.type === 'file' || el.type === 'password' || el.id === 'mlyToken') return; inputs[el.id] = el.type === 'checkbox' ? el.checked : el.value; });
   const b = S.rectBounds;
   return {
     v: 1, app: 'generador-de-pistas', saved: new Date().toISOString(), mode: S.mode, inputs,
