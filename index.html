@@ -7707,13 +7707,17 @@ async function refreshRoute() {
 }
 // Largo máximo de un tramo: todo se genera y se dibuja en el navegador. Medido: 3 km ≈ 1 GB de memoria y 1 min; 10 km ≈ 1,4 GB y 2,5 min.
 // Con 50 km el navegador se queda sin memoria. Para tramos más largos: dividirlos en varios.
-const MAX_KM = 20, WARN_KM = 12;
+const MAX_KM = 60, WARN_KM = 10;
+// Perfil «tramo largo» (Lucas 10/12: tramos de 20–50 km; acepta menos detalle en costados y menos piedritas/matas 3D):
+// por encima de WARN_KM las bandas de costado se exportan a 256×4096 (en vez de 512×8192) y piedras y matas en 3D van al 40 %.
+const LARGO = { on: false, km: 0, stones: 1, tuft: 1, SB: { NU: 256, NV: 4096 } };
+function largoSet(km) { LARGO.km = km; LARGO.on = km > WARN_KM; LARGO.stones = LARGO.on ? 0.4 : 1; LARGO.tuft = LARGO.on ? 0.4 : 1; return LARGO; }
 function kmCheck(km) {
   const el = $('#kmWarn'); if (!el) return;
   if (km > MAX_KM) { el.style.display = 'block'; el.style.background = '#7f1d1d'; el.style.color = '#fff';
-    el.textContent = `⛔ ${km.toFixed(1)} km: el máximo es ${MAX_KM} km por tramo (más largo se queda sin memoria y se tilda). Deshacé puntos o dividilo en dos tramos y generá cada uno por separado.`; }
+    el.textContent = `⛔ ${km.toFixed(1)} km: el máximo es ${MAX_KM} km por tramo. Deshacé puntos o dividilo en dos tramos.`; }
   else if (km > WARN_KM) { el.style.display = 'block'; el.style.background = '#78350f'; el.style.color = '#fff';
-    el.textContent = `⚠ Tramo largo (${km.toFixed(1)} km): puede tardar unos ${Math.ceil(km * 0.25)} minutos en generarse y la vista 3D va a andar más lenta. Máximo ${MAX_KM} km.`; }
+    el.textContent = `⚠ Tramo largo (${km.toFixed(1)} km): se usa el perfil liviano (costados con menos detalle, menos piedritas y matas en 3D). Generar tarda unos ${Math.ceil(km * 0.25)} min; exportar bastante más. Máximo ${MAX_KM} km.`; }
   else el.style.display = 'none';
   if (S.routeLine && S.routeLine.setStyle) S.routeLine.setStyle({ color: km > MAX_KM ? '#e11d48' : '#ffd200' });
 }
@@ -10348,7 +10352,8 @@ async function generate() {
   try { await REFS.load(); } catch (e) { }
   if (S.mode === 'route' && S.routeGeom && S.routeGeom.length > 1) { const km = routeLen(); kmCheck(km);
     if (km > MAX_KM) throw new Error(`El recorrido mide ${km.toFixed(1)} km y el máximo es ${MAX_KM} km por tramo: más largo, el navegador se queda sin memoria y se tilda. Acortalo o dividilo en dos tramos.`);
-    if (km > WARN_KM) log(`Tramo largo (${km.toFixed(1)} km): puede tardar unos ${Math.ceil(km * 0.25)} minutos. No cierres la pestaña.`); }
+    largoSet(km); if (km > WARN_KM) log(`Tramo largo (${km.toFixed(1)} km): perfil liviano (costados 256×4096, piedritas y matas 3D al 40 %). Puede tardar unos ${Math.ceil(km * 0.25)} min en generar y más en exportar. No cierres la pestaña.`); }
+  else largoSet(0);
   aplicarVariante(); autoRegion();
   await PRESETS.apply();
   const o = opt(), key = dataKey(o);
@@ -11294,7 +11299,7 @@ function sbFullBegin(m) { const low = TEX[m]; if (!/^sb_[LR]_\d+$/.test(m) || !l
   const st = { m, low, lowMk: TEX['mk_' + m] }; TEX[m] = null; TEX['mk_' + m] = null; paintSideBands(S.result.res, new Set([m]), { full: true, noPreview: true }); return st; }
 function sbFullEnd(st) { if (!st) return; const full = TEX[st.m]; if (full && full !== st.low) full.width = full.height = 1; TEX[st.m] = st.low; if (st.lowMk) TEX['mk_' + st.m] = st.lowMk; }
 function paintSideBands(res, only, opt = {}) {
-  const SB = res.sideBands; if (!SB) return 0; const lo = SB_PREVIEW.on && !opt.full; const S0 = sbMeans(), Wb = res.SB.W, PL = res.SB.P, MG = res.SB.M || 0, NU = lo ? SB_PREVIEW.NU : SBP.NU, NV = lo ? SB_PREVIEW.NV : SBP.NV, MU = SBP.MU, MV = SBP.MV; let np = 0;
+  const SB = res.sideBands; if (!SB) return 0; const lo = SB_PREVIEW.on && !opt.full; const FULL = LARGO.on ? LARGO.SB : SBP; const S0 = sbMeans(), Wb = res.SB.W, PL = res.SB.P, MG = res.SB.M || 0, NU = lo ? SB_PREVIEW.NU : FULL.NU, NV = lo ? SB_PREVIEW.NV : FULL.NV, MU = SBP.MU, MV = SBP.MV; let np = 0;
   const vn = (x, y, s) => vn2(x, y, s), sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   const MAT = { A: ['loose', 'loose', 'canal', 'canal', 'cordon'], B: ['loose', 'loose', 'canal', 'canal', 'wall'], C: ['weed', 'shoulder', 'shoulder', 'shoulder', 'cordon'], D: EXPORT_MATERIAL_MODE === 'photo' ? ['loose', 'loose', 'canal', 'wall', 'grass'] /* test195: tierra antes del pasto, como la foto modelo */ : ['stones', 'stones', 'grass', 'grass', 'grass'] };
   // canal de la máscara de cada material: [R ripio, G tierra, B pasto, A banquina]
@@ -12669,7 +12674,7 @@ async function rebuild(keepCam) {
             const cr = tx * (q[1] - a[1]) - ty * (q[0] - a[0]), sd = cr > 0 ? 1 : -1, w = ln.cls === 'track' || ln.cls === 'path' ? 4 : 6;
             if (!ACCS.some(z => Math.abs(z.d - cum[bi]) < 12 && z.sd === sd)) ACCS.push({ d: cum[bi], sd, w, osm: true }); } }
       } }
-    const routeArgs = { semillaBordes: bordeSeed(), ditchTypeAt: (d, sd) => { const e = SEGC_AT(d, sd, 'forma'); return e ? e.forma : null; }, ditchFloorAt: (d, sd) => PISO_AT(d, sd), bankAt: (d, s, hw) => { const m = RGMASK.at(d, s, hw); return m.bank || 0; }, ditchBotMat: 'ditchbot', ditchWallMat: 'ditchwall', onCurv: (K, dist, step, closed, total) => CURVAS.build(K, dist, step, closed, total), bandClass: (d, s, hw) => CURVAS.bandClass(d, s, hw), cun5: PHYSG.on('cunetas_v5') ? PHYSG.ent('cunetas_v5') : null, sbExactV: EXPORT_MATERIAL_MODE === 'photo', suavizado: ($('#suavizado') && $('#suavizado').value !== '' ? Math.max(0, Math.min(100, +$('#suavizado').value)) : 60) / 100 /* test187: suavizado general de las cunetas y taludes (0 = aristas, 100 = muy redondeado) */, sideVis: PHYSG.on('bordes_rio_grande') /* test183: banda pintada única (sin franjas con corte) también fuera del preset */, bordes: PHYSG.on('bordes_rio_grande') && (typeof PRESETS === 'undefined' || PRESETS.cur === 'ripio_rio_grande') ? { ...PHYSG.ent('bordes_rio_grande'), seed: (typeof RELIEF !== 'undefined' && RELIEF.SD) || 1, forzar: (typeof $ !== 'undefined' && $('#cunVar') && $('#cunVar').value !== 'auto') ? $('#cunVar').value : null } : null, tal: PHYSG.on('taludes') ? { ...PHYSG.ent('taludes'), k: PHYSG.k('taludes'), fp: d => RGMASK.FL.pBase(d).w } : null, bareAt: S.autoW ? S.autoW.bare : null, clearAt: S.autoW ? S.autoW.clear : null, roadH, raise, bridge: BRs.length ? (x, y) => BRs.some(b => Math.hypot(x - b.p[0], y - b.p[1]) < b.half) : null, pts: rPts, closed: B.closed, width: o.width, hSmooth: o.hSmooth, height: B.height, lines: o.lines, ditch: o.ditch, terrRes: o.res, shoulder: Math.min(3.5, o.res * 1.5 + 1),
+    const routeArgs = { semillaBordes: bordeSeed(), stones: LARGO.stones, ditchTypeAt: (d, sd) => { const e = SEGC_AT(d, sd, 'forma'); return e ? e.forma : null; }, ditchFloorAt: (d, sd) => PISO_AT(d, sd), bankAt: (d, s, hw) => { const m = RGMASK.at(d, s, hw); return m.bank || 0; }, ditchBotMat: 'ditchbot', ditchWallMat: 'ditchwall', onCurv: (K, dist, step, closed, total) => CURVAS.build(K, dist, step, closed, total), bandClass: (d, s, hw) => CURVAS.bandClass(d, s, hw), cun5: PHYSG.on('cunetas_v5') ? PHYSG.ent('cunetas_v5') : null, sbExactV: EXPORT_MATERIAL_MODE === 'photo', suavizado: ($('#suavizado') && $('#suavizado').value !== '' ? Math.max(0, Math.min(100, +$('#suavizado').value)) : 60) / 100 /* test187: suavizado general de las cunetas y taludes (0 = aristas, 100 = muy redondeado) */, sideVis: PHYSG.on('bordes_rio_grande') /* test183: banda pintada única (sin franjas con corte) también fuera del preset */, bordes: PHYSG.on('bordes_rio_grande') && (typeof PRESETS === 'undefined' || PRESETS.cur === 'ripio_rio_grande') ? { ...PHYSG.ent('bordes_rio_grande'), seed: (typeof RELIEF !== 'undefined' && RELIEF.SD) || 1, forzar: (typeof $ !== 'undefined' && $('#cunVar') && $('#cunVar').value !== 'auto') ? $('#cunVar').value : null } : null, tal: PHYSG.on('taludes') ? { ...PHYSG.ent('taludes'), k: PHYSG.k('taludes'), fp: d => RGMASK.FL.pBase(d).w } : null, bareAt: S.autoW ? S.autoW.bare : null, clearAt: S.autoW ? S.autoW.clear : null, roadH, raise, bridge: BRs.length ? (x, y) => BRs.some(b => Math.hypot(x - b.p[0], y - b.p[1]) < b.half) : null, pts: rPts, closed: B.closed, width: o.width, hSmooth: o.hSmooth, height: B.height, lines: o.lines, ditch: o.ditch, terrRes: o.res, shoulder: Math.min(3.5, o.res * 1.5 + 1),
       humAt: RELIEF.humAt, forestAt: RELIEF.forestAt, bankMat: TEX.bank && PACK.on ? 'bank' : null, bankLen: 5, sideMatAt: SIDECAT.on ? (d, sd) => SIDECAT.typeAt(d, sd) : null, sideLumpAt: SIDECAT.on ? (d, sd, e) => SIDECAT.lumpAt(d, sd, e) : null, reliefAt: RELIEF.A ? (d, s, hw, c) => RELIEF.at(d, s, hw, c) : null, roadCols: PHYSG.cols(), ditchP: { k: PHYSG.k('cunetas'), bmin: PHYSG.v('cunetas', 'profundidad_bosque_min_m', 0.38), bext: PHYSG.v('cunetas', 'profundidad_bosque_extra_m', 0.22), cmin: PHYSG.v('cunetas', 'profundidad_campo_min_m', 0.16), cext: PHYSG.v('cunetas', 'profundidad_campo_extra_m', 0.12) }, stones: RELIEF.A && $('#stones') ? +$('#stones').value : (RELIEF.A ? 1 : 0), accesses: ACCS, procAccess: !$('#access') || $('#access').checked };
     S.live = { routeArgs, cache: { keyFn: () => JSON.stringify(S.edits.filter(e => e.kind === 'shape' || e.kind === 'segc' || e.kind === 'piso')) }, sideArgs: null, sideSegs: [] };
     { const ra = { ...routeArgs, ...editFns(o, S.lastTotal, B.closed), cache: S.live.cache }; res = Core.buildRoute(ra);
@@ -12808,8 +12813,9 @@ async function rebuild(keepCam) {
     const sideH = (i, sd, e, x, y) => { const P = res.SP && res.SP[i] && res.SP[i][sd > 0 ? 0 : 1], t = hT(x, y); if (!P) return t; const q = P.pts;
       for (let k = 1; k < q.length; k++) if (e <= q[k][0]) { const u = (e - q[k - 1][0]) / Math.max(1e-6, q[k][0] - q[k - 1][0]); const h = q[k - 1][1] + (q[k][1] - q[k - 1][1]) * u; return t == null ? h : Math.max(h, t); } return t; };
     const m = { name: 'TREES_tufts', mat: 'tuft', v: [], uv: [], f: [], n: [] }, used = new Set(); let cnt = 0;
-    for (let i = 0; i < res.n && cnt < 260000; i += 1) { for (const sd of [1, -1]) {
-      const d = res.dist[i], tk = SIDECAT.typeAt(d, sd), tp = SIDECAT.TYPES[tk]; used.add(tk); const sg = SEG_AT(d, sd); if (sg && sg.pasto === 'no') continue; const dens = Math.min(sg && sg.dens != null ? 3 : 1.7, Math.max(sg && sg.pasto === 'si' ? 1 : 0, tp.tuft * 3 + 0.6) * (sg && sg.dens != null ? sg.dens : 1)); const szK = sg && sg.alt ? sg.alt / 0.4 : 1; // test35 (Lucas: "mas finas y numerosas"): se recupera la densidad v17 (test33 la bajaba 25 % porque eran gigantes; ahora son chicas) if ((res.accessPts || []).some(a => Math.abs(a.d - d) < 8)) continue;
+    const tuftCap = Math.round(260000 * Math.max(1, LARGO.km * LARGO.tuft / 3)); // antes el tope cortaba las matas después de ~7 km
+    for (let i = 0; i < res.n && cnt < tuftCap; i += 1) { for (const sd of [1, -1]) {
+      const d = res.dist[i], tk = SIDECAT.typeAt(d, sd), tp = SIDECAT.TYPES[tk]; used.add(tk); const sg = SEG_AT(d, sd); if (sg && sg.pasto === 'no') continue; const dens = LARGO.tuft * Math.min(sg && sg.dens != null ? 3 : 1.7, Math.max(sg && sg.pasto === 'si' ? 1 : 0, tp.tuft * 3 + 0.6) * (sg && sg.dens != null ? sg.dens : 1)); const szK = sg && sg.alt ? sg.alt / 0.4 : 1; // test35 (Lucas: "mas finas y numerosas"): se recupera la densidad v17 (test33 la bajaba 25 % porque eran gigantes; ahora son chicas) if ((res.accessPts || []).some(a => Math.abs(a.d - d) < 8)) continue;
       for (let q = 0; q < 96; q++) { /* test219: pasto más tupido */ if (hashU(i, sd * 7 + q, 301) > (q >= 40 && (sd > 0 ? res.DL[i] : res.DR[i]) > 0.12 ? 0.3 : dens * 1.7)) continue; /* test219 */ /* test218 (foto modelo): talud cubierto de pasto */
         // test31 (Lucas: "las matas gigantes tapan la camara y llegan al borde"): sin matas a <1,5 m
         // del borde ni dentro de la cuneta; antes arrancaban a 0,35 m y taponaban la vista.
