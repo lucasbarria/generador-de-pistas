@@ -284,7 +284,7 @@ body.simple .adv{display:none!important}body:not(.simple) .simple-only{display:n
 <label class="f">Pasto <select id="grassType"><option value="auto" selected>Automático según la zona (satélite)</option><option value="green">Verde</option><option value="dry">Seco (patagónico)</option></select></label>
 <label class="f" title="Piso, materiales y reglas de generación. Automático: Río Grande si el camino está en esa zona, si no el genérico.">Preset de piso <select id="pisoPreset"><option value="auto" selected>Automático (según la zona)</option><option value="ripio_rio_grande">Ripio – Río Grande (Tierra del Fuego)</option><option value="generico">Genérico</option></select></label>
 <label class="f">Tipo de ripio <select id="gravelStyle"><option value="auto" selected>Automático según la zona (satélite)</option><option value="forest">Bosque (marrón, con huellas)</option><option value="steppe">Estepa (gris, canto rodado)</option><option value="ab">Aguas Blancas (húmedo)</option></select></label>
-<label class="f" title="Apagado: el generador pone solo árboles y piso; carteles, troncos, alambrados y casas los ponés vos (las piedras salen solas) en Objetos.">Objetos automáticos (carteles, troncos, alambrados) <span><input type="checkbox" id="autoObj"></span></label>
+<label class="f" title="Apagado: el generador pone solo árboles y piso; carteles, troncos, alambrados y casas los ponés vos (las piedras salen solas). En el horizonte lejano: apagado = sin estancias al azar ni alambrados; las estancias y postes de luz que figuran en OpenStreetMap se mantienen en Objetos.">Objetos automáticos (carteles, troncos, alambrados) <span><input type="checkbox" id="autoObj"></span></label>
 <label class="f" title="Casas y estancias (del mapa y detectadas por los techos en la foto satelital), alambrados y tranqueras">Objetos reales (casas, alambrados, tranqueras) <span><input type="checkbox" id="objects" checked></span></label>
 <label class="f" title="Cauces de ríos y arroyos del mapa, agua, puentes con guardarraíl y alcantarillas">Ríos, arroyos y puentes <span><input type="checkbox" id="water" checked></span></label>
 <label class="f" title="Desnivel de la subida y bajada al puente (el tablero queda más alto que el camino)">Rampas de los puentes <select id="bridgeRamp"><option value="none">Sin desnivel</option><option value="soft">Suave (1 m)</option><option value="steep" selected>Empinada (2 m)</option><option value="hard">Muy empinada (3 m, puede saltar)</option></select></label>
@@ -11608,7 +11608,8 @@ const BIOMES = {
 function nombreCtl(id) { const el = $('#' + id), lb = el && el.closest('label'); return lb ? (lb.childNodes[0] && lb.childNodes[0].textContent || id).trim().replace(/[:(].*$/, '').trim() || id : id; }
 if (typeof document !== 'undefined') document.addEventListener('change', ev => { const el = ev.target; if (!ev.isTrusted || !el || !el.id || !el.closest || !el.closest('aside')) return; if (el.type === 'file' || SECRET_INPUT(el.id, el)) return; el.dataset.manual = '1'; el.dataset.origen = 'usuario'; }, true);
 function origenes() { const o = {}; document.querySelectorAll('aside [data-origen]').forEach(el => { if (el.id) o[el.id] = el.dataset.origen; }); return o; }
-function volverAlAutomatico() { const ids = []; document.querySelectorAll('aside [data-manual]').forEach(el => { delete el.dataset.manual; el.dataset.origen = 'auto'; ids.push(el.id); }); if ($('#biome')) applyBiome($('#biome').value, true); log(ids.length ? `Volvieron al automático: ${ids.map(nombreCtl).join(', ')}.` : 'No había valores manuales.'); return ids; }
+function volverAlAutomatico(id) { const ids = []; (id ? [$('#' + id)].filter(Boolean) : document.querySelectorAll('aside [data-manual]')).forEach(el => { delete el.dataset.manual; el.dataset.origen = 'auto'; ids.push(el.id);
+    const bset = (BIOMES[$('#biome') ? $('#biome').value : 'auto'] || BIOMES.auto).set; if (!(el.id in bset)) { if (el.type === 'checkbox') el.checked = el.defaultChecked; else if (el.tagName === 'SELECT') { const o = [...el.options].find(o => o.defaultSelected) || el.options[0]; if (o) el.value = o.value; } else el.value = el.defaultValue; el.dispatchEvent(new Event('change', { bubbles: true })); } }); if ($('#biome')) applyBiome($('#biome').value, true); log(ids.length ? `Volvieron al automático: ${ids.map(nombreCtl).join(', ')}.` : 'No había valores manuales.'); return ids; }
 // UX-022: el banco de ripio usaba kind:'bank' igual que el peralte. Proyectos viejos: {kind:'bank', d, int, side} sin d0/d1 = banco de ripio.
 function migrarEdits(ed) { let n = 0; const out = ed.map(e => { if (e && e.kind === 'bank' && e.d != null && e.d0 == null && e.d1 == null) { n++; return { ...e, kind: 'gbank', migrado: 'bank→gbank' }; } return e; });
   if (n && typeof log === 'function') log(`Proyecto viejo: ${n} banco(s) de ripio migrados a su propio tipo (no cambia la pista).`); return out; }
@@ -18206,7 +18207,7 @@ async function buildLandmarks(B, o, res, hAt, hT, osm, cx, cy) {
   let sites = []; if (osm) { for (const f of osm.farms) sites.push({ p: f.p, name: f.name }); for (const b of osm.blds) { const c0 = b.reduce((a, p) => [a[0] + p[0] / b.length, a[1] + p[1] / b.length], [0, 0]); sites.push({ p: c0, bld: b }); } }
   sites = sites.filter(s => rdD(s.p[0], s.p[1], 500) > 400 && Math.hypot(s.p[0] - cx, s.p[1] - cy) < 9000).sort((a, b) => Math.hypot(a.p[0] - cx, a.p[1] - cy) - Math.hypot(b.p[0] - cx, b.p[1] - cy));
   const seed = (typeof RELIEF !== 'undefined' && RELIEF.SD) || 1, rnd = k => hashU(seed, k, 4242);
-  let fromOsm = sites.length > 0; if (!sites.length) { for (let k = 0; k < 40 && !sites.length; k++) { const a = rnd(k) * 6.283, r = 1800 + 2200 * rnd(k + 100), p = [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; if (rdD(p[0], p[1], 600) > 500) sites.push({ p, name: '' }); } }
+  let fromOsm = sites.length > 0; if (!sites.length && o && o.autoObj) { /* UX-005/024: sin «Objetos automáticos» no se inventan estancias al azar */ for (let k = 0; k < 40 && !sites.length; k++) { const a = rnd(k) * 6.283, r = 1800 + 2200 * rnd(k + 100), p = [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; if (rdD(p[0], p[1], 600) > 500) sites.push({ p, name: '' }); } }
   const placed = []; for (const s0 of sites) { if (placed.some(q => Math.hypot(q[0] - s0.p[0], q[1] - s0.p[1]) < 600) || placed.length >= 3) continue; placed.push(s0.p);
     const ang = rnd(placed.length * 7) * Math.PI, [x, y] = s0.p, ca = Math.cos(ang), sa = Math.sin(ang), at = (u, v) => [x + ca * u - sa * v, y + sa * u + ca * v];
     house(x, y, 14, 8, 2.8, ang, 'bwall', 'broofr'); { const p = at(26, 6); house(p[0], p[1], 24, 12, 4.2, ang, 'bconc', 'broofs'); } { const p = at(-8, 24); house(p[0], p[1], 9, 6, 2.5, ang + 0.05, 'bwall', 'broofs'); } }
@@ -18224,13 +18225,13 @@ async function buildLandmarks(B, o, res, hAt, hT, osm, cx, cy) {
       for (let i = best.i; fwd ? i < pts.length : i >= 0; i += fwd ? 1 : -1) { out.push(pts[i]); if (out.length > 2 && Math.hypot(pts[i][0] - p0[0], pts[i][1] - p0[1]) > 3500) break; } }
     if (out.length < 3) for (let s = 50; s <= 3500; s += 50) out.push([p0[0] + dir[0] * s, p0[1] + dir[1] * s]);
     return out; };
-  for (const [p0, dir] of ends) { const path = follow(p0, dir), Lr = Math.hypot(dir[0], dir[1]) || 1; void Lr;
+  if (o && o.autoObj) for (const [p0, dir] of ends) { const path = follow(p0, dir), Lr = Math.hypot(dir[0], dir[1]) || 1; void Lr;
     for (const sg of [1, -1]) { let acc = 0, k = 0; const off = (res.W[0] / 2 || 3) + 7;
       for (let i = 1; i < path.length; i++) { const a = path[i - 1], b = path[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.01) continue; const tx = (b[0] - a[0]) / L, ty = (b[1] - a[1]) / L, nx = -ty * sg, ny = tx * sg;
         for (let t = (5 - acc % 5) % 5; t < L; t += 5) { const x = a[0] + tx * t + nx * off, y = a[1] + ty * t + ny * off; if (hT(x, y) != null && rdD(x, y, 30) < 25) continue; const z = gz(x, y), r1 = hashU(k, sg, 77), iron = k % 4 === 3;
           const hgt = iron ? 1.2 : 1.1 + 0.25 * r1, lean = iron ? 0 : (r1 - 0.5) * 0.18; box(iron ? 'brail' : 'fpost', x + lean * nx, y + lean * ny, iron ? 0.05 : 0.11 + 0.04 * r1, iron ? 0.05 : 0.11, z - 0.2, z + hgt, Math.atan2(ty, tx) + (r1 - 0.5) * 0.3); k++; npo++; }
         acc += L; } } }
-  txt.push(`${npo} postes de alambrado siguiendo el camino fuera del tramo`);
+  txt.push(o && o.autoObj ? `${npo} postes de alambrado siguiendo el camino fuera del tramo` : 'sin alambrados de horizonte (Objetos automáticos apagado)');
   return { meshes, txt: txt.join(' · ') };
 }
 

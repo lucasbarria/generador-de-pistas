@@ -163,7 +163,7 @@ async function buildLandmarks(B, o, res, hAt, hT, osm, cx, cy) {
   let sites = []; if (osm) { for (const f of osm.farms) sites.push({ p: f.p, name: f.name }); for (const b of osm.blds) { const c0 = b.reduce((a, p) => [a[0] + p[0] / b.length, a[1] + p[1] / b.length], [0, 0]); sites.push({ p: c0, bld: b }); } }
   sites = sites.filter(s => rdD(s.p[0], s.p[1], 500) > 400 && Math.hypot(s.p[0] - cx, s.p[1] - cy) < 9000).sort((a, b) => Math.hypot(a.p[0] - cx, a.p[1] - cy) - Math.hypot(b.p[0] - cx, b.p[1] - cy));
   const seed = (typeof RELIEF !== 'undefined' && RELIEF.SD) || 1, rnd = k => hashU(seed, k, 4242);
-  let fromOsm = sites.length > 0; if (!sites.length) { for (let k = 0; k < 40 && !sites.length; k++) { const a = rnd(k) * 6.283, r = 1800 + 2200 * rnd(k + 100), p = [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; if (rdD(p[0], p[1], 600) > 500) sites.push({ p, name: '' }); } }
+  let fromOsm = sites.length > 0; if (!sites.length && o && o.autoObj) { /* UX-005/024: sin «Objetos automáticos» no se inventan estancias al azar */ for (let k = 0; k < 40 && !sites.length; k++) { const a = rnd(k) * 6.283, r = 1800 + 2200 * rnd(k + 100), p = [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; if (rdD(p[0], p[1], 600) > 500) sites.push({ p, name: '' }); } }
   const placed = []; for (const s0 of sites) { if (placed.some(q => Math.hypot(q[0] - s0.p[0], q[1] - s0.p[1]) < 600) || placed.length >= 3) continue; placed.push(s0.p);
     const ang = rnd(placed.length * 7) * Math.PI, [x, y] = s0.p, ca = Math.cos(ang), sa = Math.sin(ang), at = (u, v) => [x + ca * u - sa * v, y + sa * u + ca * v];
     house(x, y, 14, 8, 2.8, ang, 'bwall', 'broofr'); { const p = at(26, 6); house(p[0], p[1], 24, 12, 4.2, ang, 'bconc', 'broofs'); } { const p = at(-8, 24); house(p[0], p[1], 9, 6, 2.5, ang + 0.05, 'bwall', 'broofs'); } }
@@ -181,13 +181,13 @@ async function buildLandmarks(B, o, res, hAt, hT, osm, cx, cy) {
       for (let i = best.i; fwd ? i < pts.length : i >= 0; i += fwd ? 1 : -1) { out.push(pts[i]); if (out.length > 2 && Math.hypot(pts[i][0] - p0[0], pts[i][1] - p0[1]) > 3500) break; } }
     if (out.length < 3) for (let s = 50; s <= 3500; s += 50) out.push([p0[0] + dir[0] * s, p0[1] + dir[1] * s]);
     return out; };
-  for (const [p0, dir] of ends) { const path = follow(p0, dir), Lr = Math.hypot(dir[0], dir[1]) || 1; void Lr;
+  if (o && o.autoObj) for (const [p0, dir] of ends) { const path = follow(p0, dir), Lr = Math.hypot(dir[0], dir[1]) || 1; void Lr;
     for (const sg of [1, -1]) { let acc = 0, k = 0; const off = (res.W[0] / 2 || 3) + 7;
       for (let i = 1; i < path.length; i++) { const a = path[i - 1], b = path[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.01) continue; const tx = (b[0] - a[0]) / L, ty = (b[1] - a[1]) / L, nx = -ty * sg, ny = tx * sg;
         for (let t = (5 - acc % 5) % 5; t < L; t += 5) { const x = a[0] + tx * t + nx * off, y = a[1] + ty * t + ny * off; if (hT(x, y) != null && rdD(x, y, 30) < 25) continue; const z = gz(x, y), r1 = hashU(k, sg, 77), iron = k % 4 === 3;
           const hgt = iron ? 1.2 : 1.1 + 0.25 * r1, lean = iron ? 0 : (r1 - 0.5) * 0.18; box(iron ? 'brail' : 'fpost', x + lean * nx, y + lean * ny, iron ? 0.05 : 0.11 + 0.04 * r1, iron ? 0.05 : 0.11, z - 0.2, z + hgt, Math.atan2(ty, tx) + (r1 - 0.5) * 0.3); k++; npo++; }
         acc += L; } } }
-  txt.push(`${npo} postes de alambrado siguiendo el camino fuera del tramo`);
+  txt.push(o && o.autoObj ? `${npo} postes de alambrado siguiendo el camino fuera del tramo` : 'sin alambrados de horizonte (Objetos automáticos apagado)');
   return { meshes, txt: txt.join(' · ') };
 }
 
