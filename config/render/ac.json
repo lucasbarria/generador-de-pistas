@@ -236,11 +236,31 @@
       "ksSpecularEXP": 180,
       "photo": false,
       "_nota": "sesión 2: charcos con brillo especular del cielo (con 'wet' se confundían con la tierra mojada)"
+    },
+    "pozo": {
+      "albedoGain": 0.85,
+      "contrast": 1.0,
+      "pivot": 128,
+      "tint": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "ksAmbient": 1.3,
+      "ksDiffuse": 0.3,
+      "ksSpecular": 0.04,
+      "ksSpecularEXP": 12,
+      "photo": false,
+      "_nota": "10/12 (Lucas: 'las sombras sobre las huellas están negras'): el pozo usaba la clase objeto_metal (albedo ×0,44 y contraste 1,45) y su centro oscuro salía NEGRO. Brillo como la calzada (ambient 1,3), sin oscurecer la textura."
     }
   },
   "materialMap": [
     {
-      "match": "^(senal|pozo|fade_pozo|people)$",
+      "match": "^(pozo|fade_pozo)$",
+      "clase": "pozo"
+    },
+    {
+      "match": "^(senal|people)$",
       "clase": "objeto_metal"
     },
     {
