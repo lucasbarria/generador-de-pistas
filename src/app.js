@@ -8148,12 +8148,12 @@ $('#reconDetect').onclick = () => {
 
 $('#saveProj').onclick = () => {
   const st = projectState(), blob = new Blob([JSON.stringify(st)], { type: 'application/json' });
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = slugify($('#tname').value || 'pista') + '.pista.json';
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = slugify($('#tname').value || 'pista') + '.pista.json'; S.lastFile = { name: a.download, at: Date.now(), op: 'guardado' };
   document.body.appendChild(a); a.click(); a.remove();
 };
 $('#openProj').onchange = async ev => {
   const f = ev.target.files[0]; if (!f) return;
-  try { await loadProject(JSON.parse(await f.text())); } catch (e) { log('No se pudo abrir: ' + e.message, 'err'); }
+  try { await loadProject(JSON.parse(await f.text())); S.lastFile = { name: f.name, at: Date.now(), op: 'abierto' }; } catch (e) { log('No se pudo abrir: ' + e.message, 'err'); }
   ev.target.value = '';
 };
 // guardado automático en este navegador (solo lo confirmado: los cambios pendientes del editor no se guardan hasta OK)
@@ -8162,8 +8162,8 @@ function saveAutoNow() {
   try {
     const st = projectState(); if (!st.pick.path.length && !st.wps.length && !st.rect && !st.side.length && !st.placed.length) return;
     const s = JSON.stringify({ ...st, saved: undefined, view: undefined });
-    if (s !== lastAuto) { lastAuto = s; localStorage.setItem('generador-pistas-auto', JSON.stringify(st)); }
-  } catch (e) { }
+    if (s !== lastAuto) { lastAuto = s; localStorage.setItem('generador-pistas-auto', JSON.stringify(st)); } S.lastAutoAt = Date.now(); S.lastAutoErr = null;
+  } catch (e) { S.lastAutoErr = e.message; } // UX V2: indicador de guardado
 }
 setInterval(saveAutoNow, 4000);
 try {

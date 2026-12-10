@@ -519,6 +519,9 @@ body.simple .adv{display:none!important}body:not(.simple) .simple-only{display:n
 /*ENTORNO_UI*/
 </script>
 <script>
+/*UI_V2*/
+</script>
+<script>
 /* v18 (Claude 30/11, auditoría UI P0-3): todo slider muestra su valor si no tiene uno al lado. */
 (function () { function add() { document.querySelectorAll('input[type=range]').forEach(function (r) {
   var n = r.nextElementSibling; if (n && (n.tagName === 'SPAN' || n.tagName === 'OUTPUT')) return; if (r.dataset.rngv) return;

@@ -119,6 +119,8 @@ render_module = render_module.replace('/*RENDER_PROFILES*/null', json.dumps(rend
 html = html.replace('/*RENDER_MODULE*/', render_module)
 # Tarea D (20261124): panel de entorno nuevo. Marcador /*ENTORNO_UI*/ al final del body del template.
 html = html.replace('/*ENTORNO_UI*/', (s / 'entorno_ui.js').read_text(encoding='utf8'))
+# UX V2 (10/12/2026): interfaz por pasos detrás de ?ui=v2. Sin el parámetro el módulo no toca nada.
+html = html.replace('/*UI_V2*/', (s / 'ui_v2.js').read_text(encoding='utf8') if (s / 'ui_v2.js').exists() else '')
 bid = hashlib.sha1(html.encode('utf8')).hexdigest()[:12]
 base, base_status = git_base(root)
 # La fecha solo cambia si cambia el código. La procedencia (base/baseStatus) se

@@ -1,0 +1,143 @@
+{
+ "ok": {
+  "clasica_sin_v2": true,
+  "clasica_gen_en_su_seccion": true,
+  "v2_activa": true,
+  "seis_pasos": true,
+  "una_sola_instancia_por_id": true,
+  "controles_dentro_de_aside": true,
+  "modo_inicial_simple": true,
+  "simple_max_12_por_paso": true,
+  "simple_sin_semillas": true,
+  "riel_teclado": true,
+  "projectState_igual_a_clasica": true,
+  "opt_igual_a_clasica": true,
+  "modo_no_cambia_valores": true,
+  "estado_recorrido_listo": true,
+  "estado_del_camino_escribe_3": true,
+  "condicion_nieve": true,
+  "condicion_lluvia": true,
+  "resumen_entorno_efectivo": true,
+  "origen_usuario_tras_compuesto": true,
+  "insignia_origen_en_avanzado": true,
+  "volver_al_auto_un_control": true,
+  "handlers_vivos_borrar_deshacer": true,
+  "data_only_area": true,
+  "ayuda_popover": true,
+  "ayuda_esc_cierra": true,
+  "sin_resultado_botones_off": true,
+  "geo_conectado_en_diag": true,
+  "nuevo_proyecto_y_deshacer": true,
+  "indicador_guardado": true,
+  "token_fuera": true,
+  "axe_v2_sin_criticas": true,
+  "sin_errores_de_pagina": true,
+  "movil_pestanas_mapa_pasos": true,
+  "movil_objetivos_44px": true,
+  "movil_boton_principal": true,
+  "movil_sin_errores": true,
+  "tablet_carga": true,
+  "diag_por_url": true,
+  "diag_sin_v2_no_cambia_clasica": true
+ },
+ "datos": {
+  "clasica_sin_v2": null,
+  "clasica_gen_en_su_seccion": null,
+  "v2_activa": null,
+  "seis_pasos": null,
+  "una_sola_instancia_por_id": [],
+  "controles_dentro_de_aside": null,
+  "modo_inicial_simple": null,
+  "simple_max_12_por_paso": {
+   "proyecto": 1,
+   "recorrido": 0,
+   "entorno": 6,
+   "edicion": 0,
+   "revision": 0,
+   "exportacion": 0
+  },
+  "simple_visibles_ids": {
+   "proyecto": [
+    "tname"
+   ],
+   "recorrido": [],
+   "entorno": [
+    "biome",
+    "surface",
+    "v2estado",
+    "v2dia",
+    "season",
+    "variante"
+   ],
+   "edicion": [],
+   "revision": [],
+   "exportacion": []
+  },
+  "simple_sin_semillas": null,
+  "riel_teclado": [
+   "v2tab-recorrido",
+   "v2tab-exportacion",
+   "v2tab-proyecto"
+  ],
+  "recon_points_len": [
+   50,
+   50
+  ],
+  "recon_puntos_cerca_1e-5": true,
+  "projectState_igual_a_clasica": [],
+  "opt_igual_a_clasica": null,
+  "modo_no_cambia_valores": null,
+  "estado_recorrido_listo": {
+   "proyecto": "listo",
+   "recorrido": "listo",
+   "entorno": "listo",
+   "edicion": "pendiente",
+   "revision": "pendiente",
+   "exportacion": "pendiente"
+  },
+  "estado_del_camino_escribe_3": null,
+  "condicion_nieve": null,
+  "condicion_lluvia": null,
+  "resumen_entorno_efectivo": "Automático (según el satélite del lugar) · camino castigado · lluvia · verano · variante 1. Árboles: sí (densidad media); piedras al costado: según el terreno; cunetas: automática (según la ladera); objetos automáticos: no.",
+  "origen_usuario_tras_compuesto": null,
+  "insignia_origen_en_avanzado": null,
+  "volver_al_auto_un_control": null,
+  "handlers_vivos_borrar_deshacer": [
+   50,
+   0,
+   50
+  ],
+  "data_only_area": null,
+  "ayuda_popover": null,
+  "ayuda_esc_cierra": null,
+  "botones_ayuda": 15,
+  "sin_resultado_botones_off": null,
+  "geo_conectado_en_diag": [
+   true,
+   false
+  ],
+  "nuevo_proyecto_y_deshacer": [
+   0,
+   50
+  ],
+  "indicador_guardado": "Guardado en este navegador hace 0 s · sin guardar en archivo",
+  "token_fuera": null,
+  "axe_v2": [],
+  "errores_pagina": [],
+  "movil_pestanas_mapa_pasos": null,
+  "movil_objetivos_44px": [],
+  "movil_boton_principal": null,
+  "movil_sin_errores": [],
+  "tablet_carga": null,
+  "diag_por_url": null,
+  "diag_sin_v2_no_cambia_clasica": null
+ },
+ "rendimiento": {
+  "carga_clasica_s": 6.84,
+  "carga_v2_s": 6.82,
+  "cambio_modo_ms": 4,
+  "cambio_paso_ms": 4
+ },
+ "aprobadas": 39,
+ "total": 39
+}
