@@ -13754,7 +13754,7 @@ function materialsReport() {
     ...Object.values(MATDEF).filter(m => m.phys).map(m => `${m.key} — ${m.name}\n  ${m.desc || ''}\n  física: FRICTION ${m.phys.mu} · DAMPING ${m.phys.damp} · SIN ${m.phys.sin.join(' / ')}\n  geometría: ${G(m.geo)}${m.lib.det ? `\n  detalle de la biblioteca: ${m.lib.det}` : ''}\n`)].join('\n');
 }
 // costados del camino: la cuneta, la cuneta húmeda y la banquina toman el agarre del suelo del medio del camino, apenas menor
-// (−3 % / −4 % / −3 %) y casi sin frenado extra: tocar la cuneta no puede hacer trompo ni dejar el auto sin agarre
+// (cuneta −15 %, cuneta húmeda −4 %, banquina −3 %) y poco frenado extra: tocar la cuneta no puede hacer trompo ni dejar el auto sin agarre
 const SIDE_SURF = { DITCH: { drop: 0.15, damp: 0.04, sin: 1.4, name: 'Cuneta' }, SOFT: { drop: 0.04, damp: 0.02, sin: 1.6, name: 'Cuneta húmeda' }, VERGE: { drop: 0.03, damp: 0.005, sin: 1.2, name: 'Banquina' } };
 function surfDef(k) {
   if (SURF[k]) return SURF[k];
@@ -13777,6 +13777,8 @@ function wetFriction(k, s) {
   const base = /^(MUD|CLAY|SOFT)/.test(k) ? 0.18 : /^(GRASS|VERGE|SIDE)/.test(k) || (s && s.side) ? 0.15 : /^(ROAD|KERB|ASPH)/.test(k) ? 0.12 : 0.10;
   return 1 - base * hum;
 }
+// 10/12 auditoría de superficies: CLAY y MUD son pisos del CAMINO (editor de superficie, huellones): DIRT_ADDITIVE 0 como el ripio,
+// porque en AC sin CSP DIRT_ADDITIVE=1 ensucia las cubiertas a los pocos cientos de metros y se pierde agarre (ver docs/auditorias/superficies_2026_12).
 function surfacesIni(keys, AK) {
   AK = AK || acKeyMap(keys);
   const list = ['ROAD', 'GRASS', 'KERB', 'SAND', ...keys.filter(k => !['ROAD', 'GRASS', 'SAND'].includes(k))];
@@ -13785,7 +13787,7 @@ function surfacesIni(keys, AK) {
     list.map((k, i) => {
       const s = surfDef(k) || extra[k] || (() => { log(`Superficie desconocida "${k}" en la malla; se usa GRAVEL`, 'warn'); return SURF.GRAVEL; })();
       const wf = wetFriction(k, s);
-      return `${MATDEF[k] && MATDEF[k].desc ? '; ' + MATDEF[k].desc + '\n' : s.side ? `; ${s.name}: ${SIDE_SURF[s.side].drop * 100} % menos agarre que el camino, sin frenado fuerte\n` : ''}${wf < 1 ? `; pista mojada (clima del generador): agarre × ${wf.toFixed(3)}\n` : ''}[SURFACE_${i}]\nKEY=${AK[k] || k}\nFRICTION=${(s.mu * wf).toFixed(3)}\nDAMPING=${s.damp}\nWAV=\nWAV_PITCH=0\nFF_EFFECT=NULL\nDIRT_ADDITIVE=${s.dirtAdd !== undefined ? s.dirtAdd : ['CLAY', 'MUD', 'GRASS', 'SAND', 'SOFT'].includes(k) || s.dirt ? 1 : 0}\nIS_VALID_TRACK=${s.off ? 0 : 1}\nBLACK_FLAG_TIME=0\nBLACK_FLAG=0\nSIN_HEIGHT=${s.sin[0]}\nSIN_LENGTH=${s.sin[1]}\nIS_PITLANE=0\nVIBRATION_GAIN=${s.sin[0] ? 0.2 : 0}\nVIBRATION_LENGTH=${s.sin[0] ? 0.5 : 0}\n${s.csp ? `_EXT_SURFACE_TYPE=${s.csp}\n_EXT_SURFACE_TYPE_MODIFIER=${s.cspMod || 'REGULAR'}\n` : ''}`;
+      return `${MATDEF[k] && MATDEF[k].desc ? '; ' + MATDEF[k].desc + '\n' : s.side ? `; ${s.name}: ${SIDE_SURF[s.side].drop * 100} % menos agarre que el camino, sin frenado fuerte\n` : ''}${wf < 1 ? `; pista mojada (clima del generador): agarre × ${wf.toFixed(3)}\n` : ''}[SURFACE_${i}]\nKEY=${AK[k] || k}\nFRICTION=${(s.mu * wf).toFixed(3)}\nDAMPING=${s.damp}\nWAV=\nWAV_PITCH=0\nFF_EFFECT=NULL\nDIRT_ADDITIVE=${s.dirtAdd !== undefined ? s.dirtAdd : ['GRASS', 'SAND', 'SOFT'].includes(k) || s.dirt ? 1 : 0}\nIS_VALID_TRACK=${s.off ? 0 : 1}\nBLACK_FLAG_TIME=0\nBLACK_FLAG=0\nSIN_HEIGHT=${s.sin[0]}\nSIN_LENGTH=${s.sin[1]}\nIS_PITLANE=0\nVIBRATION_GAIN=${s.sin[0] ? 0.2 : 0}\nVIBRATION_LENGTH=${s.sin[0] ? 0.5 : 0}\n${s.csp ? `_EXT_SURFACE_TYPE=${s.csp}\n_EXT_SURFACE_TYPE_MODIFIER=${s.cspMod || 'REGULAR'}\n` : ''}`;
     }).join('\n');
 }
 

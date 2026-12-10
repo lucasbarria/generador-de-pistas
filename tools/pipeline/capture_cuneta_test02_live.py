@@ -505,7 +505,14 @@ def main() -> int:
     ap.add_argument('--weather-type', type=int, default=18)
     ap.add_argument('--sun-angle', type=float, default=60.0)
     ap.add_argument('--rain', type=float, default=0.0)
+    # Claude 10/12 (auditoría de superficies): vistas extra desde un JSON {nombre: {label, view, overrides}}; con --views-only solo esas
+    ap.add_argument('--views-json', default='')
+    ap.add_argument('--views-only', action='store_true')
     args = ap.parse_args()
+    if args.views_json:
+        extra = json.loads(Path(args.views_json).read_text(encoding='utf-8'))
+        if args.views_only: VIEWS.clear()
+        VIEWS.update(extra)
     if not args.execute:
         print(json.dumps({'mode': 'plan', 'track': args.track,
                           'weather': args.weather, 'views': list(VIEWS),
