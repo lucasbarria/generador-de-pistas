@@ -230,12 +230,12 @@
         1.0,
         1.0
       ],
-      "ksAmbient": 0.55,
-      "ksDiffuse": 0.22,
+      "ksAmbient": 1.1,
+      "ksDiffuse": 0.3,
       "ksSpecular": 0.85,
       "ksSpecularEXP": 180,
       "photo": false,
-      "_nota": "sesión 2: charcos con brillo especular del cielo (con 'wet' se confundían con la tierra mojada)"
+      "_nota": "sesión 2: charcos con brillo especular del cielo (con 'wet' se confundían con la tierra mojada) · 10/12 (Lucas: charcos/pozos negros sobre las huellas): ambient 0,55→1,1 y diffuse 0,22→0,3. En AC el suelo tiene 1,3 de ambient y el charco quedaba casi negro al lado."
     },
     "pozo": {
       "albedoGain": 0.85,
