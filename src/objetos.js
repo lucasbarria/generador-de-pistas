@@ -20,6 +20,11 @@ const OB_TYPES = [
   ['rock', '🪨 Piedra', 'Clic para poner una piedra grande (se choca).'],
   ['sign', '🪧 Cartel', 'Clic para poner un cartel (curva, peligro, km, publicidad o texto propio). Cerca del camino mira a los autos que vienen.'],
   ['tape', '🎗 Cinta', 'Clic para poner una cinta de público (roja y blanca) con estacas; después ajustá largo y giro.'],
+  // 09/12 (Lucas: "alcantarillas, árboles caídos o cortados, carteles y demás debería poder ponerlos yo")
+  ['fence', '🪵 Alambrado', 'Clic donde empieza el tramo de alambrado (postes de madera cada 3 m, 5 hilos); después ajustá largo y giro. Va donde vos quieras, no sigue el camino.'],
+  ['gate', '🚪 Tranquera', 'Clic para poner una tranquera de madera de 4 m entre dos postes.'],
+  ['culvert', '🕳 Alcantarilla', 'Clic sobre el camino: pone las dos cabeceras de hormigón con el caño a los costados, cruzando el camino.'],
+  ['stump', '🪓 Tocón (árbol cortado)', 'Clic para poner un tocón de árbol cortado (se choca).'],
   ['cone', '🔶 Cono', 'Clic para poner un cono.'],
   ['nat', '🪵 Naturaleza', 'Clic para poner un elemento natural (elegí abajo: tronco, ramas, arbusto, calafate, roca semienterrada, piedras o montículo).'],
   ['scatter', '🎲 Ambientación', 'Reparte elementos naturales a lo largo del camino, en grupos irregulares, con una semilla (misma semilla = mismo resultado).'],
@@ -32,7 +37,7 @@ const OB_SPECIES = { selva: 'Selva / yungas (alto, tupido)', mixto: 'Mixto', len
 const NAT_T = { tronco: ['Tronco caído', 1, 'talud'], ramas: ['Ramas', 0, 'cuneta'], arbusto: ['Arbusto', 0, 'campo'], calafate: ['Calafate', 0, 'talud'],
   roca: ['Roca semienterrada', 1, 'talud'], raices: ['Raíces expuestas', 0, 'talud'], charco: ['Charco', 0, 'cuneta'], piedras: ['Grupo de piedras', 0, 'cuneta'], monticulo: ['Montículo de tierra', 0, 'campo'] };
 const NAT_ZONA = { cuneta: 'Cuneta', talud: 'Talud', campo: 'Campo', auto: 'La de cada tipo' };
-const OB_NAME = { nat: 'Elemento natural', tree: 'Árbol', house: 'Casa', shed: 'Galpón', person: 'Persona', crowd: 'Público', rock: 'Piedra', bridge: 'Puente', lake: 'Lago', sign: 'Cartel', tape: 'Cinta', cone: 'Cono', clear: 'Zona sin árboles' };
+const OB_NAME = { fence: 'Tramo de alambrado', gate: 'Tranquera', culvert: 'Alcantarilla', stump: 'Tocón', nat: 'Elemento natural', tree: 'Árbol', house: 'Casa', shed: 'Galpón', person: 'Persona', crowd: 'Público', rock: 'Piedra', bridge: 'Puente', lake: 'Lago', sign: 'Cartel', tape: 'Cinta', cone: 'Cono', clear: 'Zona sin árboles' };
 
 // ---------- carteles: una sola textura (atlas) con los fijos y los textos propios ----------
 const SIGN_T = {
@@ -53,7 +58,7 @@ const SIGN_T = {
 const signXY = i => i < 16 ? [(i % 4) * 256, Math.floor(i / 4) * 256] : [((i - 16) % 4) * 256, 3584 + Math.floor((i - 16) / 4) * 256];
 const SIGN_DEF_TXT = { km: 'KM 1', texto: 'PRUEBA ESPECIAL', public: 'TIERRA DEL FUEGO' };
 const SIGN_W = 1024, SIGN_H = 4096; // 09/12: 2048–4095 = 64 placas de kilómetro (no cuentan en el límite de 8 textos propios)
-const KM_MAX = 48, kmNum = txt => { const m = /^\s*KM\s*(\d{1,3})\s*$/i.exec(txt || ''); const n = m ? +m[1] : 0; return n >= 1 && n <= KM_MAX ? n : 0; };
+const KM_MAX = 44, PIPE_XY = [0, 3456], kmNum = txt => { const m = /^\s*KM\s*(\d{1,3})\s*$/i.exec(txt || ''); const n = m ? +m[1] : 0; return n >= 1 && n <= KM_MAX ? n : 0; };
 function signSlotsCustom() { // hasta 8 textos distintos (estilo + texto)
   const L = []; for (const o of S.placed) if (o.k === 'sign' && SIGN_T[o.t] && SIGN_T[o.t][1] < 0 && !(o.t === 'km' && kmNum(o.txt || SIGN_DEF_TXT.km))) { const key = o.t + '|' + (o.txt || SIGN_DEF_TXT[o.t]); if (!L.includes(key) && L.length < 8) L.push(key); }
   return L;
@@ -88,6 +93,7 @@ function signAtlas(custom) {
   rombo(12, curva); rombo(13, curva, true); rombo(14, cerrada); rombo(15, cerrada, true); rombo(16, contra); rombo(17, contra, true); rombo(18, sinuoso);
   rombo(19, () => { x.fillRect(-9, -58, 18, 78); x.beginPath(); x.arc(0, 44, 11, 0, 6.3); x.fill(); });
   const chevP = (i, bg, mir) => sq(i, bg, () => { x.save(); x.translate(128, 128); if (mir) x.scale(-1, 1); x.fillStyle = '#111'; x.beginPath(); x.moveTo(-58, -92); x.lineTo(-8, -92); x.lineTo(58, 0); x.lineTo(-8, 92); x.lineTo(-58, 92); x.lineTo(8, 0); x.closePath(); x.fill(); x.restore(); x.strokeStyle = '#111'; x.lineWidth = 6; x.strokeRect(3, 3, 250, 250); });
+  { const [px, py] = PIPE_XY; x.fillStyle = '#9a9890'; x.fillRect(px, py, 256, 128); const g = x.createRadialGradient(px + 128, py + 64, 4, px + 128, py + 64, 60); g.addColorStop(0, '#050505'); g.addColorStop(0.8, '#1a1917'); g.addColorStop(1, '#55534d'); x.fillStyle = g; x.beginPath(); x.ellipse(px + 128, py + 64, 60, 60, 0, 0, 6.3); x.fill(); } // boca de caño de alcantarilla
   chevP(20, '#f7f7f2'); chevP(21, '#f7f7f2', true); chevP(22, '#f2c400'); chevP(23, '#f2c400', true);
   custom.forEach((key, i) => {
     const [t, ...rest] = key.split('|'), txt = rest.join('|'), sx = (i % 2) * 512, sy = 1024 + Math.floor(i / 2) * 256;
@@ -106,6 +112,7 @@ function signAtlas(custom) {
 }
 const signUV = i => { const [sx, sy] = signXY(i), m = 3; return [(sx + m) / SIGN_W, (sx + 256 - m) / SIGN_W, 1 - (sy + 256 - m) / SIGN_H, 1 - (sy + m) / SIGN_H]; };
 const signUVk = n => { const k = n - 1, sx = (k % 4) * 256, sy = 2048 + Math.floor(k / 4) * 128, m = 3; return [(sx + m) / SIGN_W, (sx + 256 - m) / SIGN_W, 1 - (sy + 128 - m) / SIGN_H, 1 - (sy + m) / SIGN_H]; };
+const signUVpipe = () => { const [sx, sy] = PIPE_XY, m = 3; return [(sx + 64 + m) / SIGN_W, (sx + 192 - m) / SIGN_W, 1 - (sy + 128 - m) / SIGN_H, 1 - (sy + m) / SIGN_H]; };
 const signUVc = i => { const sx = (i % 2) * 512, sy = 1024 + Math.floor(i / 2) * 256, m = 3; return [(sx + m) / SIGN_W, (sx + 512 - m) / SIGN_W, 1 - (sy + 256 - m) / SIGN_H, 1 - (sy + m) / SIGN_H]; };
 
 // ---------- coordenadas ----------
@@ -129,7 +136,7 @@ function obLakes(B) {
 function obCleared(x, y) { for (const c of OB.clearXY) { const dx = x - c[0], dy = y - c[1]; if (dx * dx + dy * dy < c[2]) return true; } return false; }
 function obStats() {
   const c = {}; for (const o of S.placed) if (o.k !== 'clear') c[o.k] = (c[o.k] || 0) + 1;
-  return Object.entries(c).map(([k, n]) => `${n} ${OB_NAME[k].toLowerCase()}${n > 1 ? (k === 'tree' || k === 'sign' ? 'es' : k === 'crowd' || k === 'clear' ? '' : 's') : ''}`).join(', ') || 'ninguno';
+  return Object.entries(c).map(([k, n]) => `${n} ${(OB_NAME[k] || k).toLowerCase()}${n > 1 ? (k === 'tree' || k === 'sign' ? 'es' : k === 'crowd' || k === 'clear' ? '' : 's') : ''}`).join(', ') || 'ninguno';
 }
 
 // ---------- mallas ----------
@@ -169,7 +176,7 @@ function obMeshes(B, ter) {
     if (nn[0] * n[0] + nn[1] * n[1] + nn[2] * n[2] >= 0) m.f.push([b, b + 1, b + 2], [b, b + 2, b + 3]); else m.f.push([b, b + 2, b + 1], [b, b + 3, b + 2]);
   };
   const custom = signSlotsCustom(), ckey = custom.join('§');
-  if (S.placed.some(o => o.k === 'sign' || o.k === 'tape' || o.k === 'cone') && (!TEX.bsign || TEX.bsign.__key !== ckey)) {
+  if (S.placed.some(o => o.k === 'sign' || o.k === 'tape' || o.k === 'cone' || o.k === 'culvert') && (!TEX.bsign || TEX.bsign.__key !== ckey)) {
     TEX.bsign = signAtlas(custom); TEX.bsign.__key = ckey; TEX.bsign.__obj = 1; if (PV.mats && PV.mats.bsign) { try { PV.mats.bsign.map.dispose(); } catch (e) { } delete PV.mats.bsign; }
   }
   const board = (m, x, y, ang, w, z0, z1, uv) => { // plancha mirando hacia 'ang' (dorso gris)
@@ -277,6 +284,25 @@ function obMeshes(B, ter) {
       for (let i = 0; i < nSeg; i++) { const [ax, ay, ah] = pts[i], [bx, by, bh] = pts[i + 1], n = [-sa, ca, 0];
         for (const zz of [0.95]) { face(m, [ax, ay, ah + zz], [bx, by, bh + zz], [bx, by, bh + zz + 0.08], [ax, ay, ah + zz + 0.08], uv, n); face(m, [bx, by, bh + zz], [ax, ay, ah + zz], [ax, ay, ah + zz + 0.08], [bx, by, bh + zz + 0.08], uv, [sa, -ca, 0]); } }
       for (const [px, py, ph] of pts) box(post, px, py, ang, 0.03, 0.03, ph - 0.3, ph + 1.1);
+    } else if (o.k === 'fence') { // postes de madera cada 3 m y paño de alambre de 5 hilos (fwire, con alfa), siguiendo el terreno
+      const post = pool('fpost', i => M('OBJECTS_FENCE_POSTS_' + i, 'fpost')), wire = pool('fwire', i => M('OBJECTS_FENCE_WIRE_' + i, 'fwire'));
+      const L = o.len || 60, ca = Math.cos(ang), sa = Math.sin(ang), nSeg = Math.max(1, Math.round(L / 3));
+      const pts = Array.from({ length: nSeg + 1 }, (_, i) => { const u = L * i / nSeg, px = x + ca * u, py = y + sa * u; return [px, py, hAt(px, py)]; });
+      for (let i = 0; i < nSeg; i++) { const [ax, ay, ah] = pts[i], [bx, by, bh] = pts[i + 1]; face(wire, [ax, ay, ah + 0.05], [bx, by, bh + 0.05], [bx, by, bh + 1.25], [ax, ay, ah + 1.25], [0, 1, 0, 1], [-sa, ca, 0]); face(wire, [bx, by, bh + 0.05], [ax, ay, ah + 0.05], [ax, ay, ah + 1.25], [bx, by, bh + 1.25], [0, 1, 0, 1], [sa, -ca, 0]); }
+      pts.forEach(([px, py, ph], i) => box(post, px, py, ang, i % 5 ? 0.05 : 0.08, i % 5 ? 0.05 : 0.08, ph - 0.4, ph + 1.3));
+    } else if (o.k === 'gate') { // tranquera 4 m × 1,3 m entre dos postes de 15 cm
+      const post = pool('fpost', i => M('OBJECTS_FENCE_POSTS_' + i, 'fpost')), g = pool('fgate', i => M('OBJECTS_GATE_' + i, 'fgate')), ca = Math.cos(ang), sa = Math.sin(ang), W = 4 * s;
+      const A = [x - ca * W / 2, y - sa * W / 2], B = [x + ca * W / 2, y + sa * W / 2];
+      face(g, [A[0], A[1], h + 0.15], [B[0], B[1], h + 0.15], [B[0], B[1], h + 1.45], [A[0], A[1], h + 1.45], [0, 1, 0, 1], [-sa, ca, 0]); face(g, [B[0], B[1], h + 0.15], [A[0], A[1], h + 0.15], [A[0], A[1], h + 1.45], [B[0], B[1], h + 1.45], [1, 0, 0, 1], [sa, -ca, 0]);
+      for (const [px, py] of [A, B]) box(post, px - ca * 0.1 * Math.sign(px - x || 1), py, ang, 0.08, 0.08, hAt(px, py) - 0.5, hAt(px, py) + 1.6);
+    } else if (o.k === 'culvert') { // alcantarilla: cabecera de hormigón a cada lado del camino con la boca del caño (Ø 0,8 m)
+      const conc = pool('bconc', i => M('OBJECTS_PLACED_CULVERT_' + i, 'bconc')), dark = pool('bsign', i => M('OBJECTS_SIGNS_' + i, 'bsign')), ca = Math.cos(ang), sa = Math.sin(ang), half = (o.w || 12) / 2;
+      for (const sd of [-1, 1]) { const cx = x - sa * half * sd, cy = y + ca * half * sd, hz = hAt(cx, cy) - 0.4;
+        box(conc, cx, cy, ang, 1.3, 0.15, hz - 0.3, hz + 1.0); box(conc, cx - sa * 0.6 * sd, cy + ca * 0.6 * sd, ang, 1.5, 0.45, hz - 0.35, hz - 0.15); // muro y solera
+        const ox = cx - sa * 0.16 * sd, oy = cy + ca * 0.16 * sd, r = 0.4, nrm = [-sa * sd, ca * sd, 0];
+        face(dark, [ox - ca * r, oy - sa * r, hz - 0.15], [ox + ca * r, oy + sa * r, hz - 0.15], [ox + ca * r, oy + sa * r, hz + 0.6], [ox - ca * r, oy - sa * r, hz + 0.6], signUVpipe(), nrm); }
+    } else if (o.k === 'stump') { const m = pool('stumpw', i => M(`${9250 + i}WALL`, 'nbark')), r = 0.22 * s; // WALL: se choca
+      cyl(m, [x, y, h - 0.2], [x + 0.03, y + 0.02, h + 0.45 * s], r * 1.15, r, 10); // eje apenas inclinado: con el eje vertical exacto cyl() arma anillos degenerados
     } else if (o.k === 'cone') {
       const m = pool('sign', i => M('OBJECTS_SIGNS_' + i, 'bsign')), [u0, u1, v0, v1] = signUV(9), r = 0.17 * s, Hc = 0.7 * s, seg = 10, b = m.v.length;
       for (let k = 0; k <= seg; k++) { const a = k / seg * Math.PI * 2, u = u0 + (u1 - u0) * k / seg; m.v.push([x + Math.cos(a) * r, y + Math.sin(a) * r, h], [x + Math.cos(a) * 0.025, y + Math.sin(a) * 0.025, h + Hc]); m.uv.push([u, v0], [u, v1]); }
@@ -403,6 +429,11 @@ function obNew(type, p) {
     const t = OB.signT || 'curvaD'; return { k: 'sign', ll, t, txt: SIGN_T[t][1] < 0 ? SIGN_DEF_TXT[t] : undefined, rot: ta != null ? Math.round(ta + 180) : yaw, s: 1 };
   }
   if (type === 'cone') return { k: 'cone', ll, rot: 0, s: 1 };
+  if (type === 'fence' || type === 'gate' || type === 'culvert') { const q = edNearestD(p.x, p.y), a = q.dist < 40 ? edAt(q.d) : null, ta = a ? Math.atan2(a.T[1], a.T[0]) / D2R : yaw - 90;
+    if (type === 'fence') return { k: 'fence', ll, rot: Math.round(ta), len: 60 };
+    if (type === 'gate') return { k: 'gate', ll, rot: Math.round(ta), s: 1 };
+    return { k: 'culvert', ll: a ? obLL(a.x, a.y) : ll, rot: Math.round(ta), w: a ? +(a.hw * 2 + 5).toFixed(1) : 12 }; }
+  if (type === 'stump') return { k: 'stump', ll, rot: Math.round(Math.random() * 360), s: +(0.8 + Math.random() * 0.5).toFixed(2) };
   if (type === 'nat') return { k: 'nat', t: OB.natT || 'tronco', ll, rot: Math.round(Math.random() * 360), s: +(0.8 + Math.random() * 0.5).toFixed(2), sd: Math.floor(Math.random() * 1e6) };
   return null;
 }
@@ -463,7 +494,7 @@ function obRings(p) {
   }
   if (OB.selRing) { PV.scene.remove(OB.selRing); OB.selRing = null; }
   if (OB.sel && ED.tool === 'place' && S.placed.includes(OB.sel)) {
-    const o = OB.sel, [x, y] = obXY(o), r = o.k === 'lake' ? o.r : o.k === 'bridge' || o.k === 'tape' ? (o.len || 20) / 2 : o.k === 'sign' ? 2 : o.k === 'cone' ? 0.6 : o.k === 'shed' ? 9 * (o.s || 1) : o.k === 'house' ? 5.5 * (o.s || 1) : o.k === 'crowd' ? (o.r || 4) + 1 : 1.5;
+    const o = OB.sel, [x, y] = obXY(o), r = o.k === 'lake' ? o.r : o.k === 'bridge' || o.k === 'tape' ? (o.len || 20) / 2 : o.k === 'fence' ? (o.len || 60) / 2 : o.k === 'gate' ? 2.2 : o.k === 'culvert' ? (o.w || 12) / 2 : o.k === 'stump' ? 0.6 : o.k === 'sign' ? 2 : o.k === 'cone' ? 0.6 : o.k === 'shed' ? 9 * (o.s || 1) : o.k === 'house' ? 5.5 * (o.s || 1) : o.k === 'crowd' ? (o.r || 4) + 1 : 1.5;
     OB.selRing = obCircle(r, 0x00e5ff); OB.selRing.position.set(x, (o.k === 'bridge' ? o._top : obGround()(x, y)) + 0.3, -y); PV.scene.add(OB.selRing);
   }
   if (PV.invalidate) PV.invalidate(2);
@@ -501,6 +532,8 @@ function obPanel(light) {
     if (o.k !== 'lake' && o.k !== 'bridge') html += `<div class="row"><button class="b sm" id="obDup">⧉ Duplicar</button></div>`;
     if (o.k === 'sign') { html += signSel('obSt', o.t) + num('obS', 'Tamaño', o.s || 1, 0.1, '×', 0.3, 4); if (SIGN_T[o.t][1] < 0) html += `<label class="vp-p">Texto <input type="text" id="obTxt" maxlength="40" value="${String(o.txt || '').replace(/"/g, '&quot;')}"></label>`; }
     if (o.k === 'tape') html += num('obBl', 'Largo', o.len || 20, 1, 'm', 2, 300);
+    if (o.k === 'fence') html += num('obBl', 'Largo', o.len || 60, 3, 'm', 3, 1500);
+    if (o.k === 'culvert') html += num('obBw', 'Distancia entre cabeceras', o.w || 12, 0.5, 'm', 6, 40);
     if (o.k === 'cone') html += num('obS', 'Tamaño', o.s || 1, 0.1, '×', 0.3, 4);
     if (o.k === 'crowd') html += num('obN', 'Personas', o.n || 12, 1, '', 1, 200) + num('obCr', 'Radio del grupo', o.r || 4, 0.5, 'm', 1, 60);
     if (o.k === 'lake') html += num('obLr', 'Radio', o.r, 1, 'm', 3, 300) + num('obLd', 'Profundidad', o.depth || 2, 0.5, 'm', 0.3, 20);
