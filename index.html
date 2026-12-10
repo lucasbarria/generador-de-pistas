@@ -2923,7 +2923,7 @@ const Core = (() => {
       // kind 1 (latifoliada) → L_REN · kind 0 (conífera, rara) → L_ADU · kind 2 (arbusto de borde) → NIRE.
       if (bib && bibRng) {
         try {
-          let sw = bib.sortearArbol(kind === 2 ? 'NIRE' : 'L_REN', bibRng); /* test246: el ñire de la biblioteca sale SIN hojas en AC (en el navegador sí); hasta resolverlo no se usa de más */ if (sw.tipo === 'L_REN' && !dead) sw.escala = +(sw.escala * 0.8).toFixed(3); if (dead) sw = bib.sortearArbol('L_REN', bibRng, { seca: true }); /* 08/12 (Lucas: árbol pelado feo): L_ADU sale ralo y espinoso, va L_REN tupido */ for (let k = 0; k < 6 && sw.seca && dr < 45 && !dead; k++) sw = bib.sortearArbol('L_REN', bibRng); // 03/12 (Lucas): nada de árboles secos pelados cerca del camino
+          let sw = bib.sortearArbol(kind === 2 || (!dead && bibRng() < 0.5) ? 'NIRE' : 'L_REN', bibRng); /* 10/12: ñire arreglado (UV de hojas y pie centrado): mitad ñire tupido, mitad lenga cerca del camino */ if (sw.tipo === 'L_REN' && !dead) sw.escala = +(sw.escala * 0.8).toFixed(3); if (dead) sw = bib.sortearArbol('L_REN', bibRng, { seca: true }); /* 08/12 (Lucas: árbol pelado feo): L_ADU sale ralo y espinoso, va L_REN tupido */ for (let k = 0; k < 6 && sw.seca && dr < 45 && !dead; k++) sw = bib.sortearArbol('L_REN', bibRng); // 03/12 (Lucas): nada de árboles secos pelados cerca del camino
           bibInst.push({ x: +x.toFixed(2), y: +y.toFixed(2), z: +h.toFixed(2), tipo: sw.tipo, variante: sw.variante, escala: sw.escala, giro: sw.giro, dr: +dr.toFixed(1) });
           // v17 (Claude 30/11, Lucas: "los árboles no son los que hiciste"): dentro de 40 m (y hasta 400, mismo criterio que
           // BIBLIOTECA.instanciasAMallas) el árbol lo pone la biblioteca; no se dibuja ADEMÁS el procedural encima.
@@ -18652,7 +18652,7 @@ const BIBLIOTECA = (() => {
     // solo las caras con índices globales. La fusión arma el mapa local por objeto.
     const out = { objetos: {}, orden: [], V: [], N: [], UV: [] };
     let cur = null;
-    const mk = () => ({ mat: '', f: [], fn: [] });
+    const mk = () => ({ mat: '', f: [], fn: [], ft: [] });
     for (const lineaRaw of texto.split(/\r?\n/)) {
       const linea = lineaRaw.trim();
       if (!linea || linea[0] === '#') continue;
@@ -18664,15 +18664,16 @@ const BIBLIOTECA = (() => {
       if (k === 'vn') { const p = r.split(/\s+/).map(Number); out.N.push([p[0], p[1], p[2]]); continue; }
       if (k === 'vt') { const p = r.split(/\s+/).map(Number); out.UV.push([p[0], p[1]]); continue; }
       if (k === 'f' && cur) {
-        const t = r.split(/\s+/), f = [], fn = [];
+        const t = r.split(/\s+/), f = [], fn = [], ft = [];
         for (const tok of t) {
           const parts = tok.split('/');
           const vi = parseInt(parts[0], 10); f.push(vi < 0 ? out.V.length + vi : vi - 1);
+          if (parts[1]) { const ti = parseInt(parts[1], 10); ft.push(ti < 0 ? out.UV.length + ti : ti - 1); }
           if (parts[2]) { const ni = parseInt(parts[2], 10); fn.push(ni < 0 ? out.N.length + ni : ni - 1); }
         }
         // abanico (los OBJ de Blender salen triangulados; por si vienen quads/poligonos)
         const obj = out.objetos[cur];
-        for (let q = 1; q + 1 < f.length; q++) { obj.f.push([f[0], f[q], f[q + 1]]); if (fn.length === f.length) obj.fn.push([fn[0], fn[q], fn[q + 1]]); }
+        for (let q = 1; q + 1 < f.length; q++) { obj.f.push([f[0], f[q], f[q + 1]]); if (fn.length === f.length) obj.fn.push([fn[0], fn[q], fn[q + 1]]); if (ft.length === f.length) obj.ft.push([ft[0], ft[q], ft[q + 1]]); }
         continue;
       }
     }
@@ -18745,16 +18746,23 @@ const BIBLIOTECA = (() => {
         }
         if (!objs.length) objs = Object.entries(obj.objetos);
         objs = objs.filter(([n]) => !/_ramas_secas$/.test(n)); // 06/12 (Lucas): sin ramas peladas largas
+        // 10/12: centro del pie de la variante (vértices de corteza a menos de 30 cm del suelo). En el OBJ del ñire las 4 variantes
+        // están puestas una al lado de la otra (x de -11 a +11 m): sin restar el pie, cada ñire aparecía hasta 9 m corrido de su lugar.
+        let px0 = 0, pz0 = 0; { let sx = 0, sz = 0, c = 0; for (const [nm, O2] of objs) { if (matDe(nm, O2.mat) !== 'bark') continue; for (const f of O2.f) for (const ix of f) { const v = obj.V[ix]; if (v && v[1] < 0.3) { sx += v[0]; sz += v[2]; c++; } } }
+          if (c) { px0 = sx / c; pz0 = sz / c; } }
         for (const [nombre, O] of objs) {
           const md = matDe(nombre, O.mat), m = grp(md === 'leaves' && o.leafVar ? ['leaves', 'leavesb', 'leavesc'][Math.floor(hi(5) * 3)] : md), b0 = m.v.length; // 09/12: color de hoja por árbol
           // mapa local por objeto: índice global del OBJ → índice local en la malla fusionada
           const loc = new Map(), sc = new Set();
-          const vert = (ix) => {
-            if (loc.has(ix)) return loc.get(ix);
-            const vi = obj.V[ix], ui = obj.UV[ix], ni = obj.N[ix];
+          // 10/12: la UV sale del índice de textura de la cara (v/vt/vn). Antes se usaba UV[índice del vértice]: andaba en la
+          // lenga (mismo orden) pero en el ñire todas las hojas quedaban en UV (0,0) = píxel transparente → ñire SIN hojas en AC.
+          const vert = (ix, ti) => {
+            const key = ti == null ? ix : ix + '/' + ti;
+            if (loc.has(key)) return loc.get(key);
+            const vi = obj.V[ix], ui = ti != null ? obj.UV[ti] : obj.UV[ix], ni = obj.N[ix];
             // v17 (Claude 30/11): los OBJ salen de Blender con Y ARRIBA (L_REN: y 0..12 m). El tramo es [este, norte, arriba]:
             // antes se tomaba vi[1] como norte y vi[2] como altura → los árboles de la biblioteca quedaban ACOSTADOS.
-            const x = vi[0] * esc, y = -vi[2] * esc, z = vi[1] * esc;
+            const x = (vi[0] - px0) * esc, y = -(vi[2] - pz0) * esc, z = vi[1] * esc;
             const li = m.v.length;
             const dl = inclina(z);
             m.v.push([i.x + x * cg - y * sg + dl * lx, i.y + x * sg + y * cg + dl * ly, i.z + z - 0.15]); // -0.15: anclaje al piso
@@ -18762,14 +18770,14 @@ const BIBLIOTECA = (() => {
             m.uv.push(ui ? [ui[0], ui[1]] : [0, 0]);
             if (ni) { const nx = ni[0], ny = -ni[2], nz = ni[1]; m.n.push([nx * cg - ny * sg, nx * sg + ny * cg, nz]); }
             else m.n.push([0, 0, 1]);
-            loc.set(ix, li);
+            loc.set(key, li);
             return li;
           };
           for (let fi = 0; fi < O.f.length; fi++) {
-            const f = O.f[fi], fn = O.fn && O.fn.length === O.f.length ? O.fn[fi] : null;
-            if (fn) { for (let q = 0; q < f.length; q++) { const li = vert(f[q]); if (m.n[li] && fn[q]) { m.n[li] = obj.N[fn[q]] ? [obj.N[fn[q]][0] * cg + obj.N[fn[q]][2] * sg, obj.N[fn[q]][0] * sg - obj.N[fn[q]][2] * cg, obj.N[fn[q]][1]] : m.n[li]; } } }
-            else for (const ix of f) vert(ix);
-            const fl = f.map(ix => vert(ix)); m.f.push(fl);
+            const f = O.f[fi], fn = O.fn && O.fn.length === O.f.length ? O.fn[fi] : null, ft = O.ft && O.ft.length === O.f.length ? O.ft[fi] : null;
+            if (fn) { for (let q = 0; q < f.length; q++) { const li = vert(f[q], ft ? ft[q] : null); if (m.n[li] && fn[q]) { m.n[li] = obj.N[fn[q]] ? [obj.N[fn[q]][0] * cg + obj.N[fn[q]][2] * sg, obj.N[fn[q]][0] * sg - obj.N[fn[q]][2] * cg, obj.N[fn[q]][1]] : m.n[li]; } } }
+            else f.forEach((ix, q) => vert(ix, ft ? ft[q] : null));
+            const fl = f.map((ix, q) => vert(ix, ft ? ft[q] : null)); m.f.push(fl);
             // 06/12: hojas de la biblioteca de UNA sola cara -> de un lado AC no las dibuja y el árbol se ve pelado.
             // Cara trasera con vértices propios (normal invertida; compartirlos deja la cara negra).
             if (/^leaves/.test(m.mat)) { const bk = fl.slice().reverse().map(li => { const nn = m.n[li]; m.v.push(m.v[li]); m.uv.push(m.uv[li]); m.n.push(nn ? [-nn[0], -nn[1], -nn[2]] : nn); return m.v.length - 1; }); m.f.push(bk); fl.__bk = bk; }
