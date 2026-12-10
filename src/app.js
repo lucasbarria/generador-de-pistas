@@ -5305,7 +5305,7 @@ async function rebuild(keepCam) {
       log(`Clasificación de vegetación: ${citadas} fotos confirmadas citan lenga; ${usaAB ? 'servicio de evidencia para este tramo (radio ' + (PHOTOMAT.RADIUS / 1000) + ' km)' : 'este tramo queda fuera del piloto Aguas Blancas: sin evidencia fotográfica local'}. Tipos estimados = OSM/satélite; el resto es procedural. Detalle en VEGETACION.txt del ZIP.`); }
   }
   if (typeof globalThis !== 'undefined') globalThis.AGUA_RES = res; // charcos a mano: se amoldan a la superficie real (camino, cuneta, talud)
-  if (B.mode === 'route' && S.placed.length) { const pm = obMeshes(B, ter); meshes.push(...pm); log(`Objetos puestos a mano: ${obStats()}.`); }
+  if (B.mode === 'route' && S.placed.length) { const pm = obMeshes(B, ter, meshes); meshes.push(...pm); log(`Objetos puestos a mano: ${obStats()}.`); }
   if (B.mode === 'route' && typeof aguaMeshes === 'function') { try { meshes.push(...aguaMeshes(B, res)); } catch (e) { log('Agua: ' + e.message, 'warn'); } } // noche 07/12: charcos en cunetas, huellas y pozos
   if (B.mode === 'route' && res.zone) {
     // decode() puede quedar pendiente para siempre en algunos navegadores (p. ej. imagen ya

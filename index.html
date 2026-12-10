@@ -12868,7 +12868,7 @@ async function rebuild(keepCam) {
       log(`Clasificación de vegetación: ${citadas} fotos confirmadas citan lenga; ${usaAB ? 'servicio de evidencia para este tramo (radio ' + (PHOTOMAT.RADIUS / 1000) + ' km)' : 'este tramo queda fuera del piloto Aguas Blancas: sin evidencia fotográfica local'}. Tipos estimados = OSM/satélite; el resto es procedural. Detalle en VEGETACION.txt del ZIP.`); }
   }
   if (typeof globalThis !== 'undefined') globalThis.AGUA_RES = res; // charcos a mano: se amoldan a la superficie real (camino, cuneta, talud)
-  if (B.mode === 'route' && S.placed.length) { const pm = obMeshes(B, ter); meshes.push(...pm); log(`Objetos puestos a mano: ${obStats()}.`); }
+  if (B.mode === 'route' && S.placed.length) { const pm = obMeshes(B, ter, meshes); meshes.push(...pm); log(`Objetos puestos a mano: ${obStats()}.`); }
   if (B.mode === 'route' && typeof aguaMeshes === 'function') { try { meshes.push(...aguaMeshes(B, res)); } catch (e) { log('Agua: ' + e.message, 'warn'); } } // noche 07/12: charcos en cunetas, huellas y pozos
   if (B.mode === 'route' && res.zone) {
     // decode() puede quedar pendiente para siempre en algunos navegadores (p. ej. imagen ya
@@ -17272,8 +17272,22 @@ function obStats() {
 // ---------- mallas ----------
 const OB_ICO = (() => { const t = (1 + Math.sqrt(5)) / 2, V = [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]].map(v => { const L = Math.hypot(...v); return v.map(c => c / L); });
   return { V, F: [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]] }; })();
-function obMeshes(B, ter) {
-  const hAt = obGround(ter), out = [], seq = {};
+// 09/12 (test249: alambrado y alcantarilla quedaban enterrados en el talud): el terreno base no incluye los
+// taludes, cunetas ni bancos del costado del camino (son mallas aparte). Se arma una grilla de 1 m con la altura
+// más alta de esas mallas visibles alrededor de los objetos puestos a mano, y los objetos se apoyan en lo que se ve.
+function obGroundVis(base, meshes) {
+  if (!meshes || !meshes.length || !S.placed.length) return base;
+  const P = S.placed.map(o => { const [x, y] = obXY(o), r = (o.len || o.w || o.r || 10) + 8; return [x, y, r]; });
+  const near = (x, y) => P.some(([px, py, r]) => Math.abs(x - px) < r && Math.abs(y - py) < r), G = new Map();
+  for (const m of meshes) { if (m.placed || m.physOnly || m.pvHide || !/^(grass|side_|sb_|ditch|verge|bank|weed|tc_|loose|dirt|gravel|cordon|wall|canal|rs_|asphalt|road)/.test(String(m.mat || '')) && !m.terrain) continue;
+    for (const v of m.v) { if (!near(v[0], v[1])) continue; const k = Math.round(v[0]) + ',' + Math.round(v[1]), g = G.get(k); if (g == null || v[2] > g) G.set(k, v[2]); } }
+  if (!G.size) return base;
+  return (x, y) => { const h0 = base(x, y); let hv = -Infinity; const ix = Math.round(x), iy = Math.round(y);
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) { const g = G.get((ix + dx) + ',' + (iy + dy)); if (g != null && g > hv) hv = g; }
+    return hv > h0 ? hv : h0; };
+}
+function obMeshes(B, ter, meshes) {
+  const hAt = obGroundVis(obGround(ter), meshes), out = [], seq = {};
   const M = (name, mat, extra) => { const m = Object.assign({ name, mat, v: [], uv: [], f: [], placed: true }, extra || {}); out.push(m); return m; };
   const pool = (key, mk, limit = 48000) => { const l = seq[key] || (seq[key] = []); let m = l[l.length - 1]; if (!m || m.v.length > limit) { m = mk(l.length); l.push(m); } return m; };
   // triángulo orientado hacia afuera de 'inside' (Assetto Corsa no dibuja la cara de atrás)
@@ -17462,7 +17476,7 @@ function obRefresh() {
   const R = S.result; if (!R || R.mode !== 'route' || !PV.byMesh) return;
   R.meshes.filter(m => m.placed).forEach(pvRemove);
   R.meshes = R.meshes.filter(m => !m.placed);
-  const nm = obMeshes(S.base, R.ter); R.meshes.push(...nm); nm.forEach(pvAdd);
+  const nm = obMeshes(S.base, R.ter, R.meshes); R.meshes.push(...nm); nm.forEach(pvAdd);
   obRings(); obDrawMini(); if (PV.invalidate) PV.invalidate(2);
 }
 function obSchedule() { if (OB.pending) return; OB.pending = true; requestAnimationFrame(() => { OB.pending = false; obRefresh(); obPanel(true); }); }
