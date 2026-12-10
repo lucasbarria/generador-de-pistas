@@ -6650,7 +6650,16 @@ async function showPreview(R, keepCam) {
     { const cs = document.getElementById('cielo'); pvCielo(cs ? cs.value : 'hdri_overcast_soil_puresky'); if (cs) cs.onchange = () => pvCielo(cs.value); }
     const resize = () => { const w = host.clientWidth, h = host.clientHeight; PV.renderer.setSize(w, h, false); PV.camera.aspect = w / h; PV.camera.updateProjectionMatrix(); PV.invalidate(2); };
     new ResizeObserver(resize).observe(host); resize();
-    PV.render = () => { if (PV.renderer) PV.renderer.render(PV.scene, PV.camera); };
+    PV.render = () => { if (!PV.renderer) return; const t0 = performance.now(); PV.renderer.render(PV.scene, PV.camera); const dt = performance.now() - t0; PV.msAvg = PV.msAvg ? PV.msAvg * 0.9 + dt * 0.1 : dt; };
+    // 09/12 (pedido: vista previa rápida / media / final). Solo cambia cómo se DIBUJA la vista: resolución, sombras y pasto 3D.
+    // No toca las mallas ni las texturas que se exportan (el ZIP sale igual en las tres).
+    PV.setQuality = q => { PV.quality = q; const dpr = window.devicePixelRatio || 1;
+      PV.renderer.setPixelRatio(q === 'rapida' ? Math.min(0.6, dpr) : q === 'media' ? Math.min(1, dpr) : dpr);
+      PV.renderer.shadowMap.enabled = q !== 'rapida'; if (PV.sun) PV.sun.castShadow = q !== 'rapida'; PV.scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => { m.needsUpdate = true; }); });
+      if (typeof PVGRASS !== 'undefined') { PVGRASS.on = q === 'final'; if (!PVGRASS.on && PVGRASS.clear) try { PVGRASS.clear(); } catch (e) { } }
+      resize(); PV.msAvg = 0; try { localStorage.setItem('gp_pvq', q); } catch (e) { }
+      setTimeout(() => log(`Vista previa ${q === 'rapida' ? 'rápida' : q}: ${PV.msAvg ? PV.msAvg.toFixed(1) + ' ms por cuadro (medido)' : 'sin medir todavía'}. La exportación no cambia.`), 1500); };
+    { const qs = document.getElementById('pvQual'); let q0 = 'final'; try { q0 = localStorage.getItem('gp_pvq') || 'final'; } catch (e) { } if (qs) { qs.value = q0; qs.onchange = () => PV.setQuality(qs.value); } setTimeout(() => PV.setQuality(q0), 0); }
     PV.mats = {};
     setTimeout(edHookViewer, 0);
     const loop = () => {
