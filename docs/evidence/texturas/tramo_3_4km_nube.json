@@ -1,0 +1,2 @@
+{"km": 3.3719509338115277, "heap_inicio_MB": 94, "rss_inicio_MB": 1438, "gen_s": 348, "heap_tras_gen_MB": 1167, "rss_tras_gen_MB": 4505, "tex": {"n": 348, "MB_rgba": 386, "por_grupo": {"rs_*": 22, "sb_L_*": 18, "sb_R_*": 18, "farland": 16, "bsign": 16, "mk_rs_*": 11, "tc_600_*": 10, "tc_660_*": 10, "tc_240_*": 9, "tc_360_*": 9, "tc_480_*": 9, "tc_720_*": 9}}, "mallas": {"n": 1398, "v": 4041842, "f": 3733027}, "perfil_ms": 142, "edicion_lomada_ms": 3527, "edicion_ancho_ms": 79, "render_ms": 17, "heap_tras_edicion_MB": 1181}
+FIN
