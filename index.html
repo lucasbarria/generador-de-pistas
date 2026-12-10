@@ -14924,9 +14924,10 @@ async function buildKN5(R, slug, invert, opts) {
     const c = document.createElement('canvas'); c.width = c.height = 64; const y = c.getContext('2d'); y.fillStyle = `rgb(${Math.round(r / n)},${Math.round(g / n)},${Math.round(b / n)})`; y.fillRect(0, 0, 64, 64); return c; } catch (e) { return cv; } };
   if (Object.values(ML).some(D => D.chan) && EXPORT_MATERIAL_MODE === 'photo') { const F = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const y = c.getContext('2d'); y.fillStyle = 'rgb(98,98,98)' /* 128 salía blanco */; y.fillRect(0, 0, 64, 64); return c; })(); /* gris 128 = promedio exacto del detalle anterior (medido en el KN5) */ extra.push(['ml_flat.dds', F, true], ['ml_flat_nm.dds', flatNormalCanvas(), false]); } /* solo la calzada (rs_*) usa ml_flat; cordón/cuneta siguen con ml_t_* */
   if (Object.values(ML).some(D => D.chan)) { const T = DETAIL.terrain(); if (EXPORT_MATERIAL_MODE === 'photo' && DET_CUNETA_CV) { T.R = T.G = T.B = T.A = DET_CUNETA_CV; } extra.push(['ml_t_R.dds', T.R, true], /* test71 bisección: sin macro, solo mult */ /* test70: en photo ml_t_R = manchas grandes anti-repetición (mismo nombre de textura; test68 con nombre nuevo rompía el export) */ ['ml_t_G.dds', T.G, true], ['ml_t_B.dds', T.B, true], ['ml_t_A.dds', T.A, true], ['ml_t_nm.dds', T.nm, false]); }
+  TEXDEDUP.seen.clear(); TEXDEDUP.alias.clear();
   w.i32(mats.length + nmats.length + extra.length);
-  for (const [nm, cv, dxt] of extra) { if (EXPORT.isAborted()) throw new Error(EXPORT.active?.abortReason || 'Exportación cancelada'); const data = canvasToDDS(cv, null, dxt); w.i32(1); w.str(nm); w.i32(data.length); w.bytes(data); if ((prk = Core.yieldIfOver(t0k)) != null) { await prk; t0k = performance.now(); } }
-  for (const m of nmats) { if (EXPORT.isAborted()) throw new Error(EXPORT.active?.abortReason || 'Exportación cancelada'); const nm = normalOf(m), data = canvasToDDS(nm, null, m.startsWith('rs_')); w.i32(1); w.str(m + '_nm.dds'); w.i32(data.length); w.bytes(data); if ((prk = Core.yieldIfOver(t0k)) != null) { await prk; t0k = performance.now(); } }
+  for (const [nm, cv, dxt] of extra) { if (EXPORT.isAborted()) throw new Error(EXPORT.active?.abortReason || 'Exportación cancelada'); const data = texOptApply(nm, canvasToDDS(cv, null, dxt)); w.i32(1); w.str(nm); w.i32(data.length); w.bytes(data); if ((prk = Core.yieldIfOver(t0k)) != null) { await prk; t0k = performance.now(); } }
+  for (const m of nmats) { if (EXPORT.isAborted()) throw new Error(EXPORT.active?.abortReason || 'Exportación cancelada'); const nm = normalOf(m), data = texOptApply(m + '_nm.dds', canvasToDDS(nm, null, m.startsWith('rs_'))); w.i32(1); w.str(m + '_nm.dds'); w.i32(data.length); w.bytes(data); if ((prk = Core.yieldIfOver(t0k)) != null) { await prk; t0k = performance.now(); } }
   for (const m of mats) {
     if (EXPORT.isAborted()) throw new Error(EXPORT.active?.abortReason || 'Exportación cancelada');
     // en Assetto Corsa el sol pega más fuerte que en la vista previa y la luz ambiente es azulada:
@@ -14947,7 +14948,7 @@ async function buildKN5(R, slug, invert, opts) {
     const dataT = EXPORT_MATERIAL_MODE === 'photo' && /^(ditchbot|ditchmud|ditchwall)$/.test(m) && DITCH_TINT.on ? dxtTint(data) : data;
     const dataW = soil && !/^(water|puddle)$/.test(m) && typeof aguaCfg === 'function' ? dxtWet(dataT, aguaCfg().hum) : dataT; // noche: suelo mojado según el clima
     const SEAS = ($('#season') && $('#season').value) || 'summer', dataS = /^(tree|leaves|leavesb|leavesc|usnea|lenga|line|water|puddle|people|bsign|senal)$/.test(m) ? dataW : ddsSeason(dataW, SEAS);
-    w.i32(1); w.str(m + '.dds'); w.i32(dataS.length); w.bytes(dataS);
+    const dataO = texOptApply(m + '.dds', dataS); w.i32(1); w.str(m + '.dds'); w.i32(dataO.length); w.bytes(dataO);
     if ((prk = Core.yieldIfOver(t0k)) != null) { await prk; t0k = performance.now(); }
   }
   if (prof) EXPORT.mark('kn5_textures', { textures: mats.length + nmats.length + extra.length, bytes: w.size });
@@ -14963,12 +14964,12 @@ async function buildKN5(R, slug, invert, opts) {
     w.i32(props.length);
     for (const [n, v] of props) { w.str(n); w.f32(v); for (let i = 0; i < 2 + 3 + 4; i++) w.f32(0); }
     // máscara: R firme · G suelto/piedras · B húmedo · A sin uso (detalle negro: no suma nada)
-    if (D && D.chan) { w.i32(7); w.str('txDiffuse'); w.i32(0); w.str(m + '.dds'); w.str('txMask'); w.i32(1); w.str(EXPORT_MATERIAL_MODE === 'photo' ? 'ml_mask.dds' : `mk_${m}.dds`); /* test44: la UV del camino es de mundo (test42); la máscara mk_rs_ está en UV de calzada y partía el camino en dos tonos */ ['R', 'G', 'B', 'A'].forEach((c, k) => { w.str('txDetail' + c); w.i32(2 + k); w.str(EXPORT_MATERIAL_MODE === 'photo' ? (/^rs_/.test(m) ? 'ml_flat.dds' : 'ml_t_R.dds') : `ml_t_${c}.dds`); }); /* test54 */ w.str('txDetailNM'); w.i32(21); w.str(EXPORT_MATERIAL_MODE === 'photo' && /^rs_/.test(m) ? 'ml_flat_nm.dds' : 'ml_t_nm.dds'); }
+    if (D && D.chan) { w.i32(7); w.str('txDiffuse'); w.i32(0); w.str(texAlias(m + '.dds')); w.str('txMask'); w.i32(1); w.str(texAlias(EXPORT_MATERIAL_MODE === 'photo' ? 'ml_mask.dds' : `mk_${m}.dds`)); /* test44: la UV del camino es de mundo (test42); la máscara mk_rs_ está en UV de calzada y partía el camino en dos tonos */ ['R', 'G', 'B', 'A'].forEach((c, k) => { w.str('txDetail' + c); w.i32(2 + k); w.str(texAlias(EXPORT_MATERIAL_MODE === 'photo' ? (/^rs_/.test(m) ? 'ml_flat.dds' : 'ml_t_R.dds') : `ml_t_${c}.dds`)); }); /* test54 */ w.str('txDetailNM'); w.i32(21); w.str(texAlias(EXPORT_MATERIAL_MODE === 'photo' && /^rs_/.test(m) ? 'ml_flat_nm.dds' : 'ml_t_nm.dds')); }
     else if (D) { const strip = D.strip && TEX['mk_' + m], det = c => c === 'A' && EXPORT_MATERIAL_MODE === 'photo' ? `ml_det_${D.key}.dds` /* test54: la máscara lleva A=255; con ml_black el cordón/cuneta salía ~45 % más oscuro que la calzada */ : c === 'A' ? (strip && TEX['mk_' + m].__rgA && DETAIL.tex(D.key).a ? `ml_det_${D.key}_a.dds` : 'ml_black.dds') : strip && c === 'G' ? `ml_det_${D.key}_g.dds` : strip && c === 'B' ? `ml_det_${D.key}_b.dds` : `ml_det_${D.key}.dds`;
-      w.i32(7); w.str('txDiffuse'); w.i32(0); w.str(m + '.dds'); w.str('txMask'); w.i32(1); w.str(strip ? `mk_${m}.dds` : 'ml_mask.dds');
-      ['R', 'G', 'B', 'A'].forEach((c, k) => { w.str('txDetail' + c); w.i32(2 + k); w.str(det(c)); }); w.str('txDetailNM'); w.i32(21); w.str(`ml_det_${D.key}_nm.dds`); }
-    else if (hasNormal(m)) { w.i32(2); w.str('txDiffuse'); w.i32(0); w.str(m + '.dds'); w.str('txNormal'); w.i32(1); w.str(m + '_nm.dds'); }
-    else { w.i32(1); w.str('txDiffuse'); w.i32(0); w.str(m + '.dds'); }
+      w.i32(7); w.str('txDiffuse'); w.i32(0); w.str(texAlias(m + '.dds')); w.str('txMask'); w.i32(1); w.str(texAlias(strip ? `mk_${m}.dds` : 'ml_mask.dds'));
+      ['R', 'G', 'B', 'A'].forEach((c, k) => { w.str('txDetail' + c); w.i32(2 + k); w.str(texAlias(det(c))); }); w.str('txDetailNM'); w.i32(21); w.str(texAlias(`ml_det_${D.key}_nm.dds`)); }
+    else if (hasNormal(m)) { w.i32(2); w.str('txDiffuse'); w.i32(0); w.str(texAlias(m + '.dds')); w.str('txNormal'); w.i32(1); w.str(texAlias(m + '_nm.dds')); }
+    else { w.i32(1); w.str('txDiffuse'); w.i32(0); w.str(texAlias(m + '.dds')); }
   }
   if (prof) EXPORT.mark('kn5_materials', { materials: mats.length, bytes: w.size });
   // nodos: raíz con las mallas y los puntos de salida/tiempo
@@ -15051,6 +15052,41 @@ async function buildKN5(R, slug, invert, opts) {
 // siguientes (redondeo del alfa premultiplicado GPU→CPU); desde la segunda es estable. Sin esto, dos exportaciones
 // del mismo resultado daban KN5 distintos (hallazgo H4, Stage 5). Leer 1 px fija el lienzo; después se lee todo.
 function canvasPixels(cv) { const x = cv.getContext('2d'); x.getImageData(0, 0, 1, 1); return x.getImageData(0, 0, cv.width, cv.height).data; }
+
+// ---------- Optimización EXPERIMENTAL de texturas del KN5 (10/12/2026, docs/TEXTURE_OPTIMIZATION_*.md) ----------
+// Apagado por defecto: sin S.texOpt el KN5 sale BYTE A BYTE igual. Reglas {patrón: op} con op:
+//   'mip1'  = quita el nivel superior (mitad de ancho y alto; usa el mip ya codificado: sin recodificar)
+//   'w/2' / 'h/2' = mitad de ancho o de alto (decodifica DXT1, promedia y recodifica con el MISMO dxt1Encode)
+function ddsInfo(b) { if (!b || b.length < 128 || b[0] !== 0x44 || b[1] !== 0x44 || b[2] !== 0x53) return null; const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  const h = dv.getUint32(12, true), w = dv.getUint32(16, true), mips = Math.max(1, dv.getUint32(28, true)), fcc = String.fromCharCode(b[84], b[85], b[86], b[87]), bpp = dv.getUint32(88, true);
+  const fmt = fcc === 'DXT1' || fcc === 'DXT5' ? fcc : (bpp === 32 ? 'BGRA32' : 'otro'); return { w, h, mips, fmt }; }
+function ddsLevelSize(fmt, w, h) { return fmt === 'DXT1' ? Math.max(1, (w + 3) >> 2) * Math.max(1, (h + 3) >> 2) * 8 : fmt === 'DXT5' ? Math.max(1, (w + 3) >> 2) * Math.max(1, (h + 3) >> 2) * 16 : w * h * 4; }
+function ddsDropTop(b) { const I = ddsInfo(b); if (!I || I.mips < 2 || I.fmt === 'otro') return b; const top = ddsLevelSize(I.fmt, I.w, I.h), nw = Math.max(1, I.w >> 1), nh = Math.max(1, I.h >> 1);
+  const out = new Uint8Array(b.length - top); out.set(b.subarray(0, 128), 0); out.set(b.subarray(128 + top), 128); const dv = new DataView(out.buffer);
+  dv.setUint32(12, nh, true); dv.setUint32(16, nw, true); dv.setUint32(28, I.mips - 1, true); dv.setUint32(20, I.fmt === 'BGRA32' ? nw * 4 : ddsLevelSize(I.fmt, nw, nh), true); return out; }
+function dxt1DecodeTop(b, w, h) { const img = new Uint8ClampedArray(w * h * 4), c565 = c => [((c >> 11) & 31) * 255 / 31, ((c >> 5) & 63) * 255 / 63, (c & 31) * 255 / 31]; let o = 128;
+  for (let by = 0; by < h; by += 4) for (let bx = 0; bx < w; bx += 4) { const c0 = b[o] | (b[o + 1] << 8), c1 = b[o + 2] | (b[o + 3] << 8), A = c565(c0), B = c565(c1);
+    const P = c0 > c1 ? [A, B, A.map((v, i) => (2 * v + B[i]) / 3), A.map((v, i) => (v + 2 * B[i]) / 3)] : [A, B, A.map((v, i) => (v + B[i]) / 2), [0, 0, 0]], al = c0 > c1 ? [255, 255, 255, 255] : [255, 255, 255, 0];
+    const bits = b[o + 4] | (b[o + 5] << 8) | (b[o + 6] << 16) | (b[o + 7] << 24); o += 8;
+    for (let k = 0; k < 16; k++) { const x = bx + (k & 3), y = by + (k >> 2); if (x >= w || y >= h) continue; const s = (bits >>> (2 * k)) & 3, q = (y * w + x) * 4; img[q] = P[s][0]; img[q + 1] = P[s][1]; img[q + 2] = P[s][2]; img[q + 3] = al[s]; } }
+  return img; }
+function ddsHalveAxis(b, axis) { const I = ddsInfo(b); if (!I || I.fmt !== 'DXT1') return b; const src = dxt1DecodeTop(b, I.w, I.h), nw = axis === 'w' ? I.w >> 1 : I.w, nh = axis === 'h' ? I.h >> 1 : I.h, img = new Uint8ClampedArray(nw * nh * 4);
+  for (let y = 0; y < nh; y++) for (let x = 0; x < nw; x++) for (let c = 0; c < 4; c++) { const a = axis === 'w' ? (y * I.w + 2 * x) * 4 + c : (2 * y * I.w + x) * 4 + c, d = axis === 'w' ? a + 4 : a + I.w * 4; img[(y * nw + x) * 4 + c] = (src[a] + src[d]) / 2; }
+  return canvasToDDS({ width: nw, height: nh, __raw: img }, null, true); }
+function texOptApply(name, bytes) { const cfg = typeof S !== 'undefined' && S.texOpt; if (!cfg || !bytes) return bytes;
+  let op = null; for (const [pat, o] of Object.entries(cfg)) { if (pat === 'dedupe') continue; if (pat === name || (pat.endsWith('*') && name.startsWith(pat.slice(0, -1)))) { op = o; break; } } if (!op) return texDedupe(name, bytes);
+  const before = ddsInfo(bytes); let out = bytes; if (op === 'mip1') out = ddsDropTop(bytes); else if (op === 'w/2') out = ddsHalveAxis(bytes, 'w'); else if (op === 'h/2') out = ddsHalveAxis(bytes, 'h');
+  (S.texOptLog = S.texOptLog || []).push({ name, op, antes: before && `${before.w}x${before.h} ${before.fmt} ${before.mips}mips ${bytes.length}B`, despues: (i => i && `${i.w}x${i.h} ${i.fmt} ${i.mips}mips ${out.length}B`)(ddsInfo(out)) });
+  return texDedupe(name, out); }
+// dedupe (experimental): si una textura es BYTE A BYTE igual a otra ya escrita, el material apunta a la primera y en su lugar va un DDS de 4×4 sin uso
+const TEXDEDUP = { seen: new Map(), alias: new Map() };
+function texAlias(n) { return TEXDEDUP.alias.get(n) || n; }
+function texDedupe(name, b) { const cfg = typeof S !== 'undefined' && S.texOpt; if (!cfg || !cfg.dedupe || !b || b.length < 4096) return b;
+  let h = 0x811c9dc5; for (let i = 0; i < b.length; i += 1) { h ^= b[i]; h = Math.imul(h, 16777619); } const key = b.length + ':' + (h >>> 0);
+  const prev = TEXDEDUP.seen.get(key); if (prev && prev.b.length === b.length && prev.b.every((v, i) => v === b[i])) { TEXDEDUP.alias.set(name, prev.name);
+    (S.texOptLog = S.texOptLog || []).push({ name, op: 'dedupe', antes: b.length + 'B', despues: 'alias de ' + prev.name });
+    return canvasToDDS({ width: 4, height: 4, __raw: new Uint8ClampedArray(64) }, null, true); }
+  TEXDEDUP.seen.set(key, { name, b }); return b; }
 function canvasToDDS(cv, grade, dxt, soilContrast) {
   let w = cv.width, h = cv.height;
   let img = cv.__raw || canvasPixels(cv);
@@ -15178,7 +15214,7 @@ function projectState() {
   document.querySelectorAll('aside input[id], aside select[id]').forEach(el => { if (el.type === 'file' || el.type === 'password' || el.id === 'mlyToken') return; inputs[el.id] = el.type === 'checkbox' ? el.checked : el.value; });
   const b = S.rectBounds;
   return {
-    v: 1, app: 'generador-de-pistas', saved: new Date().toISOString(), mode: S.mode, inputs, origenes: origenes(), // UX-003: campo opcional; proyectos viejos sin él = nada marcado como manual
+    v: 1, app: 'generador-de-pistas', saved: new Date().toISOString(), mode: S.mode, inputs, ...(S.texOpt ? { texOpt: S.texOpt } : {}), origenes: origenes(), // UX-003: campo opcional; proyectos viejos sin él = nada marcado como manual
     exportMaterial: EXPORT_MATERIAL_MODE,
     renderOverrides: (typeof RenderProfiles !== 'undefined' ? RenderProfiles.serializeOverrides() : {}),
     entorno: (typeof ENTORNO_UI !== 'undefined' && ENTORNO_UI.valores) ? ENTORNO_UI.valores() : null, // tarea D
@@ -15220,7 +15256,7 @@ async function loadProject(st) {
   $('#snowOpts').style.display = $('#snow').checked ? '' : 'none';
   try { $('#season').onchange(); $('#grassType').onchange(); await $('#gravelStyle').onchange(); } catch (e) { }
   setMode(st.mode || 'route');
-  if (typeof S !== 'undefined' && S) { S.edits = migrarEdits(st.edits || []); S.base = null; S.sel = null; S.gpsTrack = st.gps || null; S.gpsRefTrack = st.gpsRef ? st.gpsRef.pts : null; S.gpsRef = st.gpsRef ? { name: st.gpsRef.name } : null; if (S.gpsRefTrack) setTimeout(() => drawGpsRef && drawGpsRef(), 0); }
+  if (typeof S !== 'undefined' && S) { S.edits = migrarEdits(st.edits || []); S.texOpt = st.texOpt || null; /* experimental: sin campo = texturas originales */ S.base = null; S.sel = null; S.gpsTrack = st.gps || null; S.gpsRefTrack = st.gpsRef ? st.gpsRef.pts : null; S.gpsRef = st.gpsRef ? { name: st.gpsRef.name } : null; if (S.gpsRefTrack) setTimeout(() => drawGpsRef && drawGpsRef(), 0); }
   if (typeof ED !== 'undefined' && ED) { ED.active = null; ED.cpSel = null; ED.undo = []; ED.redo = []; ED.session = null; }
   if (typeof S !== 'undefined' && S && S.wps) { S.wps.forEach((p, i) => { try { map.removeLayer(S.markers[i]); } catch (e) { } }); S.wps = []; S.markers = []; }
   G.path = st.pick?.path || []; G.steps = st.pick?.steps || []; G.virtual = st.pick?.virtual || [];

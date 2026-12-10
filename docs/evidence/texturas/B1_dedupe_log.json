@@ -1,0 +1,74 @@
+[
+{
+"name": "ml_t_G.dds",
+"op": "dedupe",
+"antes": "699176B",
+"despues": "alias de ml_t_R.dds"
+},
+{
+"name": "ml_t_B.dds",
+"op": "dedupe",
+"antes": "699176B",
+"despues": "alias de ml_t_R.dds"
+},
+{
+"name": "ml_t_A.dds",
+"op": "dedupe",
+"antes": "699176B",
+"despues": "alias de ml_t_R.dds"
+},
+{
+"name": "ditchbot.dds",
+"op": "dedupe",
+"antes": "11184952B",
+"despues": "alias de loose.dds"
+},
+{
+"name": "verge.dds",
+"op": "dedupe",
+"antes": "11184952B",
+"despues": "alias de loose.dds"
+},
+{
+"name": "rs_0.dds",
+"op": "dedupe",
+"antes": "11184952B",
+"despues": "alias de loose.dds"
+},
+{
+"name": "rs_1.dds",
+"op": "dedupe",
+"antes": "11184952B",
+"despues": "alias de loose.dds"
+},
+{
+"name": "rs_2.dds",
+"op": "dedupe",
+"antes": "11184952B",
+"despues": "alias de loose.dds"
+},
+{
+"name": "rs_3.dds",
+"op": "dedupe",
+"antes": "11184952B",
+"despues": "alias de loose.dds"
+},
+{
+"name": "rs_4.dds",
+"op": "dedupe",
+"antes": "11184952B",
+"despues": "alias de loose.dds"
+},
+{
+"name": "rs_5.dds",
+"op": "dedupe",
+"antes": "11184952B",
+"despues": "alias de loose.dds"
+},
+{
+"name": "rock.dds",
+"op": "dedupe",
+"antes": "1398228B",
+"despues": "alias de boulder.dds"
+}
+]
