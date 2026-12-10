@@ -322,7 +322,7 @@ body.simple .adv{display:none!important}body:not(.simple) .simple-only{display:n
       <details class="texbox"><summary>Avanzado / Materiales</summary>
 <div class="mut">Todas las texturas salen de la app: materiales internos mezclados según el bioma, la altura, la pendiente y la cercanía a ríos. No se descargan fotos ni se suben imágenes.</div>
 <details class="texbox"><summary>Materiales internos de Aguas Blancas</summary><div class="mut">Materiales del camino que vienen dentro de la app (armados una vez con medidas de Aguas Blancas: colores, piedras, huellas, humedad, bordes). El satélite solo decide dónde va cada uno; no se descarga ni se usa ninguna foto.</div>
-<label style="display:block;margin:6px 0">Usar materiales de fotos reales <select id="photoMat"><option value="auto">Automático (tramos de Aguas Blancas)</option><option value="on">Siempre</option><option value="off">No</option></select></label>
+<label style="display:block;margin:6px 0">Usar materiales de fotos reales <select id="photoMat"><option value="auto">Sí, en cualquier lugar</option><option value="on">Siempre</option><option value="off">No</option></select></label>
 <div id="abPanel"></div></details>
 <label class="f">Textura continua del camino <span><input type="checkbox" id="roadTex" checked></span></label>
 <details class="texbox"><summary>Pack de texturas DDS (opcional)</summary><div class="mut">Cargá las texturas de un tramo que tengas (.dds, .png, .jpg; varios archivos o la carpeta entera). La app reconoce sola cuáles son detalle de ripio, de pasto, de tierra y colores base, y las usa en la vista 3D y en el .kn5. Quedan guardadas solo en esta compu: no se suben ni se publican. Si compartís la pista exportada, revisá la licencia de esas texturas.</div>
@@ -12184,8 +12184,8 @@ const PHOTOMAT = {
     const mode = ($('#photoMat') && $('#photoMat').value) || 'auto';
     const C = res.C[res.C.length >> 1], [la, lo] = B.P.inv(C[0], C[1]), near = Math.hypot((la - this.CENTER[0]) * 111320, (lo - this.CENTER[1]) * 111320 * Math.cos(la * D2R)) < this.RADIUS;
     if (near !== this.nearAB) { this.nearAB = near; this.dirty = true; }
-    if (mode === 'off' || !this.REF) return false; if (mode === 'on') return true;
-    return near || this.userPhotos().length > 0;
+    if (mode === 'off' || !this.REF) return false;
+    return true; // Lucas 10/12: los materiales de fotos se usan en cualquier lugar ('auto' = 'on'); las zonas húmedas medidas siguen siendo de Aguas Blancas (wetZones)
   },
   // reparto a lo largo del recorrido (cada 20 m) según el satélite: más claro → ripio y tierra clara;
   // bosque cerrado → grava gris; más oscuro → tierra compactada o húmeda. Cambios suaves (~400 m).
@@ -14946,10 +14946,34 @@ async function buildKN5(R, slug, invert, opts) {
     const c = document.createElement('canvas'); c.width = c.height = 64; const y = c.getContext('2d'); y.fillStyle = `rgb(${Math.round(r / n)},${Math.round(g / n)},${Math.round(b / n)})`; y.fillRect(0, 0, 64, 64); return c; } catch (e) { return cv; } };
   if (Object.values(ML).some(D => D.chan) && EXPORT_MATERIAL_MODE === 'photo') { const F = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const y = c.getContext('2d'); y.fillStyle = 'rgb(98,98,98)' /* 128 salía blanco */; y.fillRect(0, 0, 64, 64); return c; })(); /* gris 128 = promedio exacto del detalle anterior (medido en el KN5) */ extra.push(['ml_flat.dds', F, true], ['ml_flat_nm.dds', flatNormalCanvas(), false]); } /* solo la calzada (rs_*) usa ml_flat; cordón/cuneta siguen con ml_t_* */
   if (Object.values(ML).some(D => D.chan)) { const T = DETAIL.terrain(); if (EXPORT_MATERIAL_MODE === 'photo' && DET_CUNETA_CV) { T.R = T.G = T.B = T.A = DET_CUNETA_CV; } extra.push(['ml_t_R.dds', T.R, true], /* test71 bisección: sin macro, solo mult */ /* test70: en photo ml_t_R = manchas grandes anti-repetición (mismo nombre de textura; test68 con nombre nuevo rompía el export) */ ['ml_t_G.dds', T.G, true], ['ml_t_B.dds', T.B, true], ['ml_t_A.dds', T.A, true], ['ml_t_nm.dds', T.nm, false]); }
+  // materiales (en función: se corre una vez «en seco» para saber qué texturas se usan de verdad)
+  const writeMats = w => {
+  w.i32(mats.length);
+  for (const m of mats) {
+    const D = ML[m], sh = D ? { shader: 'ksMultilayer_fresnel_nm', alpha: false } : MAT_SHADER[m] || (hasNormal(m) ? { shader: 'ksPerPixelNM', alpha: false } : { shader: 'ksPerPixel', alpha: false });
+    w.str(m); w.str(sh.shader); w.u8(sh.blend ? 2 : 0); w.u8(sh.alpha && !sh.blend ? 1 : 0); w.i32(0); // test178: 2 = alpha-to-coverage (con blend 1 + sin profundidad AC no dibujaba los fundidos: borde duro en test177)
+    const PM = kn5MatProps(m); // OC-V2: lookup por clase (wet/ice intactos, shaders sin cambios)
+    const props = [['ksAmbient', PM.ksAmbient], ['ksDiffuse', PM.ksDiffuse], ['ksSpecular', PM.ksSpecular], ['ksSpecularEXP', PM.ksSpecularEXP], ['ksEmissive', 0], ['ksAlphaRef', sh.alpha ? 0.5 : 0]]; if (sh.blend) props[5][1] = 0; // test170: mezcla, sin recorte
+    // mismas variables que los tramos de Kunos; el detalle está centrado en gris medio, magicMult ~2 deja el color base igual de lejos
+    if (D) { const MV = D.multV || [1, 1, 1, 1]; props.push(['multR', D.mult * MV[0]], ['multG', D.mult * MV[1]], ['multB', D.mult * MV[2]], ['multA', D.mult * MV[3]]); } if (D) props.push( ['magicMult', D.magicMult ?? D.magic ?? 1.6], ['fresnelC', 0], ['fresnelEXP', 8], ['fresnelMaxLevel', 0], ['tarmacSpecularMultiplier', 0], ['detailNMMult', EXPORT_MATERIAL_MODE === 'ml_nm0' ? 0 : EXPORT_MATERIAL_MODE === 'photo' && /^(tc_|side_c|grass)/.test(m) ? 0.08 /* test58: pasto sin relieve arrugado */ : (D.detailNMMult ?? 0.6)]);
+    w.i32(props.length);
+    for (const [n, v] of props) { w.str(n); w.f32(v); for (let i = 0; i < 2 + 3 + 4; i++) w.f32(0); }
+    // máscara: R firme · G suelto/piedras · B húmedo · A sin uso (detalle negro: no suma nada)
+    if (D && D.chan) { w.i32(7); w.str('txDiffuse'); w.i32(0); w.str(texAlias(m + '.dds')); w.str('txMask'); w.i32(1); w.str(texAlias(EXPORT_MATERIAL_MODE === 'photo' ? 'ml_mask.dds' : `mk_${m}.dds`)); /* test44: la UV del camino es de mundo (test42); la máscara mk_rs_ está en UV de calzada y partía el camino en dos tonos */ ['R', 'G', 'B', 'A'].forEach((c, k) => { w.str('txDetail' + c); w.i32(2 + k); w.str(texAlias(EXPORT_MATERIAL_MODE === 'photo' ? (/^rs_/.test(m) ? 'ml_flat.dds' : 'ml_t_R.dds') : `ml_t_${c}.dds`)); }); /* test54 */ w.str('txDetailNM'); w.i32(21); w.str(texAlias(EXPORT_MATERIAL_MODE === 'photo' && /^rs_/.test(m) ? 'ml_flat_nm.dds' : 'ml_t_nm.dds')); }
+    else if (D) { const strip = D.strip && TEX['mk_' + m], det = c => c === 'A' && EXPORT_MATERIAL_MODE === 'photo' ? `ml_det_${D.key}.dds` /* test54: la máscara lleva A=255; con ml_black el cordón/cuneta salía ~45 % más oscuro que la calzada */ : c === 'A' ? (strip && TEX['mk_' + m].__rgA && DETAIL.tex(D.key).a ? `ml_det_${D.key}_a.dds` : 'ml_black.dds') : strip && c === 'G' ? `ml_det_${D.key}_g.dds` : strip && c === 'B' ? `ml_det_${D.key}_b.dds` : `ml_det_${D.key}.dds`;
+      w.i32(7); w.str('txDiffuse'); w.i32(0); w.str(texAlias(m + '.dds')); w.str('txMask'); w.i32(1); w.str(texAlias(strip ? `mk_${m}.dds` : 'ml_mask.dds'));
+      ['R', 'G', 'B', 'A'].forEach((c, k) => { w.str('txDetail' + c); w.i32(2 + k); w.str(texAlias(det(c))); }); w.str('txDetailNM'); w.i32(21); w.str(texAlias(`ml_det_${D.key}_nm.dds`)); }
+    else if (hasNormal(m)) { w.i32(2); w.str('txDiffuse'); w.i32(0); w.str(texAlias(m + '.dds')); w.str('txNormal'); w.i32(1); w.str(texAlias(m + '_nm.dds')); }
+    else { w.i32(1); w.str('txDiffuse'); w.i32(0); w.str(texAlias(m + '.dds')); }
+  }
+  };
+  // Lucas 10/12: solo se exportan las texturas que algún material usa; las demás van como DDS de 4×4 (no se puede saltear: el KN5 ya declaró la cantidad)
+  const TEXREFS = (() => { const r = { refs: new Set(), i32() { }, u8() { }, f32() { }, str(x) { if (/\.dds$/i.test(x)) this.refs.add(x); } }; try { writeMats(r); return r.refs; } catch (e) { console.warn('refs', e); return null; } })();
+  const texUsed = (name, bytes) => { if (!TEXREFS || TEXREFS.has(name) || !bytes || bytes.length < 4096) return bytes; (S.texOptLog = S.texOptLog || []).push({ name, op: 'sin uso', antes: bytes.length + 'B', despues: '4x4' }); return canvasToDDS({ width: 4, height: 4, __raw: new Uint8ClampedArray(64) }, null, true); };
   TEXDEDUP.seen.clear(); TEXDEDUP.alias.clear();
   w.i32(mats.length + nmats.length + extra.length);
-  for (const [nm, cv, dxt] of extra) { if (EXPORT.isAborted()) throw new Error(EXPORT.active?.abortReason || 'Exportación cancelada'); const data = texOptApply(nm, canvasToDDS(cv, null, dxt)); w.i32(1); w.str(nm); w.i32(data.length); w.bytes(data); if ((prk = Core.yieldIfOver(t0k)) != null) { await prk; t0k = performance.now(); } }
-  for (const m of nmats) { if (EXPORT.isAborted()) throw new Error(EXPORT.active?.abortReason || 'Exportación cancelada'); const nm = normalOf(m), data = texOptApply(m + '_nm.dds', canvasToDDS(nm, null, m.startsWith('rs_'))); w.i32(1); w.str(m + '_nm.dds'); w.i32(data.length); w.bytes(data); if ((prk = Core.yieldIfOver(t0k)) != null) { await prk; t0k = performance.now(); } }
+  for (const [nm, cv, dxt] of extra) { if (EXPORT.isAborted()) throw new Error(EXPORT.active?.abortReason || 'Exportación cancelada'); const data = texUsed(nm, texOptApply(nm, canvasToDDS(cv, null, dxt))); w.i32(1); w.str(nm); w.i32(data.length); w.bytes(data); if ((prk = Core.yieldIfOver(t0k)) != null) { await prk; t0k = performance.now(); } }
+  for (const m of nmats) { if (EXPORT.isAborted()) throw new Error(EXPORT.active?.abortReason || 'Exportación cancelada'); const nm = normalOf(m), data = texUsed(m + '_nm.dds', texOptApply(m + '_nm.dds', canvasToDDS(nm, null, m.startsWith('rs_')))); w.i32(1); w.str(m + '_nm.dds'); w.i32(data.length); w.bytes(data); if ((prk = Core.yieldIfOver(t0k)) != null) { await prk; t0k = performance.now(); } }
   for (const m of mats) {
     if (EXPORT.isAborted()) throw new Error(EXPORT.active?.abortReason || 'Exportación cancelada');
     const sbSt = sbFullBegin(m); // tramos largos: banda a resolución completa solo mientras se escribe
@@ -14971,29 +14995,12 @@ async function buildKN5(R, slug, invert, opts) {
     const dataT = EXPORT_MATERIAL_MODE === 'photo' && /^(ditchbot|ditchmud|ditchwall)$/.test(m) && DITCH_TINT.on ? dxtTint(data) : data;
     const dataW = soil && !/^(water|puddle)$/.test(m) && typeof aguaCfg === 'function' ? dxtWet(dataT, aguaCfg().hum) : dataT; // noche: suelo mojado según el clima
     const SEAS = ($('#season') && $('#season').value) || 'summer', dataS = /^(tree|leaves|leavesb|leavesc|usnea|lenga|line|water|puddle|people|bsign|senal)$/.test(m) ? dataW : ddsSeason(dataW, SEAS);
-    const dataO = texOptApply(m + '.dds', dataS); w.i32(1); w.str(m + '.dds'); w.i32(dataO.length); w.bytes(dataO); sbFullEnd(sbSt);
+    const dataO = texUsed(m + '.dds', texOptApply(m + '.dds', dataS)); w.i32(1); w.str(m + '.dds'); w.i32(dataO.length); w.bytes(dataO); sbFullEnd(sbSt);
     if ((prk = Core.yieldIfOver(t0k)) != null) { await prk; t0k = performance.now(); }
   }
   if (prof) EXPORT.mark('kn5_textures', { textures: mats.length + nmats.length + extra.length, bytes: w.size });
   // materiales
-  w.i32(mats.length);
-  for (const m of mats) {
-    const D = ML[m], sh = D ? { shader: 'ksMultilayer_fresnel_nm', alpha: false } : MAT_SHADER[m] || (hasNormal(m) ? { shader: 'ksPerPixelNM', alpha: false } : { shader: 'ksPerPixel', alpha: false });
-    w.str(m); w.str(sh.shader); w.u8(sh.blend ? 2 : 0); w.u8(sh.alpha && !sh.blend ? 1 : 0); w.i32(0); // test178: 2 = alpha-to-coverage (con blend 1 + sin profundidad AC no dibujaba los fundidos: borde duro en test177)
-    const PM = kn5MatProps(m); // OC-V2: lookup por clase (wet/ice intactos, shaders sin cambios)
-    const props = [['ksAmbient', PM.ksAmbient], ['ksDiffuse', PM.ksDiffuse], ['ksSpecular', PM.ksSpecular], ['ksSpecularEXP', PM.ksSpecularEXP], ['ksEmissive', 0], ['ksAlphaRef', sh.alpha ? 0.5 : 0]]; if (sh.blend) props[5][1] = 0; // test170: mezcla, sin recorte
-    // mismas variables que los tramos de Kunos; el detalle está centrado en gris medio, magicMult ~2 deja el color base igual de lejos
-    if (D) { const MV = D.multV || [1, 1, 1, 1]; props.push(['multR', D.mult * MV[0]], ['multG', D.mult * MV[1]], ['multB', D.mult * MV[2]], ['multA', D.mult * MV[3]]); } if (D) props.push( ['magicMult', D.magicMult ?? D.magic ?? 1.6], ['fresnelC', 0], ['fresnelEXP', 8], ['fresnelMaxLevel', 0], ['tarmacSpecularMultiplier', 0], ['detailNMMult', EXPORT_MATERIAL_MODE === 'ml_nm0' ? 0 : EXPORT_MATERIAL_MODE === 'photo' && /^(tc_|side_c|grass)/.test(m) ? 0.08 /* test58: pasto sin relieve arrugado */ : (D.detailNMMult ?? 0.6)]);
-    w.i32(props.length);
-    for (const [n, v] of props) { w.str(n); w.f32(v); for (let i = 0; i < 2 + 3 + 4; i++) w.f32(0); }
-    // máscara: R firme · G suelto/piedras · B húmedo · A sin uso (detalle negro: no suma nada)
-    if (D && D.chan) { w.i32(7); w.str('txDiffuse'); w.i32(0); w.str(texAlias(m + '.dds')); w.str('txMask'); w.i32(1); w.str(texAlias(EXPORT_MATERIAL_MODE === 'photo' ? 'ml_mask.dds' : `mk_${m}.dds`)); /* test44: la UV del camino es de mundo (test42); la máscara mk_rs_ está en UV de calzada y partía el camino en dos tonos */ ['R', 'G', 'B', 'A'].forEach((c, k) => { w.str('txDetail' + c); w.i32(2 + k); w.str(texAlias(EXPORT_MATERIAL_MODE === 'photo' ? (/^rs_/.test(m) ? 'ml_flat.dds' : 'ml_t_R.dds') : `ml_t_${c}.dds`)); }); /* test54 */ w.str('txDetailNM'); w.i32(21); w.str(texAlias(EXPORT_MATERIAL_MODE === 'photo' && /^rs_/.test(m) ? 'ml_flat_nm.dds' : 'ml_t_nm.dds')); }
-    else if (D) { const strip = D.strip && TEX['mk_' + m], det = c => c === 'A' && EXPORT_MATERIAL_MODE === 'photo' ? `ml_det_${D.key}.dds` /* test54: la máscara lleva A=255; con ml_black el cordón/cuneta salía ~45 % más oscuro que la calzada */ : c === 'A' ? (strip && TEX['mk_' + m].__rgA && DETAIL.tex(D.key).a ? `ml_det_${D.key}_a.dds` : 'ml_black.dds') : strip && c === 'G' ? `ml_det_${D.key}_g.dds` : strip && c === 'B' ? `ml_det_${D.key}_b.dds` : `ml_det_${D.key}.dds`;
-      w.i32(7); w.str('txDiffuse'); w.i32(0); w.str(texAlias(m + '.dds')); w.str('txMask'); w.i32(1); w.str(texAlias(strip ? `mk_${m}.dds` : 'ml_mask.dds'));
-      ['R', 'G', 'B', 'A'].forEach((c, k) => { w.str('txDetail' + c); w.i32(2 + k); w.str(texAlias(det(c))); }); w.str('txDetailNM'); w.i32(21); w.str(texAlias(`ml_det_${D.key}_nm.dds`)); }
-    else if (hasNormal(m)) { w.i32(2); w.str('txDiffuse'); w.i32(0); w.str(texAlias(m + '.dds')); w.str('txNormal'); w.i32(1); w.str(texAlias(m + '_nm.dds')); }
-    else { w.i32(1); w.str('txDiffuse'); w.i32(0); w.str(texAlias(m + '.dds')); }
-  }
+  writeMats(w);
   if (prof) EXPORT.mark('kn5_materials', { materials: mats.length, bytes: w.size });
   // nodos: raíz con las mallas y los puntos de salida/tiempo
   const empties = opts && opts.noEmpties ? [] : R.spawnList; // con layouts los puntos de salida van en un .kn5 chico por layout
