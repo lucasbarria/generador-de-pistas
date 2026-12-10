@@ -252,9 +252,29 @@
       "ksSpecularEXP": 12,
       "photo": false,
       "_nota": "10/12 (Lucas: 'las sombras sobre las huellas están negras'): el pozo usaba la clase objeto_metal (albedo ×0,44 y contraste 1,45) y su centro oscuro salía NEGRO. Brillo como la calzada (ambient 1,3), sin oscurecer la textura."
+    },
+    "huella": {
+      "albedoGain": 0.44,
+      "contrast": 1.45,
+      "pivot": 160,
+      "tint": [
+        1.0,
+        0.99,
+        0.96
+      ],
+      "ksAmbient": 1.3,
+      "ksDiffuse": 0.3,
+      "ksSpecular": 0.04,
+      "ksSpecularEXP": 12,
+      "photo": false,
+      "_nota": "10/12 (Lucas: 'cuando le da sombra a las huellas se pone negra la huella'): fade_huella caía en la clase default (ksAmbient 0,26). En sombra AC deja solo el ambient → la huella quedaba negra sobre un camino con 1,3. Mismo ambient/diffuse que la calzada; color de la textura igual que antes; sin cambio de shader."
     }
   },
   "materialMap": [
+    {
+      "match": "^(huella|fade_huella)$",
+      "clase": "huella"
+    },
     {
       "match": "^(pozo|fade_pozo)$",
       "clase": "pozo"
