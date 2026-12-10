@@ -133,10 +133,10 @@
   "diag_sin_v2_no_cambia_clasica": null
  },
  "rendimiento": {
-  "carga_clasica_s": 6.84,
-  "carga_v2_s": 6.82,
-  "cambio_modo_ms": 4,
-  "cambio_paso_ms": 4
+  "carga_clasica_s": 6.81,
+  "carga_v2_s": 7.29,
+  "cambio_modo_ms": 5,
+  "cambio_paso_ms": 9
  },
  "aprobadas": 39,
  "total": 39

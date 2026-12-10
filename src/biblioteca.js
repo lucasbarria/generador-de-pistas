@@ -270,8 +270,8 @@ const BIBLIOTECA = (() => {
   // =====================================================================
   function rutaObj(tipo) { const A = ARBOLES[tipo] || (ROCAS[tipo] ? { archivo: ROCAS[tipo].archivo } : null); return A ? BASE_ORIGEN + A.archivo : null; }
   function rutaMtl(tipo) { const A = ARBOLES[tipo] || (ROCAS[tipo] ? { mtl: ROCAS[tipo].mtl } : null); return A && A.mtl ? BASE_ORIGEN + A.mtl : null; }
-  function rutaTextura(nombre) { return BASE_ORIGEN + nombre; }
-  function impostor() { return BASE_ORIGEN + 'L_REN_impostor_LOD2_atlas.png'; } // lámina lejana del renoval (LOD2)
+  function rutaTextura(nombre) { return BASE_ASSETS + nombre; } // UX F (10/12): versionado primero; canvasDe cae al origen local si falta
+  function impostor() { return BASE_ASSETS + 'L_REN_impostor_LOD2_atlas.png'; } // lámina lejana del renoval (LOD2)
   // Sub-objetos de una variante dentro del OBJ (el visor puede cargar solo esos):
   function objetosVariante(tipo, variante) {
     const A = ARBOLES[tipo];
@@ -299,7 +299,7 @@ const BIBLIOTECA = (() => {
     return new Promise((res, rej) => {
       const im = new Image();
       im.onload = () => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; c.getContext('2d').drawImage(im, 0, 0); res(c); };
-      im.onerror = () => rej(new Error('BIBLIOTECA: no se pudo cargar ' + url));
+      im.onerror = () => { if (url.indexOf(BASE_ASSETS) === 0) { canvasDe(BASE_ORIGEN + url.slice(BASE_ASSETS.length)).then(res, rej); return; } rej(new Error('BIBLIOTECA: no se pudo cargar ' + url)); };
       im.src = url;
     });
   }
