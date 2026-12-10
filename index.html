@@ -10278,7 +10278,13 @@ const PRESETS = { list: { ripio_rio_grande: { nombre: 'Ripio – Río Grande (Ti
   pick() { const sel = $('#pisoPreset') ? $('#pisoPreset').value : 'auto'; if (sel !== 'auto') return sel === 'generico' ? null : sel;
     const G = S.routeGeom || []; if (G.length < 2) return null; const la = G.reduce((a, p) => a + p[0], 0) / G.length, lo = G.reduce((a, p) => a + p[1], 0) / G.length;
     for (const [id, P] of Object.entries(this.list)) if (this.inZone(P.zona, la, lo)) return id; return null; },
-  async apply() { const id = this.pick(); this.cur = id; try { await this.loadTex(id); } catch (e) { log('Texturas del preset: ' + e.message, 'err'); } if (!id) { log('Preset de piso: genérico.'); return; } const P = this.list[id], d = $('#density');
+  async apply() { const id = this.pick(); this.cur = id;
+    // Lucas 10/12: todo lo que no sea asfalto usa NUESTRAS texturas de piso en cualquier lugar (antes, fuera de la zona de Río Grande, salían las genéricas
+    // y la vista 3D quedaba gris). Solo las texturas: las reglas medidas de bordes/cunetas siguen siendo de Río Grande (this.cur queda null afuera).
+    const sel = $('#pisoPreset') ? $('#pisoPreset').value : 'auto', soloAsfalto = $('#surface') && $('#surface').value === 'asphalt';
+    const texId = id || (sel === 'auto' && !soloAsfalto ? 'ripio_rio_grande' : null); this.texId = texId;
+    if (!id && texId) log('Fuera de la zona de Río Grande: el piso de tierra, ripio, cuneta y banquina usa igual nuestras texturas (el asfalto, no).');
+    try { await this.loadTex(texId); } catch (e) { log('Texturas del preset: ' + e.message, 'err'); } if (!id) { log('Preset de piso: genérico.'); return; } const P = this.list[id], d = $('#density');
     /* UX-003: el preset de zona ya no apaga los árboles; manda el usuario, después el bioma (auto = satélite tramo por tramo) */ if (d && P.arboles === 0 && !d.dataset.manual && +d.value > 0) zonaBanner(P); log(`Preset de piso: ${P.nombre}${$('#pisoPreset') && $('#pisoPreset').value === 'auto' ? ' (elegido solo por la zona)' : ''}. Estepa: ${d && d.value === '0' ? 'sin árboles' : 'árboles según lo elegido a mano'}.`); } };
 
 // ---------- UX-005/010/015: estado de los controles según lo que existe de verdad ----------
