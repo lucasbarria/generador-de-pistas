@@ -29,3 +29,11 @@ Mirar desde la cámara de manejo, de cerca (bajarse con la cámara libre) y desd
 - Cambios de piso: ¿el corte se ve natural?
 - Rendimiento: FPS en esas pistas contra `rio_grande_texa`.
 Las capturas automáticas de la cola (tests 282 y 283) no reemplazan esta mirada: son vistas fijas.
+
+## Capturas test285 / test286 (10/12, noche)
+
+- **Vistas desplazadas:** el auto aparece ~38 m más adelante de lo que suponían las vistas, así que cada vista de `vistas_sup2` mostró la superficie siguiente. Para test287 generé `vistas_sup3.json` con 38 m menos. Las vistas `rod2_*` de test285 desde 420 m quedaron bajo tierra o en el pasto: sin evidencia útil de rodadas en curvas.
+- **Asfalto mojado (WET):** se ve gris oscuro y deja de parecer ripio. El arreglo de 774e051 funciona.
+- **Tierra y barro:** siguen blancos con piedras. La causa no era el detalle ML. El `materialMap` los ponía en las clases `calzada` y `cuneta`, cuyo `SHADER_REPLACEMENT` de CSP los cambia a `ksMultilayer_fresnel_nm` sin máscara ni detalle. Al asfalto le pasaba lo mismo. Arreglo: nueva clase `piso_propio` (ksPerPixel, sin reemplazo de CSP, ambient 0,26 / diffuse 0,3). Pendiente de verificar en test287.
+- **Nieve y hielo:** los dos se ven casi blancos, poco distinguibles. Es una mejora pendiente: el hielo tendría que ser más oscuro o vidrioso.
+- **Rodadas:** en ripio son marcas tenues. En tierra las rodadas oscuras sí se ven, sobre el piso todavía blanco.
