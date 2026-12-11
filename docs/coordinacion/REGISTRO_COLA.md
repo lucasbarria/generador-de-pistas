@@ -15,5 +15,10 @@ Estados: PREPARADO, ENVIADO, EN EJECUCIÓN, COMPLETADO, FALLIDO, CANCELADO, BLOQ
 |---|---|---|---|---|---|---|---|
 | test303 | Pisos vs fotos (barro, nieve, relieve) | claude_test303.ps1 | 11/12 12:58 | HEAD 2da9f2e | COMPLETADO | exit 0, HEAD 3f13c63, capturas revisadas | claude_test303_log.txt |
 | test304 | Tierra seca/mezclada | claude_test304.ps1 | 11/12 13:28 | HEAD 3f13c63 | FALLIDO | git am: el parche incluía index.html/version.json; abortado sin cambios | claude_test304_am_log.txt |
-| test304b | Igual que test304, con el parche solo de `src/` | claude_test304b.ps1 | 11/12 13:49 | HEAD 3f13c63 | ENVIADO | — | claude_test304b_log.txt |
-| zpiloto01 | Piloto inocuo: rama, HEAD, status, disco, procesos de AC, cola | claude_zpiloto01.ps1 | 11/12 13:58 | después de test304b | ENVIADO | — | claude_zpiloto01_log.txt |
+| test304b | Igual que test304, con el parche solo de `src/` | claude_test304b.ps1 | 11/12 13:49 | HEAD 3f13c63 | COMPLETADO | exit 0, HEAD 2494bac; cámaras fuera del camino (pista base equivocada: cuneta_test26) | claude_test304b_log.txt |
+| zpiloto01 | Piloto inocuo: rama, HEAD, status, disco, procesos de AC, cola | claude_zpiloto01.ps1 | 11/12 13:58 | después de test304b | COMPLETADO | rama ok, HEAD 2494bac, C libre 8,9 GB | claude_zpiloto01_log.txt |
+| test305 | Tierra seca (rodadas20 = rodadas18 con clima seco) + auditoría | claude_test305.ps1 | 11/12 14:12 | HEAD 2494bac | COMPLETADO | exit 0, HEAD e7d5eb8; tierra seca mezclada visible | claude_test305_log.txt |
+| zinventario01 | Inventario de tamaños (solo lectura) | claude_zinventario01.ps1 | 11/12 14:33 | — | COMPLETADO | 934 filas, CSV | claude_zinventario01.csv |
+| zborrar01 | Borrado de pistas/exports/corridas de prueba (autorizado por Lucas 14:36) | claude_zborrar01.ps1 | 11/12 14:36 | AC cerrado | COMPLETADO | 541 borradas, 0 errores; +36 GB en C, +58 GB en D | claude_zborrar01_log.txt |
+| test306 | Clima lluvia sin cambios de código (rodadas21) | claude_test306.ps1 | 11/12 14:37 | HEAD e7d5eb8 | EN EJECUCIÓN | — | claude_test306_log.txt |
+| test307 | Reflejo CSP en hielo/barro/tierra mojada, lluvia (rodadas22) | claude_test307.ps1 | 11/12 14:40 | HEAD e7d5eb8 + pisos_fix9 | ENVIADO | — | claude_test307_log.txt |

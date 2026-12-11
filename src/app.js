@@ -1284,7 +1284,7 @@ const pisoFoto = m => { const f = PISO_FOTO[m]; if (!f || !PISOS_CV[f[0]]) retur
 const tierraHum = () => { try { const c = typeof aguaCfg === 'function' ? aguaCfg() : null; return c ? Math.max(0, Math.min(1, c.hum)) : 0; } catch (e) { return 0; } };
 const TMIX = {};
 function tierraMix() {
-  const w = tierraHum(), k = 'c' + w + '|' + (typeof RGLIB !== 'undefined' && RGLIB.item('det_dirt') ? 1 : 0); if (TMIX[k]) return TMIX[k]; if (typeof TEX !== 'undefined' && TEX) delete TEX.fade_rodada_tierra; /* auditoría: la huella quedaba con el color del clima anterior */ const F = PISOS_CV.tierra; if (!F || typeof document === 'undefined') return null;
+  const w = tierraHum(), k = 'c' + w + '|' + (typeof RGLIB !== 'undefined' && RGLIB.item('det_dirt') ? 1 : 0); if (TMIX[k]) return TMIX[k]; if (typeof TEX !== 'undefined' && TEX) { delete TEX.fade_rodada_tierra; delete TEX.fade_rodada_tierra_h; } /* auditoría: la huella quedaba con el color del clima anterior */ const F = PISOS_CV.tierra; if (!F || typeof document === 'undefined') return null;
   const B = surfGenCanvas('clay', true); const N = SURFGEN_N, cv = document.createElement('canvas'); cv.width = cv.height = N; const x = cv.getContext('2d');
   x.drawImage(F, 0, 0, N, N); const im = x.getImageData(0, 0, N, N), d = im.data; let bd = null; if (B) { const t = document.createElement('canvas'); t.width = t.height = N; const tx = t.getContext('2d'); tx.drawImage(B, 0, 0, N, N); bd = tx.getImageData(0, 0, N, N).data; }
   const h = (i, j, s) => { const v = Math.sin(i * 127.1 + j * 311.7 + s * 91.3) * 43758.5453; return v - Math.floor(v); };
@@ -1297,7 +1297,7 @@ function tierraMix() {
     // mezcla con la tierra marrón en manchones suaves (tileable, 3 por tile)
     if (bd) { const m = pn(u, v, 3, 11) * 0.6 + pn(u, v, 7, 12) * 0.25 + pn(u, v, 19, 13) * 0.1 + pn(u, v, 41, 14) * 0.05, a = Math.max(0, Math.min(1, (m - 0.47) * 4.5)) * (0.85 * dry + 0.2); r += (bd[o] * 1.05 - r) * a; g += (bd[o + 1] * 1.05 - g) * a; b += (bd[o + 2] * 1.05 - b) * a; }
     // mojada: oscura y saturada
-    if (w > 0) { const L = 0.3 * r + 0.59 * g + 0.11 * b, s = 1 + 0.3 * w, k = 1 - 0.38 * w; r = (L + (r - L) * s) * k; g = (L + (g - L) * s) * k; b = (L + (b - L) * s) * k; }
+    if (w > 0) { const L = 0.3 * r + 0.59 * g + 0.11 * b, s = 1 - 0.12 * w, k = 1 - 0.4 * w; /* test306: en AC la tierra mojada salía naranja saturado; la foto es más apagada */ r = (L + (r - L) * s) * k; g = (L + (g - L) * s) * k; b = (L + (b - L) * s) * k; }
     d[o] = r; d[o + 1] = g; d[o + 2] = b; }
   x.putImageData(im, 0, 0); TMIX[k] = cv; return cv;
 }
@@ -1333,16 +1333,18 @@ const RODADA_VAR = {
   // test284 (AC): con k 1,12 y saturación 0,55 las rodadas se veían como franjas amarillas pintadas: la calzada (multicapa) se ve más
   // oscura y apagada que su foto. Ahora apenas más claras que el piso, casi sin saturación y más transparentes.
   fade_rodada:       { k: 0.86, sat: 0.3, con: 0.25, a: 0.6, tint: [1, 0.99, 0.97] },
-  fade_rodada_h:     { k: 0.55, sat: 0.6, con: 0.28, a: 0.7, tint: [0.97, 0.95, 0.92], tread: 0.2 }, // 11/12 (ref. 1, 11, 12, 13): en barro y tierra húmeda se ve el dibujo del neumático
+  fade_rodada_h:     { k: 0.62, sat: 0.35, con: 0.28, a: 0.65, tint: [0.97, 0.96, 0.95], tread: 0.12 }, // test306: con sat 0,6 las huellas en ripio mojado salían verde oliva // 11/12 (ref. 1, 11, 12, 13): en barro y tierra húmeda se ve el dibujo del neumático
   fade_rodada_asf:   { fixed: [64, 63, 61], con: 0.12, a: 0.45 },
   fade_rodada_asfm:  { fixed: [38, 39, 42], con: 0.10, a: 0.55 },
   fade_rodada_nieve: { fixed: [118, 126, 140], con: 0.10, a: 0.72, tread: 0.3 }, // test302: en la nieve no se veía ninguna huella; en las fotos de Lucas son líneas gris azuladas bien marcadas   // 11/12 (fotos de Lucas): la huella en nieve es nieve pisada, más gris que el resto
   fade_rodada_hielo: { fixed: [78, 84, 92], con: 0.05, a: 0.18, tread: 0.12 }, // test299: las huellas claras parecían pintura blanca sobre el hielo negro; ahora apenas más claras que el hielo, pulidas
+  fade_rodada_tierra_h: { k: 0.72, sat: 1.0, con: 0.25, a: 0.62, tint: [1, 0.97, 0.95], src: 'tierra', tile: 4, tread: 0.12 }, // test306: la tierra mojada usaba la huella de ripio (franjas oliva)
+  fade_rodada_barro: { k: 0.7, sat: 1.0, con: 0.3, a: 0.7, tint: [1, 0.98, 0.95], src: 'mud', tile: 4, tread: 0.15 }, // test306: idem en el barro
   fade_rodada_tierra: { k: 0.94, sat: 0.9, con: 0.22, a: 0.5, /* test291: con 0,78 eran manchas oscuras */ tint: [1, 0.98, 0.96], src: 'tierra', tile: 4 }, // test290: sobre la tierra colorada la rodada de ripio era una franja gris
 };
 function rodadaCanvas(k) {
   const V = RODADA_VAR[k] || RODADA_VAR.fade_rodada, W = 512, H = 2048, CW = 64, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d');
-  let base = null; if (!V.fixed) { try { const PT = V.src && PISOS_CV[V.src] ? V.tile : PHOTO_TILE_M, src = V.src && PISOS_CV[V.src] ? ((V.src === 'tierra' && pisoFoto('clay')) || PISOS_CV[V.src]) : (b => ddsToCanvas(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)))(rbrPhotoBytes()); const t = document.createElement('canvas'); t.width = CW; t.height = H; const tx = t.getContext('2d');
+  let base = null; if (!V.fixed) { try { const PT = V.src && (PISOS_CV[V.src] || V.src === 'mud') ? V.tile : PHOTO_TILE_M, src = V.src === 'mud' && surfGenCanvas('mud') ? surfGenCanvas('mud') : V.src && PISOS_CV[V.src] ? ((V.src === 'tierra' && pisoFoto('clay')) || PISOS_CV[V.src]) : (b => ddsToCanvas(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)))(rbrPhotoBytes()); const t = document.createElement('canvas'); t.width = CW; t.height = H; const tx = t.getContext('2d');
     tx.drawImage(src, 0, 0, Math.max(8, Math.round(src.width * 0.45 / PT)), Math.max(8, Math.round(src.height * 6 / PT)), 0, 0, CW, H); base = tx.getImageData(0, 0, CW, H).data; } catch (e) { base = null; } }
   let m0 = 118, m1 = 104, m2 = 88; if (base) { let a = 0, b2 = 0, c = 0; const N = base.length / 4; for (let i = 0; i < base.length; i += 4) { a += base[i]; b2 += base[i + 1]; c += base[i + 2]; } m0 = a / N; m1 = b2 / N; m2 = c / N; }
   const hsh = (i, j, s) => { const v = Math.sin(i * 127.1 + j * 311.7 + s * 17.3) * 43758.5453; return v - Math.floor(v); };
