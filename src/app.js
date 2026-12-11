@@ -1397,7 +1397,7 @@ function clavosCanvas() {
         const h = e * fA * (S.haze * (0.55 + 0.45 * band) + S.scrape * zone + (old ? 0 : 0.04)) * (0.85 + 0.3 * vn(u, v, 12, 300, sd + 9)), o = A[q];
         A[q] = 1 - (1 - o) * (1 - h); Wt[q] = (Wt[q] * o + 0.7 * h) / Math.max(1e-6, A[q]); } }
     for (let py = 0; py < H; py++) for (let px = 0; px < CW; px++) { const q = py * CW + px, o4 = (py * W + col * CW + px) * 4, w = Wt[q], g = 0.97 + 0.06 * hs(px, py, sd);
-      d[o4] = Math.min(255, (150 + 78 * w) * g); d[o4 + 1] = Math.min(255, (157 + 76 * w) * g); d[o4 + 2] = Math.min(255, (165 + 72 * w) * g); d[o4 + 3] = Math.round(255 * Math.min(0.62, A[q])); } }
+      d[o4] = Math.min(255, (98 + 50 * w) * g); d[o4 + 1] = Math.min(255, (102 + 50 * w) * g); d[o4 + 2] = Math.min(255, (108 + 48 * w) * g); d[o4 + 3] = Math.round(255 * Math.min(0.4, 0.7 * A[q])); /* test313: con mezcla real las bandas salían blancas y anchas */ } }
   x.putImageData(im, 0, 0); cv.__raw = d; cv.__clavos = true; return (CLAVOS_CV = cv);
 }
 function rodadaCanvas(k) {
@@ -1497,13 +1497,13 @@ function hieloCanvas() {
   // leve tinte frío, y alfa acotado por variante [lo, hi] (fuera de eso solo bajan los huecos y las grietas abiertas).
   //       color base (frío, oscuro)  alfa base  rango alfa    variación  grietas   huecos  grano
   const P = [{ c: [50, 55, 62], a: 0.22, al: [0.15, 0.3], va: 0.3, cr: 0.6, ho: 0.18, gr: 0.03 },  // transparente
-    { c: [96, 100, 106], a: 0.44, al: [0.35, 0.55], va: 0.3, cr: 0.55, ho: 0.16, gr: 0.04 },        // blanquecino
+    { c: [96, 100, 106], a: 0.3, al: [0.22, 0.38], va: 0.3, cr: 0.55, ho: 0.16, gr: 0.04 },        // blanquecino
     { c: [40, 44, 51], a: 0.32, al: [0.25, 0.4], va: 0.25, cr: 0.45, ho: 0.15, gr: 0.02 },           // negro
-    { c: [104, 108, 114], a: 0.6, al: [0.5, 0.7], va: 0.3, cr: 0.25, ho: 0.2, gr: 0.07 },            // escarcha
-    { c: [76, 80, 86], a: 0.45, al: [0.35, 0.55], va: 0.3, cr: 0.5, ho: 0.14, gr: 0.04 },          // compacto
-    { c: [80, 84, 90], a: 0.47, al: [0.35, 0.55], va: 0.25, cr: 1, ho: 0.08, gr: 0.04 },          // fragmentado
+    { c: [104, 108, 114], a: 0.4, al: [0.32, 0.48], va: 0.3, cr: 0.25, ho: 0.2, gr: 0.07 },            // escarcha
+    { c: [76, 80, 86], a: 0.33, al: [0.25, 0.42], va: 0.3, cr: 0.5, ho: 0.14, gr: 0.04 },          // compacto
+    { c: [80, 84, 90], a: 0.34, al: [0.25, 0.42], va: 0.25, cr: 1, ho: 0.08, gr: 0.04 },          // fragmentado
     { c: [66, 71, 78], a: 0.3, al: [0.2, 0.4], va: 0.3, cr: 0.35, ho: 0.42, gr: 0.03 },              // semiderretido
-    { c: [110, 113, 118], a: 0.62, al: [0.5, 0.7], va: 0.3, cr: 0.2, ho: 0.14, gr: 0.08 }];          // nieve pisada
+    { c: [110, 113, 118], a: 0.42, al: [0.35, 0.5], va: 0.3, cr: 0.2, ho: 0.14, gr: 0.08 }];          // nieve pisada
   for (let col = 0; col < N; col++) { const V = P[col], S = 17 + col * 31;
     for (let py = 0; py < H; py++) { const v = py / H;
       for (let px = 0; px < CW; px++) { const u = px / CW, o = (py * W + col * CW + px) * 4;
