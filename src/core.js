@@ -1455,6 +1455,31 @@ const Core = (() => {
       for (const side of [-1, 1])
         for (const m of ribbonMeshes(mk(side), closed, 'HUELLA', 'fade_huella', 8, hc)) { m.name = 'DECAL_' + m.name; m.sideVis = true; m.blend = true; meshes.push(m); }
     }
+    // 11/12 (Lucas: "no me gustan los pisos": cortes rectos, plano/repetido). PARCHES: calcos de foto del piso, apoyados en la malla
+    // real, SOLO visuales (sin física: el nombre DECAL_ no es una clave de superficie de AC).
+    //  · Transición: donde cambia el material del camino (cualquier par), el piso que viene se mete sobre los últimos L m del
+    //    anterior con un borde irregular (manchones que crecen hasta cubrirlo todo en el límite) → no queda un corte recto.
+    //  · Manchas: cada 18–48 m (determinista) un manchón grande más oscuro o más claro del mismo piso → rompe la repetición.
+    // Calcos de ancho completo: u métrico (8 m) + desplazamiento; v de 0 a 1 a lo largo del calco (la textura la arma app.js).
+    if (o.parches && o.parches.mats) {
+      const PC = o.parches, has = k => PC.mats.has(MAT[k]), pc = counterFrom(0), Lt = PC.L || 10;
+      const hsh = x => { const v = Math.sin(x * 91.3458 + 47.853) * 43758.5453; return v - Math.floor(v); };
+      const fiAt = d => { let a = 0, b = n - 1; if (d <= dist[0]) return 0; if (d >= dist[n - 1]) return n - 1; while (b - a > 1) { const m = (a + b) >> 1; if (dist[m] <= d) a = m; else b = m; } return a + (d - dist[a]) / ((dist[b] - dist[a]) || 1); };
+      const decal = (dA, dB, mat, u0, z) => { // filas cada 0,5 m de dA a dB, 9 columnas de borde a borde
+        const L = dB - dA; if (L < 2) return; const secs = [];
+        for (let k = 0, nr = Math.ceil(L / 0.5); k <= nr; k++) { const d = dA + L * k / nr, fi = fiAt(d), i = Math.min(n - 2, Math.floor(fi)), t = fi - i, hw = Wat(fi) / 2 - 0.04;
+          const cols = []; for (let c = 0; c < 9; c++) { const sc = -hw + 2 * hw * c / 8, pa = pos(i, sc), pb = pos(i + 1, sc);
+            cols.push({ x: pa[0] * (1 - t) + pb[0] * t, y: pa[1] * (1 - t) + pb[1] * t, h: meshHAt(d, fi, sc) + z, u: u0 + (sc + 4) / 8 }); }
+          secs.push({ cols, d: d - dA, step: L / nr }); }
+        for (const m of ribbonMeshes(secs, false, 'PARCHE', mat, L, pc)) { m.name = 'DECAL_' + m.name; m.sideVis = true; m.blend = true; meshes.push(m); } };
+      for (let i = 1; i < n; i++) { const A = SURF[i - 1], B = SURF[i], fam = m => (m === 'gravel' || m === 'loose' ? 'ripio' : m); if (fam(MAT[A]) === fam(MAT[B]) || !has(B)) continue; // entre ripios la foto es la misma
+        let i0 = i - 1; while (i0 > 0 && SURF[i0 - 1] === A && dist[i] - dist[i0 - 1] < Lt) i0--;
+        const L = Math.min(Lt, (dist[i] - dist[i0]) * 0.9); decal(dist[i] - L, dist[i], 'fade_tr_' + MAT[B], hsh(i), 0.005); }
+      if (PC.manchas !== false) for (let d = 10 + 20 * hsh(o.semillaBordes || 1), k = 0; d < dist[n - 1] - 15; k++) {
+        const len = 6 + 8 * hsh(d * 0.37 + k), i0 = Math.floor(fiAt(d)), i1 = Math.ceil(fiAt(d + len)), key = SURF[i0];
+        let ok = has(key); for (let j = i0; ok && j <= i1; j++) ok = SURF[j] === key;
+        if (ok) decal(d, d + len, 'fade_mancha_' + MAT[key] + (hsh(d + 3.1) < 0.55 ? '_o' : '_c'), hsh(d * 1.7), 0.004);
+        d += len + 18 + 30 * hsh(d * 0.11 + k * 7.7); } }
     const segs = routeSegs();
     for (const m of meshes) m.route = true;
     return { rodadas: ROD, meshH: meshHAt, meshes, segs, C, T, hs, raw, dist, total, n, K, W, SL, SURF, PAT, SCR, closed, CS, DL: DLs, DR: DRs, EX, surfH, SP, CKL, CKR, CF, cuts, CROWN, crownAt, tipos: BTT, pesos: BTW, variantes: VTT, HUM, HO, FOR, accessPts, ctxAt, stones: stats, cordonDetalle: stats.cordon, sideBands: o.sideVis ? sideBands : null, SB: { W: SB_W, P: SB_P, M: SB_M } };

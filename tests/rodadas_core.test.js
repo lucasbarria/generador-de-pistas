@@ -27,3 +27,21 @@ test('sin configuración de rodadas el núcleo arma la ruta como antes (sin calc
 
 test('rendimiento: 3 km con rodadas no multiplica las llamadas de relieve', () => {
   const a = ruta(3000, 7, false), b = ruta(3000, 7); assert.ok(b.calls() < a.calls() * 2.5, `${b.calls()} vs ${a.calls()}`); assert.ok(b.ms < a.ms * 3 + 2000, `${b.ms} ms vs ${a.ms} ms`); });
+
+// 11/12 PARCHES (transiciones irregulares y manchones): calcos de ancho completo, solo visuales, v de 0 a 1 por calco.
+test('parches: transición en cada cambio de piso, manchones deterministas, sin NaN y dentro del camino', () => {
+  const PTS = []; for (let d = 0; d <= 1200; d += 50) PTS.push([d, 40 * Math.sin(d / 150)]);
+  const keys = ['GRAVEL', 'CLAY', 'MUD', 'SNOW', 'ICE', 'ROAD', 'WET', 'LOOSE'];
+  const o = () => ({ pts: PTS, closed: false, width: 7, hSmooth: 0, height: x => 100 + 0.01 * x, ditch: 'both', procAccess: false, reliefAt: () => 0,
+    surfaceAt: d => keys[Math.min(keys.length - 1, Math.floor(d / 150))], parches: { L: 10, mats: new Set(['asphalt', 'wet', 'clay', 'snow', 'ice', 'mud', 'gravel', 'loose']) } });
+  const r = Core.buildRoute(o()), P = r.meshes.filter(m => /PARCHE/.test(m.name)), tr = P.filter(m => /^fade_tr_/.test(m.mat)), mn = P.filter(m => /^fade_mancha_/.test(m.mat));
+  // cambios: GRAVEL→CLAY, CLAY→MUD, MUD→SNOW, SNOW→ICE, ICE→ROAD, ROAD→WET, WET→LOOSE = 7 (LOOSE es ripio pero viene de WET)
+  assert.equal(new Set(tr.map(m => m.mat)).size >= 6, true, [...new Set(tr.map(m => m.mat))].join());
+  assert.ok(mn.length > 5, `manchones: ${mn.length}`);
+  for (const m of P) { for (const v of m.v) assert.ok(v.every(Number.isFinite)); for (const q of m.uv) assert.ok(q[1] >= -1e-6 && q[1] <= 1 + 1e-6, `v ${q[1]}`); assert.ok(/^DECAL_/.test(m.name), 'sin clave física'); }
+  // distancia al eje medida contra el TRAMO (los vértices caen entre estaciones, cada 0,5 m)
+  for (const m of P.slice(0, 12)) for (let k = 0; k < m.v.length; k += 3) { const [x, y] = m.v[k]; let best = 1e9, bi = 0;
+    for (let i = 0; i < r.n - 1; i++) { const [ax, ay] = r.C[i], [bx, by] = r.C[i + 1], vx = bx - ax, vy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * vx + (y - ay) * vy) / (vx * vx + vy * vy))), dd = (ax + vx * t - x) ** 2 + (ay + vy * t - y) ** 2; if (dd < best) { best = dd; bi = i; } }
+    assert.ok(Math.sqrt(best) <= r.W[bi] / 2 + 0.02, `parche fuera del camino ${Math.sqrt(best).toFixed(2)}`); }
+  const r2 = Core.buildRoute(o()); assert.deepEqual(r2.meshes.filter(m => /PARCHE/.test(m.name)).map(m => m.mat), P.map(m => m.mat), 'determinista');
+  const sin = Core.buildRoute({ ...o(), parches: null }); assert.equal(sin.meshes.filter(m => /PARCHE/.test(m.name)).length, 0); });
