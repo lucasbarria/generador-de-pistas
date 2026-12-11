@@ -25,7 +25,7 @@
     ripio:          { prof: 0.010, labio: 0.005, ancho: 0.20, mat: 'fade_rodada',       sec: 1.0, fis: true },
     ripio_humedo:   { prof: 0.016, labio: 0.007, ancho: 0.21, mat: 'fade_rodada_h',     sec: 1.0, fis: true },
     pedregoso:      { prof: 0.006, labio: 0.004, ancho: 0.20, mat: 'fade_rodada',       sec: 0.8, fis: true },   // rígido: casi sin surco, polvo en la pasada
-    tierra:         { prof: 0.016, labio: 0.007, ancho: 0.21, mat: 'fade_rodada',       sec: 1.0, fis: true },
+    tierra:         { prof: 0.016, labio: 0.007, ancho: 0.21, mat: 'fade_rodada_tierra', sec: 1.0, fis: true }, // 11/12: color de la tierra (foto), no del ripio
     tierra_humeda:  { prof: 0.026, labio: 0.010, ancho: 0.22, mat: 'fade_rodada_h',     sec: 1.0, fis: true },
     barro:          { prof: 0.045, labio: 0.016, ancho: 0.24, mat: 'fade_rodada_h',     sec: 1.0, fis: true },
     nieve:          { prof: 0.030, labio: 0.012, ancho: 0.22, mat: 'fade_rodada_nieve', sec: 1.0, fis: true },   // nieve compactada y desplazada a los costados

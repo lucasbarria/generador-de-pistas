@@ -11,3 +11,5 @@ Armadas el 10/12/2026 a partir de estas fotos (aprobadas por Lucas: Poly Haven 1
 | hielo.jpg | Derivada de nieve.jpg: gris azulado, menos contraste, vetas pulidas | propia (Lucas Barria) | 2,5 m |
 
 Las fotos de rally con marca de agua (Horacio La Civita, Maxi Romero, Motores del Fuego) se usaron SOLO como referencia visual; no hay píxeles de ellas en estas texturas.
+
+Ajuste 11/12 (captura AC test290): mojado ×0,66 (seguía tan claro como el seco), hielo ×0,74 y nieve ×0,92 (salían blancos, sin textura).

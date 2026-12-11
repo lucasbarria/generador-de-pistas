@@ -1315,13 +1315,14 @@ const RODADA_VAR = {
   fade_rodada_h:     { k: 0.55, sat: 0.6, con: 0.28, a: 0.7, tint: [0.97, 0.95, 0.92] },
   fade_rodada_asf:   { fixed: [64, 63, 61], con: 0.12, a: 0.45 },
   fade_rodada_asfm:  { fixed: [38, 39, 42], con: 0.10, a: 0.55 },
-  fade_rodada_nieve: { fixed: [196, 199, 204], con: 0.10, a: 0.8 },
-  fade_rodada_hielo: { fixed: [176, 190, 204], con: 0.06, a: 0.35 },
+  fade_rodada_nieve: { fixed: [158, 163, 172], con: 0.10, a: 0.6 },   // 11/12 (fotos de Lucas): la huella en nieve es nieve pisada, más gris que el resto
+  fade_rodada_hielo: { fixed: [100, 106, 116], con: 0.06, a: 0.4 },   // hielo pulido por las ruedas: más oscuro
+  fade_rodada_tierra: { k: 0.78, sat: 0.85, con: 0.25, a: 0.6, tint: [1, 0.98, 0.96], src: 'tierra', tile: 4 }, // test290: sobre la tierra colorada la rodada de ripio era una franja gris
 };
 function rodadaCanvas(k) {
   const V = RODADA_VAR[k] || RODADA_VAR.fade_rodada, W = 512, H = 2048, CW = 64, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d');
-  let base = null; if (!V.fixed) { try { const b = rbrPhotoBytes(); const src = ddsToCanvas(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); const t = document.createElement('canvas'); t.width = CW; t.height = H; const tx = t.getContext('2d');
-    tx.drawImage(src, 0, 0, Math.max(8, Math.round(src.width * 0.45 / PHOTO_TILE_M)), Math.max(8, Math.round(src.height * 6 / PHOTO_TILE_M)), 0, 0, CW, H); base = tx.getImageData(0, 0, CW, H).data; } catch (e) { base = null; } }
+  let base = null; if (!V.fixed) { try { const PT = V.src && PISOS_CV[V.src] ? V.tile : PHOTO_TILE_M, src = V.src && PISOS_CV[V.src] ? PISOS_CV[V.src] : (b => ddsToCanvas(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)))(rbrPhotoBytes()); const t = document.createElement('canvas'); t.width = CW; t.height = H; const tx = t.getContext('2d');
+    tx.drawImage(src, 0, 0, Math.max(8, Math.round(src.width * 0.45 / PT)), Math.max(8, Math.round(src.height * 6 / PT)), 0, 0, CW, H); base = tx.getImageData(0, 0, CW, H).data; } catch (e) { base = null; } }
   let m0 = 118, m1 = 104, m2 = 88; if (base) { let a = 0, b2 = 0, c = 0; const N = base.length / 4; for (let i = 0; i < base.length; i += 4) { a += base[i]; b2 += base[i + 1]; c += base[i + 2]; } m0 = a / N; m1 = b2 / N; m2 = c / N; }
   const hsh = (i, j, s) => { const v = Math.sin(i * 127.1 + j * 311.7 + s * 17.3) * 43758.5453; return v - Math.floor(v); };
   const vnz = (u, v, gx, gy, s) => { const fx = u * gx, fy = v * gy, i = Math.floor(fx), j = Math.floor(fy), a = fx - i, b = fy - j, sa = a * a * (3 - 2 * a), sb = b * b * (3 - 2 * b);
@@ -5405,7 +5406,7 @@ async function rebuild(keepCam) {
       if (nb) meshes.push(br); }
     // pozos (03/12): calcomanía oscura sobre cada hundimiento de RELIEF.POZOS (mismo lugar, misma forma)
     if (RELIEF.POZOS && RELIEF.POZOS.length) { const pz = { name: 'OBJECTS_pozos', mat: 'fade_pozo', v: [], uv: [], f: [] }; const hmax = res.total;
-      for (const p of RELIEF.POZOS) { if (p.d < 0 || p.d > hmax) continue; let i = Math.max(0, Math.min(res.n - 2, Math.round(p.d / 2))); while (i > 0 && res.dist[i] > p.d) i--; while (i < res.n - 2 && res.dist[i + 1] <= p.d) i++;
+      for (const p of RELIEF.POZOS) { if (p.d < 0 || p.d > hmax) continue; let i = Math.max(0, Math.min(res.n - 2, Math.round(p.d / 2))); while (i > 0 && res.dist[i] > p.d) i--; while (i < res.n - 2 && res.dist[i + 1] <= p.d) i++; if (/^(ROAD|WET|SNOW|ICE|POWDER)/.test(String(res.SURF && res.SURF[Math.min(res.SURF.length - 1, i)] || ''))) continue; /* test290: la calcomanía del pozo es de ripio: sobre asfalto, nieve o hielo se veía pegada */
         const hw = res.W[i] / 2, ss = Math.max(-hw + 0.4, Math.min(hw - 0.4, p.s)), tx = res.T[i][0], ty = res.T[i][1], nx = -ty, ny = tx, cx = res.C[i][0] + tx * (p.d - res.dist[i]) + nx * ss, cy = res.C[i][1] + ty * (p.d - res.dist[i]) + ny * ss;
         const R2 = p.r * 1.12, ca = Math.cos(p.rot), sa = Math.sin(p.rot), b = pz.v.length, N = 10;
         for (let a = 0; a <= N; a++) for (let c = 0; c <= N; c++) { const u = a / N * 2 - 1, v = c / N * 2 - 1, lu = u * R2 * p.el, lv = v * R2, du = lu * ca - lv * sa, dv2 = lu * sa + lv * ca;
