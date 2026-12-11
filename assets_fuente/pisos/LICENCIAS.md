@@ -16,3 +16,4 @@ Ajuste 11/12 (captura AC test290): mojado ×0,66 (seguía tan claro como el seco
 Ajuste test291: nieve ×0,88 y contraste ×1,6 (seguía quemada, sin textura).
 Ajuste test293: escarcha del hielo más fina y tenue (las manchas blancas se veían como pinceladas repetidas).
 Ajuste 11/12 (Lucas: «no me gustan los colores»; medido en capturas AC test294 contra sus referencias): asfalto ×0,75 y más frío (salía gris claro amarillento, 169/163/144), mojado ×0,8 frío, tierra menos amarilla (G ×0,91, B ×1,06), hielo ×0,55 (salía 130 contra ~30–60 del hielo negro real), nieve apenas más fría.
+Ajuste test301: hielo sin vetas (se veían como pinceladas blancas); escarcha en puntitos muy tenues.

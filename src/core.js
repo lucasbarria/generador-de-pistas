@@ -1023,7 +1023,9 @@ const Core = (() => {
       const lenA = dist[A.i1 + 1] - dist[A.i0], lenB = dist[Math.min(n - 1, B.i1 + 1)] - dist[B.i0], amp = Math.min(3, lenA / 3, lenB / 3);
       if (amp < 0.6) { jagB.push(null); continue; }
       const d0 = dist[B.i0], h = k => { const v = Math.sin((r + 1) * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); }, p1 = 6.28 * h(1), p2 = 6.28 * h(2), p3 = 6.28 * h(3);
-      jagB.push({ amp, at: sc => d0 + amp * (0.5 * Math.sin(0.9 * sc + p1) + 0.3 * Math.sin(2.3 * sc + p2) + 0.2 * Math.sin(5.7 * sc + p3)) }); }
+      // test301: con un término de 5,7 rad/m el borde salía en dientes de sierra. Ondas suaves (≈ 4–11 m) + ruido suave de ~1,5 m, poca amplitud
+      const vn = x => { const i = Math.floor(x), f = x - i, t = f * f * (3 - 2 * f); return h(10 + i) * (1 - t) + h(11 + i) * t; };
+      jagB.push({ amp, at: sc => d0 + amp * (0.6 * Math.sin(0.55 * sc + p1) + 0.25 * Math.sin(1.4 * sc + p2) + 0.3 * (vn(sc / 1.5 + 7 * p3) - 0.5)) }); }
     for (let r = 0; r < runs.length; r++) { const run = runs[r];
       const pB = r > 0 ? jagB[r - 1] : null, nB = jagB[r] || null, ext = J => J ? Math.ceil(J.amp / step) + 1 : 0;
       run.j0 = Math.max(0, run.i0 - ext(pB)); run.j1 = Math.min(segCount - 1, run.i1 + ext(nB));
