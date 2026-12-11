@@ -1274,12 +1274,18 @@ const SURFGEN_CACHE = {};
 // × 7 m; asfalto con UV_ASPECT 0,125 → 56 m de largo: rayas estiradas) a 1024 px ≈ 7 mm/px. En el export (modo foto) estos pisos
 // llevan UV en metros (d, s) con tile de SURFGEN_TILE_M y textura de SURFGEN_N px: 4 m / 2048 = 2 mm/px, como la foto del ripio.
 const SURFGEN_TILE_M = 4, SURFGEN_N = 2048;
+// 10/12 (Lucas: "la única que se parece a la realidad es la de foto"): asfalto, mojado, tierra, nieve y hielo pasan a ser FOTOS
+// (assets_fuente/pisos, CC0 Poly Haven aprobadas por Lucas + su foto de nieve; ver LICENCIAS.md). Cada una con su tamaño real.
+const PISOS_JPG = /*PISOS_JPG*/null, PISOS_CV = {};
+const PISO_FOTO = { asphalt: ['asfalto', 3], wet: ['asfalto_mojado', 3], clay: ['tierra', 4], snow: ['nieve', 2.5], ice: ['hielo', 2.5] };
+if (PISOS_JPG && typeof Image !== 'undefined') for (const k of Object.keys(PISOS_JPG)) { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; c.getContext('2d').drawImage(im, 0, 0); PISOS_CV[k] = c; }; im.src = 'data:image/jpeg;base64,' + PISOS_JPG[k]; }
+const pisoFoto = m => { const f = PISO_FOTO[m]; return f && PISOS_CV[f[0]] ? PISOS_CV[f[0]] : null; };
 function surfGenUV(m) {
   if (EXPORT_MATERIAL_MODE !== 'photo' || !SURFGEN[m.mat] || !m.road || !m.ds || m.ds.length !== m.v.length) return m;
-  return Object.assign({}, m, { uv: m.ds.map(([d, s2]) => [s2 / SURFGEN_TILE_M, d / SURFGEN_TILE_M]) });
+  const T = pisoFoto(m.mat) ? PISO_FOTO[m.mat][1] : SURFGEN_TILE_M; return Object.assign({}, m, { uv: m.ds.map(([d, s2]) => [s2 / T, d / T]) });
 }
 function surfGenCanvas(m) {
-  const G = SURFGEN[m]; if (!G) return null; const ck = m + '|' + (G.soil && typeof RGLIB !== 'undefined' && RGLIB.item('det_dirt') ? 1 : 0); if (SURFGEN_CACHE[ck]) return SURFGEN_CACHE[ck]; const N = SURFGEN_N, cv = document.createElement('canvas'); cv.width = cv.height = N; const x = cv.getContext('2d');
+  const G = SURFGEN[m]; if (!G) return null; const PF = pisoFoto(m); if (PF) return PF; const ck = m + '|' + (G.soil && typeof RGLIB !== 'undefined' && RGLIB.item('det_dirt') ? 1 : 0); if (SURFGEN_CACHE[ck]) return SURFGEN_CACHE[ck]; const N = SURFGEN_N, cv = document.createElement('canvas'); cv.width = cv.height = N; const x = cv.getContext('2d');
   const h = (i, j, s) => { const v = Math.sin(i * 127.1 + j * 311.7 + s * 91.3) * 43758.5453; return v - Math.floor(v); };
   const pn = (u, v, g, s) => { const fx = u * g, fy = v * g, i = Math.floor(fx), j = Math.floor(fy), a = fx - i, b = fy - j, sa = a * a * (3 - 2 * a), sb = b * b * (3 - 2 * b), q = (ii, jj) => h(((ii % g) + g) % g, ((jj % g) + g) % g, s);
     return (q(i, j) * (1 - sa) + q(i + 1, j) * sa) * (1 - sb) + (q(i, j + 1) * (1 - sa) + q(i + 1, j + 1) * sa) * sb; };

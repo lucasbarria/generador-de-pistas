@@ -1,0 +1,13 @@
+# Texturas de piso del camino (asfalto, asfalto mojado, tierra, nieve, hielo)
+
+Armadas el 10/12/2026 a partir de estas fotos (aprobadas por Lucas: Poly Haven 1–5; la nieve es una foto propia de Lucas).
+
+| Archivo | Fuente | Licencia | Tile en la pista |
+|---|---|---|---|
+| asfalto.jpg | Poly Haven `asphalt_02` (manchones de `asphalt_04` al mismo tono) — polyhaven.com/a/asphalt_02, /a/asphalt_04 | CC0 1.0 | 3 m |
+| asfalto_mojado.jpg | el mismo asfalto, oscurecido (×0,5) y con menos saturación | CC0 1.0 | 3 m |
+| tierra.jpg | Poly Haven `red_laterite_soil_stones` (autor: Amal Kumar) mezclada con `red_mud_stones` y `red_dirt_mud_01` por máscaras grandes | CC0 1.0 | 4 m |
+| nieve.jpg | Foto de Lucas (IMG_1445, nieve en el campo), primer plano rectificado, luz emparejada, yuyos borrados, sin costura | propia (Lucas Barria) | 2,5 m |
+| hielo.jpg | Derivada de nieve.jpg: gris azulado, menos contraste, vetas pulidas | propia (Lucas Barria) | 2,5 m |
+
+Las fotos de rally con marca de agua (Horacio La Civita, Maxi Romero, Motores del Fuego) se usaron SOLO como referencia visual; no hay píxeles de ellas en estas texturas.
