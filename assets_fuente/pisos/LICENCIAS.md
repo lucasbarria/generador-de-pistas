@@ -14,3 +14,4 @@ Las fotos de rally con marca de agua (Horacio La Civita, Maxi Romero, Motores de
 
 Ajuste 11/12 (captura AC test290): mojado ×0,66 (seguía tan claro como el seco), hielo ×0,74 y nieve ×0,92 (salían blancos, sin textura).
 Ajuste test291: nieve ×0,88 y contraste ×1,6 (seguía quemada, sin textura).
+Ajuste test293: escarcha del hielo más fina y tenue (las manchas blancas se veían como pinceladas repetidas).

@@ -5106,10 +5106,13 @@ function normalFromCanvas(cv, strength = 2.2, scale = 1, hp = 0) {
   tx.putImageData(out, 0, 0); return t;
 }
 const NM_MATS = new Set(['ditchwall', 'ditchbot', 'gravel', 'clay', 'loose', 'mud', 'ditch', 'ditchside', 'ditchmud', 'ditchrock', 'verge', 'snow', 'asphalt']);
-const hasNormal = m => EXPORT_MATERIAL_MODE === 'full' && (NM_MATS.has(m) || (TEX[m] && TEX[m].__normal));
+// 11/12 (misión nocturna, biblioteca de pisos): los pisos de foto llevan mapa normal también en modo foto (ksPerPixelNM). Sale de la
+// luminancia de la foto con pasa-altos (relieve fino: grietas, granos, terrones, la textura de la nieve), con fuerza por material.
+const PISO_NM = { asphalt: 1.1, wet: 0.7, clay: 1.5, snow: 2.4, ice: 0.6 };
+const hasNormal = m => (EXPORT_MATERIAL_MODE === 'full' && (NM_MATS.has(m) || (TEX[m] && TEX[m].__normal))) || (EXPORT_MATERIAL_MODE === 'photo' && PISO_NM[m] != null && !!pisoFoto(m));
 // Etapa 5: en la tira del camino el normal se calcula a resolución completa (~2,3 cm/px), sólo con el detalle fino (pasa-altos)
 // y con poca fuerza: así marca piedras de 1–5 cm y no bultos de 10–30 cm ("empedrado")
-const NMAP = {}; const normalOf = m => NMAP[m] || (NMAP[m] = m.startsWith('rs_') ? normalFromCanvas(TEX[m], 0.55, 1, 3) : normalFromCanvas(TEX[m], 2.2, 1));
+const NMAP = {}; const normalOf = m => NMAP[m] || (NMAP[m] = m.startsWith('rs_') ? normalFromCanvas(TEX[m], 0.55, 1, 3) : PISO_NM[m] != null && pisoFoto(m) ? normalFromCanvas(pisoFoto(m), PISO_NM[m], 0.5, 6) : normalFromCanvas(TEX[m], 2.2, 1));
 async function rebuild(keepCam) {
   const B = S.base, o = opt(), t0 = performance.now();
   let meshes = [], res, spawnList, outline, length = 0, info = {};
@@ -7511,7 +7514,7 @@ async function buildKN5(R, slug, invert, opts) {
   TEXDEDUP.seen.clear(); TEXDEDUP.alias.clear();
   w.i32(mats.length + nmats.length + extra.length);
   for (const [nm, cv, dxt] of extra) { if (EXPORT.isAborted()) throw new Error(EXPORT.active?.abortReason || 'Exportación cancelada'); const data = texUsed(nm, texOptApply(nm, canvasToDDS(cv, null, dxt))); w.i32(1); w.str(nm); w.i32(data.length); w.bytes(data); if ((prk = Core.yieldIfOver(t0k)) != null) { await prk; t0k = performance.now(); } }
-  for (const m of nmats) { if (EXPORT.isAborted()) throw new Error(EXPORT.active?.abortReason || 'Exportación cancelada'); const nm = normalOf(m), data = texUsed(m + '_nm.dds', texOptApply(m + '_nm.dds', canvasToDDS(nm, null, m.startsWith('rs_')))); w.i32(1); w.str(m + '_nm.dds'); w.i32(data.length); w.bytes(data); if ((prk = Core.yieldIfOver(t0k)) != null) { await prk; t0k = performance.now(); } }
+  for (const m of nmats) { if (EXPORT.isAborted()) throw new Error(EXPORT.active?.abortReason || 'Exportación cancelada'); const nm = normalOf(m), data = texUsed(m + '_nm.dds', texOptApply(m + '_nm.dds', canvasToDDS(nm, null, m.startsWith('rs_') || (PISO_NM[m] != null && !!pisoFoto(m))))); w.i32(1); w.str(m + '_nm.dds'); w.i32(data.length); w.bytes(data); if ((prk = Core.yieldIfOver(t0k)) != null) { await prk; t0k = performance.now(); } }
   for (const m of mats) {
     if (EXPORT.isAborted()) throw new Error(EXPORT.active?.abortReason || 'Exportación cancelada');
     const sbSt = sbFullBegin(m); // tramos largos: banda a resolución completa solo mientras se escribe
