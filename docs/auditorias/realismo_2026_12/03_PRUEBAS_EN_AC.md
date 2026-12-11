@@ -50,3 +50,10 @@ Las capturas automáticas de la cola (tests 282 y 283) no reemplazan esta mirada
 | ICE | Todavía casi blanco aunque la textura es gris azulada (118–146): falta bajar el ambient de su clase. Pendiente |
 
 Sin validar todavía: la física (manejar) y las rodadas en curvas (las vistas rod2 de test285 cayeron fuera del camino).
+
+## test290–test294 (pisos de foto, 10–11/12)
+
+- test290: fotos CC0 (asfalto, tierra) y nieve de Lucas. El asfalto ya no está estirado; tierra colorada correcta; mojado igual de claro que el seco; nieve y hielo blancos; charco azul sobre la nieve.
+- test291: mojado oscuro ✔, sin charcos en nieve ✔, sin calco de pozo sobre asfalto ✔; hielo blanco de cerca (reflejo del sol).
+- test293: hielo negro (escarcha en manchones parecidos a pinceladas), dibujo del neumático en las rodadas de barro ✔.
+- test294: mapas normales en el KN5 (asphalt, wet, clay, snow, ice con txNormal) ✔; la nieve muestra relieve; escarcha del hielo en vetas finas.

@@ -28,9 +28,9 @@ Antes de cada cambio en la PC se guardó copia del original en `_tmp_e2e\backups
 | Ripio / pedregoso / suelto | sin cambios: la foto que ya aprobaste |
 | Tierra colorada (fotos CC0 3–5) | IMPLEMENTADO, color correcto. Rodadas con el color de la tierra: falta ver la versión más clara (test292+) |
 | Barro | IMPLEMENTADO: tu foto de suelo de la app, con el dibujo del neumático en las rodadas (test293) |
-| Nieve | IMPLEMENTADO. Con sol queda muy blanca y casi no se ve la textura; el mapa normal de test294 debería marcar el relieve. PENDIENTE de ver la captura |
-| Hielo | rehecho como **hielo negro** (asfalto oscuro con escarcha, ref. 8–9). En test293 la escarcha parecían pinceladas; quedó más fina en test294. PENDIENTE de ver la captura |
-| Mapas normales de los pisos de foto (ksPerPixelNM) | IMPLEMENTADO (5ae6326), sin verificar en AC (test294) |
+| Nieve | IMPLEMENTADO y visto en captura (test294): con el mapa normal ya se ve el relieve de la nieve |
+| Hielo | rehecho como **hielo negro** (asfalto oscuro con escarcha, ref. 8–9). En test294 la escarcha son vetas finas a lo largo; con el reflejo, el hielo se ve gris medio. Lo tenés que juzgar vos |
+| Mapas normales de los pisos de foto (ksPerPixelNM) | visto en captura (test294): el KN5 lleva asphalt/wet/clay/snow/ice con txNormal; se ven grietas, granos y el relieve de la nieve |
 
 ## 4. Hecho en segundo plano esta noche (independiente de tus decisiones)
 
