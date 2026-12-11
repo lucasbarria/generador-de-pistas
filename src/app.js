@@ -1361,7 +1361,7 @@ const PARCHE_CACHE = {};
 function parcheBase(mat) {
   const pf = typeof pisoFoto === 'function' ? pisoFoto(mat) : null; if (pf) return { cv: pf, tile: PISO_FOTO[mat][1], gain: 1, con: 1 };
   if (mat === 'mud' && typeof surfGenCanvas === 'function') { const c = surfGenCanvas('mud'); if (c) return { cv: c, tile: SURFGEN_TILE_M, gain: 1, con: 1 }; }
-  try { const b = rbrPhotoBytes(); if (b) return { cv: ddsToCanvas(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)), tile: PHOTO_TILE_M, gain: 1.6, con: 1 }; // test298: con contraste 1,45 sobre 160 la foto quedaba casi negra; ganancia medida (piso propio ≈ ×2 en AC, ripio ≈ 165) } catch (e) {}
+  try { const b = rbrPhotoBytes(); if (b) return { cv: ddsToCanvas(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)), tile: PHOTO_TILE_M, gain: 1.6, con: 1 }; /* test298: con contraste 1,45 sobre 160 la foto quedaba casi negra; ganancia medida (piso propio ≈ ×2 en AC, ripio ≈ 165) */ } catch (e) {}
   return null;
 }
 function parcheCanvas(k) {
