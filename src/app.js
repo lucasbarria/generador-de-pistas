@@ -1279,13 +1279,34 @@ const SURFGEN_TILE_M = 4, SURFGEN_N = 2048;
 const PISOS_JPG = /*PISOS_JPG*/null, PISOS_CV = {};
 const PISO_FOTO = { asphalt: ['asfalto', 3], wet: ['asfalto_mojado', 3], clay: ['tierra', 4], snow: ['nieve', 2.5], ice: ['hielo', 3] }; // 11/12: hielo negro sobre el asfalto (tile del asfalto)
 if (PISOS_JPG && typeof Image !== 'undefined') for (const k of Object.keys(PISOS_JPG)) { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; c.getContext('2d').drawImage(im, 0, 0); PISOS_CV[k] = c; }; im.src = 'data:image/jpeg;base64,' + PISOS_JPG[k]; }
-const pisoFoto = m => { const f = PISO_FOTO[m]; return f && PISOS_CV[f[0]] ? PISOS_CV[f[0]] : null; };
+const pisoFoto = m => { const f = PISO_FOTO[m]; if (!f || !PISOS_CV[f[0]]) return null; return m === 'clay' ? (tierraMix() || PISOS_CV[f[0]]) : PISOS_CV[f[0]]; };
+// 11/12 (Lucas): la tierra colorada se ve seca y mezclada con la otra tierra (marrón, det_dirt) por defecto; mojada (oscura, saturada) solo con humedad o lluvia.
+const tierraHum = () => { try { const c = typeof aguaCfg === 'function' ? aguaCfg() : null; return c ? Math.max(0, Math.min(1, c.hum)) : 0; } catch (e) { return 0; } };
+const TMIX = {};
+function tierraMix() {
+  const w = tierraHum(), k = 'c' + w; if (TMIX[k]) return TMIX[k]; const F = PISOS_CV.tierra; if (!F || typeof document === 'undefined') return null;
+  const B = surfGenCanvas('clay', true); const N = SURFGEN_N, cv = document.createElement('canvas'); cv.width = cv.height = N; const x = cv.getContext('2d');
+  x.drawImage(F, 0, 0, N, N); const im = x.getImageData(0, 0, N, N), d = im.data; let bd = null; if (B) { const t = document.createElement('canvas'); t.width = t.height = N; const tx = t.getContext('2d'); tx.drawImage(B, 0, 0, N, N); bd = tx.getImageData(0, 0, N, N).data; }
+  const h = (i, j, s) => { const v = Math.sin(i * 127.1 + j * 311.7 + s * 91.3) * 43758.5453; return v - Math.floor(v); };
+  const pn = (u, v, g, s) => { const fx = u * g, fy = v * g, i = Math.floor(fx), j = Math.floor(fy), a = fx - i, b = fy - j, sa = a * a * (3 - 2 * a), sb = b * b * (3 - 2 * b), q = (ii, jj) => h(((ii % g) + g) % g, ((jj % g) + g) % g, s); return (q(i, j) * (1 - sa) + q(i + 1, j) * sa) * (1 - sb) + (q(i, j + 1) * (1 - sa) + q(i + 1, j + 1) * sa) * sb; };
+  const dry = 1 - w;
+  for (let py = 0; py < N; py++) for (let px = 0; px < N; px++) { const o = (py * N + px) * 4, u = px / N, v = py / N;
+    let r = d[o], g = d[o + 1], b = d[o + 2];
+    // seca: más clara y menos saturada (polvo)
+    { const L = 0.3 * r + 0.59 * g + 0.11 * b, s = 1 - 0.2 * dry; r = (L + (r - L) * s) * (1 + 0.12 * dry); g = (L + (g - L) * s) * (1 + 0.18 * dry); b = (L + (b - L) * s) * (1 + 0.12 * dry); } // polvo: rojo más ocre, sin violeta
+    // mezcla con la tierra marrón en manchones suaves (tileable, 3 por tile)
+    if (bd) { const m = pn(u, v, 3, 11) * 0.6 + pn(u, v, 7, 12) * 0.25 + pn(u, v, 19, 13) * 0.1 + pn(u, v, 41, 14) * 0.05, a = Math.max(0, Math.min(1, (m - 0.47) * 4.5)) * (0.85 * dry + 0.2); r += (bd[o] * 1.05 - r) * a; g += (bd[o + 1] * 1.05 - g) * a; b += (bd[o + 2] * 1.05 - b) * a; }
+    // mojada: oscura y saturada
+    if (w > 0) { const L = 0.3 * r + 0.59 * g + 0.11 * b, s = 1 + 0.3 * w, k = 1 - 0.38 * w; r = (L + (r - L) * s) * k; g = (L + (g - L) * s) * k; b = (L + (b - L) * s) * k; }
+    d[o] = r; d[o + 1] = g; d[o + 2] = b; }
+  x.putImageData(im, 0, 0); TMIX[k] = cv; return cv;
+}
 function surfGenUV(m) {
   if (EXPORT_MATERIAL_MODE !== 'photo' || !SURFGEN[m.mat] || !m.road || !m.ds || m.ds.length !== m.v.length) return m;
   const T = pisoFoto(m.mat) ? PISO_FOTO[m.mat][1] : SURFGEN_TILE_M; return Object.assign({}, m, { uv: m.ds.map(([d, s2]) => [s2 / T, d / T]) });
 }
-function surfGenCanvas(m) {
-  const G = SURFGEN[m]; if (!G) return null; const PF = pisoFoto(m); if (PF) return PF; const ck = m + '|' + (G.soil && typeof RGLIB !== 'undefined' && RGLIB.item('det_dirt') ? 1 : 0); if (SURFGEN_CACHE[ck]) return SURFGEN_CACHE[ck]; const N = SURFGEN_N, cv = document.createElement('canvas'); cv.width = cv.height = N; const x = cv.getContext('2d');
+function surfGenCanvas(m, sinFoto) {
+  const G = SURFGEN[m]; if (!G) return null; const PF = sinFoto ? null : pisoFoto(m); if (PF) return PF; const ck = m + '|' + (G.soil && typeof RGLIB !== 'undefined' && RGLIB.item('det_dirt') ? 1 : 0); if (SURFGEN_CACHE[ck]) return SURFGEN_CACHE[ck]; const N = SURFGEN_N, cv = document.createElement('canvas'); cv.width = cv.height = N; const x = cv.getContext('2d');
   const h = (i, j, s) => { const v = Math.sin(i * 127.1 + j * 311.7 + s * 91.3) * 43758.5453; return v - Math.floor(v); };
   const pn = (u, v, g, s) => { const fx = u * g, fy = v * g, i = Math.floor(fx), j = Math.floor(fy), a = fx - i, b = fy - j, sa = a * a * (3 - 2 * a), sb = b * b * (3 - 2 * b), q = (ii, jj) => h(((ii % g) + g) % g, ((jj % g) + g) % g, s);
     return (q(i, j) * (1 - sa) + q(i + 1, j) * sa) * (1 - sb) + (q(i, j + 1) * (1 - sa) + q(i + 1, j + 1) * sa) * sb; };
@@ -1321,7 +1342,7 @@ const RODADA_VAR = {
 };
 function rodadaCanvas(k) {
   const V = RODADA_VAR[k] || RODADA_VAR.fade_rodada, W = 512, H = 2048, CW = 64, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d');
-  let base = null; if (!V.fixed) { try { const PT = V.src && PISOS_CV[V.src] ? V.tile : PHOTO_TILE_M, src = V.src && PISOS_CV[V.src] ? PISOS_CV[V.src] : (b => ddsToCanvas(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)))(rbrPhotoBytes()); const t = document.createElement('canvas'); t.width = CW; t.height = H; const tx = t.getContext('2d');
+  let base = null; if (!V.fixed) { try { const PT = V.src && PISOS_CV[V.src] ? V.tile : PHOTO_TILE_M, src = V.src && PISOS_CV[V.src] ? ((V.src === 'tierra' && pisoFoto('clay')) || PISOS_CV[V.src]) : (b => ddsToCanvas(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)))(rbrPhotoBytes()); const t = document.createElement('canvas'); t.width = CW; t.height = H; const tx = t.getContext('2d');
     tx.drawImage(src, 0, 0, Math.max(8, Math.round(src.width * 0.45 / PT)), Math.max(8, Math.round(src.height * 6 / PT)), 0, 0, CW, H); base = tx.getImageData(0, 0, CW, H).data; } catch (e) { base = null; } }
   let m0 = 118, m1 = 104, m2 = 88; if (base) { let a = 0, b2 = 0, c = 0; const N = base.length / 4; for (let i = 0; i < base.length; i += 4) { a += base[i]; b2 += base[i + 1]; c += base[i + 2]; } m0 = a / N; m1 = b2 / N; m2 = c / N; }
   const hsh = (i, j, s) => { const v = Math.sin(i * 127.1 + j * 311.7 + s * 17.3) * 43758.5453; return v - Math.floor(v); };
@@ -5149,7 +5170,7 @@ const PISO_NM = { asphalt: 1.1, wet: 0.7, clay: 2.2, snow: 3.6, ice: 0.9, mud: 2
 const hasNormal = m => (EXPORT_MATERIAL_MODE === 'full' && (NM_MATS.has(m) || (TEX[m] && TEX[m].__normal))) || (EXPORT_MATERIAL_MODE === 'photo' && PISO_NM[m] != null && !!(pisoFoto(m) || (m === 'mud' && surfGenCanvas('mud'))));
 // Etapa 5: en la tira del camino el normal se calcula a resolución completa (~2,3 cm/px), sólo con el detalle fino (pasa-altos)
 // y con poca fuerza: así marca piedras de 1–5 cm y no bultos de 10–30 cm ("empedrado")
-const NMAP = {}; const normalOf = m => NMAP[m] || (NMAP[m] = m.startsWith('rs_') ? normalFromCanvas(TEX[m], 0.55, 1, 3) : PISO_NM[m] != null && (pisoFoto(m) || (m === 'mud' && surfGenCanvas('mud'))) ? normalFromCanvas(pisoFoto(m) || surfGenCanvas('mud'), PISO_NM[m], 0.5, 6) : normalFromCanvas(TEX[m], 2.2, 1));
+const NMAP = {}; const normalOf = m => { const K = m === 'clay' ? 'clay|' + tierraHum() : m; return NMAP[K] || (NMAP[K] = m.startsWith('rs_') ? normalFromCanvas(TEX[m], 0.55, 1, 3) : PISO_NM[m] != null && (pisoFoto(m) || (m === 'mud' && surfGenCanvas('mud'))) ? normalFromCanvas(pisoFoto(m) || surfGenCanvas('mud'), PISO_NM[m], 0.5, 6) : normalFromCanvas(TEX[m], 2.2, 1)); };
 async function rebuild(keepCam) {
   const B = S.base, o = opt(), t0 = performance.now();
   let meshes = [], res, spawnList, outline, length = 0, info = {};
@@ -6015,6 +6036,7 @@ let _rbrPhotoBytes = null, _rbrPhotoSig = null;
 const RP_AC = 'ac', RP_RBR = 'rbr';
 function rpResolveAc(material) {
   if (typeof RenderProfiles === 'undefined') return null;
+  if (material === 'clay' && typeof tierraHum === 'function' && tierraHum() >= 0.7) return RenderProfiles.resolve('barro_mojado', undefined, RP_AC); // lluvia: tierra con brillo de mojada
   return RenderProfiles.resolve(RenderProfiles.normalizeClase(material, RP_AC), undefined, RP_AC);
 }
 const SOIL_CAL = rpResolveAc('calzada'), SOIL_DEFAULT = rpResolveAc('default');
@@ -7447,6 +7469,7 @@ function kn5MatProps(mat, cfg) {
   if (String(mat).startsWith('fade_')) mat = mat === 'fade_road' ? 'rs_0' : String(mat).slice(5);
   // En la app, las props viven en config/render/ac.json; la rama PHYS/KN5_MAT_LEGACY queda solo
   // para proyectos/helpers antiguos ejecutados sin el módulo de perfiles (tests headless).
+  if (typeof RenderProfiles !== 'undefined' && mat === 'clay' && typeof tierraHum === 'function' && tierraHum() >= 0.7) return RenderProfiles.kn5Props('barro_mojado', RP_AC);
   if (typeof RenderProfiles !== 'undefined') return RenderProfiles.kn5Props(RenderProfiles.normalizeClase(mat || '', RP_AC), RP_AC);
   const C = cfg === undefined ? (PHYS && PHYS.materiales_kn5) : cfg, P = Object.assign({}, KN5_MAT_LEGACY);
   const name = mat || '';
