@@ -104,7 +104,11 @@
         const A = PERFIL[q.a] || PERFIL.ninguno, B = PERFIL[q.b] || PERFIL.ninguno, t = q.t || 0;
         return { nombre: t < 0.5 ? q.a : q.b, prof: A.prof * (1 - t) + B.prof * t, labio: A.labio * (1 - t) + B.labio * t, P: t < 0.5 ? A : B }; },
       perfil(d) { return this.perfilMix(d).P; },
-      dz(d, s, soloSecundarias) { const M = this.perfilMix(d); if (!M.prof && !M.labio) return 0; const r = this.at(d, s, soloSecundarias, true); return -M.prof * r.comp + M.labio * r.lip; },
+      dz(d, s, soloSecundarias) { const M = this.perfilMix(d); if (!M.prof && !M.labio) return 0; const r = this.at(d, s, soloSecundarias, true);
+        // 11/12 (prueba universal): el labio de una pasada pegada al borde levantaba hasta 1 cm la ÚLTIMA columna del camino, que
+        // comparte vértices con la banquina (sin rodadas): escalón/raja en la unión. Se apaga en los últimos 35 cm.
+        const [i, t] = st(d), hw = HW[i] * (1 - t) + HW[Math.min(n - 1, i + 1)] * t, e = Math.max(0, Math.min(1, (hw - Math.abs(s)) / 0.35));
+        return (-M.prof * r.comp + M.labio * r.lip) * e; },
       sepAt(P, i) { return P.sepArr ? P.sepArr[i] : this.sep; },
     };
     return R0;
