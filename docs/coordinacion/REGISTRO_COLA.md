@@ -22,3 +22,7 @@ Estados: PREPARADO, ENVIADO, EN EJECUCIÓN, COMPLETADO, FALLIDO, CANCELADO, BLOQ
 | zborrar01 | Borrado de pistas/exports/corridas de prueba (autorizado por Lucas 14:36) | claude_zborrar01.ps1 | 11/12 14:36 | AC cerrado | COMPLETADO | 541 borradas, 0 errores; +36 GB en C, +58 GB en D | claude_zborrar01_log.txt |
 | test306 | Clima lluvia sin cambios de código (rodadas21) | claude_test306.ps1 | 11/12 14:37 | HEAD e7d5eb8 | EN EJECUCIÓN | — | claude_test306_log.txt |
 | test307 | Reflejo CSP en hielo/barro/tierra mojada, lluvia (rodadas22) | claude_test307.ps1 | 11/12 14:40 | HEAD e7d5eb8 + pisos_fix9 | ENVIADO | — | claude_test307_log.txt |
+| test307 | Reflejo vía SHADER_REPLACEMENT de CSP | claude_test307.ps1 | 11/12 14:40 | e7d5eb8 + fix9 | COMPLETADO | exit 0 pero SIN efecto visual (brillo idéntico); RECHAZADO como vía | claude_test307_log.txt |
+| test308 | Huellas propias en tierra mojada y barro | claude_test308.ps1 | 11/12 15:06 | commit test307 + fix10 | COMPLETADO | huellas sin tono oliva; tierra mojada menos saturada | claude_test308_log.txt |
+| zdiag01 | ext_config de test307 + versión CSP (solo lectura) | claude_zdiag01.ps1 | 11/12 15:19 | — | COMPLETADO | la sección llegó; CSP 0.2.11 | claude_zdiag01_log.txt |
+| test309 | Reflejo dentro del kn5 (ksPerPixelMultiMap) | claude_test309.ps1 | 11/12 15:38 | commit test308 + fix11 | COMPLETADO | hielo refleja el cielo (+27 % de brillo); APARIENCIA COMPROBADA en capturas; física no evaluada | claude_test309_log.txt |
