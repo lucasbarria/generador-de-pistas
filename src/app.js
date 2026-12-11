@@ -7536,6 +7536,13 @@ async function buildKN5(R, slug, invert, opts) {
   const ML = {}; for (const m of mats) { const D = DETAIL.of(m); if (D && !(EXPORT_MATERIAL_MODE === 'photo' && SURFGEN[m])) ML[m] = D; } // 10/12: los pisos con textura generada van con shader simple (con el detalle de ripio ×10 se veían blancos y con piedras en AC, test284)
   const mlKeys = [...new Set(Object.values(ML).filter(D => !D.chan).map(D => D.key))], stripMasks = mats.filter(m => ML[m] && (ML[m].chan || TEX['mk_' + m]));
   const nmats = mats.filter(m => hasNormal(m) && !ML[m]);
+  // test307: el SHADER_REPLACEMENT de CSP no cambió nada en AC. Ahora el reflejo va en el propio kn5 (ksPerPixelMultiMap: txMaps R=especular,
+  // G=nitidez, B=reflejo del cielo; fresnel). Hielo siempre; barro siempre; tierra solo con lluvia. Valores iniciales, a calibrar en AC.
+  const REFL = { ice: { col: [204, 153, 178], f0: 0.06, fmax: 0.6, exp: 120 }, mud: { col: [128, 90, 102], f0: 0.03, fmax: 0.3, exp: 40 } };
+  if (typeof tierraHum === 'function' && tierraHum() >= 0.7) REFL.clay = REFL.mud;
+  const reflOf = m => (REFL[m] && hasNormal(m) && !ML[m] && !MAT_SHADER[m]) ? REFL[m] : null;
+  { const solid = c => { const k = document.createElement('canvas'); k.width = k.height = 16; const y = k.getContext('2d'); y.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`; y.fillRect(0, 0, 16, 16); return k; };
+    let any = false; for (const m of mats) { const R0 = reflOf(m); if (R0) { extra.push([`refl_maps_${m}.dds`, solid(R0.col), true]); any = true; } } if (any) extra.push(['refl_det.dds', solid([128, 128, 128]), true]); }
   if (mlKeys.length || stripMasks.length) {
     extra.push(['ml_mask.dds', maskCanvas(), true], ['ml_black.dds', maskCanvas('#000000'), true]);
     for (const key of mlKeys) { const T = DETAIL._make(key); if (!T) continue; const NT = cv => EXPORT_MATERIAL_MODE === 'photo' ? detNeutral(cv, 128, 0.7) : cv; /* test42: el detalle de banquina/cuneta (v6_firme) teñía otro color que la calzada */ extra.push([`ml_det_${key}.dds`, NT(T.cv), true], [`ml_det_${key}_nm.dds`, T.nm, true]); if (T.g) extra.push([`ml_det_${key}_g.dds`, NT(T.g), true], [`ml_det_${key}_b.dds`, NT(T.b), true]); if (T.a) extra.push([`ml_det_${key}_a.dds`, EXPORT_MATERIAL_MODE === 'photo' ? detNeutral(T.a, 106, 0.3) : T.a, true]); }
@@ -7553,10 +7560,11 @@ async function buildKN5(R, slug, invert, opts) {
   const writeMats = w => {
   w.i32(mats.length);
   for (const m of mats) {
-    const D = ML[m], sh = D ? { shader: 'ksMultilayer_fresnel_nm', alpha: false } : MAT_SHADER[m] || (hasNormal(m) ? { shader: 'ksPerPixelNM', alpha: false } : { shader: 'ksPerPixel', alpha: false });
+    const D = ML[m], RF = reflOf(m), sh = D ? { shader: 'ksMultilayer_fresnel_nm', alpha: false } : MAT_SHADER[m] || (RF ? { shader: 'ksPerPixelMultiMap', alpha: false } : hasNormal(m) ? { shader: 'ksPerPixelNM', alpha: false } : { shader: 'ksPerPixel', alpha: false });
     w.str(m); w.str(sh.shader); w.u8(sh.blend ? 2 : 0); w.u8(sh.alpha && !sh.blend ? 1 : 0); w.i32(0); // test178: 2 = alpha-to-coverage (con blend 1 + sin profundidad AC no dibujaba los fundidos: borde duro en test177)
     const PM = kn5MatProps(m); // OC-V2: lookup por clase (wet/ice intactos, shaders sin cambios)
     const props = [['ksAmbient', PM.ksAmbient], ['ksDiffuse', PM.ksDiffuse], ['ksSpecular', PM.ksSpecular], ['ksSpecularEXP', PM.ksSpecularEXP], ['ksEmissive', 0], ['ksAlphaRef', sh.alpha ? 0.5 : 0]]; if (sh.blend) props[5][1] = 0; // test170: mezcla, sin recorte
+    if (RF) { props[3][1] = RF.exp; props.push(['fresnelC', RF.f0], ['fresnelEXP', 4], ['fresnelMaxLevel', RF.fmax], ['isAdditive', 0], ['useDetail', 0], ['detailUVMultiplier', 1], ['shadowBiasMult', 0]); }
     // mismas variables que los tramos de Kunos; el detalle está centrado en gris medio, magicMult ~2 deja el color base igual de lejos
     if (D) { const MV = D.multV || [1, 1, 1, 1]; props.push(['multR', D.mult * MV[0]], ['multG', D.mult * MV[1]], ['multB', D.mult * MV[2]], ['multA', D.mult * MV[3]]); } if (D) props.push( ['magicMult', D.magicMult ?? D.magic ?? 1.6], ['fresnelC', 0], ['fresnelEXP', 8], ['fresnelMaxLevel', 0], ['tarmacSpecularMultiplier', 0], ['detailNMMult', EXPORT_MATERIAL_MODE === 'ml_nm0' ? 0 : EXPORT_MATERIAL_MODE === 'photo' && /^(tc_|side_c|grass)/.test(m) ? 0.08 /* test58: pasto sin relieve arrugado */ : (D.detailNMMult ?? 0.6)]);
     w.i32(props.length);
@@ -7566,6 +7574,7 @@ async function buildKN5(R, slug, invert, opts) {
     else if (D) { const strip = D.strip && TEX['mk_' + m], det = c => c === 'A' && EXPORT_MATERIAL_MODE === 'photo' ? `ml_det_${D.key}.dds` /* test54: la máscara lleva A=255; con ml_black el cordón/cuneta salía ~45 % más oscuro que la calzada */ : c === 'A' ? (strip && TEX['mk_' + m].__rgA && DETAIL.tex(D.key).a ? `ml_det_${D.key}_a.dds` : 'ml_black.dds') : strip && c === 'G' ? `ml_det_${D.key}_g.dds` : strip && c === 'B' ? `ml_det_${D.key}_b.dds` : `ml_det_${D.key}.dds`;
       w.i32(7); w.str('txDiffuse'); w.i32(0); w.str(texAlias(m + '.dds')); w.str('txMask'); w.i32(1); w.str(texAlias(strip ? `mk_${m}.dds` : 'ml_mask.dds'));
       ['R', 'G', 'B', 'A'].forEach((c, k) => { w.str('txDetail' + c); w.i32(2 + k); w.str(texAlias(det(c))); }); w.str('txDetailNM'); w.i32(21); w.str(texAlias(`ml_det_${D.key}_nm.dds`)); }
+    else if (RF) { w.i32(4); w.str('txDiffuse'); w.i32(0); w.str(texAlias(m + '.dds')); w.str('txNormal'); w.i32(1); w.str(texAlias(m + '_nm.dds')); w.str('txMaps'); w.i32(2); w.str(texAlias(`refl_maps_${m}.dds`)); w.str('txDetail'); w.i32(3); w.str(texAlias('refl_det.dds')); }
     else if (hasNormal(m)) { w.i32(2); w.str('txDiffuse'); w.i32(0); w.str(texAlias(m + '.dds')); w.str('txNormal'); w.i32(1); w.str(texAlias(m + '_nm.dds')); }
     else { w.i32(1); w.str('txDiffuse'); w.i32(0); w.str(texAlias(m + '.dds')); }
   }

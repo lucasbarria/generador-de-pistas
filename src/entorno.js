@@ -251,7 +251,7 @@ function cspExtConfig(R) {
     `[LIGHTING]`, `LIT_MULT = 1`, `SPECULAR_MULT = 0.6`, ``,
     // 11/12 (Lucas: el hielo de sus fotos refleja el cielo; el barro y la tierra con lluvia brillan): reflejo del cubemap de CSP.
     // Solo en CSP; el kn5 sigue igual (sin CSP no cambia). Valores iniciales a calibrar en AC (ver docs/coordinacion).
-    ...reflejoCsp(has),
+    // test307: el SHADER_REPLACEMENT no tuvo efecto en AC; el reflejo ahora va en el kn5 (app.js, REFL). reflejoCsp queda sin uso.
     // noche 07/12 (tarea 9): RainFX de CSP = humedad DINÁMICA con el clima del juego (no hace falta otra pista).
     // Charcos procedurales de CSP sobre el camino y bancos/cunetas; el suelo y el pasto se oscurecen con la lluvia.
     `[RAIN_FX]`, `PUDDLES_MATERIALS = ${[...new Set([...has(/^rs_/).length ? ['rs_?'] : [], ...has(/^sb_/).length ? ['sb_?'] : [], ...has(/^(loose|verge|ditch|ditchbot|ditchmud|puddle)$/)])].join(', ')}`,
