@@ -1385,7 +1385,9 @@ function parcheCanvas(k) {
   x.putImageData(img, 0, 0); cv.__raw = new Uint8ClampedArray(d); cv.__parche = true; return (PARCHE_CACHE[k] = cv);
 }
 // materiales del camino que tienen foto para los parches (todos los del camino; los que no, igual usan la foto del ripio)
-function parchesCfg() { const el = typeof document !== 'undefined' ? document.getElementById('par_on') : null, on = !(el && !el.checked); if (!on) return null;
+// test299: en AC los calcos no igualan al piso (otra luz, sin mapa normal): manchones pegados. APAGADOS; el corte recto se resuelve
+// con límites irregulares en la malla (core.js). Se pueden prender con un control #par_on (no hay en la interfaz).
+function parchesCfg() { const el = typeof document !== 'undefined' ? document.getElementById('par_on') : null, on = !!(el && el.checked); if (!on) return null;
   return { L: 6, manchas: true, mats: new Set(['asphalt', 'wet', 'clay', 'snow', 'ice', 'mud', 'gravel', 'loose', 'stony', 'bank', 'soft', 'rock']) }; }
 function fadeCanvas(k) {
   if (RODADA_VAR[k]) return rodadaCanvas(k);

@@ -1012,31 +1012,51 @@ const Core = (() => {
         }
       }
     };
+    // 11/12 (Lucas: «cortes de superficie rectos»): donde cambia el MATERIAL del camino, el límite ya no es una fila recta de lado a
+    // lado: cada tramo se alarga unas filas y cada celda (0,5 m × 1/20 del ancho) queda del lado que le toca según una línea
+    // desparejada (±hasta 3 m, nunca más de 1/3 del tramo más corto). Es la malla real de cada piso (misma foto, mismo relieve,
+    // misma física): el borde físico también es irregular, como en un camino de verdad. Filas compartidas = mismos vértices (sin rajas).
+    const JAG = o.limitesIrregulares !== false && !closed;
+    const jagB = []; // jagB[r] = límite entre runs[r] y runs[r+1]
+    if (JAG) for (let r = 0; r + 1 < runs.length; r++) { const A = runs[r], B = runs[r + 1];
+      if (A.rt || B.rt || MAT[A.key] === MAT[B.key]) { jagB.push(null); continue; }
+      const lenA = dist[A.i1 + 1] - dist[A.i0], lenB = dist[Math.min(n - 1, B.i1 + 1)] - dist[B.i0], amp = Math.min(3, lenA / 3, lenB / 3);
+      if (amp < 0.6) { jagB.push(null); continue; }
+      const d0 = dist[B.i0], h = k => { const v = Math.sin((r + 1) * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); }, p1 = 6.28 * h(1), p2 = 6.28 * h(2), p3 = 6.28 * h(3);
+      jagB.push({ amp, at: sc => d0 + amp * (0.5 * Math.sin(0.9 * sc + p1) + 0.3 * Math.sin(2.3 * sc + p2) + 0.2 * Math.sin(5.7 * sc + p3)) }); }
+    for (let r = 0; r < runs.length; r++) { const run = runs[r];
+      const pB = r > 0 ? jagB[r - 1] : null, nB = jagB[r] || null, ext = J => J ? Math.ceil(J.amp / step) + 1 : 0;
+      run.j0 = Math.max(0, run.i0 - ext(pB)); run.j1 = Math.min(segCount - 1, run.i1 + ext(nB));
+      run.own = (pB || nB) ? (dm, sc) => (!pB || dm >= pB.at(sc)) && (!nB || dm < nB.at(sc)) : null;
+      run.dA = dist[run.i0]; run.dB = dist[Math.min(n - 1, run.i1 + 1)]; }
     for (const run of runs) {
       const secs = [];
       const rutMode = !!run.rt;
       let prev = null;
-      for (let i = run.i0; i <= run.i1 + 1; i++) { const cur = sec(i % n, 0, i >= n ? total : 0, rutMode);
+      for (let i = run.j0 != null ? run.j0 : run.i0; i <= (run.j1 != null ? run.j1 : run.i1) + 1; i++) { const cur = sec(i % n, 0, i >= n ? total : 0, rutMode);
         if (prev && o.reliefAt) for (const q of subSecs(prev, cur, 4)) secs.push(addRelief(q));
         secs.push(prev = cur); }
       if (o.reliefAt) for (const q of secs) if (q.step === step) addRelief(q);
       // Etapa 5: cada celda de la malla (0,5 m × 1/20 del ancho) toma la superficie de su franja: huella, normal, lomo/bordes
       // o banco. Una malla por superficie con sólo sus celdas (vértices de borde repetidos en la misma posición: sin rajas).
+      const OWN = run.own ? (q, k, a0 = 0) => { const A = secs[q], B2 = secs[q + 1]; if (!A || !B2) return false; const c0 = A.cols[k + a0], c1 = A.cols[k + a0 + 1];
+        return run.own((A.d + B2.d) / 2, c0 && c1 ? ((c0.s != null ? c0.s : 0) + (c1.s != null ? c1.s : 0)) / 2 : 0); } : null;
+      const core = run.own ? secs.filter(q => q.d >= run.dA - 1e-6 && q.d <= run.dB + 1e-6) : secs; // piedras: solo en el tramo propio
       const cellOK = o.bandClass && FAM[run.key] && !rutMode && secs.length && secs[0].cols.length === SCR.length;
       if (cellOK) { const CL = [];
         for (let q = 0; q + 1 < secs.length; q++) { const A = secs[q], B2 = secs[q + 1], dm = (A.d + B2.d) / 2, hw = W[A.cols[0].i | 0] / 2, row = '';
           let r2 = ''; for (let k = 0; k + 1 < A.cols.length; k++) r2 += o.bandClass(dm, (A.cols[k].s + A.cols[k + 1].s) / 2, hw); CL.push(r2); }
         for (const X of ['T', 'N', 'L', 'B']) { const key = BKEY[FAM[run.key]][X]; if (!CL.some(r2 => r2.includes(X))) continue;
-          for (const m of ribbonMeshes(secs, false, key, MAT[run.key], 7, { next: () => cnt(key) }, 1500, (i, k) => CL[i] && CL[i][k] === X)) { m.road = true; meshes.push(m); } }
-        if (STONY[run.key]) placeStones(secs, run.key);
+          for (const m of ribbonMeshes(secs, false, key, MAT[run.key], 7, { next: () => cnt(key) }, 1500, (i, k) => CL[i] && CL[i][k] === X && (!OWN || OWN(i, k)))) { m.road = true; meshes.push(m); } }
+        if (STONY[run.key]) placeStones(core, run.key);
         continue; }
       const LKr = run.key === 'MUD' ? 'MUD' : run.key === 'STONY' ? 'STONYL' : 'LOOSE';
       const bands = rutMode && secs.length && secs[0].cols.length === 21 ? [[0, 3, LKr], [3, 7, run.key], [7, 13, LKr], [13, 17, run.key], [17, 20, LKr]] // huellones: lomo y labios con ripio suelto (menos agarre), fondo firme
         : o.reliefAt && !rutMode && (run.key === 'GRAVEL' || run.key === 'CLAY' || run.key === 'STONY') && secs.length && secs[0].cols.length === SCR.length
         ? BANDS(run.key) : [[0, secs.length ? secs[0].cols.length - 1 : 0, run.key]];
       for (const [a, b, key] of bands) { const part = bands.length > 1 ? secs.map(q => ({ ...q, cols: q.cols.slice(a, b + 1) })) : secs;
-        for (const m of ribbonMeshes(part, false, key, MAT[run.key], 7, { next: () => cnt(key) })) { m.road = true; meshes.push(m); } }
-      if (STONY[run.key] && !rutMode) placeStones(secs, run.key);
+        for (const m of ribbonMeshes(part, false, key, MAT[run.key], 7, { next: () => cnt(key) }, 1500, OWN ? (i, k) => OWN(i, k, a) : null)) { m.road = true; meshes.push(m); } }
+      if (STONY[run.key] && !rutMode) placeStones(core, run.key);
     }
     for (const m of stoneGroups.values()) if (m.f.length) meshes.push(m);
     // costados: berma, cuneta y contratalud (o banquina y terraplén donde no hay cuneta)

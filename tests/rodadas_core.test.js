@@ -45,3 +45,18 @@ test('parches: transición en cada cambio de piso, manchones deterministas, sin 
     assert.ok(Math.sqrt(best) <= r.W[bi] / 2 + 0.02, `parche fuera del camino ${Math.sqrt(best).toFixed(2)}`); }
   const r2 = Core.buildRoute(o()); assert.deepEqual(r2.meshes.filter(m => /PARCHE/.test(m.name)).map(m => m.mat), P.map(m => m.mat), 'determinista');
   const sin = Core.buildRoute({ ...o(), parches: null }); assert.equal(sin.meshes.filter(m => /PARCHE/.test(m.name)).length, 0); });
+
+// 11/12 límites irregulares entre pisos: cada celda de la malla del camino queda en UN solo piso (sin huecos ni dobles),
+// el límite no es recto y los pisos de igual material no se tocan.
+test('límites irregulares: misma superficie total, sin superposición, borde desparejo', () => {
+  const PTS = []; for (let d = 0; d <= 900; d += 50) PTS.push([d, 30 * Math.sin(d / 120)]);
+  const keys = ['GRAVEL', 'CLAY', 'SNOW', 'ICE', 'ROAD'];
+  const o = j => ({ pts: PTS, closed: false, width: 7, hSmooth: 0, height: x => 100 + 0.01 * x, ditch: 'both', procAccess: false, reliefAt: () => 0,
+    surfaceAt: d => keys[Math.min(keys.length - 1, Math.floor(d / 180))], limitesIrregulares: j });
+  const area = r => { let A = 0; for (const m of r.meshes.filter(q => q.road)) for (const f of m.f || m.faces || []) { const [a, b, c] = f.map(i => m.v[i]); A += Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / 2; } return A; };
+  const r0 = Core.buildRoute(o(false)), r1 = Core.buildRoute(o(true)), A0 = area(r0), A1 = area(r1);
+  assert.ok(A0 > 1000, `área ${A0}`); assert.ok(Math.abs(A1 - A0) / A0 < 0.002, `área recta ${A0.toFixed(1)} vs irregular ${A1.toFixed(1)}`);
+  for (const m of r1.meshes.filter(q => q.road)) for (const v of m.v) assert.ok(v.every(Number.isFinite));
+  // el CLAY ya no empieza en una sola fila: sus vértices cubren un rango de distancias al comienzo
+  const clay = r1.meshes.filter(q => q.road && q.mat === 'clay' && q.ds), d0 = Math.min(...clay.flatMap(m => m.ds.map(x => x[0])));
+  assert.ok(d0 < 180 - 0.5, `el tierra empieza en ${d0.toFixed(2)} (debería meterse en el ripio)`); });
