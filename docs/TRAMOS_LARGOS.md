@@ -43,3 +43,9 @@ Pedido de Lucas: tramos de 20/30/50 km. Que se pueda editar sin problemas, aunqu
 - Que Lucas maneje `rio_grande_largo20` y apruebe el detalle reducido.
 - Con la medición de 20 km, revisar si 50 km entra en unos 2–2,5 GB. Si no, lo siguiente es bajar más la geometría lejana: árboles de biblioteca a más de X m, terreno más grueso lejos del camino.
 - El perfil del camino (0,14 s en 3,4 km) crece con el largo: unos 2 s a 50 km por edición. Si molesta, se puede recalcular solo el tramo editado.
+
+## Prueba real de 20 km en la PC (test275, 10/12/2026) — FALLÓ
+- Proyecto `rio_grande_largo20` (20,01 km), perfil de tramo largo activo, exportación con `chrome_export.js` (tope 4 h).
+- Arrancó 16:48 (hora local), **falló a las 20:01 (3 h 13 min) sin mensaje**: `chrome_export.js` no escribió nada en el log y salió con error («export fallo»). No hay ZIP ni KN5 para medir. Los reintentos se cancelaron a propósito para no trabar la cola 8 h más.
+- Hipótesis (sin confirmar): el navegador sin interfaz se quedó sin memoria o el proceso se cortó durante el armado del KN5 (la generación de 3,4 km en la nube usaba 1,2 GB de heap; 20 km sería ~6×).
+- Próximo paso: exportar 8 km con registro de memoria (heap del navegador cada minuto) para ver dónde crece, antes de volver a 20 km. Estado: **BLOQUEADO hasta medir** (no se proyecta 50 km sin un dato real).
