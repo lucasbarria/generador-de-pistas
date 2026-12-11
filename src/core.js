@@ -1570,7 +1570,12 @@ const Core = (() => {
         const tri = s => { let x = ((s / 2) % 2 + 2) % 2; return x < 1 ? x : 2 - x; }, used = [...new Set([...VA].filter(v => v >= 0))].sort((a, b) => a - b);
         const P4 = [[0, 0], [1, 0], [1, 1], [0, 1]]; // (a a lo largo, b a lo ancho): esquinas A[c], B[c], B[c+1], A[c+1]
         for (const vi of used) { let m = null, idx = null;
-          const nuevo = () => { if (m && m.f.length) { m.name = 'DECAL_' + m.name; m.sideVis = true; m.blend = true; m.hielo = vi; meshes.push(m); } m = newMesh(`${hc.next()}HIELO`, 'fade_hielo'); idx = new Map(); };
+          // test311: el marching squares dejaba triángulos de área ~0 (cruces sobre una esquina, columnas recortadas al borde) y vértices
+          // sin caras → normales nulos → la exportación abortaba (SIDEVIS). Se limpian antes de guardar la malla.
+          const limpia = q => { const ok = q.f.filter(([i, j, k]) => { const A = q.v[i], B = q.v[j], C = q.v[k], ux = B[0] - A[0], uy = B[1] - A[1], vx = C[0] - A[0], vy = C[1] - A[1]; return Math.abs(ux * vy - uy * vx) > 1e-6; });
+            const map = new Map(), v = [], uv = []; const id = i => { if (!map.has(i)) { map.set(i, v.length); v.push(q.v[i]); uv.push(q.uv[i]); } return map.get(i); };
+            q.f = ok.map(([i, j, k]) => [id(i), id(j), id(k)]); q.v = v; q.uv = uv; return q; };
+          const nuevo = () => { if (m && m.f.length) limpia(m); if (m && m.f.length) { m.name = 'DECAL_' + m.name; m.sideVis = true; m.blend = true; m.hielo = vi; meshes.push(m); } m = newMesh(`${hc.next()}HIELO`, 'fade_hielo'); idx = new Map(); };
           nuevo();
           for (let r = 0; r < nseg; r++) { const A = secs[r], B = secs[(r + 1) % NR], dA = A.d, dB = r + 1 < NR ? B.d : A.d + A.step;
             if (m.v.length > 60000) nuevo();
