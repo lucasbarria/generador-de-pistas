@@ -2604,7 +2604,9 @@ const Core = (() => {
       for (let r = 0; r < nseg; r++) { const A = secs[r], B = secs[(r + 1) % NR];
         for (let c = 0; c < NC1; c++) { const w0 = Math.abs(A.cols[c + 1].sc - A.cols[c].sc), w1 = Math.abs(B.cols[c + 1].sc - B.cols[c].sc); if (w0 < 0.05 && w1 < 0.05) continue;
           const dc = A.dd + CEL / 2, sc = (A.cols[c].sc + A.cols[c + 1].sc) / 2;
-          let vi = fixV; if (vi < 0) { const big = 0.75 * pnoise(dc / 160, 0.37, sd + 11) + 0.25 * pnoise(dc / 30, sc / 6, sd + 12); vi = Math.max(0, Math.min(7, Math.floor(((big - 0.5) * 2.4 + 0.5) * 8))); }
+          let vi = fixV; if (vi < 0) { const big = 0.75 * pnoise(dc / 160, 0.37, sd + 11) + 0.25 * pnoise(dc / 30, sc / 6, sd + 12); vi = Math.max(0, Math.min(7, Math.floor(((big - 0.5) * 2.4 + 0.5) * 8)));
+            // test316: sobre ripio las variantes claras tapaban las piedras aunque fueran translúcidas → hielo negro/transparente/roto
+            if (typeof keyAt === 'function' && /^(GRAVEL|LOOSE|STONY|BANK)/.test(String(keyAt(dc) || ''))) vi = [0, 0, 2, 2, 5, 5, 6, 6][vi]; }
           VA[r * NC1 + c] = vi; } }
       // umbral: cuantil sobre los vértices de las celdas válidas (cada vértice una vez)
       for (let r = 0; r < NR; r++) for (let c = 0; c < NC; c++) { const rA = r < nseg ? r : -1, rB = r > 0 ? r - 1 : closed ? nseg - 1 : -1;
