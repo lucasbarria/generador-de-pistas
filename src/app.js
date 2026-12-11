@@ -1385,7 +1385,7 @@ function parcheCanvas(k) {
   x.putImageData(img, 0, 0); cv.__raw = new Uint8ClampedArray(d); cv.__parche = true; return (PARCHE_CACHE[k] = cv);
 }
 // materiales del camino que tienen foto para los parches (todos los del camino; los que no, igual usan la foto del ripio)
-function parchesCfg() { const on = !(dom('par_on') && !dom('par_on').checked); if (!on) return null;
+function parchesCfg() { const el = typeof document !== 'undefined' ? document.getElementById('par_on') : null, on = !(el && !el.checked); if (!on) return null;
   return { L: 10, manchas: true, mats: new Set(['asphalt', 'wet', 'clay', 'snow', 'ice', 'mud', 'gravel', 'loose', 'stony', 'bank', 'soft', 'rock']) }; }
 function fadeCanvas(k) {
   if (RODADA_VAR[k]) return rodadaCanvas(k);
