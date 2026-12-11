@@ -15374,8 +15374,9 @@ async function buildKN5(R, slug, invert, opts) {
   const writeMats = w => {
   w.i32(mats.length);
   for (const m of mats) {
-    const D = ML[m], RF = reflOf(m), sh = D ? { shader: 'ksMultilayer_fresnel_nm', alpha: false } : MAT_SHADER[m] || (RF ? { shader: 'ksPerPixelMultiMap', alpha: false } : hasNormal(m) ? { shader: 'ksPerPixelNM', alpha: false } : { shader: 'ksPerPixel', alpha: false });
-    w.str(m); w.str(sh.shader); w.u8(sh.blend ? 2 : 0); w.u8(sh.alpha && !sh.blend ? 1 : 0); w.i32(0); // test178: 2 = alpha-to-coverage (con blend 1 + sin profundidad AC no dibujaba los fundidos: borde duro en test177)
+    const D = ML[m], sh = D ? { shader: 'ksMultilayer_fresnel_nm', alpha: false } : MAT_SHADER[m] || (hasNormal(m) ? { shader: 'ksPerPixelNM', alpha: false } : { shader: 'ksPerPixel', alpha: false });
+    const RF = reflOf(m); // 11/12: excepción explícita al shader de arriba, solo hielo/barro/tierra mojada (ver REFL)
+    w.str(m); w.str(RF ? 'ksPerPixelMultiMap' : sh.shader); w.u8(sh.blend ? 2 : 0); w.u8(sh.alpha && !sh.blend ? 1 : 0); w.i32(0); // test178: 2 = alpha-to-coverage (con blend 1 + sin profundidad AC no dibujaba los fundidos: borde duro en test177)
     const PM = kn5MatProps(m); // OC-V2: lookup por clase (wet/ice intactos, shaders sin cambios)
     const props = [['ksAmbient', PM.ksAmbient], ['ksDiffuse', PM.ksDiffuse], ['ksSpecular', PM.ksSpecular], ['ksSpecularEXP', PM.ksSpecularEXP], ['ksEmissive', 0], ['ksAlphaRef', sh.alpha ? 0.5 : 0]]; if (sh.blend) props[5][1] = 0; // test170: mezcla, sin recorte
     if (RF) { props[3][1] = RF.exp; props.push(['fresnelC', RF.f0], ['fresnelEXP', 4], ['fresnelMaxLevel', RF.fmax], ['isAdditive', 0], ['useDetail', 0], ['detailUVMultiplier', 1], ['shadowBiasMult', 0]); }
