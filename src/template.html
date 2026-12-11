@@ -381,6 +381,9 @@ body.simple .adv{display:none!important}body:not(.simple) .simple-only{display:n
         <label class="f">Tamaño <input id="agua_tam" type="number" value="1" step="0.1" min="0.3" max="2.5" style="width:60px"></label>
         <label class="f">Semilla <input id="agua_seed" type="number" value="7" step="1" min="1" style="width:70px"></label>
         <label class="f"><input id="agua_cun" type="checkbox" checked> en cunetas</label> <label class="f"><input id="agua_hue" type="checkbox" checked> en huellas</label> <label class="f"><input id="agua_dep" type="checkbox" checked> en pozos</label>
+        <label class="f" title="Capa de hielo encima de cualquier piso (calco visual, sin física). 0 = sin hielo; 1 = toda la calzada.">Hielo: cobertura <input id="hielo_cob" type="number" value="0" step="0.05" min="0" max="1" style="width:60px"></label>
+        <label class="f">Tipo de hielo <select id="hielo_var"><option value="auto" selected>Automático (mezcla)</option><option value="transparente">Transparente</option><option value="blanquecino">Blanquecino</option><option value="negro">Negro</option><option value="escarcha">Escarcha</option><option value="compacto">Compacto</option><option value="fragmentado">Fragmentado</option><option value="semiderretido">Semiderretido</option><option value="nieve">Nieve pisada</option></select></label>
+        <label class="f">Semilla del hielo <input id="hielo_seed" type="number" value="1" step="1" min="1" style="width:70px"></label>
       </details>
       <label class="f simple-only" title="Además de Assetto Corsa, agrega el paquete para Richard Burns Rally">También para Richard Burns Rally <span><input type="checkbox" id="withRBRs"></span></label>
       <details class="texbox adv"><summary>Opciones de exportación y terreno</summary>

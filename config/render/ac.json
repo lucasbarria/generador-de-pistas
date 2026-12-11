@@ -312,6 +312,10 @@
       "clase": "parche"
     },
     {
+      "match": "^fade_hielo$",
+      "clase": "hielo"
+    },
+    {
       "match": "^ice$",
       "clase": "hielo"
     },

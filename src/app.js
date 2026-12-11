@@ -1412,9 +1412,67 @@ function parcheCanvas(k) {
 // con límites irregulares en la malla (core.js). Se pueden prender con un control #par_on (no hay en la interfaz).
 function parchesCfg() { const el = typeof document !== 'undefined' ? document.getElementById('par_on') : null, on = !!(el && el.checked); if (!on) return null;
   return { L: 6, manchas: true, mats: new Set(['asphalt', 'wet', 'clay', 'snow', 'ice', 'mud', 'gravel', 'loose', 'stony', 'bank', 'soft', 'rock']) }; }
+// HIELO universal (fase 1): una capa calco fade_hielo sobre CUALQUIER piso (core.js arma las celdas con ruido de semilla).
+// Lee #hielo_cob (0..1), #hielo_var y #hielo_seed; los inputs con id se guardan solos en el pista.json (st.inputs).
+const HIELO_VARS = ['transparente', 'blanquecino', 'negro', 'escarcha', 'compacto', 'fragmentado', 'semiderretido', 'nieve'];
+// Atlas de la capa de hielo (fade_hielo): 8 columnas de 2 m × 2 m (512 px = 256 px/m), una por variante, en el orden de
+// HIELO_VARS. Procedural y periódico en v (la malla usa v = metros/2); en u la malla va en espejo dentro de la columna.
+// Color casi neutro (sin azul ni blanco liso): el piso de abajo se tiene que leer. Alfa = cobertura con grietas y bordes rotos.
+// cv.__h: alto (gris) para el mapa normal; cv.__raw: RGBA para el DDS DXT5.
+let HIELO_CV = null;
+function hieloCanvas() {
+  if (HIELO_CV) return HIELO_CV;
+  const CW = 512, N = 8, W = CW * N, H = 512, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d'), img = x.createImageData(W, H), d = img.data;
+  const hc = document.createElement('canvas'); hc.width = W; hc.height = H; const hx = hc.getContext('2d'), himg = hx.createImageData(W, H), hd = himg.data;
+  const hs = (i, j, s) => { const v = Math.sin(i * 127.1 + j * 311.7 + s * 74.7) * 43758.5453; return v - Math.floor(v); };
+  // ruido de valor periódico en v (período gy celdas); u sin período (la columna no se repite en u)
+  const vn = (u, v, gx, gy, s) => { const X = u * gx, Y = v * gy, i = Math.floor(X), j = Math.floor(Y), a = X - i, b = Y - j, sa = a * a * (3 - 2 * a), sb = b * b * (3 - 2 * b), w = q => ((q % gy) + gy) % gy;
+    return (hs(i, w(j), s) * (1 - sa) + hs(i + 1, w(j), s) * sa) * (1 - sb) + (hs(i, w(j + 1), s) * (1 - sa) + hs(i + 1, w(j + 1), s) * sa) * sb; };
+  const fb = (u, v, g, s, o = 4) => { let t = 0, A = 0.5, n = 0; for (let k = 0; k < o; k++) { t += A * vn(u, v, g << k, g << k, s + k * 7); n += A; A *= 0.5; } return t / n; };
+  // Worley periódico en v: devuelve [F1, F2] (distancia en celdas) → grietas = F2 − F1 chico
+  const wor = (u, v, gx, gy, s) => { const X = u * gx, Y = v * gy, i = Math.floor(X), j = Math.floor(Y); let f1 = 9, f2 = 9;
+    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const I = i + di, J = j + dj, Jw = ((J % gy) + gy) % gy, px = I + hs(I, Jw, s), py = J + hs(I, Jw, s + 3), q = Math.hypot(X - px, Y - py);
+      if (q < f1) { f2 = f1; f1 = q; } else if (q < f2) f2 = q; } return [f1, f2]; };
+  const ss = (a, b, t) => { const q = Math.max(0, Math.min(1, (t - a) / (b - a))); return q * q * (3 - 2 * q); };
+  //       color base (casi neutro)  alfa base  variación  grietas   huecos  grano
+  const P = [{ c: [150, 153, 155], a: 0.3, va: 0.25, cr: 0.5, ho: 0.18, gr: 0.03 },  // transparente
+    { c: [186, 188, 188], a: 0.42, va: 0.35, cr: 0.55, ho: 0.16, gr: 0.04 },            // blanquecino
+    { c: [44, 46, 48], a: 0.36, va: 0.2, cr: 0.35, ho: 0.15, gr: 0.02 },                // negro
+    { c: [208, 209, 207], a: 0.56, va: 0.45, cr: 0.2, ho: 0.2, gr: 0.07 },              // escarcha
+    { c: [172, 173, 171], a: 0.5, va: 0.35, cr: 0.45, ho: 0.14, gr: 0.04 },             // compacto
+    { c: [178, 180, 180], a: 0.52, va: 0.25, cr: 1, ho: 0.08, gr: 0.04 },               // fragmentado
+    { c: [128, 131, 133], a: 0.42, va: 0.3, cr: 0.3, ho: 0.42, gr: 0.03 },              // semiderretido
+    { c: [220, 220, 217], a: 0.68, va: 0.4, cr: 0.15, ho: 0.14, gr: 0.08 }];            // nieve pisada
+  for (let col = 0; col < N; col++) { const V = P[col], S = 17 + col * 31;
+    for (let py = 0; py < H; py++) { const v = py / H;
+      for (let px = 0; px < CW; px++) { const u = px / CW, o = (py * W + col * CW + px) * 4;
+        const big = fb(u, v, 2, S, 3), mid = fb(u, v, 6, S + 40, 3), fine = vn(u, v, 96, 96, S + 80), fine2 = vn(u, v, 150, 150, S + 90);
+        // grietas finas: dos escalas de Worley (la chica deformada por ruido → ramificadas)
+        const wu = u + (mid - 0.5) * 0.06, wv = v + (big - 0.5) * 0.06, [a1, b1] = wor(wu, wv, 5, 5, S + 5), [a2, b2] = wor(wu, wv, 14, 14, S + 9), [a3, b3] = col === 5 ? wor(wu + (fine - 0.5) * 0.02, wv, 8, 8, S + 13) : [0, 1];
+        const c1 = 1 - ss(0, 0.045, b1 - a1), c2 = (1 - ss(0, 0.06, b2 - a2)) * ss(0.35, 0.6, mid), crack = Math.max(c1, c2 * 0.7) * V.cr;
+        // bordes rotos / huecos: umbral de ruido con borde desparejo
+        const hole = V.ho > 0 ? 1 - ss(V.ho - 0.05, V.ho + 0.05, 0.5 * big + 0.3 * mid + 0.2 * fb(u, v, 24, S + 60, 2)) : 1;
+        let a = V.a * (1 + V.va * 2 * (mid - 0.5) + V.va * (big - 0.5)) * (1 - hole * 0.95), L = 1 + 0.12 * (big - 0.5) + V.gr * 2 * (fine - 0.5) + V.gr * 1.4 * (fine2 - 0.5), hh = 0.5 + 0.25 * (mid - 0.5) + V.gr * (fine2 - 0.5);
+        if (col === 5) { // fragmentado: placas separadas por grietas abiertas (casi sin hielo) + grietas finas dentro
+          const gap = Math.max(1 - ss(0.008, 0.03, b3 - a3), 0.6 * (1 - ss(0.0, 0.02, b1 - a1))); a *= 1 - 0.9 * gap; a *= 1 - 0.4 * c2; L *= 1 + 0.06 * (hs(Math.floor((wu) * 5), 3, S) - 0.5); hh -= 0.35 * gap; }
+        else { a = a * (1 - 0.35 * crack) + crack * 0.22; L *= 1 + 0.18 * crack * (col === 2 ? 1.6 : 1); hh -= 0.25 * crack; } // las grietas se ven como líneas claras (hielo quebrado) y bajas
+        if (col === 6) { const wet = ss(0.0, 0.12, hole) * (1 - hole); L *= 1 - 0.25 * wet; a += 0.12 * wet; } // borde mojado de los huecos
+        if (col === 3 || col === 7) { const sp = ss(0.72, 0.9, fine2); L *= 1 + 0.1 * sp; a = Math.min(1, a + 0.1 * sp); }
+        a = Math.max(0, Math.min(1, a)); const r = V.c[0] * L, g = V.c[1] * L, b = V.c[2] * L;
+        d[o] = Math.max(0, Math.min(255, r)); d[o + 1] = Math.max(0, Math.min(255, g)); d[o + 2] = Math.max(0, Math.min(255, b)); d[o + 3] = Math.round(255 * a);
+        const hv = Math.max(0, Math.min(255, 255 * hh * (0.3 + 0.7 * a))); hd[o] = hd[o + 1] = hd[o + 2] = hv; hd[o + 3] = 255; } } }
+  x.putImageData(img, 0, 0); hx.putImageData(himg, 0, 0); cv.__raw = new Uint8ClampedArray(d); cv.__h = hc; cv.__hielo = true; return (HIELO_CV = cv);
+}
+function hieloCfg() {
+  const g = id => typeof document !== 'undefined' ? document.getElementById(id) : null, ec = g('hielo_cob'), ev = g('hielo_var'), es = g('hielo_seed');
+  const c = ec && ec.value !== '' && isFinite(+ec.value) ? Math.max(0, Math.min(1, +ec.value)) : 0; if (!(c > 0)) return null;
+  const v = ev && (ev.value === 'auto' || HIELO_VARS.includes(ev.value)) ? ev.value : 'auto', sd = es && es.value !== '' && isFinite(+es.value) ? (+es.value | 0) : 1;
+  return { cobertura: c, variante: v, semilla: sd };
+}
 function fadeCanvas(k) {
   if (RODADA_VAR[k]) return rodadaCanvas(k);
   if (/^fade_(tr|mancha)_/.test(k)) return parcheCanvas(k);
+  if (k === 'fade_hielo') return hieloCanvas();
   if (k === 'fade_pozo') return pozoCanvas();
   if (k === 'fade_huella') return huellaCanvas();
   if (k === 'fade_lomo') return lomoCanvas(); // test66
@@ -5169,10 +5227,10 @@ const NM_MATS = new Set(['ditchwall', 'ditchbot', 'gravel', 'clay', 'loose', 'mu
 // 11/12 (misión nocturna, biblioteca de pisos): los pisos de foto llevan mapa normal también en modo foto (ksPerPixelNM). Sale de la
 // luminancia de la foto con pasa-altos (relieve fino: grietas, granos, terrones, la textura de la nieve), con fuerza por material.
 const PISO_NM = { asphalt: 1.1, wet: 0.7, clay: 2.2, snow: 3.6, ice: 0.9, mud: 2.6 }; // test302 vs fotos de Lucas: la nieve y el barro se veían planos (sin relieve)
-const hasNormal = m => (EXPORT_MATERIAL_MODE === 'full' && (NM_MATS.has(m) || (TEX[m] && TEX[m].__normal))) || (EXPORT_MATERIAL_MODE === 'photo' && PISO_NM[m] != null && !!(pisoFoto(m) || (m === 'mud' && surfGenCanvas('mud'))));
+const hasNormal = m => m === 'fade_hielo' || (EXPORT_MATERIAL_MODE === 'full' && (NM_MATS.has(m) || (TEX[m] && TEX[m].__normal))) || (EXPORT_MATERIAL_MODE === 'photo' && PISO_NM[m] != null && !!(pisoFoto(m) || (m === 'mud' && surfGenCanvas('mud'))));
 // Etapa 5: en la tira del camino el normal se calcula a resolución completa (~2,3 cm/px), sólo con el detalle fino (pasa-altos)
 // y con poca fuerza: así marca piedras de 1–5 cm y no bultos de 10–30 cm ("empedrado")
-const NMAP = {}; const normalOf = m => { const K = m === 'clay' ? 'clay|' + tierraHum() : m; return NMAP[K] || (NMAP[K] = m.startsWith('rs_') ? normalFromCanvas(TEX[m], 0.55, 1, 3) : PISO_NM[m] != null && (pisoFoto(m) || (m === 'mud' && surfGenCanvas('mud'))) ? normalFromCanvas(pisoFoto(m) || surfGenCanvas('mud'), PISO_NM[m], 0.5, 6) : normalFromCanvas(TEX[m], 2.2, 1)); };
+const NMAP = {}; const normalOf = m => { const K = m === 'clay' ? 'clay|' + tierraHum() : m; return NMAP[K] || (NMAP[K] = m === 'fade_hielo' ? normalFromCanvas(hieloCanvas().__h, 2.4, 0.5) /* capa de hielo: relieve de grietas y grano (a media resolución) */ : m.startsWith('rs_') ? normalFromCanvas(TEX[m], 0.55, 1, 3) : PISO_NM[m] != null && (pisoFoto(m) || (m === 'mud' && surfGenCanvas('mud'))) ? normalFromCanvas(pisoFoto(m) || surfGenCanvas('mud'), PISO_NM[m], 0.5, 6) : normalFromCanvas(TEX[m], 2.2, 1)); };
 async function rebuild(keepCam) {
   const B = S.base, o = opt(), t0 = performance.now();
   let meshes = [], res, spawnList, outline, length = 0, info = {};
@@ -5278,7 +5336,7 @@ async function rebuild(keepCam) {
             const cr = tx * (q[1] - a[1]) - ty * (q[0] - a[0]), sd = cr > 0 ? 1 : -1, w = ln.cls === 'track' || ln.cls === 'path' ? 4 : 6;
             if (!ACCS.some(z => Math.abs(z.d - cum[bi]) < 12 && z.sd === sd)) ACCS.push({ d: cum[bi], sd, w, osm: true }); } }
       } }
-    const routeArgs = { semillaBordes: bordeSeed(), rodadas: rodadasCfg(), parches: parchesCfg(), ditchTypeAt: (d, sd) => { const e = SEGC_AT(d, sd, 'forma'); return e ? e.forma : null; }, ditchFloorAt: (d, sd) => PISO_AT(d, sd), bankAt: (d, s, hw) => { const m = RGMASK.at(d, s, hw); return m.bank || 0; }, ditchBotMat: 'ditchbot', ditchWallMat: 'ditchwall', onCurv: (K, dist, step, closed, total) => CURVAS.build(K, dist, step, closed, total), bandClass: (d, s, hw) => CURVAS.bandClass(d, s, hw), cun5: PHYSG.on('cunetas_v5') ? PHYSG.ent('cunetas_v5') : null, sbExactV: EXPORT_MATERIAL_MODE === 'photo', suavizado: ($('#suavizado') && $('#suavizado').value !== '' ? Math.max(0, Math.min(100, +$('#suavizado').value)) : 60) / 100 /* test187: suavizado general de las cunetas y taludes (0 = aristas, 100 = muy redondeado) */, sideVis: PHYSG.on('bordes_rio_grande') /* test183: banda pintada única (sin franjas con corte) también fuera del preset */, bordes: PHYSG.on('bordes_rio_grande') && (typeof PRESETS === 'undefined' || PRESETS.cur === 'ripio_rio_grande') ? { ...PHYSG.ent('bordes_rio_grande'), seed: (typeof RELIEF !== 'undefined' && RELIEF.SD) || 1, forzar: (typeof $ !== 'undefined' && $('#cunVar') && $('#cunVar').value !== 'auto') ? $('#cunVar').value : null } : null, tal: PHYSG.on('taludes') ? { ...PHYSG.ent('taludes'), k: PHYSG.k('taludes'), fp: d => RGMASK.FL.pBase(d).w } : null, bareAt: S.autoW ? S.autoW.bare : null, clearAt: S.autoW ? S.autoW.clear : null, roadH, raise, bridge: BRs.length ? (x, y) => BRs.some(b => Math.hypot(x - b.p[0], y - b.p[1]) < b.half) : null, pts: rPts, closed: B.closed, width: o.width, hSmooth: o.hSmooth, height: B.height, lines: o.lines, ditch: o.ditch, terrRes: o.res, shoulder: Math.min(3.5, o.res * 1.5 + 1),
+    const routeArgs = { semillaBordes: bordeSeed(), rodadas: rodadasCfg(), parches: parchesCfg(), hielo: hieloCfg(), ditchTypeAt: (d, sd) => { const e = SEGC_AT(d, sd, 'forma'); return e ? e.forma : null; }, ditchFloorAt: (d, sd) => PISO_AT(d, sd), bankAt: (d, s, hw) => { const m = RGMASK.at(d, s, hw); return m.bank || 0; }, ditchBotMat: 'ditchbot', ditchWallMat: 'ditchwall', onCurv: (K, dist, step, closed, total) => CURVAS.build(K, dist, step, closed, total), bandClass: (d, s, hw) => CURVAS.bandClass(d, s, hw), cun5: PHYSG.on('cunetas_v5') ? PHYSG.ent('cunetas_v5') : null, sbExactV: EXPORT_MATERIAL_MODE === 'photo', suavizado: ($('#suavizado') && $('#suavizado').value !== '' ? Math.max(0, Math.min(100, +$('#suavizado').value)) : 60) / 100 /* test187: suavizado general de las cunetas y taludes (0 = aristas, 100 = muy redondeado) */, sideVis: PHYSG.on('bordes_rio_grande') /* test183: banda pintada única (sin franjas con corte) también fuera del preset */, bordes: PHYSG.on('bordes_rio_grande') && (typeof PRESETS === 'undefined' || PRESETS.cur === 'ripio_rio_grande') ? { ...PHYSG.ent('bordes_rio_grande'), seed: (typeof RELIEF !== 'undefined' && RELIEF.SD) || 1, forzar: (typeof $ !== 'undefined' && $('#cunVar') && $('#cunVar').value !== 'auto') ? $('#cunVar').value : null } : null, tal: PHYSG.on('taludes') ? { ...PHYSG.ent('taludes'), k: PHYSG.k('taludes'), fp: d => RGMASK.FL.pBase(d).w } : null, bareAt: S.autoW ? S.autoW.bare : null, clearAt: S.autoW ? S.autoW.clear : null, roadH, raise, bridge: BRs.length ? (x, y) => BRs.some(b => Math.hypot(x - b.p[0], y - b.p[1]) < b.half) : null, pts: rPts, closed: B.closed, width: o.width, hSmooth: o.hSmooth, height: B.height, lines: o.lines, ditch: o.ditch, terrRes: o.res, shoulder: Math.min(3.5, o.res * 1.5 + 1),
       humAt: RELIEF.humAt, forestAt: RELIEF.forestAt, bankMat: TEX.bank && PACK.on ? 'bank' : null, bankLen: 5, sideMatAt: SIDECAT.on ? (d, sd) => SIDECAT.typeAt(d, sd) : null, sideLumpAt: SIDECAT.on ? (d, sd, e) => SIDECAT.lumpAt(d, sd, e) : null, reliefAt: RELIEF.A ? (d, s, hw, c) => RELIEF.at(d, s, hw, c) : null, roadCols: PHYSG.cols(), ditchP: { k: PHYSG.k('cunetas'), bmin: PHYSG.v('cunetas', 'profundidad_bosque_min_m', 0.38), bext: PHYSG.v('cunetas', 'profundidad_bosque_extra_m', 0.22), cmin: PHYSG.v('cunetas', 'profundidad_campo_min_m', 0.16), cext: PHYSG.v('cunetas', 'profundidad_campo_extra_m', 0.12) }, stones: RELIEF.A && $('#stones') ? +$('#stones').value : (RELIEF.A ? 1 : 0), stonesVis: LARGO.stones /* tramo largo: solo gravilla visual */, accesses: ACCS, procAccess: !$('#access') || $('#access').checked };
     S.live = { routeArgs, cache: { keyFn: () => JSON.stringify(S.edits.filter(e => e.kind === 'shape' || e.kind === 'segc' || e.kind === 'piso')) }, sideArgs: null, sideSegs: [] };
     { const ra = { ...routeArgs, ...editFns(o, S.lastTotal, B.closed), cache: S.live.cache }; res = Core.buildRoute(ra);
@@ -7541,8 +7599,11 @@ async function buildKN5(R, slug, invert, opts) {
   const REFL = { ice: { col: [204, 153, 178], f0: 0.06, fmax: 0.6, exp: 120 }, mud: { col: [128, 90, 102], f0: 0.03, fmax: 0.3, exp: 40 } };
   if (typeof tierraHum === 'function' && tierraHum() >= 0.7) REFL.clay = REFL.mud;
   const reflOf = m => (REFL[m] && hasNormal(m) && !ML[m] && !MAT_SHADER[m]) ? REFL[m] : null;
+  // capa de hielo (fade_hielo): excepción explícita a reflOf (que excluye MAT_SHADER): ksPerPixelMultiMap_AT con la mezcla de los
+  // fade_* y el fresnel del hielo, más bajo (0,45) porque es una capa encima del piso.
+  const reflAll = m => reflOf(m) || (m === 'fade_hielo' && hasNormal(m) && !ML[m] ? { ...REFL.ice, fmax: 0.45, at: true } : null);
   { const solid = c => { const k = document.createElement('canvas'); k.width = k.height = 16; const y = k.getContext('2d'); y.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`; y.fillRect(0, 0, 16, 16); return k; };
-    let any = false; for (const m of mats) { const R0 = reflOf(m); if (R0) { extra.push([`refl_maps_${m}.dds`, solid(R0.col), true]); any = true; } } if (any) extra.push(['refl_det.dds', solid([128, 128, 128]), true]); }
+    let any = false; for (const m of mats) { const R0 = reflAll(m); if (R0) { extra.push([`refl_maps_${m}.dds`, solid(R0.col), true]); any = true; } } if (any) extra.push(['refl_det.dds', solid([128, 128, 128]), true]); }
   if (mlKeys.length || stripMasks.length) {
     extra.push(['ml_mask.dds', maskCanvas(), true], ['ml_black.dds', maskCanvas('#000000'), true]);
     for (const key of mlKeys) { const T = DETAIL._make(key); if (!T) continue; const NT = cv => EXPORT_MATERIAL_MODE === 'photo' ? detNeutral(cv, 128, 0.7) : cv; /* test42: el detalle de banquina/cuneta (v6_firme) teñía otro color que la calzada */ extra.push([`ml_det_${key}.dds`, NT(T.cv), true], [`ml_det_${key}_nm.dds`, T.nm, true]); if (T.g) extra.push([`ml_det_${key}_g.dds`, NT(T.g), true], [`ml_det_${key}_b.dds`, NT(T.b), true]); if (T.a) extra.push([`ml_det_${key}_a.dds`, EXPORT_MATERIAL_MODE === 'photo' ? detNeutral(T.a, 106, 0.3) : T.a, true]); }
@@ -7561,8 +7622,8 @@ async function buildKN5(R, slug, invert, opts) {
   w.i32(mats.length);
   for (const m of mats) {
     const D = ML[m], sh = D ? { shader: 'ksMultilayer_fresnel_nm', alpha: false } : MAT_SHADER[m] || (hasNormal(m) ? { shader: 'ksPerPixelNM', alpha: false } : { shader: 'ksPerPixel', alpha: false });
-    const RF = reflOf(m); // 11/12: excepción explícita al shader de arriba, solo hielo/barro/tierra mojada (ver REFL)
-    w.str(m); w.str(RF ? 'ksPerPixelMultiMap' : sh.shader); w.u8(sh.blend ? 2 : 0); w.u8(sh.alpha && !sh.blend ? 1 : 0); w.i32(0); // test178: 2 = alpha-to-coverage (con blend 1 + sin profundidad AC no dibujaba los fundidos: borde duro en test177)
+    const RF = reflAll(m); // 11/12: excepción explícita al shader de arriba, solo hielo/barro/tierra mojada (ver REFL) y la capa fade_hielo (_AT, con blend)
+    w.str(m); w.str(RF ? (RF.at ? 'ksPerPixelMultiMap_AT' : 'ksPerPixelMultiMap') : sh.shader); w.u8(sh.blend ? 2 : 0); w.u8(sh.alpha && !sh.blend ? 1 : 0); w.i32(0); // test178: 2 = alpha-to-coverage (con blend 1 + sin profundidad AC no dibujaba los fundidos: borde duro en test177)
     const PM = kn5MatProps(m); // OC-V2: lookup por clase (wet/ice intactos, shaders sin cambios)
     const props = [['ksAmbient', PM.ksAmbient], ['ksDiffuse', PM.ksDiffuse], ['ksSpecular', PM.ksSpecular], ['ksSpecularEXP', PM.ksSpecularEXP], ['ksEmissive', 0], ['ksAlphaRef', sh.alpha ? 0.5 : 0]]; if (sh.blend) props[5][1] = 0; // test170: mezcla, sin recorte
     if (RF) { props[3][1] = RF.exp; props.push(['fresnelC', RF.f0], ['fresnelEXP', 4], ['fresnelMaxLevel', RF.fmax], ['isAdditive', 0], ['useDetail', 0], ['detailUVMultiplier', 1], ['shadowBiasMult', 0]); }
@@ -7586,7 +7647,7 @@ async function buildKN5(R, slug, invert, opts) {
   TEXDEDUP.seen.clear(); TEXDEDUP.alias.clear();
   w.i32(mats.length + nmats.length + extra.length);
   for (const [nm, cv, dxt] of extra) { if (EXPORT.isAborted()) throw new Error(EXPORT.active?.abortReason || 'Exportación cancelada'); const data = texUsed(nm, texOptApply(nm, canvasToDDS(cv, null, dxt))); w.i32(1); w.str(nm); w.i32(data.length); w.bytes(data); if ((prk = Core.yieldIfOver(t0k)) != null) { await prk; t0k = performance.now(); } }
-  for (const m of nmats) { if (EXPORT.isAborted()) throw new Error(EXPORT.active?.abortReason || 'Exportación cancelada'); const nm = normalOf(m), data = texUsed(m + '_nm.dds', texOptApply(m + '_nm.dds', canvasToDDS(nm, null, m.startsWith('rs_') || (PISO_NM[m] != null && !!(pisoFoto(m) || m === 'mud'))))); w.i32(1); w.str(m + '_nm.dds'); w.i32(data.length); w.bytes(data); if ((prk = Core.yieldIfOver(t0k)) != null) { await prk; t0k = performance.now(); } }
+  for (const m of nmats) { if (EXPORT.isAborted()) throw new Error(EXPORT.active?.abortReason || 'Exportación cancelada'); const nm = normalOf(m), data = texUsed(m + '_nm.dds', texOptApply(m + '_nm.dds', canvasToDDS(nm, null, m === 'fade_hielo' || m.startsWith('rs_') || (PISO_NM[m] != null && !!(pisoFoto(m) || m === 'mud'))))); w.i32(1); w.str(m + '_nm.dds'); w.i32(data.length); w.bytes(data); if ((prk = Core.yieldIfOver(t0k)) != null) { await prk; t0k = performance.now(); } }
   for (const m of mats) {
     if (EXPORT.isAborted()) throw new Error(EXPORT.active?.abortReason || 'Exportación cancelada');
     const sbSt = sbFullBegin(m); // tramos largos: banda a resolución completa solo mientras se escribe
@@ -7604,10 +7665,10 @@ async function buildKN5(R, slug, invert, opts) {
     const tf = EXPORT_MATERIAL_MODE === 'photo' ? tfMatExportBytes(m) : null;
     const OLV = EXPORT_MATERIAL_MODE === 'photo' && /^(tc_|side_c|grass|ditchwall$)/.test(m) && TEX[m] ? (m === 'grass' || m === 'ditchwall' /* test92: el verde liso pegado al cordón es ditchwall */ ? taludMix(oliveCanvas(TEX[m]), m === 'ditchwall' ? 0.18 : 0.30) /* 06/12: talud tierra+pasto corto como la foto de Lucas */ /* test93: pared más tierra que pasto */ : oliveCanvas(TEX[m])) : null; // test58; test91: talud = pasto con manchas de tierra (transición cordón→pasto)
     const surfGen = EXPORT_MATERIAL_MODE === 'photo' && SURFGEN[m] ? surfGenCanvas(m) : null; // 10/12: piso propio (asfalto, mojado, nieve, hielo, tierra, barro)
-    const data = surfGen ? canvasToDDS(surfGen, null, true, false) : (RODADA_VAR[m] || /^fade_(tr|mancha)_/.test(m)) && TEX[m] && TEX[m].__raw ? rgbaToDDS(TEX[m].__raw, TEX[m].width, TEX[m].height, true) /* 10/12: calcos de rodadas en DXT5 (5,6 → 1,4 MB c/u) */ : EXPORT_MATERIAL_MODE === 'photo' && (m === 'grass' || m === 'side_c') && taludBytes() ? (taludTonedBytes() || taludBytes()) /* test210 */ : EXPORT_MATERIAL_MODE === 'photo' && m === 'verge' && banqBytes() ? banqBytes() : EXPORT_MATERIAL_MODE === 'photo' && /^(ditchwall|ditchbot)$/.test(m) && cunetaBytes() ? cunetaBytes() : OLV ? canvasToDDS(OLV, null, true, false) : EXPORT_MATERIAL_MODE === 'photo' && m.startsWith('rs_') ? rbrPhotoBytes() /* test191: sb_* exporta la banda PINTADA */ /* test46: banquina = misma foto que la calzada */
+    const data = surfGen ? canvasToDDS(surfGen, null, true, false) : (RODADA_VAR[m] || /^fade_(tr|mancha)_/.test(m) || m === 'fade_hielo') && TEX[m] && TEX[m].__raw ? rgbaToDDS(TEX[m].__raw, TEX[m].width, TEX[m].height, true) /* 10/12: calcos de rodadas en DXT5 (5,6 → 1,4 MB c/u) */ : EXPORT_MATERIAL_MODE === 'photo' && (m === 'grass' || m === 'side_c') && taludBytes() ? (taludTonedBytes() || taludBytes()) /* test210 */ : EXPORT_MATERIAL_MODE === 'photo' && m === 'verge' && banqBytes() ? banqBytes() : EXPORT_MATERIAL_MODE === 'photo' && /^(ditchwall|ditchbot)$/.test(m) && cunetaBytes() ? cunetaBytes() : OLV ? canvasToDDS(OLV, null, true, false) : EXPORT_MATERIAL_MODE === 'photo' && m.startsWith('rs_') ? rbrPhotoBytes() /* test191: sb_* exporta la banda PINTADA */ /* test46: banquina = misma foto que la calzada */
       : String(m).startsWith('fade_') ? canvasToDDS(TEX[m], null) : EXPORT_MATERIAL_MODE === 'photo' && m === 'tuft' ? canvasToDDS(tuftMuted(TEX[m]), null) : EXPORT_MATERIAL_MODE === 'photo' && String(m).startsWith('tc_') && TEX[m].__dxt ? canvasToDDS(TEX[m], tcGrade(TEX[m]), true, false) : tf ? tf : EXPORT_MATERIAL_MODE === 'photo' && String(m).startsWith('sb_') && TEX[m].__sb ? dxt4Color(canvasToDDS(TEX[m], null, true, false)) /* test191: el canvas ya está en la escala de la foto del camino (calibrada): sin segundo grado (188 salía negra) */ : TEX[m].__dxt ? canvasToDDS(TEX[m], GD, true, soil) : canvasToDDS(TEX[m], soil ? SOIL_GRADE : G, undefined, soil);
     const dataT = EXPORT_MATERIAL_MODE === 'photo' && /^(ditchbot|ditchmud|ditchwall)$/.test(m) && DITCH_TINT.on ? dxtTint(data) : data;
-    const dataW = soil && !/^(water|puddle|mud|clay)$/.test(m) /* 10/12: el barro generado ya viene mojado; 11/12: la tierra (tierraMix) también */ && typeof aguaCfg === 'function' ? dxtWet(dataT, aguaCfg().hum) : dataT; // noche: suelo mojado según el clima
+    const dataW = soil && !/^(water|puddle|mud|clay|fade_hielo)$/.test(m) /* 10/12: el barro generado ya viene mojado; 11/12: la tierra (tierraMix) también */ && typeof aguaCfg === 'function' ? dxtWet(dataT, aguaCfg().hum) : dataT; // noche: suelo mojado según el clima
     const SEAS = ($('#season') && $('#season').value) || 'summer', dataS = /^(tree|leaves|leavesb|leavesc|usnea|lenga|line|water|puddle|people|bsign|senal)$/.test(m) ? dataW : ddsSeason(dataW, SEAS);
     const dataO = texUsed(m + '.dds', texOptApply(m + '.dds', dataS)); w.i32(1); w.str(m + '.dds'); w.i32(dataO.length); w.bytes(dataO); sbFullEnd(sbSt);
     if ((prk = Core.yieldIfOver(t0k)) != null) { await prk; t0k = performance.now(); }
