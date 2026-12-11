@@ -1265,9 +1265,9 @@ const SURFGEN = {
   asphalt: { base: [86, 86, 84], grain: 0.20, agg: 0.30, wear: 0.10 },   // agregado fino, compactado, desgaste en manchones
   wet:     { base: [46, 47, 49], grain: 0.14, agg: 0.18, wear: 0.06 },
   snow:    { base: [214, 218, 224], grain: 0.05, agg: 0.0, wear: 0.06, snow: true },
-  ice:     { base: [168, 184, 198], grain: 0.03, agg: 0.0, wear: 0.04, ice: true },
-  clay:    { base: [128, 104, 80], grain: 0.10, agg: 0.06, wear: 0.12, soil: true },
-  mud:     { base: [70, 56, 42], grain: 0.08, agg: 0.03, wear: 0.16, soil: true, wetk: 0.62 },
+  ice:     { base: [118, 132, 146], grain: 0.03, agg: 0.0, wear: 0.04, ice: true },   // test287: con 168-198 se veía blanco como la nieve
+  clay:    { base: [128, 104, 80], grain: 0.10, agg: 0.06, wear: 0.12, soil: true, sk: 0.72, con: 0.5 },   // test287: la foto de suelo salía clara y con manchones muy contrastados
+  mud:     { base: [70, 56, 42], grain: 0.08, agg: 0.03, wear: 0.16, soil: true, wetk: 0.5, con: 0.35 },
 };
 const SURFGEN_CACHE = {};
 function surfGenCanvas(m) {
@@ -1276,11 +1276,12 @@ function surfGenCanvas(m) {
   const pn = (u, v, g, s) => { const fx = u * g, fy = v * g, i = Math.floor(fx), j = Math.floor(fy), a = fx - i, b = fy - j, sa = a * a * (3 - 2 * a), sb = b * b * (3 - 2 * b), q = (ii, jj) => h(((ii % g) + g) % g, ((jj % g) + g) % g, s);
     return (q(i, j) * (1 - sa) + q(i + 1, j) * sa) * (1 - sb) + (q(i, j + 1) * (1 - sa) + q(i + 1, j + 1) * sa) * sb; };
   let soil = null; if (G.soil) { try { const it = RGLIB.item('det_dirt'); if (it && it.cv) { const t = document.createElement('canvas'); t.width = t.height = N; t.getContext('2d').drawImage(it.cv, 0, 0, N, N); soil = t.getContext('2d').getImageData(0, 0, N, N).data; } } catch (e) { soil = null; } }
+  let sm = [0, 0, 0]; if (soil) { let k = 0; for (let i = 0; i < soil.length; i += 4 * 97) { sm[0] += soil[i]; sm[1] += soil[i + 1]; sm[2] += soil[i + 2]; k++; } sm = sm.map(v => v / Math.max(1, k)); } // media de la foto: para bajar el contraste (con)
   const im = x.createImageData(N, N), d = im.data;
   for (let py = 0; py < N; py++) for (let px = 0; px < N; px++) { const u = px / N, v = py / N, o = (py * N + px) * 4;
     const macro = pn(u, v, 4, 1) * 0.6 + pn(u, v, 9, 2) * 0.4, fine = pn(u, v, 160, 3) * 0.5 + pn(u, v, 320, 4) * 0.5, wearZ = pn(u, v, 6, 5);
     let r, g, b;
-    if (soil) { const f = (G.wetk || 1) * (0.9 + 0.2 * macro); r = soil[o] * f; g = soil[o + 1] * f; b = soil[o + 2] * f; if (G.wetk) { const sat = 1.15; const L = 0.3 * r + 0.59 * g + 0.11 * b; r = L + (r - L) * sat; g = L + (g - L) * sat; b = L + (b - L) * sat; } }
+    if (soil) { const f = (G.wetk || G.sk || 1) * (0.9 + 0.2 * macro), cn = G.con || 1; r = (sm[0] + (soil[o] - sm[0]) * cn) * f; g = (sm[1] + (soil[o + 1] - sm[1]) * cn) * f; b = (sm[2] + (soil[o + 2] - sm[2]) * cn) * f; if (G.wetk) { const sat = 1.15; const L = 0.3 * r + 0.59 * g + 0.11 * b; r = L + (r - L) * sat; g = L + (g - L) * sat; b = L + (b - L) * sat; } }
     else { const k = 1 + (macro - 0.5) * 0.18 + (fine - 0.5) * G.grain * 2 + (wearZ - 0.5) * G.wear * 2; r = G.base[0] * k; g = G.base[1] * k; b = G.base[2] * k; }
     if (G.agg) { const a = h(px, py, 7); if (a > 1 - G.agg * 0.08) { const l = 0.75 + 0.5 * h(px, py, 8); r *= l; g *= l; b *= l * 0.98; } } // granos del agregado
     if (G.snow) { const tr = Math.abs(Math.sin((u * 2 + pn(u, v, 3, 9) * 0.3) * Math.PI * 3)); const c = 1 - 0.06 * Math.max(0, tr - 0.7) / 0.3 - 0.04 * (fine - 0.5); r *= c; g *= c; b *= c; } // vetas de nieve pisada
