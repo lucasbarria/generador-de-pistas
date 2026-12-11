@@ -37,3 +37,16 @@ Las capturas automáticas de la cola (tests 282 y 283) no reemplazan esta mirada
 - **Tierra y barro:** siguen blancos con piedras. La causa no era el detalle ML. El `materialMap` los ponía en las clases `calzada` y `cuneta`, cuyo `SHADER_REPLACEMENT` de CSP los cambia a `ksMultilayer_fresnel_nm` sin máscara ni detalle. Al asfalto le pasaba lo mismo. Arreglo: nueva clase `piso_propio` (ksPerPixel, sin reemplazo de CSP, ambient 0,26 / diffuse 0,3). Pendiente de verificar en test287.
 - **Nieve y hielo:** los dos se ven casi blancos, poco distinguibles. Es una mejora pendiente: el hielo tendría que ser más oscuro o vidrioso.
 - **Rodadas:** en ripio son marcas tenues. En tierra las rodadas oscuras sí se ven, sobre el piso todavía blanco.
+
+## test287 / test288 (vistas_sup3, alineadas)
+
+| Piso | Resultado en AC (captura, auto quieto) |
+|---|---|
+| ROAD (asfalto) | Gris con líneas: se reconoce como asfalto ✔ |
+| WET | Gris oscuro, con charco: se distingue del asfalto seco ✔ |
+| GRAVEL / STONY / LOOSE | Ripio de foto; las rodadas son franjas tenues, ya no parecen pintadas ✔ |
+| CLAY / MUD | test287: color tierra pero claro y con manchones. test288 (más oscuro, contraste ×0,5 y ×0,35): tierra marrón creíble, con rodadas visibles ✔. Barro apenas más oscuro que la tierra (mejorable) |
+| SNOW | Blanco ✔. Un charco azul oscuro sobre la nieve: defecto, el agua no debería poner charcos en nieve o hielo |
+| ICE | Todavía casi blanco aunque la textura es gris azulada (118–146): falta bajar el ambient de su clase. Pendiente |
+
+Sin validar todavía: la física (manejar) y las rodadas en curvas (las vistas rod2 de test285 cayeron fuera del camino).
