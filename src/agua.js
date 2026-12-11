@@ -32,6 +32,8 @@ function aguaMeshes(B, res) {
   const W2 = i => res.W[i] / 2, nrm = i => [-res.T[i][1], res.T[i][0]];
   const add = (m, x, y, z) => { m.v.push([x, y, z]); m.uv.push([x / 3, y / 3]); return m.v.length - 1; };
   let nCun = 0, nHue = 0, nPoz = 0;
+  const barro = i => /^(MUD|SOFT)/.test(String(res.SURF && res.SURF[Math.max(0, Math.min(res.SURF.length - 1, i))] || '')); // 11/12 (refs. de Lucas: el barro siempre tiene agua en los surcos)
+  const humR = i => barro(i) ? Math.max(1.1, hum(i)) : hum(i);
   const frio = i => /^(SNOW|ICE|POWDER)/.test(String(res.SURF && res.SURF[Math.max(0, Math.min(res.SURF.length - 1, i))] || '')); // test290: charcos azules sobre la nieve: no hay agua líquida en nieve/hielo
   // ---- 1) charcos en las cunetas ----
   if (C.cun) { const m = M('9601POOL'), mud = { name: 'OBJECTS_BARRO_CUNETA', mat: 'ditchbot', v: [], uv: [], f: [] }; out.push(mud);
@@ -68,9 +70,9 @@ function aguaMeshes(B, res) {
     const RD = res.rodadas, MH = (i, s) => res.meshH ? res.meshH(res.dist[i], i, s) : res.surfH(i, s);
     const tracks = RD ? RD.passes.flatMap(P => [-1, 1].map(w => ({ P, w }))) : [-0.8, 0.8].map(s0 => ({ s0 }));
     for (const T0 of tracks) { const sAt = i => T0.P ? T0.P.c[i] + T0.w * (RD.sepAt ? RD.sepAt(T0.P, i) : RD.sep) / 2 : T0.s0, vis = i => T0.P ? T0.P.I[i] : 1, h = []; for (let i = 0; i < res.n; i++) h.push(MH(i, sAt(i)));
-      for (let i = 3; i < res.n - 3; i++) { if (vis(i) < 0.3 || frio(i)) continue; if (!(h[i] <= h[i - 2] && h[i] <= h[i + 2] && h[i] <= h[i - 3] && h[i] <= h[i + 3])) continue; if (rn() > Math.min(0.9, 0.35 * hum(i) * C.dens * (T0.P ? (T0.P.principal ? 1 : 0.25) * (0.5 + 0.5 * vis(i)) : 1) /* las secundarias juntan menos agua: misma cantidad total aprox. que con 2 huellas */)) continue;
+      for (let i = 3; i < res.n - 3; i++) { if (vis(i) < 0.3 || frio(i)) continue; if (!(h[i] <= h[i - 2] && h[i] <= h[i + 2] && h[i] <= h[i - 3] && h[i] <= h[i + 3])) continue; if (rn() > Math.min(0.9, 0.35 * humR(i) * C.dens * (T0.P ? (T0.P.principal ? 1 : 0.25) * (0.5 + 0.5 * vis(i)) : 1) /* las secundarias juntan menos agua: misma cantidad total aprox. que con 2 huellas */)) continue;
         const s = sAt(i), [nx, ny] = nrm(i), tx = res.T[i][0], ty = res.T[i][1], along = (rn() - 0.5) * 2, ds = (rn() - 0.5) * 0.12, cx = res.C[i][0] + nx * (s + ds) + tx * along, cy = res.C[i][1] + ny * (s + ds) + ty * along;
-        const len = (0.8 + 2.2 * rn()) * C.tam * (0.7 + 0.5 * hum(i)), wid = (0.2 + 0.18 * rn()) * C.tam, nivel = h[i] + 0.004 + 0.008 * hum(i);
+        const len = (0.8 + 2.2 * rn()) * C.tam * (0.7 + 0.5 * humR(i)) * (barro(i) ? 1.8 : 1), wid = (0.2 + 0.18 * rn()) * C.tam, nivel = h[i] + 0.004 + 0.008 * humR(i);
         blob(m, cx, cy, nivel, len, wid, Math.atan2(ty, tx) + (rn() - 0.5) * 0.15, 14); nHue++; } } }
   if (C.dep && typeof RELIEF !== 'undefined' && RELIEF.POZOS && res.surfH) { const m = M('9603PUDDLE');
     for (const p of RELIEF.POZOS) { let i = Math.max(0, Math.min(res.n - 2, Math.round(p.d / 2))); while (i > 0 && res.dist[i] > p.d) i--; while (i < res.n - 2 && res.dist[i + 1] <= p.d) i++;

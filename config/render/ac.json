@@ -265,6 +265,10 @@
       "albedoGain": 1.0, "contrast": 1.0, "pivot": 128, "tint": [1.0, 1.0, 1.0], "ksAmbient": 0.26, "ksDiffuse": 0.3, "ksSpecular": 0.28, "ksSpecularEXP": 45, "photo": false, "shader": "ksPerPixel",
       "_nota": "10/12 (test287/288): con la clase piso_mojado (ambient 0,6) el hielo salía blanco como la nieve. Mismo brillo que la nieve y la tierra, con reflejo (test291: con specular 0,35 el reflejo del sol lo dejaba blanco de cerca; ahora 0,12)."
     },
+    "barro_mojado": {
+      "albedoGain": 1.0, "contrast": 1.0, "pivot": 128, "tint": [1.0, 1.0, 1.0], "ksAmbient": 0.24, "ksDiffuse": 0.3, "ksSpecular": 0.3, "ksSpecularEXP": 28, "photo": false, "shader": "ksPerPixel",
+      "_nota": "11/12 (fotos de Lucas: el barro brilla mojado): como piso_propio pero con reflejo."
+    },
     "parche": {
       "albedoGain": 1.0, "contrast": 1.0, "pivot": 128, "tint": [1.0, 1.0, 1.0], "ksAmbient": 0.26, "ksDiffuse": 0.3, "ksSpecular": 0.04, "ksSpecularEXP": 12, "photo": false,
       "_nota": "11/12: calcos de transición entre pisos y manchones (fade_tr_*, fade_mancha_*). Misma luz que piso_propio; la textura ya trae el brillo del piso que imita."
@@ -312,7 +316,11 @@
       "clase": "hielo"
     },
     {
-      "match": "^(asphalt|clay|mud)$",
+      "match": "^mud$",
+      "clase": "barro_mojado"
+    },
+    {
+      "match": "^(asphalt|clay)$",
       "clase": "piso_propio"
     },
     {
