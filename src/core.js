@@ -1539,34 +1539,56 @@ const Core = (() => {
         if (ok) decal(d, d + len, 'fade_mancha_' + MAT[key] + (hsh(d + 3.1) < 0.55 ? '_o' : '_c'), hsh(d * 1.7), 0.004);
         d += len + 18 + 30 * hsh(d * 0.11 + k * 7.7); } }
     // HIELO universal (fase 1): UNA capa calco `fade_hielo` encima de cualquier piso (un solo material, sin texturas por piso).
-    // Grilla de celdas de 0,5 m (filas cada 0,5 m, columnas cada 0,5 m desde el eje), apoyada en la malla real + 3 mm
-    // (las rodadas van a +8 mm: el hielo queda DEBAJO). Cobertura: ruido determinista con semilla; el umbral es el cuantil
-    // (1 − cobertura) de todas las celdas → más cobertura = superconjunto de celdas. UV: u dentro de la columna del atlas
-    // (8 variantes, espejo cada 2 m para que no haya salto en vértices compartidos), v = metros / 2. Solo visual (DECAL_).
+    // Grilla de 0,5 m (filas cada 0,5 m, columnas cada 0,5 m desde el eje), apoyada en la malla real + 3 mm (las rodadas van
+    // a +8 mm: el hielo queda DEBAJO). Cobertura: campo de ruido determinista con semilla muestreado en los VÉRTICES; el umbral
+    // es el cuantil (1 − cobertura) de todos los vértices → más cobertura = superconjunto. test310 (bordes en escalera de 0,5 m):
+    // el borde ahora sigue la isolínea del ruido (marching squares: en las celdas cortadas se interpola lineal sobre las aristas,
+    // mismo recorte que CLIP en los límites entre pisos), con una octava fina (~0,9 m) que lo hace irregular.
+    // UV: u dentro de la columna del atlas (8 variantes, espejo cada 2 m), v = metros / 2. Solo visual (DECAL_).
     if (o.hielo && o.hielo.cobertura > 0) {
       const HI = o.hielo, cob = Math.max(0, Math.min(1, +HI.cobertura)), sd = (+HI.semilla | 0) * 13 + 101, hc = counterFrom(0), CEL = 0.5;
       const HV = ['transparente', 'blanquecino', 'negro', 'escarcha', 'compacto', 'fragmentado', 'semiderretido', 'nieve'], fixV = HV.indexOf(HI.variante);
       const fiAt = d => { let a = 0, b = n - 1; if (d <= dist[0]) return 0; if (d >= dist[n - 1]) return n - 1; while (b - a > 1) { const m = (a + b) >> 1; if (dist[m] <= d) a = m; else b = m; } return a + (d - dist[a]) / ((dist[b] - dist[a]) || 1); };
-      let Hm = 0; for (let i = 0; i < n; i++) Hm = Math.max(Hm, W[i] / 2); const J = Math.min(31, Math.ceil(Hm / CEL)), NC = 2 * J + 1;
+      let Hm = 0; for (let i = 0; i < n; i++) Hm = Math.max(Hm, W[i] / 2); const J = Math.min(40, Math.ceil(Hm / CEL)), NC = 2 * J + 1;
       const L = dist[n - 1] - dist[0], nr = Math.max(1, Math.ceil(L / CEL)), NR = closed ? nr : nr + 1, secs = [];
+      const fbm = (d, s) => 0.55 * pnoise(d / 7, s / 2.6, sd) + 0.3 * pnoise(d / 2.3 + 5.1, s / 1.2 - 3.3, sd + 1) + 0.15 * pnoise(d / 0.8 - 1.7, s / 0.7 + 2.9, sd + 2)
+        + 0.08 * pnoise(d / 0.9 + 11.3, s / 0.9 - 4.1, sd + 3); // octava fina: borde irregular
       for (let k = 0; k < NR; k++) { const d = dist[0] + L * k / nr, fi = fiAt(d), i = Math.min(n - 2, Math.floor(fi)), t = fi - i, hw = Math.max(0, Wat(fi) / 2 - 0.04), cols = [];
         for (let j = -J; j <= J; j++) { const sc = Math.max(-hw, Math.min(hw, j * CEL)), pa = pos(i, sc), pb = pos(i + 1, sc);
-          cols.push({ x: pa[0] * (1 - t) + pb[0] * t, y: pa[1] * (1 - t) + pb[1] * t, h: meshHAt(d, fi, sc) + 0.003, sc }); }
+          cols.push({ x: pa[0] * (1 - t) + pb[0] * t, y: pa[1] * (1 - t) + pb[1] * t, h: meshHAt(d, fi, sc) + 0.003, sc, z: fbm(d, sc) }); }
         secs.push({ cols, d: d - dist[0], step: L / nr, dd: d }); }
-      // ruido por celda (centro de la celda en metros d, s) y variante por celda
-      const fbm = (d, s) => 0.55 * pnoise(d / 7, s / 2.6, sd) + 0.3 * pnoise(d / 2.3 + 5.1, s / 1.2 - 3.3, sd + 1) + 0.15 * pnoise(d / 0.8 - 1.7, s / 0.7 + 2.9, sd + 2);
-      const nseg = closed ? NR : NR - 1, NZ = new Float32Array(nseg * (NC - 1)).fill(-1), VA = new Uint8Array(nseg * (NC - 1)), vals = [];
+      const nseg = closed ? NR : NR - 1, NC1 = NC - 1, VA = new Int8Array(nseg * NC1).fill(-1), vals = [];
       for (let r = 0; r < nseg; r++) { const A = secs[r], B = secs[(r + 1) % NR];
-        for (let c = 0; c < NC - 1; c++) { const w0 = Math.abs(A.cols[c + 1].sc - A.cols[c].sc), w1 = Math.abs(B.cols[c + 1].sc - B.cols[c].sc); if (w0 < 0.05 && w1 < 0.05) continue;
-          const dc = A.dd + CEL / 2, sc = (A.cols[c].sc + A.cols[c + 1].sc) / 2, z = fbm(dc, sc); NZ[r * (NC - 1) + c] = z; vals.push(z);
+        for (let c = 0; c < NC1; c++) { const w0 = Math.abs(A.cols[c + 1].sc - A.cols[c].sc), w1 = Math.abs(B.cols[c + 1].sc - B.cols[c].sc); if (w0 < 0.05 && w1 < 0.05) continue;
+          const dc = A.dd + CEL / 2, sc = (A.cols[c].sc + A.cols[c + 1].sc) / 2;
           let vi = fixV; if (vi < 0) { const big = 0.75 * pnoise(dc / 160, 0.37, sd + 11) + 0.25 * pnoise(dc / 30, sc / 6, sd + 12); vi = Math.max(0, Math.min(7, Math.floor(((big - 0.5) * 2.4 + 0.5) * 8))); }
-          VA[r * (NC - 1) + c] = vi; } }
+          VA[r * NC1 + c] = vi; } }
+      // umbral: cuantil sobre los vértices de las celdas válidas (cada vértice una vez)
+      for (let r = 0; r < NR; r++) for (let c = 0; c < NC; c++) { const rA = r < nseg ? r : -1, rB = r > 0 ? r - 1 : closed ? nseg - 1 : -1;
+        if ((rA >= 0 && ((c < NC1 && VA[rA * NC1 + c] >= 0) || (c > 0 && VA[rA * NC1 + c - 1] >= 0))) || (rB >= 0 && ((c < NC1 && VA[rB * NC1 + c] >= 0) || (c > 0 && VA[rB * NC1 + c - 1] >= 0)))) vals.push(secs[r].cols[c].z); }
       if (vals.length) { vals.sort((a, b) => a - b); const q = Math.min(vals.length - 1, Math.floor((1 - cob) * vals.length)), thr = cob >= 1 ? -Infinity : vals[q];
-        const on = (r, c) => { const z = NZ[r * (NC - 1) + c]; return z >= 0 && z >= thr; }, used = new Set();
-        for (let r = 0; r < nseg; r++) for (let c = 0; c < NC - 1; c++) if (on(r, c)) used.add(VA[r * (NC - 1) + c]);
-        const tri = s => { let x = ((s / 2) % 2 + 2) % 2; return x < 1 ? x : 2 - x; };
-        for (const vi of [...used].sort()) { const S2 = secs.map(q => ({ d: q.d, step: q.step, cols: q.cols.map(c => ({ x: c.x, y: c.y, h: c.h, u: (vi + 0.04 + 0.92 * tri(c.sc)) / 8 })) }));
-          for (const m of ribbonMeshes(S2, closed, 'HIELO', 'fade_hielo', 2, hc, 1500, (r, c) => on(r % NR, c) && VA[(r % NR) * (NC - 1) + c] === vi)) { m.name = 'DECAL_' + m.name; m.sideVis = true; m.blend = true; m.hielo = vi; meshes.push(m); } } } }
+        const tri = s => { let x = ((s / 2) % 2 + 2) % 2; return x < 1 ? x : 2 - x; }, used = [...new Set([...VA].filter(v => v >= 0))].sort((a, b) => a - b);
+        const P4 = [[0, 0], [1, 0], [1, 1], [0, 1]]; // (a a lo largo, b a lo ancho): esquinas A[c], B[c], B[c+1], A[c+1]
+        for (const vi of used) { let m = null, idx = null;
+          const nuevo = () => { if (m && m.f.length) { m.name = 'DECAL_' + m.name; m.sideVis = true; m.blend = true; m.hielo = vi; meshes.push(m); } m = newMesh(`${hc.next()}HIELO`, 'fade_hielo'); idx = new Map(); };
+          nuevo();
+          for (let r = 0; r < nseg; r++) { const A = secs[r], B = secs[(r + 1) % NR], dA = A.d, dB = r + 1 < NR ? B.d : A.d + A.step;
+            if (m.v.length > 60000) nuevo();
+            for (let c = 0; c < NC1; c++) { if (VA[r * NC1 + c] !== vi) continue;
+              const C4 = [A.cols[c], B.cols[c], B.cols[c + 1], A.cols[c + 1]], F = C4.map(p => p.z - thr);
+              if (F.every(x => x < 0)) continue; const out = [];
+              // clave de vértice compartido: esquina (fila, col) o cruce sobre la arista (fila, col, dir)
+              const K = [[r, c], [r + 1, c], [r + 1, c + 1], [r, c + 1]];
+              for (let j = 0; j < 4; j++) { const j2 = (j + 1) % 4, f1 = F[j], f2 = F[j2]; if (f1 >= 0) out.push([P4[j], 'p' + K[j]]);
+                if ((f1 >= 0) !== (f2 >= 0)) { const t = f1 / (f1 - f2), ka = K[j] + '', kb = K[j2] + '', key = ka < kb ? 'e' + ka + '|' + kb : 'e' + kb + '|' + ka;
+                  out.push([[P4[j][0] + (P4[j2][0] - P4[j][0]) * t, P4[j][1] + (P4[j2][1] - P4[j][1]) * t], key]); } }
+              if (out.length < 3) continue;
+              const vid = ([a, b], key) => { if (idx.has(key)) return idx.get(key);
+                const g = f => (C4[0][f] * (1 - b) + C4[3][f] * b) * (1 - a) + (C4[1][f] * (1 - b) + C4[2][f] * b) * a, sc = g('sc');
+                m.v.push([g('x'), g('y'), g('h')]); m.uv.push([(vi + 0.04 + 0.92 * tri(sc)) / 8, (dA + (dB - dA) * a) / 2]); idx.set(key, m.v.length - 1); return m.v.length - 1; };
+              const ids = out.map(([p, key]) => vid(p, key));
+              for (let j = 1; j + 1 < ids.length; j++) m.f.push([ids[0], ids[j], ids[j + 1]]); } }
+          nuevo(); } } }
     const segs = routeSegs();
     for (const m of meshes) m.route = true;
     return { rodadas: ROD, meshH: meshHAt, meshes, segs, C, T, hs, raw, dist, total, n, K, W, SL, SURF, PAT, SCR, closed, CS, DL: DLs, DR: DRs, EX, surfH, SP, CKL, CKR, CF, cuts, CROWN, crownAt, tipos: BTT, pesos: BTW, variantes: VTT, HUM, HO, FOR, accessPts, ctxAt, stones: stats, cordonDetalle: stats.cordon, sideBands: o.sideVis ? sideBands : null, SB: { W: SB_W, P: SB_P, M: SB_M } };

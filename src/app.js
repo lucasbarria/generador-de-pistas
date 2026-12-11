@@ -1493,15 +1493,17 @@ function hieloCanvas() {
     for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const I = i + di, J = j + dj, Jw = ((J % gy) + gy) % gy, px = I + hs(I, Jw, s), py = J + hs(I, Jw, s + 3), q = Math.hypot(X - px, Y - py);
       if (q < f1) { f2 = f1; f1 = q; } else if (q < f2) f2 = q; } return [f1, f2]; };
   const ss = (a, b, t) => { const q = Math.max(0, Math.min(1, (t - a) / (b - a))); return q * q * (3 - 2 * q); };
-  //       color base (casi neutro)  alfa base  variación  grietas   huecos  grano
-  const P = [{ c: [150, 153, 155], a: 0.3, va: 0.25, cr: 0.5, ho: 0.18, gr: 0.03 },  // transparente
-    { c: [186, 188, 188], a: 0.42, va: 0.35, cr: 0.55, ho: 0.16, gr: 0.04 },            // blanquecino
-    { c: [44, 46, 48], a: 0.36, va: 0.2, cr: 0.35, ho: 0.15, gr: 0.02 },                // negro
-    { c: [208, 209, 207], a: 0.56, va: 0.45, cr: 0.2, ho: 0.2, gr: 0.07 },              // escarcha
-    { c: [172, 173, 171], a: 0.5, va: 0.35, cr: 0.45, ho: 0.14, gr: 0.04 },             // compacto
-    { c: [178, 180, 180], a: 0.52, va: 0.25, cr: 1, ho: 0.08, gr: 0.04 },               // fragmentado
-    { c: [128, 131, 133], a: 0.42, va: 0.3, cr: 0.3, ho: 0.42, gr: 0.03 },              // semiderretido
-    { c: [220, 220, 217], a: 0.68, va: 0.4, cr: 0.15, ho: 0.14, gr: 0.08 }];            // nieve pisada
+  // test310: AC muestra los pisos ~2× más claros que la textura y la capa salía blanca → color medio-oscuro, casi neutro con un
+  // leve tinte frío, y alfa acotado por variante [lo, hi] (fuera de eso solo bajan los huecos y las grietas abiertas).
+  //       color base (frío, oscuro)  alfa base  rango alfa    variación  grietas   huecos  grano
+  const P = [{ c: [50, 55, 62], a: 0.22, al: [0.15, 0.3], va: 0.3, cr: 0.6, ho: 0.18, gr: 0.03 },  // transparente
+    { c: [126, 131, 137], a: 0.44, al: [0.35, 0.55], va: 0.3, cr: 0.55, ho: 0.16, gr: 0.04 },        // blanquecino
+    { c: [40, 44, 51], a: 0.32, al: [0.25, 0.4], va: 0.25, cr: 0.45, ho: 0.15, gr: 0.02 },           // negro
+    { c: [138, 142, 148], a: 0.6, al: [0.5, 0.7], va: 0.3, cr: 0.25, ho: 0.2, gr: 0.07 },            // escarcha
+    { c: [96, 100, 106], a: 0.45, al: [0.35, 0.55], va: 0.3, cr: 0.5, ho: 0.14, gr: 0.04 },          // compacto
+    { c: [102, 106, 112], a: 0.47, al: [0.35, 0.55], va: 0.25, cr: 1, ho: 0.08, gr: 0.04 },          // fragmentado
+    { c: [66, 71, 78], a: 0.3, al: [0.2, 0.4], va: 0.3, cr: 0.35, ho: 0.42, gr: 0.03 },              // semiderretido
+    { c: [144, 147, 151], a: 0.62, al: [0.5, 0.7], va: 0.3, cr: 0.2, ho: 0.14, gr: 0.08 }];          // nieve pisada
   for (let col = 0; col < N; col++) { const V = P[col], S = 17 + col * 31;
     for (let py = 0; py < H; py++) { const v = py / H;
       for (let px = 0; px < CW; px++) { const u = px / CW, o = (py * W + col * CW + px) * 4;
@@ -1511,13 +1513,13 @@ function hieloCanvas() {
         const c1 = 1 - ss(0, 0.045, b1 - a1), c2 = (1 - ss(0, 0.06, b2 - a2)) * ss(0.35, 0.6, mid), crack = Math.max(c1, c2 * 0.7) * V.cr;
         // bordes rotos / huecos: umbral de ruido con borde desparejo
         const hole = V.ho > 0 ? 1 - ss(V.ho - 0.05, V.ho + 0.05, 0.5 * big + 0.3 * mid + 0.2 * fb(u, v, 24, S + 60, 2)) : 1;
-        let a = V.a * (1 + V.va * 2 * (mid - 0.5) + V.va * (big - 0.5)) * (1 - hole * 0.95), L = 1 + 0.12 * (big - 0.5) + V.gr * 2 * (fine - 0.5) + V.gr * 1.4 * (fine2 - 0.5), hh = 0.5 + 0.25 * (mid - 0.5) + V.gr * (fine2 - 0.5);
+        let a = V.a * (1 + V.va * 2 * (mid - 0.5) + V.va * (big - 0.5)), cut = 1 - hole * 0.95, L = 1 + 0.12 * (big - 0.5) + V.gr * 2 * (fine - 0.5) + V.gr * 1.4 * (fine2 - 0.5), hh = 0.5 + 0.25 * (mid - 0.5) + V.gr * (fine2 - 0.5);
         if (col === 5) { // fragmentado: placas separadas por grietas abiertas (casi sin hielo) + grietas finas dentro
-          const gap = Math.max(1 - ss(0.008, 0.03, b3 - a3), 0.6 * (1 - ss(0.0, 0.02, b1 - a1))); a *= 1 - 0.9 * gap; a *= 1 - 0.4 * c2; L *= 1 + 0.06 * (hs(Math.floor((wu) * 5), 3, S) - 0.5); hh -= 0.35 * gap; }
-        else { a = a * (1 - 0.35 * crack) + crack * 0.22; L *= 1 + 0.18 * crack * (col === 2 ? 1.6 : 1); hh -= 0.25 * crack; } // las grietas se ven como líneas claras (hielo quebrado) y bajas
+          const gap = Math.max(1 - ss(0.008, 0.03, b3 - a3), 0.6 * (1 - ss(0.0, 0.02, b1 - a1))); cut *= (1 - 0.9 * gap) * (1 - 0.4 * c2); L *= 1 + 0.06 * (hs(Math.floor((wu) * 5), 3, S) - 0.5); hh -= 0.35 * gap; }
+        else { L *= 1 + 0.2 * crack * (col === 2 || col === 0 ? 1.6 : 1); hh -= 0.25 * crack; } // las grietas se ven como líneas claras (hielo quebrado) y bajas
         if (col === 6) { const wet = ss(0.0, 0.12, hole) * (1 - hole); L *= 1 - 0.25 * wet; a += 0.12 * wet; } // borde mojado de los huecos
         if (col === 3 || col === 7) { const sp = ss(0.72, 0.9, fine2); L *= 1 + 0.1 * sp; a = Math.min(1, a + 0.1 * sp); }
-        a = Math.max(0, Math.min(1, a)); const r = V.c[0] * L, g = V.c[1] * L, b = V.c[2] * L;
+        a = Math.max(V.al[0], Math.min(V.al[1], a)); if (col !== 5) a = Math.min(V.al[1] + 0.1, a + 0.16 * crack); a *= cut; L = Math.min(1.25, L); /* grietas: algo más opacas que el cuerpo */ const r = V.c[0] * L, g = V.c[1] * L, b = V.c[2] * L;
         d[o] = Math.max(0, Math.min(255, r)); d[o + 1] = Math.max(0, Math.min(255, g)); d[o + 2] = Math.max(0, Math.min(255, b)); d[o + 3] = Math.round(255 * a);
         const hv = Math.max(0, Math.min(255, 255 * hh * (0.3 + 0.7 * a))); hd[o] = hd[o + 1] = hd[o + 2] = hv; hd[o + 3] = 255; } } }
   x.putImageData(img, 0, 0); hx.putImageData(himg, 0, 0); cv.__raw = new Uint8ClampedArray(d); cv.__h = hc; cv.__hielo = true; return (HIELO_CV = cv);
@@ -5289,7 +5291,7 @@ const NM_MATS = new Set(['ditchwall', 'ditchbot', 'gravel', 'clay', 'loose', 'mu
 // 11/12 (misión nocturna, biblioteca de pisos): los pisos de foto llevan mapa normal también en modo foto (ksPerPixelNM). Sale de la
 // luminancia de la foto con pasa-altos (relieve fino: grietas, granos, terrones, la textura de la nieve), con fuerza por material.
 const PISO_NM = { asphalt: 1.1, wet: 0.7, clay: 2.2, snow: 3.6, ice: 0.9, mud: 2.6 }; // test302 vs fotos de Lucas: la nieve y el barro se veían planos (sin relieve)
-const hasNormal = m => m === 'fade_hielo' || (EXPORT_MATERIAL_MODE === 'full' && (NM_MATS.has(m) || (TEX[m] && TEX[m].__normal))) || (EXPORT_MATERIAL_MODE === 'photo' && PISO_NM[m] != null && !!(pisoFoto(m) || (m === 'mud' && surfGenCanvas('mud'))));
+const hasNormal = m => (EXPORT_MATERIAL_MODE === 'full' && (NM_MATS.has(m) || (TEX[m] && TEX[m].__normal))) || (EXPORT_MATERIAL_MODE === 'photo' && PISO_NM[m] != null && !!(pisoFoto(m) || (m === 'mud' && surfGenCanvas('mud'))));
 // Etapa 5: en la tira del camino el normal se calcula a resolución completa (~2,3 cm/px), sólo con el detalle fino (pasa-altos)
 // y con poca fuerza: así marca piedras de 1–5 cm y no bultos de 10–30 cm ("empedrado")
 const NMAP = {}; const normalOf = m => { const K = m === 'clay' ? 'clay|' + tierraHum() : m; return NMAP[K] || (NMAP[K] = m === 'fade_hielo' ? normalFromCanvas(hieloCanvas().__h, 2.4, 0.5) /* capa de hielo: relieve de grietas y grano (a media resolución) */ : m.startsWith('rs_') ? normalFromCanvas(TEX[m], 0.55, 1, 3) : PISO_NM[m] != null && (pisoFoto(m) || (m === 'mud' && surfGenCanvas('mud'))) ? normalFromCanvas(pisoFoto(m) || surfGenCanvas('mud'), PISO_NM[m], 0.5, 6) : normalFromCanvas(TEX[m], 2.2, 1)); };
@@ -7661,9 +7663,10 @@ async function buildKN5(R, slug, invert, opts) {
   const REFL = { ice: { col: [204, 153, 178], f0: 0.06, fmax: 0.6, exp: 120 }, mud: { col: [128, 90, 102], f0: 0.03, fmax: 0.3, exp: 40 } };
   if (typeof tierraHum === 'function' && tierraHum() >= 0.7) REFL.clay = REFL.mud;
   const reflOf = m => (REFL[m] && hasNormal(m) && !ML[m] && !MAT_SHADER[m]) ? REFL[m] : null;
-  // capa de hielo (fade_hielo): excepción explícita a reflOf (que excluye MAT_SHADER): ksPerPixelMultiMap_AT con la mezcla de los
-  // fade_* y el fresnel del hielo, más bajo (0,45) porque es una capa encima del piso.
-  const reflAll = m => reflOf(m) || (m === 'fade_hielo' && hasNormal(m) && !ML[m] ? { ...REFL.ice, fmax: 0.45, at: true } : null);
+  // test310: la capa fade_hielo con ksPerPixelMultiMap_AT salía OPACA y blanca en AC (_AT recorta, no mezcla). Ahora va SIN reflejo,
+  // con el mismo shader y modo que las rodadas fade_rodada* (ksPerPixelAT, blend 2, alpha 0, ksAlphaRef 0, solo txDiffuse):
+  // el brillo lo pone el piso ICE de abajo. reflAll queda como punto único por si vuelve una excepción.
+  const reflAll = m => reflOf(m);
   { const solid = c => { const k = document.createElement('canvas'); k.width = k.height = 16; const y = k.getContext('2d'); y.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`; y.fillRect(0, 0, 16, 16); return k; };
     let any = false; for (const m of mats) { const R0 = reflAll(m); if (R0) { extra.push([`refl_maps_${m}.dds`, solid(R0.col), true]); any = true; } } if (any) extra.push(['refl_det.dds', solid([128, 128, 128]), true]); }
   if (mlKeys.length || stripMasks.length) {
@@ -7684,7 +7687,7 @@ async function buildKN5(R, slug, invert, opts) {
   w.i32(mats.length);
   for (const m of mats) {
     const D = ML[m], sh = D ? { shader: 'ksMultilayer_fresnel_nm', alpha: false } : MAT_SHADER[m] || (hasNormal(m) ? { shader: 'ksPerPixelNM', alpha: false } : { shader: 'ksPerPixel', alpha: false });
-    const RF = reflAll(m); // 11/12: excepción explícita al shader de arriba, solo hielo/barro/tierra mojada (ver REFL) y la capa fade_hielo (_AT, con blend)
+    const RF = reflAll(m); // 11/12: excepción explícita al shader de arriba, solo hielo/barro/tierra mojada (ver REFL); fade_hielo NO (test310)
     w.str(m); w.str(RF ? (RF.at ? 'ksPerPixelMultiMap_AT' : 'ksPerPixelMultiMap') : sh.shader); w.u8(sh.blend ? 2 : 0); w.u8(sh.alpha && !sh.blend ? 1 : 0); w.i32(0); // test178: 2 = alpha-to-coverage (con blend 1 + sin profundidad AC no dibujaba los fundidos: borde duro en test177)
     const PM = kn5MatProps(m); // OC-V2: lookup por clase (wet/ice intactos, shaders sin cambios)
     const props = [['ksAmbient', PM.ksAmbient], ['ksDiffuse', PM.ksDiffuse], ['ksSpecular', PM.ksSpecular], ['ksSpecularEXP', PM.ksSpecularEXP], ['ksEmissive', 0], ['ksAlphaRef', sh.alpha ? 0.5 : 0]]; if (sh.blend) props[5][1] = 0; // test170: mezcla, sin recorte
