@@ -57,3 +57,4 @@ Sin validar todavía: la física (manejar) y las rodadas en curvas (las vistas r
 - test291: mojado oscuro ✔, sin charcos en nieve ✔, sin calco de pozo sobre asfalto ✔; hielo blanco de cerca (reflejo del sol).
 - test293: hielo negro (escarcha en manchones parecidos a pinceladas), dibujo del neumático en las rodadas de barro ✔.
 - test294: mapas normales en el KN5 (asphalt, wet, clay, snow, ice con txNormal) ✔; la nieve muestra relieve; escarcha del hielo en vetas finas.
+- test295 (curvas_rodadas3): instalada y capturada, pero las 18 vistas cayeron en el pasto o en el cielo; las vistas de una pista con curvas necesitan la posición real de salida. Sin evidencia de las rodadas en curva.

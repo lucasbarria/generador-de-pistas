@@ -18,6 +18,8 @@ Actualizada: 11/12/2026, noche. Ver también `PENDIENTES_REVISION_LUCAS.md`.
 - [ ] Procedencia de `foto_mud/snow/wet` en `assets_ui` (sin licencia documentada).
 - [ ] App de telemetría CSP `tools/ac_apps/rg_superficies`: instalarla es un cambio en la PC de Lucas, preguntarle antes.
 
+- [ ] BLOQUEADO (herramienta de captura): en pistas con curvas las vistas «window» caen fuera del camino (test285, test295). Arreglo propuesto: leer la posición y el rumbo reales de salida (nodo AC_PIT_0 del KN5) y armar las vistas desde ahí, no desde la estación supuesta.
+
 ## 3. Dependientes de las decisiones sobre los pisos
 - Brillo final de nieve y hielo (después de ver test294).
 - Ajuste fino del color de las rodadas por material (después de que Lucas las vea en movimiento).

@@ -17,7 +17,7 @@ Antes de cada cambio en la PC se guardó copia del original en `_tmp_e2e\backups
 - Manejar `superficies_rodadas11` (la última versión) por los 9 tramos: asfalto, mojado, ripio, pedregoso, suelto, tierra, barro, nieve, hielo.
   - **Física:** agarre distinto en asfalto / hielo / barro, y si los surcos del barro y la nieve se sienten en la suspensión.
   - **Vista:** si las rodadas se ven bien en movimiento, si el dibujo del neumático en barro y nieve se ve natural, y si el hielo negro se ve como hielo.
-- `curvas_rodadas3` (test295): rodadas en curvas, con trayectorias que cortan por adentro y que abren.
+- `curvas_rodadas3` (instalada en test295): rodadas en curvas, con trayectorias que cortan por adentro y que abren. **Las capturas automáticas no sirvieron**: en una pista con curvas las vistas caen fuera del camino (se calculan suponiendo dónde aparece el auto y hacia dónde mira). Hay que mirarla manejando.
 
 ## 3. Estado de los pisos (capturas reales de AC, auto quieto)
 
