@@ -1294,8 +1294,10 @@ function surfGenCanvas(m) {
 // seco = tierra/ripio compactado algo MÁS CLARO y liso (fotos de referencia de Lucas); húmedo/barro = más oscuro;
 // asfalto = desgaste y suciedad suaves; nieve = compactada gris-blanca; hielo = pulido, apenas más brillante.
 const RODADA_VAR = {
-  fade_rodada:       { k: 1.12, sat: 0.55, con: 0.22, a: 0.85, tint: [1, 0.98, 0.95] },
-  fade_rodada_h:     { k: 0.66, sat: 0.9, con: 0.28, a: 0.9, tint: [0.97, 0.95, 0.92] },
+  // test284 (AC): con k 1,12 y saturación 0,55 las rodadas se veían como franjas amarillas pintadas: la calzada (multicapa) se ve más
+  // oscura y apagada que su foto. Ahora apenas más claras que el piso, casi sin saturación y más transparentes.
+  fade_rodada:       { k: 0.86, sat: 0.3, con: 0.25, a: 0.6, tint: [1, 0.99, 0.97] },
+  fade_rodada_h:     { k: 0.55, sat: 0.6, con: 0.28, a: 0.7, tint: [0.97, 0.95, 0.92] },
   fade_rodada_asf:   { fixed: [64, 63, 61], con: 0.12, a: 0.45 },
   fade_rodada_asfm:  { fixed: [38, 39, 42], con: 0.10, a: 0.55 },
   fade_rodada_nieve: { fixed: [196, 199, 204], con: 0.10, a: 0.8 },
@@ -7449,7 +7451,7 @@ async function buildKN5(R, slug, invert, opts) {
   for (const m of mats) if (String(m).startsWith('fade_')) { if (!TEX[m]) TEX[m] = fadeCanvas(m); MAT_SHADER[m] = { shader: 'ksPerPixelAT', alpha: true, blend: true }; } // v15: franjas de fundido; test170 (Lucas: 'se ve una línea donde cortan los colores'): mezcla alfa real, antes recorte binario al 50 %
   // detalle fino (ksMultilayer_fresnel_nm): esos materiales llevan máscara + detalle + normal del detalle en vez de su normal propio
   const extra = []; // [nombre, canvas, dxt]
-  const ML = {}; for (const m of mats) { const D = DETAIL.of(m); if (D) ML[m] = D; }
+  const ML = {}; for (const m of mats) { const D = DETAIL.of(m); if (D && !(EXPORT_MATERIAL_MODE === 'photo' && SURFGEN[m])) ML[m] = D; } // 10/12: los pisos con textura generada van con shader simple (con el detalle de ripio ×10 se veían blancos y con piedras en AC, test284)
   const mlKeys = [...new Set(Object.values(ML).filter(D => !D.chan).map(D => D.key))], stripMasks = mats.filter(m => ML[m] && (ML[m].chan || TEX['mk_' + m]));
   const nmats = mats.filter(m => hasNormal(m) && !ML[m]);
   if (mlKeys.length || stripMasks.length) {

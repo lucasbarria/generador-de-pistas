@@ -253,6 +253,10 @@
       "photo": false,
       "_nota": "10/12 (Lucas: 'las sombras sobre las huellas están negras'): el pozo usaba la clase objeto_metal (albedo ×0,44 y contraste 1,45) y su centro oscuro salía NEGRO. Brillo como la calzada (ambient 1,3), sin oscurecer la textura."
     },
+    "piso_mojado": {
+      "albedoGain": 1.0, "contrast": 1.0, "pivot": 128, "tint": [1.0, 1.0, 1.0], "ksAmbient": 0.6, "ksDiffuse": 0.4, "ksSpecular": 0.25, "ksSpecularEXP": 40, "photo": false, "shader": "ksPerPixel",
+      "_nota": "10/12 (proyecto de realismo): asfalto mojado (wet) e hielo (ice) ahora son pisos del camino con textura propia. Antes compartían la clase 'wet' del agua, que heredaba el reemplazo de CSP a ksMultilayer_fresnel_nm sin detalle: en AC se veían como ripio claro (captura test284). Mismo brillo que antes, shader simple."
+    },
     "huella": {
       "albedoGain": 0.44,
       "contrast": 1.45,
@@ -272,7 +276,7 @@
   },
   "materialMap": [
     {
-      "match": "^(huella|fade_huella)$",
+      "match": "^(huella|fade_huella|fade_rodada|fade_rodada_h|fade_rodada_asf|fade_rodada_asfm|fade_rodada_nieve|fade_rodada_hielo)$",
       "clase": "huella"
     },
     {
@@ -288,7 +292,11 @@
       "clase": "agua"
     },
     {
-      "match": "^(wet|ice|water)$",
+      "match": "^(wet|ice)$",
+      "clase": "piso_mojado"
+    },
+    {
+      "match": "^water$",
       "clase": "wet"
     },
     {
