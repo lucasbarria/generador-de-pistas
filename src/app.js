@@ -1270,12 +1270,20 @@ const SURFGEN = {
   mud:     { base: [70, 56, 42], grain: 0.08, agg: 0.03, wear: 0.16, soil: true, wetk: 0.5, con: 0.35 },
 };
 const SURFGEN_CACHE = {};
+// 10/12 (Lucas, test288: "las capturas están muy borrosas"): la textura propia iba en UV de la malla del camino (ancho completo
+// × 7 m; asfalto con UV_ASPECT 0,125 → 56 m de largo: rayas estiradas) a 1024 px ≈ 7 mm/px. En el export (modo foto) estos pisos
+// llevan UV en metros (d, s) con tile de SURFGEN_TILE_M y textura de SURFGEN_N px: 4 m / 2048 = 2 mm/px, como la foto del ripio.
+const SURFGEN_TILE_M = 4, SURFGEN_N = 2048;
+function surfGenUV(m) {
+  if (EXPORT_MATERIAL_MODE !== 'photo' || !SURFGEN[m.mat] || !m.road || !m.ds || m.ds.length !== m.v.length) return m;
+  return Object.assign({}, m, { uv: m.ds.map(([d, s2]) => [s2 / SURFGEN_TILE_M, d / SURFGEN_TILE_M]) });
+}
 function surfGenCanvas(m) {
-  const G = SURFGEN[m]; if (!G) return null; const ck = m + '|' + (G.soil && typeof RGLIB !== 'undefined' && RGLIB.item('det_dirt') ? 1 : 0); if (SURFGEN_CACHE[ck]) return SURFGEN_CACHE[ck]; const N = 1024, cv = document.createElement('canvas'); cv.width = cv.height = N; const x = cv.getContext('2d');
+  const G = SURFGEN[m]; if (!G) return null; const ck = m + '|' + (G.soil && typeof RGLIB !== 'undefined' && RGLIB.item('det_dirt') ? 1 : 0); if (SURFGEN_CACHE[ck]) return SURFGEN_CACHE[ck]; const N = SURFGEN_N, cv = document.createElement('canvas'); cv.width = cv.height = N; const x = cv.getContext('2d');
   const h = (i, j, s) => { const v = Math.sin(i * 127.1 + j * 311.7 + s * 91.3) * 43758.5453; return v - Math.floor(v); };
   const pn = (u, v, g, s) => { const fx = u * g, fy = v * g, i = Math.floor(fx), j = Math.floor(fy), a = fx - i, b = fy - j, sa = a * a * (3 - 2 * a), sb = b * b * (3 - 2 * b), q = (ii, jj) => h(((ii % g) + g) % g, ((jj % g) + g) % g, s);
     return (q(i, j) * (1 - sa) + q(i + 1, j) * sa) * (1 - sb) + (q(i, j + 1) * (1 - sa) + q(i + 1, j + 1) * sa) * sb; };
-  let soil = null; if (G.soil) { try { const it = RGLIB.item('det_dirt'); if (it && it.cv) { const t = document.createElement('canvas'); t.width = t.height = N; t.getContext('2d').drawImage(it.cv, 0, 0, N, N); soil = t.getContext('2d').getImageData(0, 0, N, N).data; } } catch (e) { soil = null; } }
+  let soil = null; if (G.soil) { try { const it = RGLIB.item('det_dirt'); if (it && it.cv) { const t = document.createElement('canvas'); t.width = t.height = N; const tx = t.getContext('2d'), H2 = N / 2; for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) { tx.save(); tx.translate(a ? N : 0, b ? N : 0); tx.scale(a ? -1 : 1, b ? -1 : 1); tx.drawImage(it.cv, 0, 0, H2, H2); tx.restore(); } /* 2×2 en espejo: sin costura, 2 m por copia de la foto */ soil = t.getContext('2d').getImageData(0, 0, N, N).data; } } catch (e) { soil = null; } }
   let sm = [0, 0, 0]; if (soil) { let k = 0; for (let i = 0; i < soil.length; i += 4 * 97) { sm[0] += soil[i]; sm[1] += soil[i + 1]; sm[2] += soil[i + 2]; k++; } sm = sm.map(v => v / Math.max(1, k)); } // media de la foto: para bajar el contraste (con)
   const im = x.createImageData(N, N), d = im.data;
   for (let py = 0; py < N; py++) for (let px = 0; px < N; px++) { const u = px / N, v = py / N, o = (py * N + px) * 4;
@@ -7422,7 +7430,7 @@ async function buildKN5(R, slug, invert, opts) {
     return [RC[i - 1][0] + (RC[i][0] - RC[i - 1][0]) * t, RC[i - 1][1] + (RC[i][1] - RC[i - 1][1]) * t];
   } : null;
   // texturas (PNG embebidos)
-  const meshes = R.meshes.filter(m => !(EXPORT_MATERIAL_MODE === 'photo' && (/^fade_(grass|verge|ditchbot|side)/.test(String(m.mat)) || (/^fade_ditchwall/.test(String(m.mat)) && !/BLEND_WOUT/.test(m.name) /* test208: sin GRASS (franja rojiza) */) /* test206: la tierra de la cuneta entra en manchas sobre el pasto del talud (sin línea recta) */ || /BLEND_(I\d|GRASSI|GBAND)/.test(m.name))) /* test222: GBAND (shader AT) siempre queda como franja: fuera */ /* test182: solo WOUT de cuneta; I#/GRASSI/fade_ditchbot/grass tapaban el camino de ocre y verde (test181) */ /* test181: fade_ditchwall/ditchbot/grass vuelven (ahora usan las fotos de cuneta y talud, no oliva liso) */ /* 06/12 v2: con cuneta/pasto de fotos, los fundidos viejos (oliva liso) tapaban las texturas nuevas */ /* 06/12 (Lucas: no le gusta el difuminado de la cuneta): sin fundidos pasto/cuneta; quedan huella, pozo y road. test97 (Lucas: 'no tiene que notarse las líneas'): vuelven los fundidos fade_* entre franjas en modo foto */).flatMap(m => chunkMesh(m)).flatMap(m => splitMesh(m)); // test47: en photo calzada/banquina/cordón usan la MISMA foto; las franjas fade_ (textura propia, ~25 % más oscura) eran la línea marcada
+  const meshes = R.meshes.filter(m => !(EXPORT_MATERIAL_MODE === 'photo' && (/^fade_(grass|verge|ditchbot|side)/.test(String(m.mat)) || (/^fade_ditchwall/.test(String(m.mat)) && !/BLEND_WOUT/.test(m.name) /* test208: sin GRASS (franja rojiza) */) /* test206: la tierra de la cuneta entra en manchas sobre el pasto del talud (sin línea recta) */ || /BLEND_(I\d|GRASSI|GBAND)/.test(m.name))) /* test222: GBAND (shader AT) siempre queda como franja: fuera */ /* test182: solo WOUT de cuneta; I#/GRASSI/fade_ditchbot/grass tapaban el camino de ocre y verde (test181) */ /* test181: fade_ditchwall/ditchbot/grass vuelven (ahora usan las fotos de cuneta y talud, no oliva liso) */ /* 06/12 v2: con cuneta/pasto de fotos, los fundidos viejos (oliva liso) tapaban las texturas nuevas */ /* 06/12 (Lucas: no le gusta el difuminado de la cuneta): sin fundidos pasto/cuneta; quedan huella, pozo y road. test97 (Lucas: 'no tiene que notarse las líneas'): vuelven los fundidos fade_* entre franjas en modo foto */).map(surfGenUV).flatMap(m => chunkMesh(m)).flatMap(m => splitMesh(m)); // test47: en photo calzada/banquina/cordón usan la MISMA foto; las franjas fade_ (textura propia, ~25 % más oscura) eran la línea marcada
   if (prof) EXPORT.mark('kn5_meshes_split', { meshes: meshes.length, sourceMeshes: R.meshes.length });
   // spec3 (Lucas: "superficies que parecen piezas independientes"): normales promediadas en las UNIONES entre mallas
   // de suelo (camino, banquina, cuneta, talud, terreno). Cada cinta calculaba las suyas y la luz cortaba en cada costura.
