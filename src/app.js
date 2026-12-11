@@ -1277,7 +1277,7 @@ const SURFGEN_TILE_M = 4, SURFGEN_N = 2048;
 // 10/12 (Lucas: "la única que se parece a la realidad es la de foto"): asfalto, mojado, tierra, nieve y hielo pasan a ser FOTOS
 // (assets_fuente/pisos, CC0 Poly Haven aprobadas por Lucas + su foto de nieve; ver LICENCIAS.md). Cada una con su tamaño real.
 const PISOS_JPG = /*PISOS_JPG*/null, PISOS_CV = {};
-const PISO_FOTO = { asphalt: ['asfalto', 3], wet: ['asfalto_mojado', 3], clay: ['tierra', 4], snow: ['nieve', 2.5], ice: ['hielo', 2.5] };
+const PISO_FOTO = { asphalt: ['asfalto', 3], wet: ['asfalto_mojado', 3], clay: ['tierra', 4], snow: ['nieve', 2.5], ice: ['hielo', 3] }; // 11/12: hielo negro sobre el asfalto (tile del asfalto)
 if (PISOS_JPG && typeof Image !== 'undefined') for (const k of Object.keys(PISOS_JPG)) { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; c.getContext('2d').drawImage(im, 0, 0); PISOS_CV[k] = c; }; im.src = 'data:image/jpeg;base64,' + PISOS_JPG[k]; }
 const pisoFoto = m => { const f = PISO_FOTO[m]; return f && PISOS_CV[f[0]] ? PISOS_CV[f[0]] : null; };
 function surfGenUV(m) {
@@ -1312,11 +1312,11 @@ const RODADA_VAR = {
   // test284 (AC): con k 1,12 y saturación 0,55 las rodadas se veían como franjas amarillas pintadas: la calzada (multicapa) se ve más
   // oscura y apagada que su foto. Ahora apenas más claras que el piso, casi sin saturación y más transparentes.
   fade_rodada:       { k: 0.86, sat: 0.3, con: 0.25, a: 0.6, tint: [1, 0.99, 0.97] },
-  fade_rodada_h:     { k: 0.55, sat: 0.6, con: 0.28, a: 0.7, tint: [0.97, 0.95, 0.92] },
+  fade_rodada_h:     { k: 0.55, sat: 0.6, con: 0.28, a: 0.7, tint: [0.97, 0.95, 0.92], tread: 0.2 }, // 11/12 (ref. 1, 11, 12, 13): en barro y tierra húmeda se ve el dibujo del neumático
   fade_rodada_asf:   { fixed: [64, 63, 61], con: 0.12, a: 0.45 },
   fade_rodada_asfm:  { fixed: [38, 39, 42], con: 0.10, a: 0.55 },
-  fade_rodada_nieve: { fixed: [158, 163, 172], con: 0.10, a: 0.6 },   // 11/12 (fotos de Lucas): la huella en nieve es nieve pisada, más gris que el resto
-  fade_rodada_hielo: { fixed: [100, 106, 116], con: 0.06, a: 0.4 },   // hielo pulido por las ruedas: más oscuro
+  fade_rodada_nieve: { fixed: [158, 163, 172], con: 0.10, a: 0.6, tread: 0.16 },   // 11/12 (fotos de Lucas): la huella en nieve es nieve pisada, más gris que el resto
+  fade_rodada_hielo: { fixed: [150, 158, 168], con: 0.06, a: 0.32, tread: 0.25 }, // 11/12 (ref. 9): sobre hielo negro la rueda deja la escarcha marcada con el dibujo
   fade_rodada_tierra: { k: 0.94, sat: 0.9, con: 0.22, a: 0.5, /* test291: con 0,78 eran manchas oscuras */ tint: [1, 0.98, 0.96], src: 'tierra', tile: 4 }, // test290: sobre la tierra colorada la rodada de ripio era una franja gris
 };
 function rodadaCanvas(k) {
@@ -1336,6 +1336,7 @@ function rodadaCanvas(k) {
       else { const q = ((py * CW) + (px % CW)) * 4, s0 = base ? base[q] : m0, s1 = base ? base[q + 1] : m1, s2 = base ? base[q + 2] : m2;
         const r0 = m0 + (s0 - m0) * V.con, g0 = m1 + (s1 - m1) * V.con, b0 = m2 + (s2 - m2) * V.con, L = 0.3 * r0 + 0.59 * g0 + 0.11 * b0, f = V.k * (1 + 0.08 * (streak - 0.5));
         R = (L + (r0 - L) * V.sat) * f * V.tint[0]; Gc = (L + (g0 - L) * V.sat) * f * V.tint[1]; B = (L + (b0 - L) * V.sat) * f * V.tint[2]; }
+      if (V.tread) { const ax = Math.abs(u - 0.5), ph = v * 6 / 0.05 + 1.4 * ax + 0.15 * vnz(u, v, 2, 40, 12), t = ph - Math.floor(ph), blk = ax < 0.4 ? Math.max(0, Math.min(1, (0.42 - Math.abs(t - 0.5)) * 8)) : 0.5; const tf = 1 + V.tread * (blk - 0.5) * 2 * (0.4 + 0.6 * lvl); R *= tf; Gc *= tf; B *= tf; } // dibujo en V cada 5 cm, más marcado en las pasadas nuevas
       d[o4] = Math.max(0, Math.min(255, R)); d[o4 + 1] = Math.max(0, Math.min(255, Gc)); d[o4 + 2] = Math.max(0, Math.min(255, B));
       const core = Math.max(0, 1 - r * r) ** 0.7, holes = Math.max(0, Math.min(1, (vnz(u, v, 3, 9, 8) * 0.7 + vnz(u, v, 8, 40, 10) * 0.3 - 0.12) * 2.2)); // manchones suaves: la huella no es una cinta pareja (sin cortes regulares)
       d[o4 + 3] = Math.round(255 * Math.max(0, Math.min(1, core * V.a * lvl * (0.55 + 0.45 * holes) * (0.85 + 0.3 * (streak - 0.5))))); } }

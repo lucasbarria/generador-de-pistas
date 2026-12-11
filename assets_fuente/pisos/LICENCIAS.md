@@ -8,7 +8,7 @@ Armadas el 10/12/2026 a partir de estas fotos (aprobadas por Lucas: Poly Haven 1
 | asfalto_mojado.jpg | el mismo asfalto, oscurecido (×0,5) y con menos saturación | CC0 1.0 | 3 m |
 | tierra.jpg | Poly Haven `red_laterite_soil_stones` (autor: Amal Kumar) mezclada con `red_mud_stones` y `red_dirt_mud_01` por máscaras grandes | CC0 1.0 | 4 m |
 | nieve.jpg | Foto de Lucas (IMG_1445, nieve en el campo), primer plano rectificado, luz emparejada, yuyos borrados, sin costura | propia (Lucas Barria) | 2,5 m |
-| hielo.jpg | Derivada de nieve.jpg: gris azulado, menos contraste, vetas pulidas | propia (Lucas Barria) | 2,5 m |
+| hielo.jpg | Hielo negro (11/12, ref. 8–9 del anexo): el asfalto CC0 de arriba oscurecido ×0,42 y apenas azulado, con vetas de escarcha tomadas de nieve.jpg | CC0 1.0 + propia (Lucas) | 3 m |
 
 Las fotos de rally con marca de agua (Horacio La Civita, Maxi Romero, Motores del Fuego) se usaron SOLO como referencia visual; no hay píxeles de ellas en estas texturas.
 
