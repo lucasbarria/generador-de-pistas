@@ -1027,7 +1027,7 @@ const Core = (() => {
     for (let r = 0; r < runs.length; r++) { const run = runs[r];
       const pB = r > 0 ? jagB[r - 1] : null, nB = jagB[r] || null, ext = J => J ? Math.ceil(J.amp / step) + 1 : 0;
       run.j0 = Math.max(0, run.i0 - ext(pB)); run.j1 = Math.min(segCount - 1, run.i1 + ext(nB));
-      run.own = (pB || nB) ? (dm, sc) => (!pB || dm >= pB.at(sc)) && (!nB || dm < nB.at(sc)) : null;
+      run.own = (pB || nB) ? (dm, sc) => Math.min(pB ? dm - pB.at(sc) : 1e9, nB ? nB.at(sc) - dm : 1e9) : null; // ≥ 0: la celda es de este tramo
       run.dA = dist[run.i0]; run.dB = dist[Math.min(n - 1, run.i1 + 1)]; }
     for (const run of runs) {
       const secs = [];
@@ -1039,8 +1039,25 @@ const Core = (() => {
       if (o.reliefAt) for (const q of secs) if (q.step === step) addRelief(q);
       // Etapa 5: cada celda de la malla (0,5 m × 1/20 del ancho) toma la superficie de su franja: huella, normal, lomo/bordes
       // o banco. Una malla por superficie con sólo sus celdas (vértices de borde repetidos en la misma posición: sin rajas).
-      const OWN = run.own ? (q, k, a0 = 0) => { const A = secs[q], B2 = secs[q + 1]; if (!A || !B2) return false; const c0 = A.cols[k + a0], c1 = A.cols[k + a0 + 1];
-        return run.own((A.d + B2.d) / 2, c0 && c1 ? ((c0.s != null ? c0.s : 0) + (c1.s != null ? c1.s : 0)) / 2 : 0); } : null;
+      // celdas enteras del tramo (las 4 esquinas adentro); las que corta el límite se recortan EXACTO por la línea (test300: con celdas
+      // enteras el borde salía en escalones de 0,5 m). Mismo interpolado bilineal de la celda a los dos lados → sin rajas.
+      const sOf = c => (c.s != null ? c.s : c.sc != null ? c.sc : 0), fC = (d, c) => run.own(d, sOf(c));
+      const OWN = run.own ? (q, k, a0 = 0) => { const A = secs[q], B2 = secs[q + 1]; if (!A || !B2) return false; const K = k + a0, a1 = A.cols[K], a2 = A.cols[K + 1], b1 = B2.cols[K], b2 = B2.cols[K + 1];
+        return !!(a1 && a2 && b1 && b2) && fC(A.d, a1) >= 0 && fC(A.d, a2) >= 0 && fC(B2.d, b1) >= 0 && fC(B2.d, b2) >= 0; } : null;
+      const CLIP = (sel, matN) => { if (!run.own) return; const byKey = new Map();
+        for (let q = 0; q + 1 < secs.length; q++) { const A = secs[q], B2 = secs[q + 1]; if (A.skip || B2.skip || A.cols.length !== B2.cols.length) continue;
+          for (let k = 0; k + 1 < A.cols.length; k++) { const key = sel(q, k); if (!key) continue;
+            const C4 = [A.cols[k], B2.cols[k], B2.cols[k + 1], A.cols[k + 1]], D4 = [A.d, B2.d, B2.d, A.d], F = C4.map((c, j) => fC(D4[j], c));
+            if (F.every(x => x >= 0) || F.every(x => x < 0)) continue;
+            const P = [[0, 0], [1, 0], [1, 1], [0, 1]], out = []; // (a a lo largo, b a lo ancho)
+            for (let j = 0; j < 4; j++) { const j2 = (j + 1) % 4, f1 = F[j], f2 = F[j2]; if (f1 >= 0) out.push(P[j]); if ((f1 >= 0) !== (f2 >= 0)) { const t = f1 / (f1 - f2); out.push([P[j][0] + (P[j2][0] - P[j][0]) * t, P[j][1] + (P[j2][1] - P[j][1]) * t]); } }
+            if (out.length < 3) continue; let m = byKey.get(key); if (!m) { m = newMesh(`${cnt(key)}${key}`, matN); m.ds = []; m.ri = []; m.rs = []; m.road = true; byKey.set(key, m); }
+            const bil = (a, b, f) => { const g = c => (c[f] != null ? c[f] : 0); return (g(C4[0]) * (1 - b) + g(C4[3]) * b) * (1 - a) + (g(C4[1]) * (1 - b) + g(C4[2]) * b) * a; };
+            const base = m.v.length;
+            for (const [a, b] of out) { const d = A.d + (B2.d - A.d) * a, sc = sOf(C4[0]) * (1 - b) + sOf(C4[3]) * b;
+              m.v.push([bil(a, b, 'x'), bil(a, b, 'y'), bil(a, b, 'h')]); m.uv.push([bil(a, b, 'u'), d / 7 * (UV_ASPECT[matN] || 1)]); m.ds.push([d, sc]); m.ri.push(bil(a, b, 'i')); m.rs.push(sc); }
+            for (let j = 1; j + 1 < out.length; j++) m.f.push([base, base + j, base + j + 1]); } }
+        for (const m of byKey.values()) if (m.f.length) meshes.push(m); };
       const core = run.own ? secs.filter(q => q.d >= run.dA - 1e-6 && q.d <= run.dB + 1e-6) : secs; // piedras: solo en el tramo propio
       const cellOK = o.bandClass && FAM[run.key] && !rutMode && secs.length && secs[0].cols.length === SCR.length;
       if (cellOK) { const CL = [];
@@ -1048,6 +1065,7 @@ const Core = (() => {
           let r2 = ''; for (let k = 0; k + 1 < A.cols.length; k++) r2 += o.bandClass(dm, (A.cols[k].s + A.cols[k + 1].s) / 2, hw); CL.push(r2); }
         for (const X of ['T', 'N', 'L', 'B']) { const key = BKEY[FAM[run.key]][X]; if (!CL.some(r2 => r2.includes(X))) continue;
           for (const m of ribbonMeshes(secs, false, key, MAT[run.key], 7, { next: () => cnt(key) }, 1500, (i, k) => CL[i] && CL[i][k] === X && (!OWN || OWN(i, k)))) { m.road = true; meshes.push(m); } }
+        CLIP((q, k) => CL[q] && CL[q][k] ? BKEY[FAM[run.key]][CL[q][k]] : null, MAT[run.key]);
         if (STONY[run.key]) placeStones(core, run.key);
         continue; }
       const LKr = run.key === 'MUD' ? 'MUD' : run.key === 'STONY' ? 'STONYL' : 'LOOSE';
@@ -1056,6 +1074,7 @@ const Core = (() => {
         ? BANDS(run.key) : [[0, secs.length ? secs[0].cols.length - 1 : 0, run.key]];
       for (const [a, b, key] of bands) { const part = bands.length > 1 ? secs.map(q => ({ ...q, cols: q.cols.slice(a, b + 1) })) : secs;
         for (const m of ribbonMeshes(part, false, key, MAT[run.key], 7, { next: () => cnt(key) }, 1500, OWN ? (i, k) => OWN(i, k, a) : null)) { m.road = true; meshes.push(m); } }
+      if (run.own) CLIP((q, k) => { for (const [a, b, key] of bands) if (k >= a && k < b) return key; return null; }, MAT[run.key]);
       if (STONY[run.key] && !rutMode) placeStones(core, run.key);
     }
     for (const m of stoneGroups.values()) if (m.f.length) meshes.push(m);

@@ -58,5 +58,6 @@ test('límites irregulares: misma superficie total, sin superposición, borde de
   assert.ok(A0 > 1000, `área ${A0}`); assert.ok(Math.abs(A1 - A0) / A0 < 0.002, `área recta ${A0.toFixed(1)} vs irregular ${A1.toFixed(1)}`);
   for (const m of r1.meshes.filter(q => q.road)) for (const v of m.v) assert.ok(v.every(Number.isFinite));
   // el CLAY ya no empieza en una sola fila: sus vértices cubren un rango de distancias al comienzo
-  const clay = r1.meshes.filter(q => q.road && q.mat === 'clay' && q.ds), d0 = Math.min(...clay.flatMap(m => m.ds.map(x => x[0])));
-  assert.ok(d0 < 180 - 0.5, `el tierra empieza en ${d0.toFixed(2)} (debería meterse en el ripio)`); });
+  // dónde empieza la tierra en cada franja del ancho: varía más de 1,5 m (antes, una sola fila recta)
+  const ini = {}; for (const m of r1.meshes.filter(q => q.road && q.mat === 'clay' && q.ds)) for (const [d, sc] of m.ds) if (d < 270) { const k = Math.round(sc * 2); ini[k] = Math.min(ini[k] ?? 1e9, d); }
+  const v = Object.values(ini); assert.ok(Math.max(...v) - Math.min(...v) > 1.5, `rango del límite ${(Math.max(...v) - Math.min(...v)).toFixed(2)} m`); });

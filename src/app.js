@@ -1316,7 +1316,7 @@ const RODADA_VAR = {
   fade_rodada_asf:   { fixed: [64, 63, 61], con: 0.12, a: 0.45 },
   fade_rodada_asfm:  { fixed: [38, 39, 42], con: 0.10, a: 0.55 },
   fade_rodada_nieve: { fixed: [158, 163, 172], con: 0.10, a: 0.6, tread: 0.16 },   // 11/12 (fotos de Lucas): la huella en nieve es nieve pisada, más gris que el resto
-  fade_rodada_hielo: { fixed: [150, 158, 168], con: 0.06, a: 0.32, tread: 0.25 }, // 11/12 (ref. 9): sobre hielo negro la rueda deja la escarcha marcada con el dibujo
+  fade_rodada_hielo: { fixed: [78, 84, 92], con: 0.05, a: 0.18, tread: 0.12 }, // test299: las huellas claras parecían pintura blanca sobre el hielo negro; ahora apenas más claras que el hielo, pulidas
   fade_rodada_tierra: { k: 0.94, sat: 0.9, con: 0.22, a: 0.5, /* test291: con 0,78 eran manchas oscuras */ tint: [1, 0.98, 0.96], src: 'tierra', tile: 4 }, // test290: sobre la tierra colorada la rodada de ripio era una franja gris
 };
 function rodadaCanvas(k) {
