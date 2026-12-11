@@ -1361,7 +1361,7 @@ const PARCHE_CACHE = {};
 function parcheBase(mat) {
   const pf = typeof pisoFoto === 'function' ? pisoFoto(mat) : null; if (pf) return { cv: pf, tile: PISO_FOTO[mat][1], gain: 1, con: 1 };
   if (mat === 'mud' && typeof surfGenCanvas === 'function') { const c = surfGenCanvas('mud'); if (c) return { cv: c, tile: SURFGEN_TILE_M, gain: 1, con: 1 }; }
-  try { const b = rbrPhotoBytes(); if (b) return { cv: ddsToCanvas(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)), tile: PHOTO_TILE_M, gain: 1.257, con: 1.45, piv: 160 }; } catch (e) {}
+  try { const b = rbrPhotoBytes(); if (b) return { cv: ddsToCanvas(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)), tile: PHOTO_TILE_M, gain: 1.6, con: 1 }; // test298: con contraste 1,45 sobre 160 la foto quedaba casi negra; ganancia medida (piso propio ≈ ×2 en AC, ripio ≈ 165) } catch (e) {}
   return null;
 }
 function parcheCanvas(k) {
@@ -1377,16 +1377,16 @@ function parcheCanvas(k) {
   for (let py = 0; py < N; py++) { const v = py / (N - 1);
     for (let px = 0; px < N; px++) { const u = px / N, o = (py * N + px) * 4; let r = d[o], g = d[o + 1], b = d[o + 2];
       if (B && B.con !== 1) { const pv = B.piv || 128; r = pv + (r - pv) * B.con; g = pv + (g - pv) * B.con; b = pv + (b - pv) * B.con; } r *= B ? B.gain : 1; g *= B ? B.gain : 1; b *= B ? B.gain : 1;
-      const nz = 0.55 * vn(u, v, 4) + 0.3 * vn(u, v, 11) + 0.15 * vn(u, v, 37); let a;
+      const nz = 0.45 * vn(u, v, 9) + 0.35 * vn(u, v, 23) + 0.2 * vn(u, v, 61); let a; // test298: islas grandes se veían como manchones pegados; borde más fino y desparejo
       if (tipo === 'tr') { const th = 1.08 - 1.2 * Math.pow(v, 0.85); a = v > 0.985 ? 1 : v < 0.015 ? 0 : ss(th - 0.05, th + 0.05, nz); }
-      else { const bl = 0.6 * vn(u, v, 2) + 0.4 * vn(u, v, 5), win = Math.pow(Math.sin(Math.PI * Math.max(0, Math.min(1, v))), 0.7); a = ss(0.48, 0.66, bl * (0.35 + 0.65 * win)) * (va === 'o' ? 0.5 : 0.38) * (0.75 + 0.5 * vn(u, v, 23));
-        if (va === 'o') { r *= 0.74; g *= 0.74; b *= 0.76; } else { const L = (r + g + b) / 3; r = (r * 0.7 + L * 0.3) * 1.16; g = (g * 0.7 + L * 0.3) * 1.16; b = (b * 0.7 + L * 0.3) * 1.13; } }
+      else { const bl = 0.6 * vn(u, v, 2) + 0.4 * vn(u, v, 5), win = Math.pow(Math.sin(Math.PI * Math.max(0, Math.min(1, v))), 0.7); a = ss(0.48, 0.7, bl * (0.35 + 0.65 * win)) * (va === 'o' ? 0.3 : 0.22) * (0.75 + 0.5 * vn(u, v, 23)); // test298: muy marcadas
+        if (va === 'o') { r *= 0.82; g *= 0.82; b *= 0.84; } else { const L = (r + g + b) / 3; r = (r * 0.85 + L * 0.15) * 1.1; g = (g * 0.85 + L * 0.15) * 1.1; b = (b * 0.85 + L * 0.15) * 1.08; } }
       d[o] = Math.max(0, Math.min(255, r)); d[o + 1] = Math.max(0, Math.min(255, g)); d[o + 2] = Math.max(0, Math.min(255, b)); d[o + 3] = Math.round(255 * a); } }
   x.putImageData(img, 0, 0); cv.__raw = new Uint8ClampedArray(d); cv.__parche = true; return (PARCHE_CACHE[k] = cv);
 }
 // materiales del camino que tienen foto para los parches (todos los del camino; los que no, igual usan la foto del ripio)
 function parchesCfg() { const el = typeof document !== 'undefined' ? document.getElementById('par_on') : null, on = !(el && !el.checked); if (!on) return null;
-  return { L: 10, manchas: true, mats: new Set(['asphalt', 'wet', 'clay', 'snow', 'ice', 'mud', 'gravel', 'loose', 'stony', 'bank', 'soft', 'rock']) }; }
+  return { L: 6, manchas: true, mats: new Set(['asphalt', 'wet', 'clay', 'snow', 'ice', 'mud', 'gravel', 'loose', 'stony', 'bank', 'soft', 'rock']) }; }
 function fadeCanvas(k) {
   if (RODADA_VAR[k]) return rodadaCanvas(k);
   if (/^fade_(tr|mancha)_/.test(k)) return parcheCanvas(k);
