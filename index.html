@@ -9098,7 +9098,7 @@ const pisoFoto = m => { const f = PISO_FOTO[m]; if (!f || !PISOS_CV[f[0]]) retur
 const tierraHum = () => { try { const c = typeof aguaCfg === 'function' ? aguaCfg() : null; return c ? Math.max(0, Math.min(1, c.hum)) : 0; } catch (e) { return 0; } };
 const TMIX = {};
 function tierraMix() {
-  const w = tierraHum(), k = 'c' + w; if (TMIX[k]) return TMIX[k]; const F = PISOS_CV.tierra; if (!F || typeof document === 'undefined') return null;
+  const w = tierraHum(), k = 'c' + w + '|' + (typeof RGLIB !== 'undefined' && RGLIB.item('det_dirt') ? 1 : 0); if (TMIX[k]) return TMIX[k]; if (typeof TEX !== 'undefined' && TEX) delete TEX.fade_rodada_tierra; /* auditoría: la huella quedaba con el color del clima anterior */ const F = PISOS_CV.tierra; if (!F || typeof document === 'undefined') return null;
   const B = surfGenCanvas('clay', true); const N = SURFGEN_N, cv = document.createElement('canvas'); cv.width = cv.height = N; const x = cv.getContext('2d');
   x.drawImage(F, 0, 0, N, N); const im = x.getImageData(0, 0, N, N), d = im.data; let bd = null; if (B) { const t = document.createElement('canvas'); t.width = t.height = N; const tx = t.getContext('2d'); tx.drawImage(B, 0, 0, N, N); bd = tx.getImageData(0, 0, N, N).data; }
   const h = (i, j, s) => { const v = Math.sin(i * 127.1 + j * 311.7 + s * 91.3) * 43758.5453; return v - Math.floor(v); };
@@ -13850,7 +13850,6 @@ let _rbrPhotoBytes = null, _rbrPhotoSig = null;
 const RP_AC = 'ac', RP_RBR = 'rbr';
 function rpResolveAc(material) {
   if (typeof RenderProfiles === 'undefined') return null;
-  if (material === 'clay' && typeof tierraHum === 'function' && tierraHum() >= 0.7) return RenderProfiles.resolve('barro_mojado', undefined, RP_AC); // lluvia: tierra con brillo de mojada
   return RenderProfiles.resolve(RenderProfiles.normalizeClase(material, RP_AC), undefined, RP_AC);
 }
 const SOIL_CAL = rpResolveAc('calzada'), SOIL_DEFAULT = rpResolveAc('default');
@@ -15410,7 +15409,7 @@ async function buildKN5(R, slug, invert, opts) {
     const data = surfGen ? canvasToDDS(surfGen, null, true, false) : (RODADA_VAR[m] || /^fade_(tr|mancha)_/.test(m)) && TEX[m] && TEX[m].__raw ? rgbaToDDS(TEX[m].__raw, TEX[m].width, TEX[m].height, true) /* 10/12: calcos de rodadas en DXT5 (5,6 → 1,4 MB c/u) */ : EXPORT_MATERIAL_MODE === 'photo' && (m === 'grass' || m === 'side_c') && taludBytes() ? (taludTonedBytes() || taludBytes()) /* test210 */ : EXPORT_MATERIAL_MODE === 'photo' && m === 'verge' && banqBytes() ? banqBytes() : EXPORT_MATERIAL_MODE === 'photo' && /^(ditchwall|ditchbot)$/.test(m) && cunetaBytes() ? cunetaBytes() : OLV ? canvasToDDS(OLV, null, true, false) : EXPORT_MATERIAL_MODE === 'photo' && m.startsWith('rs_') ? rbrPhotoBytes() /* test191: sb_* exporta la banda PINTADA */ /* test46: banquina = misma foto que la calzada */
       : String(m).startsWith('fade_') ? canvasToDDS(TEX[m], null) : EXPORT_MATERIAL_MODE === 'photo' && m === 'tuft' ? canvasToDDS(tuftMuted(TEX[m]), null) : EXPORT_MATERIAL_MODE === 'photo' && String(m).startsWith('tc_') && TEX[m].__dxt ? canvasToDDS(TEX[m], tcGrade(TEX[m]), true, false) : tf ? tf : EXPORT_MATERIAL_MODE === 'photo' && String(m).startsWith('sb_') && TEX[m].__sb ? dxt4Color(canvasToDDS(TEX[m], null, true, false)) /* test191: el canvas ya está en la escala de la foto del camino (calibrada): sin segundo grado (188 salía negra) */ : TEX[m].__dxt ? canvasToDDS(TEX[m], GD, true, soil) : canvasToDDS(TEX[m], soil ? SOIL_GRADE : G, undefined, soil);
     const dataT = EXPORT_MATERIAL_MODE === 'photo' && /^(ditchbot|ditchmud|ditchwall)$/.test(m) && DITCH_TINT.on ? dxtTint(data) : data;
-    const dataW = soil && !/^(water|puddle|mud)$/.test(m) /* 10/12: el barro generado ya viene mojado */ && typeof aguaCfg === 'function' ? dxtWet(dataT, aguaCfg().hum) : dataT; // noche: suelo mojado según el clima
+    const dataW = soil && !/^(water|puddle|mud|clay)$/.test(m) /* 10/12: el barro generado ya viene mojado; 11/12: la tierra (tierraMix) también */ && typeof aguaCfg === 'function' ? dxtWet(dataT, aguaCfg().hum) : dataT; // noche: suelo mojado según el clima
     const SEAS = ($('#season') && $('#season').value) || 'summer', dataS = /^(tree|leaves|leavesb|leavesc|usnea|lenga|line|water|puddle|people|bsign|senal)$/.test(m) ? dataW : ddsSeason(dataW, SEAS);
     const dataO = texUsed(m + '.dds', texOptApply(m + '.dds', dataS)); w.i32(1); w.str(m + '.dds'); w.i32(dataO.length); w.bytes(dataO); sbFullEnd(sbSt);
     if ((prk = Core.yieldIfOver(t0k)) != null) { await prk; t0k = performance.now(); }
