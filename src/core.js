@@ -904,8 +904,10 @@ const Core = (() => {
     // RODADAS (10/12, proyecto de realismo): muchas pasadas de vehículos con su propia línea (src/rodadas.js).
     // Se arman ANTES de la malla porque RELIEF.at les suma su hundimiento y el material desplazado (RODADAS.current).
     const RODA = typeof RODADAS !== 'undefined' ? RODADAS : null, rodCfg = o.rodadas || null;
+    // hielo fase 2: neumáticos con clavos (o.rodadas.clavos, o si no o.hielo.clavos; sin nada = sin clavos). Solo el piso ICE.
+    const CLAVOS = !!(rodCfg && rodCfg.clavos != null ? rodCfg.clavos : o.hielo && o.hielo.clavos);
     const ROD = RODA && rodCfg && rodCfg.on !== false && o.reliefAt ? RODA.build({ dist, K, W, closed, seed: rodCfg.seed, trafico: rodCfg.trafico, sep: rodCfg.sep, secundarias: rodCfg.secundarias, dispersion: rodCfg.dispersion, ancho: rodCfg.ancho, centrosAt: rodCfg.centrosAt || null,
-      perfilAt: d => { const f = Math.max(0, Math.min(n - 1, Math.round(d / step))), h = Math.max(HUM[f] || 0, (rodCfg.humClima || 0) * 0.9), m = surfMix(d); return m.t ? { a: RODA.perfilDeClave(m.a, h), b: RODA.perfilDeClave(m.b, h), t: m.t } : RODA.perfilDeClave(m.a, h); } }) : null;
+      perfilAt: d => { const f = Math.max(0, Math.min(n - 1, Math.round(d / step))), h = Math.max(HUM[f] || 0, (rodCfg.humClima || 0) * 0.9), m = surfMix(d); return m.t ? { a: RODA.perfilDeClave(m.a, h, CLAVOS), b: RODA.perfilDeClave(m.b, h, CLAVOS), t: m.t } : RODA.perfilDeClave(m.a, h, CLAVOS); } }) : null;
     if (RODA && rodCfg) RODA.current = ROD; // solo el camino principal (los caminos laterales no pisan las rodadas)
     // 10/12 (revisión independiente): en las filas intermedias cada 0,5 m el índice es fraccionario y W[2.25] no existe → hw NaN →
     // esas filas quedaban SIN relieve (la malla era un peine: baches y huellas solo en las filas cada 2 m). Ahora el ancho se interpola.
@@ -1474,6 +1476,21 @@ const Core = (() => {
           // filas intermedias cada 0,5 m como la malla, y altura sobre la malla real + 8 mm
           const fine = []; for (let k = 0; k < secs.length; k++) { const A = secs[k], B = secs[k + 1]; fine.push(A); if (B && !A.skip && !B.skip) for (const q of subSecs(A, B, Math.max(1, (rodCfg && rodCfg.filas) || 4))) { q.skip = false; fine.push(q); } }
           for (const q of fine) if (!q.skip) for (const c of q.cols) c.h = meshH(q.d, c.i, c.s) + 0.008;
+          if (MAT === 'fade_rodada_clavos') {
+            // CLAVOS (hielo fase 2): el atlas tiene 8 columnas = 4 estados de maniobra (recta, curva leve, curva fuerte, frenada)
+            // × 2 edades (fresca: pasada con edad ≥ 0,6; vieja: el resto). Cambiar de columna entre dos filas estiraría la textura
+            // de un estado al otro, así que la cinta se parte en tramos por estado; cada tramo se extiende ~1 m sobre el siguiente
+            // (filas d−1 … d+0,5) para que no quede un corte. El estado sale de |K| y BZ de ctxAt (determinista).
+            const age = P.edad >= 0.6 ? 0 : 1, EC = new Map(), est = d => { const key = Math.round(d * 2); let e = EC.get(key); if (e === undefined) { const c = ctxAt(Math.max(0, Math.min(dist[n - 1], key / 2))); e = RODA.estadoClavos(c.K, c.BZ); EC.set(key, e); } return e; };
+            for (let e = 0; e < 4; e++) { const col = e * 2 + age;
+              const F = fine.map(q => q.skip ? q : [-1, -0.5, 0, 0.5].some(o2 => est(q.d + o2) === e) ? { ...q, cols: q.cols.map((c, k) => ({ ...c, u: (col + k / 2) / 8 })) } : { ...q, skip: true });
+              if (!F.some(q => !q.skip)) continue;
+              // curva fuerte: los desconchados del atlas están en u alto = borde EXTERIOR. Afuera tiene signo opuesto a K (convención
+              // del núcleo): con K > 0 el exterior queda en s negativo → u invertida en todo ese tramo continuo.
+              if (e === 2) for (let a = 0; a < F.length;) { if (F[a].skip) { a++; continue; } let b = a, sK = 0; while (b < F.length && !F[b].skip) sK += ctxAt(F[b++].d).K;
+                if (sK > 0) for (let j = a; j < b; j++) F[j] = { ...F[j], cols: F[j].cols.map((c, k) => ({ ...c, u: (col + 1 - k / 2) / 8 })) }; a = b; }
+              for (const m of ribbonMeshes(F, closed, 'RODADA', MAT, 6, rc)) { m.name = 'DECAL_' + m.name; m.sideVis = true; m.blend = true; m.clavos = e; meshes.push(m); } }
+            continue; }
           for (const m of ribbonMeshes(fine, closed, 'RODADA', MAT, 6, rc)) { m.name = 'DECAL_' + m.name; m.sideVis = true; m.blend = true; meshes.push(m); } } }
     } else if (o.huellas !== false && typeof o.rutAt === 'function') {
       const hsh = x => { const v = Math.sin(x * 127.1 + 31.7) * 43758.5453; return v - Math.floor(v); };

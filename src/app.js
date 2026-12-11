@@ -1340,9 +1340,68 @@ const RODADA_VAR = {
   fade_rodada_hielo: { fixed: [78, 84, 92], con: 0.05, a: 0.18, tread: 0.12 }, // test299: las huellas claras parecían pintura blanca sobre el hielo negro; ahora apenas más claras que el hielo, pulidas
   fade_rodada_tierra_h: { k: 0.72, sat: 1.0, con: 0.25, a: 0.62, tint: [1, 0.97, 0.95], src: 'tierra', tile: 4, tread: 0.12 }, // test306: la tierra mojada usaba la huella de ripio (franjas oliva)
   fade_rodada_barro: { k: 0.7, sat: 1.0, con: 0.3, a: 0.7, tint: [1, 0.98, 0.95], src: 'mud', tile: 4, tread: 0.15 }, // test306: idem en el barro
+  fade_rodada_clavos: { clavos: true }, // hielo fase 2: neumáticos con clavos sobre hielo (atlas propio: clavosCanvas)
   fade_rodada_tierra: { k: 0.94, sat: 0.9, con: 0.22, a: 0.5, /* test291: con 0,78 eran manchas oscuras */ tint: [1, 0.98, 0.96], src: 'tierra', tile: 4 }, // test290: sobre la tierra colorada la rodada de ripio era una franja gris
 };
+// HIELO fase 2 · CLAVOS: atlas 512×2048 con las mismas medidas que las rodadas (8 columnas de 64 px, v = metros / 6, se repite a
+// lo largo). Columna = estado de maniobra × 2 + edad (0 fresca, 1 vieja); estados: 0 recta, 1 curva leve, 2 curva fuerte,
+// 3 frenada/aceleración (RODADAS.estadoClavos, core.js parte la cinta por estado). Hipótesis de la investigación (sin medición):
+// ~900–1000 marcas/m² por pasada y por rueda; impacto = hoyo de 2–4 mm, más claro y mate que el hielo pulido; con deslizamiento,
+// rayas de 1–3 mm de ancho; la trazada muy usada es una banda blanca mate (hielo raspado); a 5–10 m solo se lee un tono mate.
+// Las marcas se dibujan en METROS (columna ≈ 0,5 m de ancho, 6 m de largo) con manchas gaussianas que conservan el área (las de
+// menos de un píxel quedan como un tono, como en la realidad a distancia). Posiciones aleatorias con semilla: sin grilla ni chevrones.
+// El alfa fuera de las marcas es bajo: el hielo de abajo se ve. El borde exterior de la curva fuerte es u alto (core.js da vuelta u).
+let CLAVOS_CV = null;
+function clavosCanvas() {
+  if (CLAVOS_CV) return CLAVOS_CV;
+  const W = 512, H = 2048, CW = 64, AW = 0.5, AL = 6, PX = CW / AW, PY = H / AL, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d');
+  const hs = (i, j, s) => { const v = Math.sin(i * 127.1 + j * 311.7 + s * 74.7) * 43758.5453; return v - Math.floor(v); };
+  const vn = (u, v, gx, gy, s) => { const X = u * gx, Y = v * gy, i = Math.floor(X), j = Math.floor(Y), a = X - i, b = Y - j, sa = a * a * (3 - 2 * a), sb = b * b * (3 - 2 * b), w = q => ((q % gy) + gy) % gy;
+    return (hs(i, w(j), s) * (1 - sa) + hs(i + 1, w(j), s) * sa) * (1 - sb) + (hs(i, w(j + 1), s) * (1 - sa) + hs(i + 1, w(j + 1), s) * sa) * sb; };
+  const ss = (a, b, t) => { const q = Math.max(0, Math.min(1, (t - a) / (b - a))); return q * q * (3 - 2 * q); };
+  //    marcas/m²  rayas/m²  largo raya (m)   ángulo (°)  desconchados/m²  fracturas/m²  velo mate  raspado
+  const ST = [{ dots: 950, scr: 35, len: [0.008, 0.03], ang: [0, 5], chip: 0, frac: 0, haze: 0.05, scrape: 0 },          // recta
+    { dots: 900, scr: 220, len: [0.015, 0.05], ang: [12, 28], chip: 0, frac: 0, haze: 0.07, scrape: 0 },                     // curva leve
+    { dots: 700, scr: 420, len: [0.03, 0.12], ang: [20, 42], chip: 55, frac: 22, haze: 0.1, scrape: 0.08 },                  // curva fuerte
+    { dots: 520, scr: 650, len: [0.08, 0.4], ang: [0, 4], chip: 0, frac: 0, haze: 0.1, scrape: 0.22 }];                      // frenada / aceleración
+  const im = x.createImageData(W, H), d = im.data;
+  for (let col = 0; col < 8; col++) { const S = ST[col >> 1], old = col & 1, fA = old ? 0.55 : 1, fN = old ? 0.55 : 1, sd = 101 + col * 37;
+    let st = (sd * 2654435761) >>> 0 || 1; const R = () => { st = (st * 1664525 + 1013904223) >>> 0; return st / 4294967296; };
+    const A = new Float32Array(CW * H), Wt = new Float32Array(CW * H); // alfa acumulado y "blancura" (0 = gris del hielo, 1 = blanco mate)
+    // envolvente lateral: la rueda pisa más el centro; borde irregular a lo largo (sin bordes rectos)
+    const env = (u, v) => { const half = 0.4 + 0.07 * (vn(0.5, v, 1, 20, sd + 1) - 0.5) + 0.04 * (vn(0.5, v, 1, 70, sd + 2) - 0.5), r = Math.abs(u - 0.5 - 0.03 * (vn(0.5, v, 1, 9, sd + 3) - 0.5)) / half; return Math.max(0, 1 - r * r) ** 0.6; };
+    const put = (X, Y, a, w) => { if (X < 0 || X >= CW) return; Y = ((Y % H) + H) % H; const q = Y * CW + X, o = A[q]; A[q] = 1 - (1 - o) * (1 - a); Wt[q] = (Wt[q] * o + w * a) / Math.max(1e-6, A[q]); };
+    // mancha elíptica en metros (cx, cy centro; rx, ry radios; th = giro) con la tinta conservada aunque mida menos de un píxel
+    const splat = (cx, cy, rx, ry, th, a, w) => { const X0 = cx * PX, Y0 = cy * PY, c = Math.cos(th), s = Math.sin(th);
+      const ex = Math.hypot(rx * c, ry * s) * PX, ey = Math.hypot(rx * s, ry * c) * PY, sx = Math.max(0.55 + 0.2 * old, ex), sy = Math.max(0.55 + 0.2 * old, ey), pk = Math.min(1, a * Math.max(0.15, (ex * ey) / (sx * sy)));
+      const rX = Math.ceil(sx * 2), rY = Math.ceil(sy * 2);
+      for (let j = -rY; j <= rY; j++) for (let i = -rX; i <= rX; i++) { const X = Math.round(X0) + i, Y = Math.round(Y0) + j, dx = (X + 0.5 - X0) / sx, dy = (Y + 0.5 - Y0) / sy, g = Math.exp(-1.4 * (dx * dx + dy * dy)); if (g > 0.03) put(X, Y, pk * g, w); } };
+    const at = () => { for (let t = 0; t < 30; t++) { const u = R(), v = R(); if (R() < env(u, v)) return [u, v]; } return [R(), R()]; };
+    const area = AW * AL;
+    // 1) perforaciones: hoyo de 2–4 mm (radio 1–2 mm) con un halo de hielo molido; algunas en racimos (la cubierta gira y patina)
+    for (let k = 0, N = Math.round(S.dots * area * fN); k < N; k++) { const [u, v] = at(), r = 0.001 + 0.001 * R(), cx = u * AW, cy = v * AL;
+      splat(cx, cy, r * 1.8, r * 1.8 * (1 + 0.6 * R()), R() * 3.14, (0.35 + 0.35 * R()) * fA, 0.8 + 0.2 * R()); }
+    // 2) rayas: 1–3 mm de ancho, largo y ángulo según el estado; en las curvas la mayoría hacia el mismo lado (deriva lateral)
+    for (let k = 0, N = Math.round(S.scr * area * fN); k < N; k++) { const [u, v] = at(), L = S.len[0] + (S.len[1] - S.len[0]) * R() ** 1.6, sg = col >> 1 === 0 || col >> 1 === 3 ? (R() < 0.5 ? -1 : 1) : (R() < 0.82 ? 1 : -1);
+      const th = sg * (S.ang[0] + (S.ang[1] - S.ang[0]) * R()) * Math.PI / 180, wd = 0.0005 + 0.001 * R(), a = (0.2 + 0.3 * R()) * fA, cx = u * AW, cy = v * AL, ds = 1 / PY / 1.5;
+      for (let t = 0; t <= L; t += ds) { const fade = Math.sin(Math.PI * Math.min(1, t / L)) ** 0.4 * (0.75 + 0.25 * Math.sin(t * 90 + k)); splat(cx + Math.sin(th) * (t - L / 2), cy + Math.cos(th) * (t - L / 2), wd, wd, 0, a * fade, 0.9); } }
+    // 3) curva fuerte: desconchados (placas chicas arrancadas, 4–15 mm) y fracturas finas en el borde EXTERIOR (u alto)
+    for (let k = 0, N = Math.round(S.chip * area * fN); k < N; k++) { const u = 0.62 + 0.3 * R() ** 0.7, cy = R() * AL, r = 0.002 + 0.0055 * R(), nb = 2 + Math.floor(R() * 4), a = (0.4 + 0.3 * R()) * fA;
+      for (let b = 0; b < nb; b++) splat(u * AW + (R() - 0.5) * r * 1.6, cy + (R() - 0.5) * r * 1.6, r * (0.5 + 0.5 * R()), r * (0.4 + 0.5 * R()), R() * 3.14, a, 1); }
+    for (let k = 0, N = Math.round(S.frac * area * fN); k < N; k++) { let cx = (0.66 + 0.3 * R()) * AW, cy = R() * AL, th = (R() - 0.5) * 2.4; const L = 0.02 + 0.05 * R(), a = (0.18 + 0.15 * R()) * fA;
+      for (let t = 0; t < L; t += 1 / PY / 1.5) { th += (R() - 0.5) * 0.35; cx += Math.sin(th) / PY / 1.5; cy += Math.cos(th) / PY / 1.5; splat(cx, cy, 0.0004, 0.0004, 0, a, 1); } }
+    // 4) velo mate (hielo raspado): bandas sutiles a lo largo, más zonas raspadas en frenada; la pasada fresca = banda mate marcada
+    for (let py = 0; py < H; py++) { const v = py / H;
+      for (let px = 0; px < CW; px++) { const u = (px + 0.5) / CW, q = py * CW + px, e = env(u, v);
+        const band = 0.5 + 0.5 * Math.sin(u * 37 + 6 * (vn(u, v, 3, 8, sd + 5) - 0.5)) * (0.4 + 0.6 * vn(u, v, 2, 30, sd + 6)), zone = ss(0.48, 0.8, 0.55 * vn(u, v, 3, 5, sd + 7) + 0.45 * vn(u, v, 10, 22, sd + 8)) * (0.6 + 0.4 * vn(u, v, 24, 3, sd + 10)); // zonas raspadas alargadas en el sentido de marcha
+        const h = e * fA * (S.haze * (0.55 + 0.45 * band) + S.scrape * zone + (old ? 0 : 0.04)) * (0.85 + 0.3 * vn(u, v, 12, 300, sd + 9)), o = A[q];
+        A[q] = 1 - (1 - o) * (1 - h); Wt[q] = (Wt[q] * o + 0.7 * h) / Math.max(1e-6, A[q]); } }
+    for (let py = 0; py < H; py++) for (let px = 0; px < CW; px++) { const q = py * CW + px, o4 = (py * W + col * CW + px) * 4, w = Wt[q], g = 0.97 + 0.06 * hs(px, py, sd);
+      d[o4] = Math.min(255, (150 + 78 * w) * g); d[o4 + 1] = Math.min(255, (157 + 76 * w) * g); d[o4 + 2] = Math.min(255, (165 + 72 * w) * g); d[o4 + 3] = Math.round(255 * Math.min(0.62, A[q])); } }
+  x.putImageData(im, 0, 0); cv.__raw = d; cv.__clavos = true; return (CLAVOS_CV = cv);
+}
 function rodadaCanvas(k) {
+  if (RODADA_VAR[k] && RODADA_VAR[k].clavos) return clavosCanvas();
   const V = RODADA_VAR[k] || RODADA_VAR.fade_rodada, W = 512, H = 2048, CW = 64, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d');
   let base = null; if (!V.fixed) { try { const PT = V.src && (PISOS_CV[V.src] || V.src === 'mud') ? V.tile : PHOTO_TILE_M, src = V.src === 'mud' && surfGenCanvas('mud') ? surfGenCanvas('mud') : V.src && PISOS_CV[V.src] ? ((V.src === 'tierra' && pisoFoto('clay')) || PISOS_CV[V.src]) : (b => ddsToCanvas(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)))(rbrPhotoBytes()); const t = document.createElement('canvas'); t.width = CW; t.height = H; const tx = t.getContext('2d');
     tx.drawImage(src, 0, 0, Math.max(8, Math.round(src.width * 0.45 / PT)), Math.max(8, Math.round(src.height * 6 / PT)), 0, 0, CW, H); base = tx.getImageData(0, 0, CW, H).data; } catch (e) { base = null; } }
@@ -1374,7 +1433,7 @@ function rodadasCfg() {
   const E = PHYSG.ent('rodadas') || {}, val = (k, def) => { const v = P[k] ?? (E[k] && typeof E[k] === 'object' ? E[k].valor : E[k]); return v == null || v === '' ? def : v; };
   const wear = typeof RELIEF !== 'undefined' && RELIEF.SD != null ? RELIEF.SD : 1, tr = $('#traffic') ? +$('#traffic').value : 1;
   return { on: val('activo', true) !== false, seed: (wear | 0) * 7 + 3 + (+val('semilla_extra', 0) | 0), trafico: isFinite(tr) ? tr : 1, sep: +val('trocha_m', 1.5), secundarias: P.secundarias ?? null,
-    dispersion: +val('dispersion', 1), ancho: +val('medio_ancho_banda_m', 0.2), filas: LARGO.on ? 2 : 4 /* tramos largos: calco cada 1 m en vez de 0,5 m */, humClima: typeof aguaCfg === 'function' ? aguaCfg().hum : 0 /* lluvia → perfiles húmedos */, centrosAt: typeof RGMASK !== 'undefined' && RGMASK.centros ? (d, hw) => RGMASK.centros(d, hw) : null };
+    dispersion: +val('dispersion', 1), ancho: +val('medio_ancho_banda_m', 0.2), filas: LARGO.on ? 2 : 4 /* tramos largos: calco cada 1 m en vez de 0,5 m */, humClima: typeof aguaCfg === 'function' ? aguaCfg().hum : 0 /* lluvia → perfiles húmedos */, clavos: hieloClavos(), centrosAt: typeof RGMASK !== 'undefined' && RGMASK.centros ? (d, hw) => RGMASK.centros(d, hw) : null };
 }
 // 11/12 PARCHES (ver core.js): textura de foto del piso con alfa. fade_tr_<mat>: transición (alfa irregular que crece a lo largo,
 // 0 al empezar, 1 en el límite). fade_mancha_<mat>_o / _c: manchón grande más oscuro (compactado/húmedo) o más claro (polvo).
@@ -1467,8 +1526,11 @@ function hieloCfg() {
   const g = id => typeof document !== 'undefined' ? document.getElementById(id) : null, ec = g('hielo_cob'), ev = g('hielo_var'), es = g('hielo_seed');
   const c = ec && ec.value !== '' && isFinite(+ec.value) ? Math.max(0, Math.min(1, +ec.value)) : 0; if (!(c > 0)) return null;
   const v = ev && (ev.value === 'auto' || HIELO_VARS.includes(ev.value)) ? ev.value : 'auto', sd = es && es.value !== '' && isFinite(+es.value) ? (+es.value | 0) : 1;
-  return { cobertura: c, variante: v, semilla: sd };
+  return { cobertura: c, variante: v, semilla: sd, clavos: hieloClavos() };
 }
+// hielo fase 2: #hielo_clavos (por defecto activado) → el piso ICE usa las huellas de neumáticos con clavos (perfil hielo_clavos).
+// Va también en rodadasCfg() porque el piso ICE puede no tener capa de hielo (cobertura 0 → hieloCfg() = null).
+function hieloClavos() { const e = typeof document !== 'undefined' ? document.getElementById('hielo_clavos') : null; return e ? !!e.checked : true; }
 function fadeCanvas(k) {
   if (RODADA_VAR[k]) return rodadaCanvas(k);
   if (/^fade_(tr|mancha)_/.test(k)) return parcheCanvas(k);

@@ -30,15 +30,20 @@
     barro:          { prof: 0.065, labio: 0.026, ancho: 0.24, mat: 'fade_rodada_barro',     sec: 1.0, fis: true },
     nieve:          { prof: 0.030, labio: 0.020, ancho: 0.22, mat: 'fade_rodada_nieve', sec: 1.4, fis: true },   // nieve compactada y desplazada a los costados
     hielo:          { prof: 0,     labio: 0,     ancho: 0.20, mat: 'fade_rodada_hielo', sec: 0.7, fis: false },  // pulido por el tránsito: solo brillo, sin surcos
+    // 11/12 (hielo fase 2): neumáticos con CLAVOS sobre hielo. Sin surco (prof 0): solo calco de perforaciones y rayas. El atlas
+    // fade_rodada_clavos tiene 4 estados de maniobra × 2 edades (ver estadoClavos y clavosCanvas en app.js).
+    hielo_clavos:   { prof: 0,     labio: 0,     ancho: 0.20, mat: 'fade_rodada_clavos', sec: 0.8, fis: false },
     ninguno:        { prof: 0,     labio: 0,     ancho: 0.20, mat: null,                sec: 0,   fis: false },
   };
   // clave de superficie (la misma de surfaces.ini) + humedad del tramo (0–1) → perfil. Sin nombres de pista ni coordenadas.
-  function perfilDeClave(k, hum) {
+  // clavos (opcional): true → el piso ICE usa 'hielo_clavos'. Solo ICE: la capa de hielo calco (fade_hielo) sobre otros pisos es
+  // por celdas y NO cambia el perfil (no se toca el relieve de esos pisos).
+  function perfilDeClave(k, hum, clavos) {
     const h = hum || 0;
     if (!k) return 'ripio';
     if (k === 'ROAD') return h > 0.6 ? 'asfalto_mojado' : 'asfalto';
     if (k === 'WET') return 'asfalto_mojado';
-    if (k === 'ICE') return 'hielo';
+    if (k === 'ICE') return clavos ? 'hielo_clavos' : 'hielo';
     if (k === 'SNOW' || k === 'POWDER') return 'nieve';
     if (k === 'MUD' || k === 'SOFT') return 'barro';
     if (k === 'CLAY') return h > 0.5 ? 'tierra_humeda' : 'tierra';
@@ -46,6 +51,16 @@
     if (/^STONY/.test(k)) return h > 0.6 ? 'ripio_humedo' : 'pedregoso';
     if (/^(GRAVEL|LOOSE|BANK|GRAVELN)/.test(k)) return h > 0.6 ? 'ripio_humedo' : 'ripio';
     return 'ninguno';
+  }
+  // estado de maniobra para el atlas de clavos, de la curvatura K (1/m) y la zona de frenada BZ (0–1) de ctxAt:
+  // 0 recta · 1 curva leve · 2 curva fuerte · 3 frenada/aceleración. La curva fuerte manda (adentro de una curva cerrada BZ ya es 1).
+  const ESTADOS_CLAVOS = ['recta', 'curva_leve', 'curva_fuerte', 'frenada'];
+  function estadoClavos(K, BZ) {
+    const k = Math.abs(+K || 0), b = +BZ || 0;
+    if (k >= 1 / 45) return 2;
+    if (b >= 0.3) return 3;   // BZ sube lineal en los 70 m previos a la curva cerrada: ≥ 0,3 ≈ últimos 30–45 m (y ~10 m de aceleración a la salida)
+    if (k >= 1 / 200) return 1;
+    return 0;
   }
   function smoothArr(a, r, closed) { const n = a.length, o = new Float32Array(n); if (r < 1) { o.set(a); return o; }
     for (let i = 0; i < n; i++) { let s = 0, w = 0; for (let j = -r; j <= r; j++) { let k = i + j; if (closed) k = ((k % n) + n) % n; else if (k < 0 || k >= n) continue; const ww = 1 - Math.abs(j) / (r + 1); s += a[k] * ww; w += ww; } o[i] = s / w; } return o; }
@@ -113,6 +128,6 @@
     };
     return R0;
   }
-  const API = { build, PERFIL, perfilDeClave, current: null };
+  const API = { build, PERFIL, perfilDeClave, estadoClavos, ESTADOS_CLAVOS, current: null };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else G.RODADAS = API;
 })(typeof window !== 'undefined' ? window : globalThis);
