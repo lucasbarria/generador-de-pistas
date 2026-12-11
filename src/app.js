@@ -1317,7 +1317,7 @@ const RODADA_VAR = {
   fade_rodada_asfm:  { fixed: [38, 39, 42], con: 0.10, a: 0.55 },
   fade_rodada_nieve: { fixed: [158, 163, 172], con: 0.10, a: 0.6 },   // 11/12 (fotos de Lucas): la huella en nieve es nieve pisada, más gris que el resto
   fade_rodada_hielo: { fixed: [100, 106, 116], con: 0.06, a: 0.4 },   // hielo pulido por las ruedas: más oscuro
-  fade_rodada_tierra: { k: 0.78, sat: 0.85, con: 0.25, a: 0.6, tint: [1, 0.98, 0.96], src: 'tierra', tile: 4 }, // test290: sobre la tierra colorada la rodada de ripio era una franja gris
+  fade_rodada_tierra: { k: 0.94, sat: 0.9, con: 0.22, a: 0.5, /* test291: con 0,78 eran manchas oscuras */ tint: [1, 0.98, 0.96], src: 'tierra', tile: 4 }, // test290: sobre la tierra colorada la rodada de ripio era una franja gris
 };
 function rodadaCanvas(k) {
   const V = RODADA_VAR[k] || RODADA_VAR.fade_rodada, W = 512, H = 2048, CW = 64, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d');

@@ -262,8 +262,8 @@
       "_nota": "10/12 (captura AC test286): asfalto, tierra y barro con textura propia caían en las clases calzada/cuneta, cuyo reemplazo CSP a ksMultilayer_fresnel_nm (sin máscara ni detalle) los dejaba blancos con piedras. Sin reemplazo de shader; ambient/diffuse del default (≈ mismo brillo que ripio con DIFFUSE_MULT 0,44 × 1,3)."
     },
     "hielo": {
-      "albedoGain": 1.0, "contrast": 1.0, "pivot": 128, "tint": [1.0, 1.0, 1.0], "ksAmbient": 0.26, "ksDiffuse": 0.3, "ksSpecular": 0.35, "ksSpecularEXP": 60, "photo": false, "shader": "ksPerPixel",
-      "_nota": "10/12 (test287/288): con la clase piso_mojado (ambient 0,6) el hielo salía blanco como la nieve. Mismo brillo que la nieve y la tierra, con reflejo."
+      "albedoGain": 1.0, "contrast": 1.0, "pivot": 128, "tint": [1.0, 1.0, 1.0], "ksAmbient": 0.26, "ksDiffuse": 0.3, "ksSpecular": 0.12, "ksSpecularEXP": 30, "photo": false, "shader": "ksPerPixel",
+      "_nota": "10/12 (test287/288): con la clase piso_mojado (ambient 0,6) el hielo salía blanco como la nieve. Mismo brillo que la nieve y la tierra, con reflejo (test291: con specular 0,35 el reflejo del sol lo dejaba blanco de cerca; ahora 0,12)."
     },
     "huella": {
       "albedoGain": 0.44,
