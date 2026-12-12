@@ -26,23 +26,26 @@ function puddleCanvas() { // agua turbia: marrón-gris oscuro, sedimento y ondas
 // 12/12 (test322 vs foto 2 de Lucas): el agua del barro salía azul grisácea (textura de 'puddle' + clase 'agua' muy especular).
 // Agua MARRÓN TURBIA y opaca: ~[92,70,48] con sedimento suave; en AC va con la clase 'agua_barro' (poco especular, sin RAIN_FX).
 function puddleBarroCanvas() {
-  // 12/12 (test330: seguía leyéndose como mancha beige chata). Ahora la U cruza la tira de agua (0 = orilla, 1 = otra orilla) y la
-  // V corre a lo largo (d/3): orilla OSCURA (barro empapado que asoma, ~[40,29,20]) → centro más claro y liso que refleja el cielo
-  // (~[96,84,70]), como en la foto de Lucas (f104cbb4). Sedimento suave solo a lo largo (periódico en V).
+  // 12/12 (test337, fotos de Lucas IMG_7134–7137): el agua del barro es OPACA, color café con leche (más clara que el barro),
+  // pareja, con manchas de espuma crema y zonas apenas más oscuras donde es más honda; la orilla es una línea fina más oscura
+  // (barro empapado), no una franja ancha (test331/333: con franja ancha y centro claro se leía como una tabla).
+  // U cruza la tira (0 = orilla, 1 = otra orilla), V corre a lo largo (d/3) y es periódica.
   const W = 256, cv = document.createElement('canvas'); cv.width = cv.height = W; const g = cv.getContext('2d'), im = g.createImageData(W, W), d = im.data;
   const hs = (a, b) => { const v = Math.sin(a * 91.3 + b * 289.1) * 43758.5453; return v - Math.floor(v); };
   const vn = (x, y, gr) => { const fx = x * gr, fy = y * gr, i = Math.floor(fx), j = Math.floor(fy), a = fx - i, b = fy - j, sa = a * a * (3 - 2 * a), sb = b * b * (3 - 2 * b), h = (ii, jj) => hs(((ii % gr) + gr) % gr, ((jj % gr) + gr) % gr);
     return (h(i, j) * (1 - sa) + h(i + 1, j) * sa) * (1 - sb) + (h(i, j + 1) * (1 - sa) + h(i + 1, j + 1) * sa) * sb; };
   const ss = (a, b, t) => { const q = Math.max(0, Math.min(1, (t - a) / (b - a))); return q * q * (3 - 2 * q); };
   const mc = document.createElement('canvas'); mc.width = mc.height = W; const mg = mc.getContext('2d'), mi = mg.createImageData(W, W), md = mi.data;
-  for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) { const u = x / W, v = y / W, o = (y * W + x) * 4;
-    const rim = 0.07 + 0.06 * vn(0.5, v, 12) + 0.03 * vn(u, v, 24), e = Math.min(u, 1 - u); // ancho de la orilla variable a lo largo
-    const c = ss(rim * 0.4, rim * 1.6, e) * (0.92 + 0.08 * (vn(u, v, 4) * 0.6 + vn(u, v, 16) * 0.4)) + 0.03 * (vn(u, v, 48) - 0.5);
-    d[o] = 40 + 56 * c; d[o + 1] = 29 + 55 * c; d[o + 2] = 20 + 50 * c; d[o + 3] = 255;
-    const q = Math.max(0, Math.min(1, c)); md[o] = 70 + 150 * q; md[o + 1] = 110 + 120 * q; md[o + 2] = 30 + 200 * q; md[o + 3] = 255; }
-  g.putImageData(im, 0, 0); cv.__obj = 1;
-  // test332: txMaps del reflejo (R especular, G nitidez, B reflejo del cielo): casi nada en la orilla de barro, mucho en el centro
-  mg.putImageData(mi, 0, 0); cv.__maps = mc; return cv;
+  for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) { const u = x / W, v = y / W, o = (y * W + x) * 4, e = Math.min(u, 1 - u);
+    const orilla = 1 - ss(0.015, 0.06 + 0.03 * vn(0.5, v, 16), e);                       // línea fina de barro empapado
+    const hondo = ss(0.45, 0.75, vn(u, v, 6) * 0.7 + vn(u, v, 12) * 0.3) * ss(0.1, 0.3, e);  // zonas algo más oscuras
+    const fn = vn(u, v, 20) * 0.55 + vn(u, v, 40) * 0.3 + vn(u, v, 80) * 0.15, esp = ss(0.66, 0.72, fn) * ss(0.06, 0.16, e); // espuma
+    let r = 90, gg = 76, b = 58; r -= 16 * hondo; gg -= 14 * hondo; b -= 11 * hondo;
+    r = r * (1 - esp) + 120 * esp; gg = gg * (1 - esp) + 112 * esp; b = b * (1 - esp) + 96 * esp;
+    r = r * (1 - orilla) + 52 * orilla; gg = gg * (1 - orilla) + 40 * orilla; b = b * (1 - orilla) + 29 * orilla;
+    const t = 3 * (vn(u, v, 64) - 0.5); d[o] = r + t; d[o + 1] = gg + t; d[o + 2] = b + t; d[o + 3] = 255;
+    const q = (1 - esp) * (1 - orilla); md[o] = 60 + 160 * q; md[o + 1] = 90 + 140 * q; md[o + 2] = 20 + 180 * q; md[o + 3] = 255; }
+  g.putImageData(im, 0, 0); cv.__obj = 1; mg.putImageData(mi, 0, 0); cv.__maps = mc; return cv;
 }
 function aguaMeshes(B, res) {
   const C = aguaCfg(); if (!res || !res.SP || !res.n || typeof TEX === 'undefined') return [];
@@ -120,7 +123,7 @@ function aguaMeshes(B, res) {
 // 12/12 (barro con volumen): el surco VISIBLE ahora mide ~10–16 cm (piel de core.js; res.meshH es la altura visible). Con fill 0,42–0,7
 // el agua llegaba casi al labio y se veía como una mancha pintada; ahora llena el FONDO (~⅓–½ de la hondura), bien adentro del surco,
 // y la orilla corta la pared irregular (borde desmoronado) → orillas irregulares que el barro del borde tapa en parte.
-const AGUA_BARRO = { seco: { cov: 0.58, fill: 0.34 }, humedo: { cov: 0.64, fill: 0.4 }, despues: { cov: 0.78, fill: 0.48 }, lluvia: { cov: 0.92, fill: 0.56 } };
+const AGUA_BARRO = { seco: { cov: 0.58, fill: 0.5 }, humedo: { cov: 0.66, fill: 0.62 }, despues: { cov: 0.8, fill: 0.7 }, lluvia: { cov: 0.92, fill: 0.78 } }; // test337: más llenos (en las fotos el agua ocupa todo el fondo del surco)
 function aguaBarro(res, C, barro, rn, add, newMesh) {
   const cfg = AGUA_BARRO[C.clima] || AGUA_BARRO.humedo, RD = res.rodadas, n = res.n, dist = res.dist, DS = 0.25;
   const mi = []; for (let i = 0; i < n; i++) if (barro(i)) mi.push(i); if (!mi.length) return 0;
@@ -159,7 +162,7 @@ function aguaBarro(res, C, barro, rn, add, newMesh) {
         // nivel y orilla real por muestra (a lo sumo ±0,2 m del fondo: el surco del barro mide ~0,48 m) y orilla suavizada ±0,75 m;
         // se usa la más angosta de las dos → el borde no salta de muestra en muestra (test322) y nunca pasa sobre la malla.
         const R = []; for (let k = k0; k <= k1; k++) { const q = S[k], u = (k - k0) * DS, f = Math.max(0, Math.min(1, u / Lt, (len - u) / Lt1)), L = q.lo + 0.002 + (z[k] - q.lo - 0.002) * Math.pow(f, 0.6), [a, b] = edges(q, L);
-          R.push({ q, f, L, a: Math.max(a, q.sb - 0.2), b: Math.min(b, q.sb + 0.2) }); }
+          R.push({ q, f, L, a: Math.max(a, q.sb - 0.26), b: Math.min(b, q.sb + 0.26) }); }
         const sm = (j, key) => { let sw = 0, w = 0; for (let r = Math.max(0, j - 3); r <= Math.min(R.length - 1, j + 3); r++) { const ww = 4 - Math.abs(r - j); sw += (R[r][key] - R[r].q.sb) * ww; w += ww; } return R[j].q.sb + sw / w; };
         for (let k = k0; k <= k1; k++) { const j = k - k0, { q, f, L } = R[j], g = Math.sqrt(Math.max(0, 1 - (1 - f) * (1 - f))); // punta redonda
           let e0 = Math.max(R[j].a, sm(j, 'a')), e1 = Math.min(R[j].b, sm(j, 'b')); if (e1 < e0) e0 = e1 = (e0 + e1) / 2;
