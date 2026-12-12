@@ -100,3 +100,9 @@ Estados: PREPARADO, ENVIADO, EN EJECUCIÓN, COMPLETADO, FALLIDO, CANCELADO, BLOQ
   - En ripio, las huellas casi no se ven desde 55 m de altura.
   - Las salidas al pasto **todavía no se distinguen** en las capturas: el pasto alto del borde y las matas las tapan. PENDIENTE: una vista a ras del suelo, o subirles el contraste.
   - Visto: en la horquilla de barro hay una franja azul (agua de cuneta) del lado de adentro. Revisar si invade la calzada.
+
+## test343–344 (12/12, noche): salidas al pasto visibles
+- **test343**: material propio `fade_salida`, que CSP no cubre con pasto 3D (OCCLUDING_MATERIALS_ALPHA). Por primera vez se ve la salida de la horquilla de ripio (corte por adentro), pero en color tierra colorada (rojizo).
+- **test344** (run_20261212_194845): color tierra marrón. La salida se ve como trazos oscuros cortados sobre el borde. Es angosta porque la cuneta interna limita cuánto puede salir (`fueraMax` ≈ 0,2–0,5 m).
+  - Las vistas a 1,8 m quedaron debajo del terreno o dentro del pasto (descartadas).
+  - PENDIENTE: que la salida se lea como un auto que se fue al pasto. Hace falta una huella más ancha y continua en banquinas sin cuneta y aplastar las matas 3D (tufts) en su recorrido. Ver una salida hacia afuera en ripio (en esta semilla la de afuera cayó en el hielo).
