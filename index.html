@@ -7765,8 +7765,8 @@ const RGMASK = (() => {
     const v1 = (v, g, s) => vn(0.5, v, 1, g, s); // ruido solo a lo largo (periódico en el tile)
     const ss = (a, b, t) => { const q = Math.max(0, Math.min(1, (t - a) / (b - a))); return q * q * (3 - 2 * q); };
     const SN = [132, 134, 138];                  // nieve de base (nieveMix, media ~132): referencia de los colores de abajo
-    const CMP = [110, 116, 132];                 // compactada: apenas más gris y azulada
-    const SHD = [84, 96, 122], LIT = [172, 174, 178], ICE = [66, 72, 84];
+    const CMP = [92, 100, 120];                  // compactada: más gris y azulada (test328: con [110,116,132] casi no se veía en AC)
+    const SHD = [66, 80, 112], LIT = [172, 174, 178], ICE = [66, 72, 84];
     // alto de los grumos (para el relieve horneado): dos escalas, celdas ~4–8 cm
     const lump = (u, v, s) => 0.5 * vn(u, v, 9, 100, s) + 0.32 * vn(u, v, 20, 230, s + 1) + 0.18 * vn(u, v, 40, 470, s + 2);
     for (let col = 0; col < NC; col++) {
