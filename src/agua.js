@@ -166,8 +166,8 @@ function aguaBarro(res, C, barro, rn, add, newMesh) {
           const cx = res.C[i][0] * (1 - t) + res.C[i1][0] * t, cy = res.C[i][1] * (1 - t) + res.C[i1][1] * t;
           const p0 = add(m, cx + nx * e0, cy + ny * e0, L), p1 = add(m, cx + nx * e1, cy + ny * e1, L);
           m.uv[p0] = [0, q.d / 3]; m.uv[p1] = [1, q.d / 3]; // test331: U cruza la tira (orilla oscura → centro claro, puddleBarroCanvas)
-          if (prev) m.f.push([prev.p0, p1, prev.p1], [prev.p0, p0, p1]); /* caras hacia arriba */
-          prev = { p0, p1 }; }
+          if (prev) { if (prev.w > 1e-4) m.f.push([prev.p0, p1, prev.p1]); if (e1 - e0 > 1e-4) m.f.push([prev.p0, p0, p1]); } /* caras hacia arriba; en las puntas (ancho 0) se omite la cara degenerada (test331: 362 caras degeneradas) */
+          prev = { p0, p1, w: e1 - e0 }; }
         nTr++; k0 = k1; } } }
   return nTr;
 }
