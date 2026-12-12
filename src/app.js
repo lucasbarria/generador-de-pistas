@@ -1416,7 +1416,7 @@ const RODADA_VAR = {
   fade_rodada_nieve: { fixed: [96, 104, 120], con: 0.10, a: 0.72, tread: 0.3, atlas: 'nieve' }, // 12/12: atlas propio RODADAS.nieveAtlas (compactada + grumos + hielo en frenada); fixed/tread quedan solo como respaldo sin rodadas.js. Antes: // test302: en la nieve no se veía ninguna huella; en las fotos de Lucas son líneas gris azuladas bien marcadas   // 11/12 (fotos de Lucas): la huella en nieve es nieve pisada, más gris que el resto   // 11/12: la nieve bajó a media ~150 (nieveMix): huella más oscura para que siga contrastando
   fade_rodada_hielo: { fixed: [78, 84, 92], con: 0.05, a: 0.18, tread: 0.12 }, // test299: las huellas claras parecían pintura blanca sobre el hielo negro; ahora apenas más claras que el hielo, pulidas
   fade_rodada_tierra_h: { k: 0.72, sat: 1.0, con: 0.25, a: 0.62, tint: [1, 0.97, 0.95], src: 'tierra', tile: 4, tread: 0.12 }, // test306: la tierra mojada usaba la huella de ripio (franjas oliva)
-  fade_rodada_barro: { k: 0.7, sat: 1.0, con: 0.3, a: 0.7, tint: [1, 0.98, 0.95], src: 'mud', tile: 4, tread: 0.15 }, // test306: idem en el barro
+  fade_rodada_barro: { k: 0.7, sat: 1.0, con: 0.3, a: 0.7, tint: [1, 0.98, 0.95], src: 'mud', tile: 4, tread: 0.15, hum: 0.3 }, // test306: idem en el barro. hum (12/12, barro con volumen): pared HÚMEDA del surco, más oscura hacia el centro (junto al agua) y sin cambio en el borde (alfa ya va a 0)
   fade_rodada_clavos: { clavos: true }, // hielo fase 2: neumáticos con clavos sobre hielo (atlas propio: clavosCanvas)
   fade_rodada_tierra: { k: 0.94, sat: 0.9, con: 0.22, a: 0.5, /* test291: con 0,78 eran manchas oscuras */ tint: [1, 0.98, 0.96], src: 'tierra', tile: 4 }, // test290: sobre la tierra colorada la rodada de ripio era una franja gris
 };
@@ -1472,7 +1472,7 @@ function clavosCanvas() {
         const h = e * fA * (S.haze + S.scrape * zone) * (0.85 + 0.3 * vn(u, v, 12, 300, sd + 9)), o = A[q];
         A[q] = 1 - (1 - o) * (1 - h); Wt[q] = (Wt[q] * o + 0.6 * h) / Math.max(1e-6, A[q]); } }
     for (let py = 0; py < H; py++) for (let px = 0; px < CW; px++) { const q = py * CW + px, o4 = (py * W + col * CW + px) * 4, w = Wt[q], g = 0.97 + 0.06 * hs(px, py, sd);
-      d[o4] = Math.min(255, (120 + 105 * w) * g); d[o4 + 1] = Math.min(255, (124 + 106 * w) * g); d[o4 + 2] = Math.min(255, (130 + 108 * w) * g); d[o4 + 3] = Math.round(255 * Math.min(0.72, A[q])); /* test313: velo bajo (sin bandas anchas); solo las rayas llegan alto */ } }
+      d[o4] = Math.min(255, (96 + 70 * w) * g); d[o4 + 1] = Math.min(255, (100 + 70 * w) * g); d[o4 + 2] = Math.min(255, (108 + 70 * w) * g); d[o4 + 3] = Math.round(255 * Math.min(0.38, 0.5 * A[q])); /* test329c: en AC salían como rayas blancas macizas de pintura vial */ /* test313: velo bajo (sin bandas anchas); solo las rayas llegan alto */ } }
   x.putImageData(im, 0, 0); cv.__raw = d; cv.__clavos = true; return (CLAVOS_CV = cv);
 }
 function rodadaCanvas(k) {
@@ -1496,6 +1496,7 @@ function rodadaCanvas(k) {
         const r0 = m0 + (s0 - m0) * V.con, g0 = m1 + (s1 - m1) * V.con, b0 = m2 + (s2 - m2) * V.con, L = 0.3 * r0 + 0.59 * g0 + 0.11 * b0, f = V.k * (1 + 0.08 * (streak - 0.5));
         R = (L + (r0 - L) * V.sat) * f * V.tint[0]; Gc = (L + (g0 - L) * V.sat) * f * V.tint[1]; B = (L + (b0 - L) * V.sat) * f * V.tint[2]; }
       if (V.tread) { const ax = Math.abs(u - 0.5), ph = v * 6 / 0.05 + 1.4 * ax + 0.15 * vnz(u, v, 2, 40, 12), t = ph - Math.floor(ph), blk = ax < 0.4 ? Math.max(0, Math.min(1, (0.42 - Math.abs(t - 0.5)) * 8)) : 0.5; const tf = 1 + V.tread * (blk - 0.5) * 2 * (0.4 + 0.6 * lvl); R *= tf; Gc *= tf; B *= tf; } // dibujo en V cada 5 cm, más marcado en las pasadas nuevas
+      if (V.hum) { const wf = 1 - V.hum * Math.max(0, 1 - r * r) ** 1.5 * (0.8 + 0.4 * streak); R *= wf; Gc *= wf; B *= wf; } // 12/12: barro mojado más oscuro en el fondo/pared baja del surco
       d[o4] = Math.max(0, Math.min(255, R)); d[o4 + 1] = Math.max(0, Math.min(255, Gc)); d[o4 + 2] = Math.max(0, Math.min(255, B));
       const core = Math.max(0, 1 - r * r) ** 0.7, holes = Math.max(0, Math.min(1, (vnz(u, v, 3, 9, 8) * 0.7 + vnz(u, v, 8, 40, 10) * 0.3 - 0.12) * 2.2)); // manchones suaves: la huella no es una cinta pareja (sin cortes regulares)
       d[o4 + 3] = Math.round(255 * Math.max(0, Math.min(1, core * V.a * lvl * (0.55 + 0.45 * holes) * (0.85 + 0.3 * (streak - 0.5))))); } }
@@ -4825,7 +4826,7 @@ const RELIEF = {
     const rutD = Math.min(0.03, (v('roderas', 'profundidad_base_m', 0.012) + v('roderas', 'profundidad_transito_m', 0.03) * Tr * (0.5 + 0.5 * N(d / 55, 2.2, 123)) + v('roderas', 'profundidad_humedad_m', 0.02) * w) * wear * (1 + v('roderas', 'extra_en_pendiente', 0.6) * Math.min(1, G / 0.1)) * g.rut);
     if ((k = K_('roderas'))) z -= rutD * m.trk * k;
     // RODADAS (10/12): pasadas secundarias hundidas y material desplazado de todas las pasadas, según el perfil del piso (src/rodadas.js)
-    if (k && typeof RODADAS !== 'undefined' && RODADAS.current) z += RODADAS.current.dz(d, s, true) * k * (0.6 + 0.4 * Math.min(1.5, Tr));
+    if (k && typeof RODADAS !== 'undefined' && RODADAS.current) z += RODADAS.current.dz(d, s, true, !!(c && c.vis)) * k * (0.6 + 0.4 * Math.min(1.5, Tr)); // c.vis (12/12): relieve de la piel VISIBLE del barro (core.js); sin él, el de la malla física
     if ((k = K_('lomo_central'))) z += rutD * v('lomo_central', 'fraccion_de_rodera', 0.45) * m.ridge * FQ('cordones') * k;
     // cordón de ripio suelto cerca de los bordes (lo que tiran las ruedas), más del lado de afuera de las curvas
     const out = K !== 0 && Math.sign(s) === -Math.sign(K) ? Math.min(1, Math.abs(K) * 60) : 0;

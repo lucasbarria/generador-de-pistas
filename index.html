@@ -1964,7 +1964,7 @@ const Core = (() => {
     // (subSecs) el ancho W[i fraccionario] no existe y el relieve queda en 0. Para apoyarse en la malla REAL, esta función reproduce
     // eso: relieve en las columnas de cada estación (cacheado) e interpolación lineal entre estaciones y entre columnas.
     const RCACHE = new Map();
-    const meshHAt = (d, fi, s) => { const i0 = Math.max(0, Math.min(n - 1, Math.floor(fi))), i1 = Math.min(n - 1, i0 + 1), t = Math.max(0, Math.min(1, fi - i0)), hw = Wat(fi) / 2;
+    const meshHFis = (d, fi, s) => { const i0 = Math.max(0, Math.min(n - 1, Math.floor(fi))), i1 = Math.min(n - 1, i0 + 1), t = Math.max(0, Math.min(1, fi - i0)), hw = Wat(fi) / 2;
       const base = surfH(i0, s) * (1 - t) + surfH(i1, s) * t; if (!o.reliefAt || Math.abs(s) >= hw - 0.01) return base;
       // la malla tiene filas cada 0,5 m (4 por estación) y columnas SCR·hw: relieve exacto en esa grilla e interpolación bilineal
       const q = fi * 4, r0 = Math.floor(q + 1e-9), r1 = r0 + 1, tr = q - r0, f = s / hw; let j = 0; while (j < SCR.length - 2 && SCR[j + 1] < f) j++;
@@ -1973,6 +1973,17 @@ const Core = (() => {
       const sa = SCR[j] * hw, sb = SCR[j + 1] * hw, u = Math.max(0, Math.min(1, (s - sa) / ((sb - sa) || 1)));
       const R0 = relRC(r0, j) + (relRC(r0, j + 1) - relRC(r0, j)) * u, R1 = relRC(r1, j) + (relRC(r1, j + 1) - relRC(r1, j)) * u;
       return base + R0 + (R1 - R0) * tr; };
+    // 12/12 BARRO CON VOLUMEN (foto f104cbb4 de Lucas): en el MUD la malla FÍSICA queda invisible (physOnly) y lo que se ve es una
+    // PIEL fina (OBJECTS_BARRO_SURCO, sin colisión) = malla física + extra visual (surco más hondo, lomos con grumos; RODADAS.dz con
+    // c.vis). SKINS guarda ese extra en la grilla fina de cada piel; meshHAt (calcos, agua) devuelve la altura VISIBLE y meshHFis la
+    // física. Fuera de las pieles las dos son iguales. El extra se apaga a 3 m de cada punta de la piel (sin rajas con el piso vecino).
+    const SKINS = [];
+    const visExtra = (fi, s) => { for (const K of SKINS) { if (fi < K.R[0] || fi > K.R[K.R.length - 1]) continue;
+        let a = 0, b = K.R.length - 1; while (b - a > 1) { const m = (a + b) >> 1; if (K.R[m] <= fi) a = m; else b = m; } const tr = Math.max(0, Math.min(1, (fi - K.R[a]) / ((K.R[b] - K.R[a]) || 1)));
+        const f = s / (Wat(fi) / 2); let j = 0; while (j < SCR.length - 2 && SCR[j + 1] < f) j++; const x = Math.max(0, Math.min(K.SUB * (SCR.length - 1), K.SUB * j + K.SUB * (f - SCR[j]) / ((SCR[j + 1] - SCR[j]) || 1)));
+        const c0 = Math.min(K.NC - 2, Math.floor(x)), u = x - c0, E = K.E, g = (r, c) => E[r * K.NC + c];
+        const e0 = g(a, c0) * (1 - u) + g(a, c0 + 1) * u, e1 = g(b, c0) * (1 - u) + g(b, c0 + 1) * u; return e0 + (e1 - e0) * tr; } return 0; };
+    const meshHAt = (d, fi, s) => meshHFis(d, fi, s) + (SKINS.length ? visExtra(fi, s) : 0);
     // secciones intermedias cada 0,5 m (entre los puntos del eje, que van cada 2 m): los baches necesitan esa resolución
     const subSecs = (A, B, parts) => { const out = []; for (let k = 1; k < parts; k++) { const t = k / parts;
       out.push({ cols: A.cols.map((a, j) => { const b = B.cols[j]; return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, h: a.h + (b.h - a.h) * t, u: a.u + (b.u - a.u) * t, s: a.s + (b.s - a.s) * t, i: b.i === a.i + 1 ? a.i + t : a.i, sc: a.sc + (b.sc - a.sc) * t }; }), /* índice fraccionario: el editor interpola el cambio de altura */ d: A.d + (B.d - A.d) * t, step: A.step / parts }); } return out; };
@@ -2076,6 +2087,31 @@ const Core = (() => {
       run.j0 = Math.max(0, run.i0 - ext(pB)); run.j1 = Math.min(segCount - 1, run.i1 + ext(nB));
       run.own = (pB || nB) ? (dm, sc) => Math.min(pB ? dm - pB.at(sc) : 1e9, nB ? nB.at(sc) - dm : 1e9) : null; // ≥ 0: la celda es de este tramo
       run.dA = dist[run.i0]; run.dB = dist[Math.min(n - 1, run.i1 + 1)]; }
+    // 12/12 piel visible del barro (ver SKINS arriba). Filas del tramo a ≥ (borde irregular + 0,5 m) de los tramos vecinos; cada fila
+    // de 0,5 m se parte en 2 (0,25 m) y cada columna en 3 (~12 cm con 21 columnas): alcanza para el borde desmoronado y los grumos.
+    // Si el relieve visual no difiere del físico (perfil sin profFis, o reliefAt que ignora c.vis) no se arma: el MUD queda como antes.
+    let nPiel = 0;
+    const pielBarro = (run, secs, r) => { if (!o.reliefAt || !secs.length || secs[0].cols.length !== SCR.length) return null;
+      const pB = r > 0 ? jagB[r - 1] : null, nB = jagB[r] || null, hayA = closed || r > 0, hayB = closed || r < runs.length - 1;
+      const dS0 = run.dA + (hayA ? (pB ? pB.amp : 0) + 0.5 : 0), dS1 = run.dB - (hayB ? (nB ? nB.amp : 0) + 0.5 : 0);
+      const okQ = q => secs[q] && !secs[q].skip && secs[q].cols.length === SCR.length && secs[q].d <= dS1 + 1e-6;
+      let qa = 0; while (qa < secs.length && !(secs[qa].d >= dS0 - 1e-6 && okQ(qa))) qa++; let qb = qa; while (okQ(qb + 1)) qb++;
+      if (qa >= secs.length || qb - qa < 16) return null; for (let q = qa + 1; q <= qb; q++) if (secs[q].cols[0].i < secs[q - 1].cols[0].i) return null; // vuelta del circuito: sin piel
+      const SUB = Math.max(1, Math.floor(63 / (SCR.length - 1))), RS = 2, NC = SUB * (SCR.length - 1) + 1, /* ribbonMeshes: ≤ 64 columnas */ dA = secs[qa].d, dB = secs[qb].d, FADE = 3;
+      const fila = (A, B, t) => { const cols = []; for (let k = 0; k < NC; k++) { const j = Math.min(SCR.length - 2, Math.floor(k / SUB)), v = k / SUB - j, L = (P, f) => (P.cols[j][f] * (1 - v) + P.cols[j + 1][f] * v);
+          const g = f => L(A, f) * (1 - t) + L(B, f) * t; cols.push({ x: g('x'), y: g('y'), u: g('u'), s: g('s'), sc: g('sc'), i: A.cols[0].i * (1 - t) + B.cols[0].i * t }); }
+        return { cols, d: A.d * (1 - t) + B.d * t, step: A.step / RS }; };
+      const F = []; for (let q = qa; q < qb; q++) for (let r2 = 0; r2 < RS; r2++) F.push(fila(secs[q], secs[q + 1], r2 / RS)); F.push(fila(secs[qb], secs[qb], 0));
+      const E = new Float32Array(F.length * NC); let mx = 0;
+      for (let r2 = 0; r2 < F.length; r2++) { const q = F[r2], fi = q.cols[0].i, hw = Wat(fi) / 2, w0 = Math.max(0, Math.min(1, (q.d - dA) / FADE, (dB - q.d) / FADE)), w = w0 * w0 * (3 - 2 * w0); if (!w) continue;
+        const c = ctxAt(q.d), cv = { ...c, vis: true };
+        for (let k = 0; k < NC; k++) { const sc = q.cols[k].s; if (Math.abs(sc) >= hw - 0.01) continue; const e = (o.reliefAt(q.d, sc, hw, cv) - o.reliefAt(q.d, sc, hw, c)) * w; E[r2 * NC + k] = e; mx = Math.max(mx, Math.abs(e)); } }
+      if (mx < 1e-4) return null;
+      const K = { R: Float64Array.from(F, q => q.cols[0].i), E, NC, SUB }; SKINS.push(K);
+      for (const q of F) for (const c of q.cols) c.h = meshHAt(q.d, c.i, c.s);
+      const pc = { next: () => `OBJECTS_${++nPiel}_` };
+      for (const m of ribbonMeshes(F, false, 'BARRO_SURCO', MAT[run.key], 7, pc, 300)) { m.road = true; m.pielBarro = true; meshes.push(m); }
+      return { qa, qb }; };
     for (const run of runs) {
       const secs = [];
       const rutMode = !!run.rt;
@@ -2119,8 +2155,11 @@ const Core = (() => {
       const bands = rutMode && secs.length && secs[0].cols.length === 21 ? [[0, 3, LKr], [3, 7, run.key], [7, 13, LKr], [13, 17, run.key], [17, 20, LKr]] // huellones: lomo y labios con ripio suelto (menos agarre), fondo firme
         : o.reliefAt && !rutMode && (run.key === 'GRAVEL' || run.key === 'CLAY' || run.key === 'STONY') && secs.length && secs[0].cols.length === SCR.length
         ? BANDS(run.key) : [[0, secs.length ? secs[0].cols.length - 1 : 0, run.key]];
+      const SK = run.key === 'MUD' && !rutMode && bands.length === 1 ? pielBarro(run, secs, runs.indexOf(run)) : null; // filas [qa, qb) con piel visible
       for (const [a, b, key] of bands) { const part = bands.length > 1 ? secs.map(q => ({ ...q, cols: q.cols.slice(a, b + 1) })) : secs;
-        for (const m of ribbonMeshes(part, false, key, MAT[run.key], 7, { next: () => cnt(key) }, 1500, OWN ? (i, k) => OWN(i, k, a) : null)) { m.road = true; meshes.push(m); } }
+        const kp = OWN ? (i, k) => OWN(i, k, a) : null, enSK = i => SK && i >= SK.qa && i < SK.qb;
+        for (const m of ribbonMeshes(part, false, key, MAT[run.key], 7, { next: () => cnt(key) }, 1500, SK ? (i, k) => !enSK(i) && (!kp || kp(i, k)) : kp)) { m.road = true; meshes.push(m); }
+        if (SK) for (const m of ribbonMeshes(part, false, key, MAT[run.key], 7, { next: () => cnt(key) }, 1500, (i, k) => enSK(i) && (!kp || kp(i, k)))) { m.road = true; m.physOnly = true; meshes.push(m); } }
       if (run.own) CLIP((q, k) => { for (const [a, b, key] of bands) if (k >= a && k < b) return key; return null; }, MAT[run.key]);
       if (STONY[run.key] && !rutMode) placeStones(core, run.key);
     }
@@ -2558,17 +2597,17 @@ const Core = (() => {
       if (capaOn) mats.add(CLV);
       const sm = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
       for (let p = 0; p < ROD.passes.length; p++) { const P = ROD.passes[p], lvl = Math.max(1, Math.min(7, Math.round(P.edad * 7))), u0 = lvl / 8, u1 = (lvl + 1) / 8;
-        for (const ws of [-1, 1]) for (const MAT of mats) { const secs = [];
+        for (const ws of [-1, 1]) for (const MAT of mats) { const secs = [], BARRO9 = MAT === 'fade_rodada_barro' && !capaOn && SKINS.length > 0; // 12/12: sobre la piel honda del barro, 9 columnas y filas de 0,25 m (con 3 el calco quedaba plano sobre el surco)
           // una cinta por material de calco: donde cambia la superficie, la pasada sigue con el calco del piso nuevo
           for (let i = 0; i < n; i++) { const PF = ROD.perfil(dist[i]), propio = PF.mat === MAT, capa = capaOn && MAT === CLV && !propio, PX = propio ? PF : PCLV, I = P.I[i] * (P.principal ? 1 : PX.sec), rt = !!(o.rutAt && o.rutAt(dist[i]));
             if ((!propio && !capa) || I < 0.06 || rt) { secs.push({ cols: [0, 1, 2].map(() => ({ x: C[i][0], y: C[i][1], h: hs[i], u: u0 })), d: dist[i], step, skip: true }); continue; }
             const half = PX.ancho * (P.ancho / 0.2) * (0.9 + 0.7 * Math.min(1, I / Math.max(0.05, P.edad))) * (PX.calco || 1) /* 12/12: nieve, lugar para los grumos */, hwI = W[i] / 2, cs = Math.max(-hwI + half + 0.05, Math.min(hwI - half - 0.05, P.c[i] + ws * ROD.sepAt(P, i) / 2)); // nunca fuera del camino
-            const cols = [-half, 0, half].map((o2, k) => { const sc = cs + o2, [x, y] = pos(i, sc); return { x, y, h: 0, u: k === 0 ? u0 : k === 1 ? (u0 + u1) / 2 : u1, i, sc, s: sc }; });
+            const cols = (BARRO9 ? [-4, -3, -2, -1, 0, 1, 2, 3, 4] : [-1, 0, 1]).map(f => { const o2 = f * half / (BARRO9 ? 4 : 1), sc = cs + o2, [x, y] = pos(i, sc); return { x, y, h: 0, u: u0 + (u1 - u0) * (o2 / half + 1) / 2, i, sc, s: sc }; });
             secs.push({ cols, d: dist[i], step, skip: false }); }
           if (!secs.some(q => !q.skip)) continue;
           // filas intermedias cada 0,5 m como la malla, y altura sobre la malla real + 8 mm (clavos + 10 mm)
           // (con capa de hielo: filas cada 0,25 m, para que el recorte por cobertura siga el borde curvo y termine en punta)
-          const parts = Math.max(1, (rodCfg && rodCfg.filas) || 4) * (capaOn ? 2 : 1);
+          const parts = Math.max(1, (rodCfg && rodCfg.filas) || 4) * (capaOn || BARRO9 ? 2 : 1);
           const fine = []; for (let k = 0; k < secs.length; k++) { const A = secs[k], B = secs[k + 1]; fine.push(A); if (B && !A.skip && !B.skip) for (const q of subSecs(A, B, parts)) { q.skip = false; fine.push(q); } }
           // cobertura de hielo por fila y por LADO de la rueda: cada mitad de la cinta se recorta hacia el centro según la cobertura
           // en el centro, a media mitad y en el borde de esa mitad (la menor manda) → la cinta no sale del borde curvo del hielo.
@@ -2697,7 +2736,7 @@ const Core = (() => {
           nuevo(); } } }
     const segs = routeSegs();
     for (const m of meshes) m.route = true;
-    return { rodadas: ROD, meshH: meshHAt, hieloAt, meshes, segs, C, T, hs, raw, dist, total, n, K, W, SL, SURF, PAT, SCR, closed, CS, DL: DLs, DR: DRs, EX, surfH, SP, CKL, CKR, CF, cuts, CROWN, crownAt, tipos: BTT, pesos: BTW, variantes: VTT, HUM, HO, FOR, accessPts, ctxAt, stones: stats, cordonDetalle: stats.cordon, sideBands: o.sideVis ? sideBands : null, SB: { W: SB_W, P: SB_P, M: SB_M } };
+    return { rodadas: ROD, meshH: meshHAt, meshHFis, hieloAt, meshes, segs, C, T, hs, raw, dist, total, n, K, W, SL, SURF, PAT, SCR, closed, CS, DL: DLs, DR: DRs, EX, surfH, SP, CKL, CKR, CF, cuts, CROWN, crownAt, tipos: BTT, pesos: BTW, variantes: VTT, HUM, HO, FOR, accessPts, ctxAt, stones: stats, cordonDetalle: stats.cordon, sideBands: o.sideVis ? sideBands : null, SB: { W: SB_W, P: SB_P, M: SB_M } };
   }
 
   // ---------- Modo ZONA (mundo abierto) ----------
@@ -7644,7 +7683,13 @@ const RGMASK = (() => {
     pedregoso:      { prof: 0.006, labio: 0.004, ancho: 0.20, mat: 'fade_rodada',       sec: 0.8, fis: true },   // rígido: casi sin surco, polvo en la pasada
     tierra:         { prof: 0.016, labio: 0.007, ancho: 0.21, mat: 'fade_rodada_tierra', sec: 1.0, fis: true }, // 11/12: color de la tierra (foto), no del ripio
     tierra_humeda:  { prof: 0.026, labio: 0.010, ancho: 0.22, mat: 'fade_rodada_tierra_h',     sec: 1.0, fis: true },
-    barro:          { prof: 0.065, labio: 0.026, ancho: 0.24, mat: 'fade_rodada_barro',     sec: 1.0, fis: true },
+    // 12/12 (volumen, foto f104cbb4 de Lucas): surcos hondos de rally muy usado con lomos de barro removido. VISUAL vs FÍSICO separados:
+    // prof/labio = malla VISIBLE (piel fina OBJECTS_BARRO_SURCO de core.js); profFis/labioFis = malla FÍSICA (invisible en el MUD), más
+    // moderada para que la rueda no caiga en un surco de 13 cm hasta probarlo manejando. prin/prinFis: cuánto se hunde además la pasada
+    // PRINCIPAL (visual/física) sobre la rodera de RGMASK (≤ 3 cm), que antes era todo su hundimiento. Física de la principal ≈ 3 + 0,5 ×
+    // 7,5 ≈ 6,5 cm; visible ≈ 3 + 0,8 × 13 ≈ 13 cm: la diferencia la llena en buena parte el agua del fondo (aguaBarro). irr:
+    // irregularidad (ancho, hondura, labio y grumos a lo largo), solo en lo visual. PROVISIONALES: a ojo de la foto, sin medición.
+    barro:          { prof: 0.13, profFis: 0.075, labio: 0.06, labioFis: 0.03, ancho: 0.24, prin: 0.8, prinFis: 0.5, irr: 1, mat: 'fade_rodada_barro',     sec: 1.0, fis: true },
     nieve:          { prof: 0.030, labio: 0.020, ancho: 0.22, mat: 'fade_rodada_nieve', sec: 1.4, fis: true, calco: 1.25 },   // nieve compactada y desplazada a los costados. calco (12/12): la cinta del calco es 1,25× más ancha que la banda para que entren los grumos de nieve desplazada (nieveAtlas)
     hielo:          { prof: 0,     labio: 0,     ancho: 0.20, mat: 'fade_rodada_hielo', sec: 0.7, fis: false },  // pulido por el tránsito: solo brillo, sin surcos
     // 11/12 (hielo fase 2): neumáticos con CLAVOS sobre hielo. Sin surco (prof 0): solo calco de perforaciones y rayas. El atlas
@@ -7722,26 +7767,42 @@ const RGMASK = (() => {
       // compactación (0–1, superpuesta), material desplazado (0–1) y profundidad/alto en metros para (d, s)
       // geo = true: versión para la MALLA (columnas cada ~0,35 m): banda más ancha y labio más ancho para que la malla no
       // registre un surco a medias según dónde caiga la rueda entre dos columnas (revisión independiente del 10/12)
-      at(d, s, soloSecundarias, geo) {
-        const [i, t] = st(d); let keep = 1, lip = 0;
-        for (const P of passes) { const skipC = soloSecundarias && P.principal; // la principal ya la hunde RGMASK: acá solo aporta su labio
-          const I = P.I[i] * (1 - t) + P.I[i + 1] * t; if (I < 0.02) continue; const c = P.c[i] * (1 - t) + P.c[i + 1] * t, wb = geo ? Math.max(P.ancho, 0.34) : P.ancho;
-          const sp = P.sepArr ? P.sepArr[i] * (1 - t) + P.sepArr[i + 1] * t : sep, lw = geo ? 0.16 : 0.09, lo = geo ? 0.12 : 0.08;
-          for (const ws of [-1, 1]) { const x = Math.abs(s - (c + ws * sp / 2));
-            if (x < wb) { if (!skipC) { const u = x / wb, b = (1 - u * u) * (1 - u * u); keep *= 1 - I * b; } }
-            else if (x < wb + lo + 2.5 * lw) { const u = (x - wb - lo) / lw; lip = Math.max(lip, I * Math.exp(-u * u)); } } }
+      // pPrin (12/12, opcional): peso del hundimiento de la principal cuando soloSecundarias (0 = como siempre: la hunde RGMASK).
+      // irr (12/12, opcional, 0–1): irregularidad a lo largo por rueda (ancho y hondura del surco, alto, ancho y distancia del labio)
+      // y grumos en el labio. La hondura solo se ACHICA (factor ≤ 1): nunca más hondo que el perfil.
+      at(d, s, soloSecundarias, geo, pPrin, irr) {
+        const [i, t] = st(d); let keep = 1, lip = 0; const J = irr > 0 ? irr : 0;
+        for (let pi = 0; pi < passes.length; pi++) { const P = passes[pi], wP = soloSecundarias && P.principal ? (pPrin || 0) : 1; // la principal ya la hunde RGMASK: acá solo aporta su labio
+          const I = P.I[i] * (1 - t) + P.I[i + 1] * t; if (I < 0.02) continue; const c = P.c[i] * (1 - t) + P.c[i + 1] * t;
+          const sp = P.sepArr ? P.sepArr[i] * (1 - t) + P.sepArr[i + 1] * t : sep;
+          for (const ws of [-1, 1]) { const x0 = s - (c + ws * sp / 2), x = Math.abs(x0);
+            let wb = geo ? Math.max(P.ancho, 0.34) : P.ancho, lw = geo ? 0.16 : 0.09, lo = geo ? 0.12 : 0.08, fD = 1, fL = 1;
+            if (J) { const k = pi * 2 + (ws > 0 ? 1 : 0) + (x0 > 0 ? 17 : 0), sk = seed + 900 + k * 13; // cada rueda y cada costado con su ruido
+              wb *= 1 + J * 0.22 * (vn1(d / 2.1, sk) - 0.5) + J * 0.08 * (vn1(d / 0.55, sk + 1) - 0.5);           // borde desmoronado
+              fD = 1 - J * 0.3 * vn1(d / 3.3, sk + 2);                                                              // hondura despareja (≤ 1)
+              lo *= 1 + J * 0.6 * (vn1(d / 1.7, sk + 3) - 0.5); lw *= 1 + J * 0.5 * (vn1(d / 2.6, sk + 4) - 0.5);    // lomo más cerca/lejos, más ancho/angosto
+              const g = 0.55 * vn1(d / 0.38 + x * 2.6, sk + 5) + 0.45 * vn1(d / 0.21 + x * 5.3, sk + 6);              // grumos (~0,2–0,4 m)
+              fL = (0.55 + 0.75 * vn1(d / 2.2, sk + 7)) * (1 + J * 0.7 * (g - 0.5)); }
+            if (x < wb) { if (wP > 0) { const u = x / wb, b = (1 - u * u) * (1 - u * u); keep *= 1 - I * b * wP * fD; } }
+            else if (x < wb + lo + 2.5 * lw) { const u = (x - wb - lo) / lw; lip = Math.max(lip, I * fL * Math.exp(-u * u)); } } }
         const comp = 1 - keep; return { comp, lip: lip * (1 - comp) };
       },
       // perfil en d; si perfilAt devuelve { a, b, t } (cambio de superficie), profundidad y labio se mezclan de a poco
-      perfilMix(d) { const q = perfilAt(d); if (typeof q === 'string') { const P = PERFIL[q] || PERFIL.ninguno; return { nombre: q, prof: P.prof, labio: P.labio, P }; }
-        const A = PERFIL[q.a] || PERFIL.ninguno, B = PERFIL[q.b] || PERFIL.ninguno, t = q.t || 0;
-        return { nombre: t < 0.5 ? q.a : q.b, prof: A.prof * (1 - t) + B.prof * t, labio: A.labio * (1 - t) + B.labio * t, P: t < 0.5 ? A : B }; },
+      // 12/12: además de prof/labio (visual) mezcla profFis/labioFis (física; sin dato = igual a la visual), prin e irr
+      perfilMix(d) { const q = perfilAt(d), ext = P => ({ prof: P.prof, labio: P.labio, profFis: P.profFis ?? P.prof, labioFis: P.labioFis ?? P.labio, prin: P.prin || 0, prinFis: P.prinFis || 0, irr: P.irr || 0 });
+        if (typeof q === 'string') { const P = PERFIL[q] || PERFIL.ninguno; return { nombre: q, ...ext(P), P }; }
+        const A = PERFIL[q.a] || PERFIL.ninguno, B = PERFIL[q.b] || PERFIL.ninguno, t = q.t || 0, a = ext(A), b = ext(B), o = { nombre: t < 0.5 ? q.a : q.b, P: t < 0.5 ? A : B };
+        for (const k of Object.keys(a)) o[k] = a[k] * (1 - t) + b[k] * t; return o; },
       perfil(d) { return this.perfilMix(d).P; },
-      dz(d, s, soloSecundarias) { const M = this.perfilMix(d); if (!M.prof && !M.labio) return 0; const r = this.at(d, s, soloSecundarias, true);
+      // vis (12/12): false/undefined = malla FÍSICA (profFis/labioFis, principal con prinFis, sin irregularidad);
+      // true = malla VISIBLE (prof/labio, principal con prin, irregularidad irr). Sin profFis en el perfil las dos coinciden
+      // salvo prin/irr (solo barro los trae).
+      dz(d, s, soloSecundarias, vis) { const M = this.perfilMix(d), pf = vis ? M.prof : M.profFis, lb = vis ? M.labio : M.labioFis; if (!pf && !lb) return 0;
+        const r = this.at(d, s, soloSecundarias, true, vis ? M.prin : M.prinFis, vis ? M.irr : 0);
         // 11/12 (prueba universal): el labio de una pasada pegada al borde levantaba hasta 1 cm la ÚLTIMA columna del camino, que
         // comparte vértices con la banquina (sin rodadas): escalón/raja en la unión. Se apaga en los últimos 35 cm.
         const [i, t] = st(d), hw = HW[i] * (1 - t) + HW[Math.min(n - 1, i + 1)] * t, e = Math.max(0, Math.min(1, (hw - Math.abs(s)) / 0.35));
-        return (-M.prof * r.comp + M.labio * r.lip) * e; },
+        return (-pf * r.comp + lb * r.lip) * e; },
       sepAt(P, i) { return P.sepArr ? P.sepArr[i] : this.sep; },
     };
     return R0;
@@ -9448,7 +9509,7 @@ const RODADA_VAR = {
   fade_rodada_nieve: { fixed: [96, 104, 120], con: 0.10, a: 0.72, tread: 0.3, atlas: 'nieve' }, // 12/12: atlas propio RODADAS.nieveAtlas (compactada + grumos + hielo en frenada); fixed/tread quedan solo como respaldo sin rodadas.js. Antes: // test302: en la nieve no se veía ninguna huella; en las fotos de Lucas son líneas gris azuladas bien marcadas   // 11/12 (fotos de Lucas): la huella en nieve es nieve pisada, más gris que el resto   // 11/12: la nieve bajó a media ~150 (nieveMix): huella más oscura para que siga contrastando
   fade_rodada_hielo: { fixed: [78, 84, 92], con: 0.05, a: 0.18, tread: 0.12 }, // test299: las huellas claras parecían pintura blanca sobre el hielo negro; ahora apenas más claras que el hielo, pulidas
   fade_rodada_tierra_h: { k: 0.72, sat: 1.0, con: 0.25, a: 0.62, tint: [1, 0.97, 0.95], src: 'tierra', tile: 4, tread: 0.12 }, // test306: la tierra mojada usaba la huella de ripio (franjas oliva)
-  fade_rodada_barro: { k: 0.7, sat: 1.0, con: 0.3, a: 0.7, tint: [1, 0.98, 0.95], src: 'mud', tile: 4, tread: 0.15 }, // test306: idem en el barro
+  fade_rodada_barro: { k: 0.7, sat: 1.0, con: 0.3, a: 0.7, tint: [1, 0.98, 0.95], src: 'mud', tile: 4, tread: 0.15, hum: 0.3 }, // test306: idem en el barro. hum (12/12, barro con volumen): pared HÚMEDA del surco, más oscura hacia el centro (junto al agua) y sin cambio en el borde (alfa ya va a 0)
   fade_rodada_clavos: { clavos: true }, // hielo fase 2: neumáticos con clavos sobre hielo (atlas propio: clavosCanvas)
   fade_rodada_tierra: { k: 0.94, sat: 0.9, con: 0.22, a: 0.5, /* test291: con 0,78 eran manchas oscuras */ tint: [1, 0.98, 0.96], src: 'tierra', tile: 4 }, // test290: sobre la tierra colorada la rodada de ripio era una franja gris
 };
@@ -9504,7 +9565,7 @@ function clavosCanvas() {
         const h = e * fA * (S.haze + S.scrape * zone) * (0.85 + 0.3 * vn(u, v, 12, 300, sd + 9)), o = A[q];
         A[q] = 1 - (1 - o) * (1 - h); Wt[q] = (Wt[q] * o + 0.6 * h) / Math.max(1e-6, A[q]); } }
     for (let py = 0; py < H; py++) for (let px = 0; px < CW; px++) { const q = py * CW + px, o4 = (py * W + col * CW + px) * 4, w = Wt[q], g = 0.97 + 0.06 * hs(px, py, sd);
-      d[o4] = Math.min(255, (120 + 105 * w) * g); d[o4 + 1] = Math.min(255, (124 + 106 * w) * g); d[o4 + 2] = Math.min(255, (130 + 108 * w) * g); d[o4 + 3] = Math.round(255 * Math.min(0.72, A[q])); /* test313: velo bajo (sin bandas anchas); solo las rayas llegan alto */ } }
+      d[o4] = Math.min(255, (96 + 70 * w) * g); d[o4 + 1] = Math.min(255, (100 + 70 * w) * g); d[o4 + 2] = Math.min(255, (108 + 70 * w) * g); d[o4 + 3] = Math.round(255 * Math.min(0.38, 0.5 * A[q])); /* test329c: en AC salían como rayas blancas macizas de pintura vial */ /* test313: velo bajo (sin bandas anchas); solo las rayas llegan alto */ } }
   x.putImageData(im, 0, 0); cv.__raw = d; cv.__clavos = true; return (CLAVOS_CV = cv);
 }
 function rodadaCanvas(k) {
@@ -9528,6 +9589,7 @@ function rodadaCanvas(k) {
         const r0 = m0 + (s0 - m0) * V.con, g0 = m1 + (s1 - m1) * V.con, b0 = m2 + (s2 - m2) * V.con, L = 0.3 * r0 + 0.59 * g0 + 0.11 * b0, f = V.k * (1 + 0.08 * (streak - 0.5));
         R = (L + (r0 - L) * V.sat) * f * V.tint[0]; Gc = (L + (g0 - L) * V.sat) * f * V.tint[1]; B = (L + (b0 - L) * V.sat) * f * V.tint[2]; }
       if (V.tread) { const ax = Math.abs(u - 0.5), ph = v * 6 / 0.05 + 1.4 * ax + 0.15 * vnz(u, v, 2, 40, 12), t = ph - Math.floor(ph), blk = ax < 0.4 ? Math.max(0, Math.min(1, (0.42 - Math.abs(t - 0.5)) * 8)) : 0.5; const tf = 1 + V.tread * (blk - 0.5) * 2 * (0.4 + 0.6 * lvl); R *= tf; Gc *= tf; B *= tf; } // dibujo en V cada 5 cm, más marcado en las pasadas nuevas
+      if (V.hum) { const wf = 1 - V.hum * Math.max(0, 1 - r * r) ** 1.5 * (0.8 + 0.4 * streak); R *= wf; Gc *= wf; B *= wf; } // 12/12: barro mojado más oscuro en el fondo/pared baja del surco
       d[o4] = Math.max(0, Math.min(255, R)); d[o4 + 1] = Math.max(0, Math.min(255, Gc)); d[o4 + 2] = Math.max(0, Math.min(255, B));
       const core = Math.max(0, 1 - r * r) ** 0.7, holes = Math.max(0, Math.min(1, (vnz(u, v, 3, 9, 8) * 0.7 + vnz(u, v, 8, 40, 10) * 0.3 - 0.12) * 2.2)); // manchones suaves: la huella no es una cinta pareja (sin cortes regulares)
       d[o4 + 3] = Math.round(255 * Math.max(0, Math.min(1, core * V.a * lvl * (0.55 + 0.45 * holes) * (0.85 + 0.3 * (streak - 0.5))))); } }
@@ -12857,7 +12919,7 @@ const RELIEF = {
     const rutD = Math.min(0.03, (v('roderas', 'profundidad_base_m', 0.012) + v('roderas', 'profundidad_transito_m', 0.03) * Tr * (0.5 + 0.5 * N(d / 55, 2.2, 123)) + v('roderas', 'profundidad_humedad_m', 0.02) * w) * wear * (1 + v('roderas', 'extra_en_pendiente', 0.6) * Math.min(1, G / 0.1)) * g.rut);
     if ((k = K_('roderas'))) z -= rutD * m.trk * k;
     // RODADAS (10/12): pasadas secundarias hundidas y material desplazado de todas las pasadas, según el perfil del piso (src/rodadas.js)
-    if (k && typeof RODADAS !== 'undefined' && RODADAS.current) z += RODADAS.current.dz(d, s, true) * k * (0.6 + 0.4 * Math.min(1.5, Tr));
+    if (k && typeof RODADAS !== 'undefined' && RODADAS.current) z += RODADAS.current.dz(d, s, true, !!(c && c.vis)) * k * (0.6 + 0.4 * Math.min(1.5, Tr)); // c.vis (12/12): relieve de la piel VISIBLE del barro (core.js); sin él, el de la malla física
     if ((k = K_('lomo_central'))) z += rutD * v('lomo_central', 'fraccion_de_rodera', 0.45) * m.ridge * FQ('cordones') * k;
     // cordón de ripio suelto cerca de los bordes (lo que tiran las ruedas), más del lado de afuera de las curvas
     const out = K !== 0 && Math.sign(s) === -Math.sign(K) ? Math.min(1, Math.abs(K) * 60) : 0;
@@ -18971,7 +19033,10 @@ function aguaMeshes(B, res) {
 // del labio; la orilla es donde ese nivel corta la malla real (meshH), como en la cuneta. Tramos discontinuos: cobertura objetivo
 // ~35–45 % del largo con seco/húmedo y ~70 % con lluvia. Solo visual (OBJECTS_: sin colisión; la física del MUD no cambia).
 // cov = fracción de tramos mojados que se sortea; la cobertura medida queda ~0,6× (puntas, surcos poco hondos, cruces de pasadas).
-const AGUA_BARRO = { seco: { cov: 0.58, fill: 0.42 }, humedo: { cov: 0.64, fill: 0.5 }, despues: { cov: 0.78, fill: 0.6 }, lluvia: { cov: 0.92, fill: 0.7 } };
+// 12/12 (barro con volumen): el surco VISIBLE ahora mide ~10–16 cm (piel de core.js; res.meshH es la altura visible). Con fill 0,42–0,7
+// el agua llegaba casi al labio y se veía como una mancha pintada; ahora llena el FONDO (~⅓–½ de la hondura), bien adentro del surco,
+// y la orilla corta la pared irregular (borde desmoronado) → orillas irregulares que el barro del borde tapa en parte.
+const AGUA_BARRO = { seco: { cov: 0.58, fill: 0.34 }, humedo: { cov: 0.64, fill: 0.4 }, despues: { cov: 0.78, fill: 0.48 }, lluvia: { cov: 0.92, fill: 0.56 } };
 function aguaBarro(res, C, barro, rn, add, newMesh) {
   const cfg = AGUA_BARRO[C.clima] || AGUA_BARRO.humedo, RD = res.rodadas, n = res.n, dist = res.dist, DS = 0.25;
   const mi = []; for (let i = 0; i < n; i++) if (barro(i)) mi.push(i); if (!mi.length) return 0;
