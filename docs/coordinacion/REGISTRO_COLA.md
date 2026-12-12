@@ -35,3 +35,8 @@ Estados: PREPARADO, ENVIADO, EN EJECUCIÓN, COMPLETADO, FALLIDO, CANCELADO, BLOQ
 | test321b | Instalar hielo_fisa/fisb | claude_test321b.ps1 | 11/12 22:39 | exports de test321 | COMPLETADO parcial | instaladas; error al editar el surfaces.ini ($T y $t son la misma variable en PowerShell) | claude_test321b_log.txt |
 | test321c | Reintento de la instalación | claude_test321c.ps1 | 11/12 22:41 | — | FALLIDO | las pistas ya existían (install no sobrescribe): sin cambios | claude_test321c_log.txt |
 | test321d | FRICTION 0,95 en el ICE de hielo_fisb + verificación | claude_test321d.ps1 | 11/12 22:43 | — | COMPLETADO | fisa 0,25 / fisb 0,95, las dos con _EXT_SURFACE_TYPE=ICE | claude_test321d_log.txt |
+| test322 | Agua en los surcos del barro (aguaBarro) | claude_test322.ps1 | 11/12 23:08 | + fix24 | COMPLETADO | aparece agua, pero en placas rectangulares azules (material puddle) | claude_test322_log.txt |
+| test323 | Nieve: manchones, tile 4 m, media 158 | claude_test323.ps1 | 11/12 23:27 | + fix25 | COMPLETADO | más relieve, pero blanca y arrugada | claude_test323_log.txt |
+| test324 | Agua del barro en punta, material puddle_barro | claude_test324.ps1 | 12/12 00:12 | + fix26 | COMPLETADO | marrón y con forma redondeada; beige plano | claude_test324_log.txt |
+| test325 | Nieve: media 132, relieve 2,0 | claude_test325.ps1 | 12/12 00:31 | + fix27 | COMPLETADO | menos arrugada, gris azulada suave: aceptable | claude_test325_log.txt |
+| test326 | Agua del barro más oscura y con brillo | claude_test326.ps1 | 12/12 00:50 | + fix28 | COMPLETADO | algo más oscura; sigue plana. El piso de barro de abajo parece ripio gris oliva, no barro (pendiente) | claude_test326_log.txt |
