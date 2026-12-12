@@ -28,7 +28,7 @@
     tierra:         { prof: 0.016, labio: 0.007, ancho: 0.21, mat: 'fade_rodada_tierra', sec: 1.0, fis: true }, // 11/12: color de la tierra (foto), no del ripio
     tierra_humeda:  { prof: 0.026, labio: 0.010, ancho: 0.22, mat: 'fade_rodada_tierra_h',     sec: 1.0, fis: true },
     barro:          { prof: 0.065, labio: 0.026, ancho: 0.24, mat: 'fade_rodada_barro',     sec: 1.0, fis: true },
-    nieve:          { prof: 0.030, labio: 0.020, ancho: 0.22, mat: 'fade_rodada_nieve', sec: 1.4, fis: true },   // nieve compactada y desplazada a los costados
+    nieve:          { prof: 0.030, labio: 0.020, ancho: 0.22, mat: 'fade_rodada_nieve', sec: 1.4, fis: true, calco: 1.25 },   // nieve compactada y desplazada a los costados. calco (12/12): la cinta del calco es 1,25× más ancha que la banda para que entren los grumos de nieve desplazada (nieveAtlas)
     hielo:          { prof: 0,     labio: 0,     ancho: 0.20, mat: 'fade_rodada_hielo', sec: 0.7, fis: false },  // pulido por el tránsito: solo brillo, sin surcos
     // 11/12 (hielo fase 2): neumáticos con CLAVOS sobre hielo. Sin surco (prof 0): solo calco de perforaciones y rayas. El atlas
     // fade_rodada_clavos tiene 4 estados de maniobra × 2 edades (ver estadoClavos y clavosCanvas en app.js).
@@ -129,6 +129,73 @@
     };
     return R0;
   }
-  const API = { build, PERFIL, perfilDeClave, estadoClavos, ESTADOS_CLAVOS, current: null };
+  // 12/12 NIEVE (foto de referencia de Lucas: dos surcos con el dibujo fino del neumático, nieve removida en grumos con sombra
+  // gris azulada a los costados y nieve lisa entre las huellas). Atlas RGBA del calco fade_rodada_nieve, puro (sin canvas: lo usan
+  // app.js y los tests). Mismas medidas que las otras rodadas: W×H con columnas de CW px; v = metros / 6 (periódico en v), u = ancho
+  // de la cinta (≈ 0,5–1 m; el surco ocupa el centro, |u−0,5| < ~0,27, y los grumos el resto).
+  // Columna j ≥ 1: pasada de antigüedad j/7 (7 = principal). Columna 0: la principal en zona de frenada (core.js con ctxAt BZ):
+  // igual a la 7 + manchones chicos de hielo expuesto (gris oscuro con destellos), nada más.
+  // Capas: (1) nieve compactada: lisa, apenas más gris azulada, con chevrones finos (3 cm) que aparecen y se borran por tramos;
+  // (2) pared del surco: sombra azulada fina de un lado, borde claro del otro; (3) nieve desplazada: grumos con relieve horneado
+  // (lado iluminado claro, lado en sombra gris azulado), densos junto al surco y sueltos hacia afuera; (4) lo demás alfa 0.
+  // Ancho, posición, intensidad y dibujo varían a lo largo con ruido periódico suave; el borde lleva además ruido fino.
+  // Pensado para mezcla real (blend 1 en el KN5, ver writeMats): alfa continuo y bajo (≤ ~0,6), sin depender del corte en 0,5.
+  function nieveAtlas(W, H, CW) {
+    W = W || 512; H = H || 2048; CW = CW || 64; const NC = Math.round(W / CW), d = new Uint8ClampedArray(W * H * 4);
+    const hs = (i, j, s) => { const v = Math.sin(i * 127.1 + j * 311.7 + s * 74.7) * 43758.5453; return v - Math.floor(v); };
+    const vn = (u, v, gx, gy, s) => { const X = u * gx, Y = v * gy, i = Math.floor(X), j = Math.floor(Y), a = X - i, b = Y - j, sa = a * a * (3 - 2 * a), sb = b * b * (3 - 2 * b), w = q => ((q % gy) + gy) % gy;
+      return (hs(i, w(j), s) * (1 - sa) + hs(i + 1, w(j), s) * sa) * (1 - sb) + (hs(i, w(j + 1), s) * (1 - sa) + hs(i + 1, w(j + 1), s) * sa) * sb; };
+    const v1 = (v, g, s) => vn(0.5, v, 1, g, s); // ruido solo a lo largo (periódico en el tile)
+    const ss = (a, b, t) => { const q = Math.max(0, Math.min(1, (t - a) / (b - a))); return q * q * (3 - 2 * q); };
+    const SN = [132, 134, 138];                  // nieve de base (nieveMix, media ~132): referencia de los colores de abajo
+    const CMP = [110, 116, 132];                 // compactada: apenas más gris y azulada
+    const SHD = [84, 96, 122], LIT = [172, 174, 178], ICE = [66, 72, 84];
+    // alto de los grumos (para el relieve horneado): dos escalas, celdas ~4–8 cm
+    const lump = (u, v, s) => 0.5 * vn(u, v, 9, 100, s) + 0.32 * vn(u, v, 20, 230, s + 1) + 0.18 * vn(u, v, 40, 470, s + 2);
+    for (let col = 0; col < NC; col++) {
+      const lvl = col === 0 ? 1 : col / 7, ice = col === 0, sd = 11 + (col === 0 ? 7 : col) * 17; // col 0 comparte la semilla de la 7: mismo surco, sin corte al cambiar
+      const fL = Math.pow(lvl, 0.8);
+      for (let py = 0; py < H; py++) { const v = (py + 0.5) / H;
+        // a lo largo: medio ancho del surco, corrimiento lateral, intensidad (huella más o menos pisada) y presencia del dibujo
+        const hw = 0.25 + 0.09 * (v1(v, 5, sd) - 0.5) + 0.05 * (v1(v, 13, sd + 1) - 0.5), off = 0.05 * (v1(v, 7, sd + 2) - 0.5) + 0.015 * (v1(v, 41, sd + 3) - 0.5);
+        const I = 0.4 + 0.6 * ss(0.15, 0.85, v1(v, 4, sd + 4) * 0.7 + v1(v, 17, sd + 5) * 0.3);
+        const trd = ss(0.35, 0.7, v1(v, 9, sd + 6) * 0.65 + v1(v, 31, sd + 7) * 0.35) * (0.35 + 0.65 * lvl);
+        const ext = 0.10 + 0.14 * v1(v, 6, sd + 8) + 0.05 * (v1(v, 29, sd + 9) - 0.5);   // hasta dónde llega la nieve desplazada (en u)
+        const tph = 0.25 * (v1(v, 3, sd + 10) - 0.5);                                   // fase lenta del dibujo (no exactamente regular)
+        for (let px = 0; px < CW; px++) { const u = (px + 0.5) / CW, o = (py * W + col * CW + px) * 4, x = u - 0.5 - off, ax = Math.abs(x);
+          const sg = x < 0 ? 0 : 50, jit = 0.05 * (v1(v, 70, sd + 11 + sg) - 0.5) + 0.035 * (vn(u, v, 10, 260, sd + 12 + sg) - 0.5) + 0.02 * (vn(u, v, 24, 520, sd + 13 + sg) - 0.5); // borde irregular (cada lado con su ruido)
+          const e = ax - hw + jit;                                                        // < 0 dentro del surco
+          const cz = 1 - ss(-0.03, 0.015, e);                                            // nieve compactada (borde suave e irregular)
+          const t = ax / hw;
+          let R = CMP[0], G = CMP[1], B = CMP[2], a = 0;
+          // (1) compactada: lisa, grano muy bajo, chevrones finos que son ranuras (oscuras) con canto claro (relieve horneado)
+          const lf = 1 + 0.035 * (vn(u, v, 6, 90, sd + 13) - 0.5) + 0.02 * (vn(u, v, 40, 900, sd + 14) - 0.5);
+          let tr = 0; if (t < 0.9) { const ph = v * 200 + 1.1 * t + tph + 0.08 * (vn(u, v, 3, 60, sd + 15) - 0.5), f = ph - Math.floor(ph); // 6 m / 200 = 3 cm
+            tr = (ss(0.0, 0.08, f) - ss(0.2, 0.3, f)) - 0.5 * (ss(0.3, 0.36, f) - ss(0.42, 0.5, f)); tr *= trd * (1 - ss(0.7, 0.9, t)); }
+          const kC = lf * (1 - 0.07 * tr);
+          R *= kC; G *= kC; B *= kC;
+          a = cz * I * fL * (0.66 + 0.12 * (vn(u, v, 4, 40, sd + 16) - 0.5)) * (1 + 0.15 * Math.abs(tr)); // alto: tapa el grano de la nieve de abajo (la compactada es LISA)
+          // nieve suelta caída dentro del surco: granos claros dispersos (más hacia los bordes)
+          const fall = ss(0.8, 0.9, vn(u, v, 20, 400, sd + 17)) * cz * (0.3 + 0.7 * ss(0.4, 0.95, t)) * I;
+          if (fall > 0) { const k = 0.6 * fall; R = R + (LIT[0] - R) * k; G = G + (LIT[1] - G) * k; B = B + (LIT[2] - B) * k; }
+          // (2) pared del surco: sombra azulada del lado x < 0, canto claro del lado x > 0 (luz rasante de un lado)
+          const wall = Math.exp(-Math.pow((e + 0.012) / 0.026, 2)) * I * fL;
+          if (x < 0) { const w = 0.75 * wall; R = R + (SHD[0] - R) * w; G = G + (SHD[1] - G) * w; B = B + (SHD[2] - B) * w; a = Math.max(a, 0.75 * wall); }
+          else { const w = 0.5 * wall; R = R + (LIT[0] - R) * w; G = G + (LIT[1] - G) * w; B = B + (LIT[2] - B) * w; a = Math.max(a, 0.5 * wall); }
+          // (3) nieve desplazada: grumos con relieve (luz de −u, +v), densos junto al surco, sueltos hacia afuera
+          if (e > -0.01) { const q = Math.max(0, e) / ext, dens = Math.exp(-q * q * 1.6) * ss(-0.01, 0.02, e);
+            const h0 = lump(u, v, sd + 20), h1 = lump(u - 1.5 / CW, v + 3 / H, sd + 20), sl = (h0 - h1) * 14;  // pendiente hacia la luz
+            const mask = ss(0.5 - 0.3 * dens, 0.62 - 0.22 * dens, h0) * dens * I * (0.4 + 0.6 * fL);
+            if (mask > 0.002) { const sh = Math.max(-1, Math.min(1, sl));
+              const cR = sh < 0 ? SN[0] + (SHD[0] - SN[0]) * -sh : SN[0] + (LIT[0] - SN[0]) * sh, cG = sh < 0 ? SN[1] + (SHD[1] - SN[1]) * -sh : SN[1] + (LIT[1] - SN[1]) * sh, cB = sh < 0 ? SN[2] + (SHD[2] - SN[2]) * -sh : SN[2] + (LIT[2] - SN[2]) * sh;
+              const aL = mask * (0.4 + 0.45 * Math.abs(sh)), A = a + aL * (1 - a);
+              if (A > 0) { R = (R * a * (1 - aL) + cR * aL) / A; G = (G * a * (1 - aL) + cG * aL) / A; B = (B * a * (1 - aL) + cB * aL) / A; } a = A; } }
+          // (4) hielo expuesto (solo columna 0: frenada): manchones chicos en el centro de la rueda, gris oscuro con destellos
+          if (ice) { const m = ss(0.66, 0.74, 0.6 * vn(u, v, 5, 70, sd + 30) + 0.4 * vn(u, v, 12, 240, sd + 31)) * cz * (1 - ss(0.45, 0.8, t)) * I;
+            if (m > 0) { const sp = hs(px, py, sd + 32) > 0.985 ? 1 : 0, k = 0.55 * m; R = R + ((sp ? 170 : ICE[0]) - R) * k; G = G + ((sp ? 176 : ICE[1]) - G) * k; B = B + ((sp ? 186 : ICE[2]) - B) * k; a = Math.max(a, 0.6 * m); } }
+          d[o] = R; d[o + 1] = G; d[o + 2] = B; d[o + 3] = Math.round(255 * Math.max(0, Math.min(0.85, a))); } } }
+    return { data: d, W, H, CW };
+  }
+  const API = { build, PERFIL, perfilDeClave, estadoClavos, ESTADOS_CLAVOS, nieveAtlas, current: null };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else G.RODADAS = API;
 })(typeof window !== 'undefined' ? window : globalThis);

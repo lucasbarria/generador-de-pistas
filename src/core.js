@@ -1519,7 +1519,7 @@ const Core = (() => {
           // una cinta por material de calco: donde cambia la superficie, la pasada sigue con el calco del piso nuevo
           for (let i = 0; i < n; i++) { const PF = ROD.perfil(dist[i]), propio = PF.mat === MAT, capa = capaOn && MAT === CLV && !propio, PX = propio ? PF : PCLV, I = P.I[i] * (P.principal ? 1 : PX.sec), rt = !!(o.rutAt && o.rutAt(dist[i]));
             if ((!propio && !capa) || I < 0.06 || rt) { secs.push({ cols: [0, 1, 2].map(() => ({ x: C[i][0], y: C[i][1], h: hs[i], u: u0 })), d: dist[i], step, skip: true }); continue; }
-            const half = PX.ancho * (P.ancho / 0.2) * (0.9 + 0.7 * Math.min(1, I / Math.max(0.05, P.edad))), hwI = W[i] / 2, cs = Math.max(-hwI + half + 0.05, Math.min(hwI - half - 0.05, P.c[i] + ws * ROD.sepAt(P, i) / 2)); // nunca fuera del camino
+            const half = PX.ancho * (P.ancho / 0.2) * (0.9 + 0.7 * Math.min(1, I / Math.max(0.05, P.edad))) * (PX.calco || 1) /* 12/12: nieve, lugar para los grumos */, hwI = W[i] / 2, cs = Math.max(-hwI + half + 0.05, Math.min(hwI - half - 0.05, P.c[i] + ws * ROD.sepAt(P, i) / 2)); // nunca fuera del camino
             const cols = [-half, 0, half].map((o2, k) => { const sc = cs + o2, [x, y] = pos(i, sc); return { x, y, h: 0, u: k === 0 ? u0 : k === 1 ? (u0 + u1) / 2 : u1, i, sc, s: sc }; });
             secs.push({ cols, d: dist[i], step, skip: false }); }
           if (!secs.some(q => !q.skip)) continue;
@@ -1559,6 +1559,16 @@ const Core = (() => {
                 if (sK > 0) for (let j = a; j < b; j++) F[j] = { ...F[j], cols: F[j].cols.map(c => ({ ...c, u: (2 * col + 1) / 8 - c.u })) }; a = b; }
               for (const m of ribbonMeshes(F, closed, 'RODADA', MAT, 6, rc)) { m.name = 'DECAL_' + m.name; m.sideVis = true; m.blend = true; m.clavos = e; meshes.push(m); } }
             continue; }
+          // 12/12 NIEVE: la principal en zona de frenada (ctxAt BZ ≥ 0,45) usa la columna 0 del atlas (= columna 7 + manchones de hielo
+          // expuesto). Se parte la cinta en tramos por estado que comparten la fila de corte (sin superposición: con mezcla real se
+          // oscurecería el solape); la columna 0 tiene el mismo surco que la 7, así que el cambio solo agrega o quita el hielo.
+          if (MAT === 'fade_rodada_nieve' && P.principal && lvl === 7) {
+            const fz = q => { const c = ctxAt(Math.max(0, Math.min(dist[n - 1], q.d))); return c.BZ >= 0.45 ? 1 : 0; }, Z = fine.map(q => q.skip ? -1 : fz(q));
+            if (Z.some(z => z === 1)) { const fu = c => (c.u - u0) / (u1 - u0);
+              for (const z of [0, 1]) { const F = fine.map((q, k) => q.skip || !(Z[k] === z || (k > 0 && Z[k - 1] === z)) ? { ...q, skip: true } : z ? { ...q, cols: q.cols.map(c => ({ ...c, u: fu(c) / 8 })) } : q);
+                if (!F.some(q => !q.skip)) continue;
+                for (const m of ribbonMeshes(F, closed, 'RODADA', MAT, 6, rc)) { m.name = 'DECAL_' + m.name; m.sideVis = true; m.blend = true; if (z) m.nieveHielo = true; meshes.push(m); } }
+              continue; } }
           for (const m of ribbonMeshes(fine, closed, 'RODADA', MAT, 6, rc)) { m.name = 'DECAL_' + m.name; m.sideVis = true; m.blend = true; meshes.push(m); } } }
     } else if (o.huellas !== false && typeof o.rutAt === 'function') {
       const hsh = x => { const v = Math.sin(x * 127.1 + 31.7) * 43758.5453; return v - Math.floor(v); };
