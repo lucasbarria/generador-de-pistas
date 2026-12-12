@@ -52,3 +52,8 @@ Estados: PREPARADO, ENVIADO, EN EJECUCIÓN, COMPLETADO, FALLIDO, CANCELADO, BLOQ
 - Archivos listos: `pisos_fix32.mbox` (docs cfbfe8d + este commit, sobre "Barro con volumen"), `claude_test331.ps1`, `superficies_barro04.pista.json`.
 - Nube: tests 210/17 (17 fallas viejas); generar + exportar barro04 OK (33 tramos de agua en surcos).
 - Falta: copiar a la PC y correr la cola cuando el puente vuelva.
+
+## test332 — PENDIENTE (preparado; va después de test331)
+- Pista nueva `curvas_rodadas01` (704 m, 3 horquillas de radio 28 m: grava, barro húmedo, hielo con clavos) para ver las pasadas extra en curvas y las salidas al pasto.
+- Vistas `vistas_curvas01.json`: elevada, cenital y borde exterior por horquilla. Están en el marco del spawn, suponiendo spawn ≈ d 43 como en las pistas sup3.
+- Sin parche propio: test331 aplica `pisos_fix32` (5 commits, incluido el de curvas/salidas) y test332 comprueba que HEAD sea "Rodadas: pasadas extra en curvas*".
