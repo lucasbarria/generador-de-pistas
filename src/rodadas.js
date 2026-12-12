@@ -37,7 +37,8 @@
   };
   // clave de superficie (la misma de surfaces.ini) + humedad del tramo (0–1) → perfil. Sin nombres de pista ni coordenadas.
   // clavos (opcional): true → el piso ICE usa 'hielo_clavos'. Solo ICE: la capa de hielo calco (fade_hielo) sobre otros pisos es
-  // por celdas y NO cambia el perfil (no se toca el relieve de esos pisos).
+  // por celdas y NO cambia el perfil (no se toca el relieve de esos pisos). 12/12: las marcas de clavos sobre esa capa las emite core.js
+  // con las mismas pasadas, recortadas por la cobertura local (hieloAt); el perfil del piso de abajo sigue igual.
   function perfilDeClave(k, hum, clavos) {
     const h = hum || 0;
     if (!k) return 'ripio';

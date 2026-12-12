@@ -1422,12 +1422,14 @@ const RODADA_VAR = {
 };
 // HIELO fase 2 · CLAVOS: atlas 512×2048 con las mismas medidas que las rodadas (8 columnas de 64 px, v = metros / 6, se repite a
 // lo largo). Columna = estado de maniobra × 2 + edad (0 fresca, 1 vieja); estados: 0 recta, 1 curva leve, 2 curva fuerte,
-// 3 frenada/aceleración (RODADAS.estadoClavos, core.js parte la cinta por estado). Hipótesis de la investigación (sin medición):
-// ~900–1000 marcas/m² por pasada y por rueda; impacto = hoyo de 2–4 mm, más claro y mate que el hielo pulido; con deslizamiento,
-// rayas de 1–3 mm de ancho; la trazada muy usada es una banda blanca mate (hielo raspado); a 5–10 m solo se lee un tono mate.
-// Las marcas se dibujan en METROS (columna ≈ 0,5 m de ancho, 6 m de largo) con manchas gaussianas que conservan el área (las de
-// menos de un píxel quedan como un tono, como en la realidad a distancia). Posiciones aleatorias con semilla: sin grilla ni chevrones.
-// El alfa fuera de las marcas es bajo: el hielo de abajo se ve. El borde exterior de la curva fuerte es u alto (core.js da vuelta u).
+// 3 frenada/aceleración (RODADAS.estadoClavos, core.js parte la cinta por estado). El borde exterior de la curva fuerte es u alto
+// (core.js da vuelta u). Las marcas se dibujan en METROS (columna ≈ 0,5 m de ancho, 6 m de largo), periódicas en v (sin costura).
+// 12/12 (referencia de Lucas: foto de huellas de clavos sobre hielo gris azulado): lo que se lee son RAYAS FINAS BLANCAS, varias
+// paralelas por rueda (las filas de clavos de la cubierta rayan el hielo en el sentido de marcha), con escarcha molida granulada
+// sobre la raya; nada de puntos negros ni agujeros. El atlas anterior (perforaciones gaussianas + velo) se leía como un velo gris
+// liso. Ahora: 4–7 rayas por rueda, 1–1,7 px (~8–13 mm), casi continuas (cortes cortos y raros), granuladas, ondulación lenta; velo casi nulo.
+// Estados: recta = rayas rectas y nítidas; curva leve = deriva lateral suave; curva fuerte = más rayas, deriva mayor, rayas cortas
+// diagonales y desconchados chicos en el borde exterior; frenada = rayas más anchas/blancas y zonas raspadas alargadas.
 let CLAVOS_CV = null;
 function clavosCanvas() {
   if (CLAVOS_CV) return CLAVOS_CV;
@@ -1436,45 +1438,41 @@ function clavosCanvas() {
   const vn = (u, v, gx, gy, s) => { const X = u * gx, Y = v * gy, i = Math.floor(X), j = Math.floor(Y), a = X - i, b = Y - j, sa = a * a * (3 - 2 * a), sb = b * b * (3 - 2 * b), w = q => ((q % gy) + gy) % gy;
     return (hs(i, w(j), s) * (1 - sa) + hs(i + 1, w(j), s) * sa) * (1 - sb) + (hs(i, w(j + 1), s) * (1 - sa) + hs(i + 1, w(j + 1), s) * sa) * sb; };
   const ss = (a, b, t) => { const q = Math.max(0, Math.min(1, (t - a) / (b - a))); return q * q * (3 - 2 * q); };
-  //    marcas/m²  rayas/m²  largo raya (m)   ángulo (°)  desconchados/m²  fracturas/m²  velo mate  raspado
-  const ST = [{ dots: 950, scr: 35, len: [0.008, 0.03], ang: [0, 5], chip: 0, frac: 0, haze: 0.05, scrape: 0 },          // recta
-    { dots: 900, scr: 220, len: [0.015, 0.05], ang: [12, 28], chip: 0, frac: 0, haze: 0.07, scrape: 0 },                     // curva leve
-    { dots: 700, scr: 420, len: [0.03, 0.12], ang: [20, 42], chip: 55, frac: 22, haze: 0.1, scrape: 0.08 },                  // curva fuerte
-    { dots: 520, scr: 650, len: [0.08, 0.4], ang: [0, 4], chip: 0, frac: 0, haze: 0.1, scrape: 0.22 }];                      // frenada / aceleración
+  //   rayas   ancho (px)    alfa raya  deriva (m)  rayas cortas/m²  desconchados/m²  velo  raspado
+  const ST = [{ n: 5, wd: [1.0, 1.3], a: 0.62, drift: 0.004, scr: 0, chip: 0, haze: 0.015, scrape: 0 },     // recta
+    { n: 6, wd: [1.0, 1.4], a: 0.62, drift: 0.012, scr: 6, chip: 0, haze: 0.02, scrape: 0 },                 // curva leve
+    { n: 7, wd: [1.1, 1.6], a: 0.66, drift: 0.022, scr: 30, chip: 10, haze: 0.025, scrape: 0.04 },           // curva fuerte
+    { n: 6, wd: [1.2, 1.7], a: 0.72, drift: 0.006, scr: 0, chip: 0, haze: 0.03, scrape: 0.1 }];              // frenada / aceleración
   const im = x.createImageData(W, H), d = im.data;
-  for (let col = 0; col < 8; col++) { const S = ST[col >> 1], old = col & 1, fA = old ? 0.55 : 1, fN = old ? 0.55 : 1, sd = 101 + col * 37;
+  for (let col = 0; col < 8; col++) { const S = ST[col >> 1], old = col & 1, fA = old ? 0.55 : 1, sd = 101 + col * 37;
     let st = (sd * 2654435761) >>> 0 || 1; const R = () => { st = (st * 1664525 + 1013904223) >>> 0; return st / 4294967296; };
     const A = new Float32Array(CW * H), Wt = new Float32Array(CW * H); // alfa acumulado y "blancura" (0 = gris del hielo, 1 = blanco mate)
-    // envolvente lateral: la rueda pisa más el centro; borde irregular a lo largo (sin bordes rectos)
-    const env = (u, v) => { const half = 0.4 + 0.07 * (vn(0.5, v, 1, 20, sd + 1) - 0.5) + 0.04 * (vn(0.5, v, 1, 70, sd + 2) - 0.5), r = Math.abs(u - 0.5 - 0.03 * (vn(0.5, v, 1, 9, sd + 3) - 0.5)) / half; return Math.max(0, 1 - r * r) ** 0.6; };
-    const put = (X, Y, a, w) => { if (X < 0 || X >= CW) return; Y = ((Y % H) + H) % H; const q = Y * CW + X, o = A[q]; A[q] = 1 - (1 - o) * (1 - a); Wt[q] = (Wt[q] * o + w * a) / Math.max(1e-6, A[q]); };
-    // mancha elíptica en metros (cx, cy centro; rx, ry radios; th = giro) con la tinta conservada aunque mida menos de un píxel
-    const splat = (cx, cy, rx, ry, th, a, w) => { const X0 = cx * PX, Y0 = cy * PY, c = Math.cos(th), s = Math.sin(th);
-      const ex = Math.hypot(rx * c, ry * s) * PX, ey = Math.hypot(rx * s, ry * c) * PY, sx = Math.max(0.55 + 0.2 * old, ex), sy = Math.max(0.55 + 0.2 * old, ey), pk = Math.min(1, a * Math.max(0.15, (ex * ey) / (sx * sy)));
-      const rX = Math.ceil(sx * 2), rY = Math.ceil(sy * 2);
-      for (let j = -rY; j <= rY; j++) for (let i = -rX; i <= rX; i++) { const X = Math.round(X0) + i, Y = Math.round(Y0) + j, dx = (X + 0.5 - X0) / sx, dy = (Y + 0.5 - Y0) / sy, g = Math.exp(-1.4 * (dx * dx + dy * dy)); if (g > 0.03) put(X, Y, pk * g, w); } };
-    const at = () => { for (let t = 0; t < 30; t++) { const u = R(), v = R(); if (R() < env(u, v)) return [u, v]; } return [R(), R()]; };
-    const area = AW * AL;
-    // 1) perforaciones: hoyo de 2–4 mm (radio 1–2 mm) con un halo de hielo molido; algunas en racimos (la cubierta gira y patina)
-    for (let k = 0, N = Math.round(S.dots * area * fN); k < N; k++) { const [u, v] = at(), r = 0.001 + 0.001 * R(), cx = u * AW, cy = v * AL;
-      splat(cx, cy, r * 1.8, r * 1.8 * (1 + 0.6 * R()), R() * 3.14, (0.35 + 0.35 * R()) * fA, 0.8 + 0.2 * R()); }
-    // 2) rayas: 1–3 mm de ancho, largo y ángulo según el estado; en las curvas la mayoría hacia el mismo lado (deriva lateral)
-    for (let k = 0, N = Math.round(S.scr * area * fN); k < N; k++) { const [u, v] = at(), L = S.len[0] + (S.len[1] - S.len[0]) * R() ** 1.6, sg = col >> 1 === 0 || col >> 1 === 3 ? (R() < 0.5 ? -1 : 1) : (R() < 0.82 ? 1 : -1);
-      const th = sg * (S.ang[0] + (S.ang[1] - S.ang[0]) * R()) * Math.PI / 180, wd = 0.0005 + 0.001 * R(), a = (0.2 + 0.3 * R()) * fA, cx = u * AW, cy = v * AL, ds = 1 / PY / 1.5;
-      for (let t = 0; t <= L; t += ds) { const fade = Math.sin(Math.PI * Math.min(1, t / L)) ** 0.4 * (0.75 + 0.25 * Math.sin(t * 90 + k)); splat(cx + Math.sin(th) * (t - L / 2), cy + Math.cos(th) * (t - L / 2), wd, wd, 0, a * fade, 0.9); } }
-    // 3) curva fuerte: desconchados (placas chicas arrancadas, 4–15 mm) y fracturas finas en el borde EXTERIOR (u alto)
-    for (let k = 0, N = Math.round(S.chip * area * fN); k < N; k++) { const u = 0.62 + 0.3 * R() ** 0.7, cy = R() * AL, r = 0.002 + 0.0055 * R(), nb = 2 + Math.floor(R() * 4), a = (0.4 + 0.3 * R()) * fA;
-      for (let b = 0; b < nb; b++) splat(u * AW + (R() - 0.5) * r * 1.6, cy + (R() - 0.5) * r * 1.6, r * (0.5 + 0.5 * R()), r * (0.4 + 0.5 * R()), R() * 3.14, a, 1); }
-    for (let k = 0, N = Math.round(S.frac * area * fN); k < N; k++) { let cx = (0.66 + 0.3 * R()) * AW, cy = R() * AL, th = (R() - 0.5) * 2.4; const L = 0.02 + 0.05 * R(), a = (0.18 + 0.15 * R()) * fA;
-      for (let t = 0; t < L; t += 1 / PY / 1.5) { th += (R() - 0.5) * 0.35; cx += Math.sin(th) / PY / 1.5; cy += Math.cos(th) / PY / 1.5; splat(cx, cy, 0.0004, 0.0004, 0, a, 1); } }
-    // 4) velo mate (hielo raspado): bandas sutiles a lo largo, más zonas raspadas en frenada; la pasada fresca = banda mate marcada
+    const put = (X, Y, a, w) => { if (X < 0 || X >= CW || a <= 0) return; Y = ((Y % H) + H) % H; const q = Y * CW + X, o = A[q]; A[q] = 1 - (1 - o) * (1 - a); Wt[q] = (Wt[q] * o + w * a) / Math.max(1e-6, A[q]); };
+    // 1) rayas largas paralelas (una por fila de clavos que toca): posición lateral fija + ondulación lenta periódica + deriva en curva
+    const nL = S.n - (old ? 1 : 0), L = [];
+    for (let k = 0; k < nL; k++) L.push({ u: 0.16 + 0.68 * (k + 0.5) / nL + (R() - 0.5) * 0.06, w: S.wd[0] + (S.wd[1] - S.wd[0]) * R(), a: S.a * (0.7 + 0.3 * R()) * fA, s: sd + 20 + k * 13, cut: 0.06 + 0.14 * R() });
+    for (let py = 0; py < H; py++) { const v = py / H;
+      for (const Ln of L) { const X = (Ln.u + (0.006 * (vn(0.5, v, 1, 30, Ln.s) - 0.5) + S.drift * 2 * (vn(0.5, v, 1, 4, sd + 9) - 0.5)) / AW) * CW;
+        const on = ss(Ln.cut, Ln.cut + 0.12, vn(0.5, v, 1, 45, Ln.s + 1)) * (0.75 + 0.25 * vn(0.5, v, 1, 160, Ln.s + 2)); if (on <= 0) continue;
+        for (let px = Math.floor(X - 3); px <= Math.ceil(X + 3); px++) { const t = (px + 0.5 - X) / Ln.w, g = Math.exp(-2.2 * t * t); if (g < 0.04) continue;
+          const grain = 0.45 + 0.55 * hs(px, py, sd + 3) * (0.6 + 0.4 * vn(0.5, v, 1, 600, Ln.s + 3)); put(px, py, Ln.a * on * g * grain, 1); }
+        // escarcha molida pegada a la raya (granos chicos, claros)
+        if (R() < 0.05 * fA) put(Math.round(X + (R() - 0.5) * 6), py, 0.25 + 0.25 * R(), 0.9); } }
+    // 2) curvas: rayas cortas diagonales (deriva lateral de la cubierta), la mayoría hacia el mismo lado
+    for (let k = 0, N = Math.round(S.scr * AW * AL * fA); k < N; k++) { const u = 0.15 + 0.7 * R(), v = R(), Lr = 0.05 + 0.12 * R(), th = (R() < 0.8 ? 1 : -1) * (5 + 9 * R()) * Math.PI / 180, a = (0.18 + 0.15 * R()) * fA;
+      for (let t = 0; t <= Lr; t += 1 / PY) { const f = Math.sin(Math.PI * t / Lr) ** 0.5; put(Math.round((u * AW + Math.sin(th) * t) * PX), Math.round((v * AL + Math.cos(th) * t) * PY), a * f, 1); } }
+    // 3) curva fuerte: desconchados chicos (4–10 mm) en el borde EXTERIOR (u alto), blancos, sin oscuros
+    for (let k = 0, N = Math.round(S.chip * AW * AL * fA); k < N; k++) { const X0 = Math.round((0.66 + 0.26 * R() ** 0.7) * CW), Y0 = Math.round(R() * H), r = 1 + Math.floor(R() * 2), a = (0.3 + 0.25 * R()) * fA;
+      for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (i * i + j * j <= r * r + R()) put(X0 + i, Y0 + j, a, 1); }
+    // 4) velo muy tenue + zonas raspadas alargadas (frenada) — la rueda pisa más el centro; borde irregular a lo largo
+    const env = (u, v) => { const half = 0.4 + 0.07 * (vn(0.5, v, 1, 20, sd + 1) - 0.5), r = Math.abs(u - 0.5) / half; return Math.max(0, 1 - r * r) ** 0.6; };
     for (let py = 0; py < H; py++) { const v = py / H;
       for (let px = 0; px < CW; px++) { const u = (px + 0.5) / CW, q = py * CW + px, e = env(u, v);
-        const band = 0.5 + 0.5 * Math.sin(u * 37 + 6 * (vn(u, v, 3, 8, sd + 5) - 0.5)) * (0.4 + 0.6 * vn(u, v, 2, 30, sd + 6)), zone = ss(0.48, 0.8, 0.55 * vn(u, v, 3, 5, sd + 7) + 0.45 * vn(u, v, 10, 22, sd + 8)) * (0.6 + 0.4 * vn(u, v, 24, 3, sd + 10)); // zonas raspadas alargadas en el sentido de marcha
-        const h = e * fA * (S.haze * (0.55 + 0.45 * band) + S.scrape * zone + (old ? 0 : 0.04)) * (0.85 + 0.3 * vn(u, v, 12, 300, sd + 9)), o = A[q];
-        A[q] = 1 - (1 - o) * (1 - h); Wt[q] = (Wt[q] * o + 0.7 * h) / Math.max(1e-6, A[q]); } }
+        const zone = ss(0.5, 0.8, 0.55 * vn(u, v, 3, 5, sd + 7) + 0.45 * vn(u, v, 10, 22, sd + 8)) * (0.6 + 0.4 * vn(u, v, 24, 3, sd + 10));
+        const h = e * fA * (S.haze + S.scrape * zone) * (0.85 + 0.3 * vn(u, v, 12, 300, sd + 9)), o = A[q];
+        A[q] = 1 - (1 - o) * (1 - h); Wt[q] = (Wt[q] * o + 0.6 * h) / Math.max(1e-6, A[q]); } }
     for (let py = 0; py < H; py++) for (let px = 0; px < CW; px++) { const q = py * CW + px, o4 = (py * W + col * CW + px) * 4, w = Wt[q], g = 0.97 + 0.06 * hs(px, py, sd);
-      d[o4] = Math.min(255, (98 + 50 * w) * g); d[o4 + 1] = Math.min(255, (102 + 50 * w) * g); d[o4 + 2] = Math.min(255, (108 + 48 * w) * g); d[o4 + 3] = Math.round(255 * Math.min(0.4, 0.7 * A[q])); /* test313: con mezcla real las bandas salían blancas y anchas */ } }
+      d[o4] = Math.min(255, (120 + 105 * w) * g); d[o4 + 1] = Math.min(255, (124 + 106 * w) * g); d[o4 + 2] = Math.min(255, (130 + 108 * w) * g); d[o4 + 3] = Math.round(255 * Math.min(0.72, A[q])); /* test313: velo bajo (sin bandas anchas); solo las rayas llegan alto */ } }
   x.putImageData(im, 0, 0); cv.__raw = d; cv.__clavos = true; return (CLAVOS_CV = cv);
 }
 function rodadaCanvas(k) {

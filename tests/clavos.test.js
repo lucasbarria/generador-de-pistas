@@ -60,10 +60,11 @@ test('determinista: misma configuración → mismas mallas', () => {
   assert.equal(JSON.stringify(a.map(m => [m.name, m.mat, m.clavos, m.v, m.uv, m.f])), JSON.stringify(b.map(m => [m.name, m.mat, m.clavos, m.v, m.uv, m.f])));
 });
 
+// 12/12 (Lucas pidió clavos sobre la capa de hielo en cualquier piso): sin capa de hielo no hay clavos fuera del ICE; con capa, ver clavos_capa.test.js
 test('sin hielo: con clavos activos no aparece fade_rodada_clavos en otros pisos', () => {
   for (const k of ['GRAVEL', 'ROAD', 'SNOW', 'CLAY', 'MUD']) {
     assert.notEqual(R.perfilDeClave(k, 0, true), 'hielo_clavos', k);
-    const r = ruta(k, ROD({ clavos: true }), { hielo: { cobertura: 0.8, variante: 'auto', semilla: 2, clavos: true } });
+    const r = ruta(k, ROD({ clavos: true }), { hielo: null });
     assert.ok(!decals(r).some(m => m.mat === 'fade_rodada_clavos'), k);
   }
 });

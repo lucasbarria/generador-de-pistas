@@ -904,7 +904,7 @@ const Core = (() => {
     // RODADAS (10/12, proyecto de realismo): muchas pasadas de vehículos con su propia línea (src/rodadas.js).
     // Se arman ANTES de la malla porque RELIEF.at les suma su hundimiento y el material desplazado (RODADAS.current).
     const RODA = typeof RODADAS !== 'undefined' ? RODADAS : null, rodCfg = o.rodadas || null;
-    // hielo fase 2: neumáticos con clavos (o.rodadas.clavos, o si no o.hielo.clavos; sin nada = sin clavos). Solo el piso ICE.
+    // hielo fase 2: neumáticos con clavos (o.rodadas.clavos, o si no o.hielo.clavos; sin nada = sin clavos). Piso ICE por perfil; sobre la capa fade_hielo de otros pisos, ver RODADAS más abajo (hieloAt).
     const CLAVOS = !!(rodCfg && rodCfg.clavos != null ? rodCfg.clavos : o.hielo && o.hielo.clavos);
     const ROD = RODA && rodCfg && rodCfg.on !== false && o.reliefAt ? RODA.build({ dist, K, W, closed, seed: rodCfg.seed, trafico: rodCfg.trafico, sep: rodCfg.sep, secundarias: rodCfg.secundarias, dispersion: rodCfg.dispersion, ancho: rodCfg.ancho, centrosAt: rodCfg.centrosAt || null,
       perfilAt: d => { const f = Math.max(0, Math.min(n - 1, Math.round(d / step))), h = Math.max(HUM[f] || 0, (rodCfg.humClima || 0) * 0.9), m = surfMix(d); return m.t ? { a: RODA.perfilDeClave(m.a, h, CLAVOS), b: RODA.perfilDeClave(m.b, h, CLAVOS), t: m.t } : RODA.perfilDeClave(m.a, h, CLAVOS); } }) : null;
@@ -1456,39 +1456,107 @@ const Core = (() => {
       for (const [side, dashed] of [[-1, false], [1, false], [0, true]])
         for (const m of ribbonMeshes(mk(side, dashed), closed, 'LINE', 'line', 1, lc)) { m.name = 'LINES_' + m.name.replace(/LINE$/, ''); meshes.push(m); }
     }
+    // HIELO (campo, 12/12): el ruido y el umbral de la capa fade_hielo se calculan ANTES de las rodadas para que las pasadas puedan
+    // consultar la cobertura local (hieloAt) y emitir las marcas de clavos encima de la capa en cualquier piso. Mismo cálculo que
+    // antes (grilla de 0,5 m, fbm con semilla, umbral = cuantil (1 − cobertura) de los vértices válidos): la malla no cambia.
+    const HF = (o.hielo && o.hielo.cobertura > 0) ? (() => {
+      const HI = o.hielo, cob = Math.max(0, Math.min(1, +HI.cobertura)), sd = (+HI.semilla | 0) * 13 + 101, CEL = 0.5;
+      const HV = ['transparente', 'blanquecino', 'negro', 'escarcha', 'compacto', 'fragmentado', 'semiderretido', 'nieve'], fixV = HV.indexOf(HI.variante);
+      const fiAt = d => { let a = 0, b = n - 1; if (d <= dist[0]) return 0; if (d >= dist[n - 1]) return n - 1; while (b - a > 1) { const m = (a + b) >> 1; if (dist[m] <= d) a = m; else b = m; } return a + (d - dist[a]) / ((dist[b] - dist[a]) || 1); };
+      let Hm = 0; for (let i = 0; i < n; i++) Hm = Math.max(Hm, W[i] / 2); const J = Math.min(40, Math.ceil(Hm / CEL)), NC = 2 * J + 1;
+      const L = dist[n - 1] - dist[0], nr = Math.max(1, Math.ceil(L / CEL)), NR = closed ? nr : nr + 1, secs = [];
+      const fbm = (d, s) => 0.55 * pnoise(d / 7, s / 2.6, sd) + 0.3 * pnoise(d / 2.3 + 5.1, s / 1.2 - 3.3, sd + 1) + 0.15 * pnoise(d / 0.8 - 1.7, s / 0.7 + 2.9, sd + 2)
+        + 0.08 * pnoise(d / 0.9 + 11.3, s / 0.9 - 4.1, sd + 3); // octava fina: borde irregular
+      for (let k = 0; k < NR; k++) { const d = dist[0] + L * k / nr, fi = fiAt(d), i = Math.min(n - 2, Math.floor(fi)), t = fi - i, hw = Math.max(0, Wat(fi) / 2 - 0.04), cols = [];
+        for (let j = -J; j <= J; j++) { const sc = Math.max(-hw, Math.min(hw, j * CEL)), pa = pos(i, sc), pb = pos(i + 1, sc);
+          cols.push({ x: pa[0] * (1 - t) + pb[0] * t, y: pa[1] * (1 - t) + pb[1] * t, h: meshHAt(d, fi, sc) + 0.003, sc, z: fbm(d, sc) }); }
+        secs.push({ cols, d: d - dist[0], step: L / nr, dd: d, hw }); }
+      const nseg = closed ? NR : NR - 1, NC1 = NC - 1, VA = new Int8Array(nseg * NC1).fill(-1), vals = [];
+      for (let r = 0; r < nseg; r++) { const A = secs[r], B = secs[(r + 1) % NR];
+        for (let c = 0; c < NC1; c++) { const w0 = Math.abs(A.cols[c + 1].sc - A.cols[c].sc), w1 = Math.abs(B.cols[c + 1].sc - B.cols[c].sc); if (w0 < 0.05 && w1 < 0.05) continue;
+          const dc = A.dd + CEL / 2, sc = (A.cols[c].sc + A.cols[c + 1].sc) / 2;
+          let vi = fixV; if (vi < 0) { const big = 0.75 * pnoise(dc / 160, 0.37, sd + 11) + 0.25 * pnoise(dc / 30, sc / 6, sd + 12); vi = Math.max(0, Math.min(7, Math.floor(((big - 0.5) * 2.4 + 0.5) * 8)));
+            // test318: el sesgo a variantes oscuras sobre ripio (test316) se quitó: el ripio tapado era un problema de orden de dibujo, no de variante
+          }
+          VA[r * NC1 + c] = vi; } }
+      // umbral: cuantil sobre los vértices de las celdas válidas (cada vértice una vez)
+      for (let r = 0; r < NR; r++) for (let c = 0; c < NC; c++) { const rA = r < nseg ? r : -1, rB = r > 0 ? r - 1 : closed ? nseg - 1 : -1;
+        if ((rA >= 0 && ((c < NC1 && VA[rA * NC1 + c] >= 0) || (c > 0 && VA[rA * NC1 + c - 1] >= 0))) || (rB >= 0 && ((c < NC1 && VA[rB * NC1 + c] >= 0) || (c > 0 && VA[rB * NC1 + c - 1] >= 0)))) vals.push(secs[r].cols[c].z); }
+      let thr = Infinity; if (vals.length) { const sv = vals.slice().sort((a, b) => a - b), q = Math.min(sv.length - 1, Math.floor((1 - cob) * sv.length)); thr = cob >= 1 ? -Infinity : sv[q]; }
+      // hieloAt(d, s) → 0..1: cobertura local de la capa. Interpola el ruido de los vértices de la grilla igual que el marching
+      // squares de la malla (bilineal en la celda), así que > 0 exactamente donde hay calco fade_hielo; sube suave (BANDA de ruido,
+      // ~0,4–1 m hacia adentro del borde) para que lo que dependa de ella se desvanezca con el borde curvo del hielo.
+      const BANDA = 0.08;
+      const at = (d, s) => { if (!vals.length || !(L > 0)) return 0; let fr = (d - dist[0]) / L * nr;
+        if (closed) fr = ((fr % nr) + nr) % nr; else if (fr < -1e-9 || fr > nr + 1e-9) return 0;
+        const r0 = Math.max(0, Math.min(nseg - 1, Math.floor(fr))), r1 = (r0 + 1) % NR, a = Math.max(0, Math.min(1, fr - r0)), A = secs[r0], B = secs[r1];
+        const hw = A.hw * (1 - a) + B.hw * a; if (!(Math.abs(s) <= hw)) return 0; if (thr === -Infinity) return 1;
+        const zr = S => { const cs = S.cols; let c = Math.max(0, Math.min(NC1 - 1, Math.floor(s / CEL) + J)); while (c > 0 && cs[c].sc > s) c--; while (c < NC1 - 1 && cs[c + 1].sc < s) c++;
+          const w = cs[c + 1].sc - cs[c].sc, b = w > 1e-6 ? Math.max(0, Math.min(1, (s - cs[c].sc) / w)) : 0; return cs[c].z * (1 - b) + cs[c + 1].z * b; };
+        const z = zr(A) * (1 - a) + zr(B) * a, t = (z - thr) / BANDA; if (t <= 0) return 0; if (t >= 1) return 1; return t * t * (3 - 2 * t); };
+      return { secs, VA, vals, thr, nseg, NC1, NR, CEL, at };
+    })() : null;
+    const hieloAt = (d, s) => HF ? HF.at(d, s) : 0;
     // test55 (Claude 1/12, Lucas: "dos huellas compactas, más oscuras y lisas, menos lineales"): calco alfa sobre cada surco.
     // RODADAS: un calco alfa angosto por rueda y por pasada, apoyado sobre la malla REAL (mismo relieve, interpolado entre
     // columnas como la malla) para que no quede enterrado ni flotando. Nivel de transparencia por antigüedad de la pasada
     // (atlas de 8 columnas en fade_rodada) y ancho que se afina donde la pasada se borra.
+    // 12/12 (CLAVOS sobre la CAPA de hielo): con clavos activos y capa fade_hielo, las MISMAS pasadas (mismas trazadas, mismas ruedas)
+    // emiten además una cinta fade_rodada_clavos sobre cualquier piso donde hieloAt(d, s) > 0, y la huella propia del piso se atenúa
+    // donde hay hielo (quedaría flotando ENCIMA del hielo: va a +8 mm y el hielo a +3 mm). Sin clavos la huella del piso queda como
+    // estaba (es la única marca sobre la capa). La cobertura local recorta el ANCHO de la cinta alrededor de su centro (geometría y
+    // u juntas: las rayas del atlas no se comprimen, las de afuera terminan primero) → se desvanece con el borde curvo del hielo y
+    // sigue continua cuando cambia el piso de abajo. KN5 no tiene color por vértice: el «alfa» es este recorte.
+    // ALTURAS: piso +0 · capa fade_hielo +3 mm · huellas del piso +8 mm · clavos +10 mm (encima de las dos, también sobre ICE).
     if (o.huellas !== false && ROD) {
       const meshH = meshHAt;
-      const rc = counterFrom(0), mats = new Set();
+      const rc = counterFrom(0), mats = new Set(), CLV = 'fade_rodada_clavos', capaOn = CLAVOS && !!HF && HF.vals.length > 0, PCLV = RODA.PERFIL.hielo_clavos;
       for (let i = 0; i < n; i++) { const M = ROD.perfil(dist[i]).mat; if (M) mats.add(M); }
+      if (capaOn) mats.add(CLV);
+      const sm = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
       for (let p = 0; p < ROD.passes.length; p++) { const P = ROD.passes[p], lvl = Math.max(1, Math.min(7, Math.round(P.edad * 7))), u0 = lvl / 8, u1 = (lvl + 1) / 8;
         for (const ws of [-1, 1]) for (const MAT of mats) { const secs = [];
           // una cinta por material de calco: donde cambia la superficie, la pasada sigue con el calco del piso nuevo
-          for (let i = 0; i < n; i++) { const PF = ROD.perfil(dist[i]), I = P.I[i] * (P.principal ? 1 : PF.sec), rt = !!(o.rutAt && o.rutAt(dist[i]));
-            if (PF.mat !== MAT || I < 0.06 || rt) { secs.push({ cols: [0, 1, 2].map(() => ({ x: C[i][0], y: C[i][1], h: hs[i], u: u0 })), d: dist[i], step, skip: true }); continue; }
-            const half = PF.ancho * (P.ancho / 0.2) * (0.9 + 0.7 * Math.min(1, I / Math.max(0.05, P.edad))), hwI = W[i] / 2, cs = Math.max(-hwI + half + 0.05, Math.min(hwI - half - 0.05, P.c[i] + ws * ROD.sepAt(P, i) / 2)); // nunca fuera del camino
+          for (let i = 0; i < n; i++) { const PF = ROD.perfil(dist[i]), propio = PF.mat === MAT, capa = capaOn && MAT === CLV && !propio, PX = propio ? PF : PCLV, I = P.I[i] * (P.principal ? 1 : PX.sec), rt = !!(o.rutAt && o.rutAt(dist[i]));
+            if ((!propio && !capa) || I < 0.06 || rt) { secs.push({ cols: [0, 1, 2].map(() => ({ x: C[i][0], y: C[i][1], h: hs[i], u: u0 })), d: dist[i], step, skip: true }); continue; }
+            const half = PX.ancho * (P.ancho / 0.2) * (0.9 + 0.7 * Math.min(1, I / Math.max(0.05, P.edad))), hwI = W[i] / 2, cs = Math.max(-hwI + half + 0.05, Math.min(hwI - half - 0.05, P.c[i] + ws * ROD.sepAt(P, i) / 2)); // nunca fuera del camino
             const cols = [-half, 0, half].map((o2, k) => { const sc = cs + o2, [x, y] = pos(i, sc); return { x, y, h: 0, u: k === 0 ? u0 : k === 1 ? (u0 + u1) / 2 : u1, i, sc, s: sc }; });
             secs.push({ cols, d: dist[i], step, skip: false }); }
           if (!secs.some(q => !q.skip)) continue;
-          // filas intermedias cada 0,5 m como la malla, y altura sobre la malla real + 8 mm
-          const fine = []; for (let k = 0; k < secs.length; k++) { const A = secs[k], B = secs[k + 1]; fine.push(A); if (B && !A.skip && !B.skip) for (const q of subSecs(A, B, Math.max(1, (rodCfg && rodCfg.filas) || 4))) { q.skip = false; fine.push(q); } }
-          for (const q of fine) if (!q.skip) for (const c of q.cols) c.h = meshH(q.d, c.i, c.s) + 0.008;
-          if (MAT === 'fade_rodada_clavos') {
+          // filas intermedias cada 0,5 m como la malla, y altura sobre la malla real + 8 mm (clavos + 10 mm)
+          // (con capa de hielo: filas cada 0,25 m, para que el recorte por cobertura siga el borde curvo y termine en punta)
+          const parts = Math.max(1, (rodCfg && rodCfg.filas) || 4) * (capaOn ? 2 : 1);
+          const fine = []; for (let k = 0; k < secs.length; k++) { const A = secs[k], B = secs[k + 1]; fine.push(A); if (B && !A.skip && !B.skip) for (const q of subSecs(A, B, parts)) { q.skip = false; fine.push(q); } }
+          // cobertura de hielo por fila y por LADO de la rueda: cada mitad de la cinta se recorta hacia el centro según la cobertura
+          // en el centro, a media mitad y en el borde de esa mitad (la menor manda) → la cinta no sale del borde curvo del hielo.
+          // Clavos: f = cobertura; huella del piso: f = 1 − cobertura (con el máximo de los tres puntos). Fila con f < 6 %: se saltea
+          // (la punta queda de ~1 cm: sin triángulos degenerados ni corte visible).
+          if (capaOn) { const FMIN = 0.06;
+            for (let k = 0; k < fine.length; k++) { const q = fine[k]; if (q.skip) continue; if (MAT === CLV && ROD.perfil(q.d).mat === MAT) continue; // ICE: clavos propios
+              const c1 = q.cols[1], sC = c1.s != null ? c1.s : c1.sc, cvC = hieloAt(q.d, sC);
+              const fs = q.cols.map((c, j) => { if (j === 1) return 1; const sE = c.s != null ? c.s : c.sc, cvs = [cvC, hieloAt(q.d, (sC + sE) / 2), hieloAt(q.d, sE)];
+                return MAT === CLV ? sm(Math.min(...cvs)) : 1 - sm(Math.max(...cvs)); });
+              const fC = MAT === CLV ? sm(cvC) : 1 - sm(cvC);
+              if (fs[0] >= 1 && fs[2] >= 1) continue;
+              if (fC < FMIN || Math.max(fs[0], fs[2]) < FMIN) { fine[k] = { ...q, skip: true }; continue; }
+              fine[k] = { ...q, cols: q.cols.map((c, j) => { const f = j === 1 ? 1 : Math.max(FMIN, fs[j]); return { ...c, x: c1.x + (c.x - c1.x) * f, y: c1.y + (c.y - c1.y) * f, sc: c1.sc + (c.sc - c1.sc) * f, s: c1.s + (c.s - c1.s) * f, u: c1.u + (c.u - c1.u) * f }; }) }; } }
+          const lift = MAT === CLV ? 0.010 : 0.008;
+          for (const q of fine) if (!q.skip) for (const c of q.cols) c.h = meshH(q.d, c.i, c.s) + lift;
+          if (MAT === CLV) {
             // CLAVOS (hielo fase 2): el atlas tiene 8 columnas = 4 estados de maniobra (recta, curva leve, curva fuerte, frenada)
             // × 2 edades (fresca: pasada con edad ≥ 0,6; vieja: el resto). Cambiar de columna entre dos filas estiraría la textura
             // de un estado al otro, así que la cinta se parte en tramos por estado; cada tramo se extiende ~1 m sobre el siguiente
             // (filas d−1 … d+0,5) para que no quede un corte. El estado sale de |K| y BZ de ctxAt (determinista).
+            // fu = posición a lo ancho dentro de la columna (0..1), recortada por la cobertura del hielo alrededor del centro.
             const age = P.edad >= 0.6 ? 0 : 1, EC = new Map(), est = d => { const key = Math.round(d * 2); let e = EC.get(key); if (e === undefined) { const c = ctxAt(Math.max(0, Math.min(dist[n - 1], key / 2))); e = RODA.estadoClavos(c.K, c.BZ); EC.set(key, e); } return e; };
+            const fu = c => (c.u - u0) / (u1 - u0);
             for (let e = 0; e < 4; e++) { const col = e * 2 + age;
-              const F = fine.map(q => q.skip ? q : [-1, -0.5, 0, 0.5].some(o2 => est(q.d + o2) === e) ? { ...q, cols: q.cols.map((c, k) => ({ ...c, u: (col + k / 2) / 8 })) } : { ...q, skip: true });
+              const F = fine.map(q => q.skip ? q : [-1, -0.5, 0, 0.5].some(o2 => est(q.d + o2) === e) ? { ...q, cols: q.cols.map(c => ({ ...c, u: (col + fu(c)) / 8 })) } : { ...q, skip: true });
               if (!F.some(q => !q.skip)) continue;
               // curva fuerte: los desconchados del atlas están en u alto = borde EXTERIOR. Afuera tiene signo opuesto a K (convención
               // del núcleo): con K > 0 el exterior queda en s negativo → u invertida en todo ese tramo continuo.
               if (e === 2) for (let a = 0; a < F.length;) { if (F[a].skip) { a++; continue; } let b = a, sK = 0; while (b < F.length && !F[b].skip) sK += ctxAt(F[b++].d).K;
-                if (sK > 0) for (let j = a; j < b; j++) F[j] = { ...F[j], cols: F[j].cols.map((c, k) => ({ ...c, u: (col + 1 - k / 2) / 8 })) }; a = b; }
+                if (sK > 0) for (let j = a; j < b; j++) F[j] = { ...F[j], cols: F[j].cols.map(c => ({ ...c, u: (2 * col + 1) / 8 - c.u })) }; a = b; }
               for (const m of ribbonMeshes(F, closed, 'RODADA', MAT, 6, rc)) { m.name = 'DECAL_' + m.name; m.sideVis = true; m.blend = true; m.clavos = e; meshes.push(m); } }
             continue; }
           for (const m of ribbonMeshes(fine, closed, 'RODADA', MAT, 6, rc)) { m.name = 'DECAL_' + m.name; m.sideVis = true; m.blend = true; meshes.push(m); } } }
@@ -1545,30 +1613,8 @@ const Core = (() => {
     // el borde ahora sigue la isolínea del ruido (marching squares: en las celdas cortadas se interpola lineal sobre las aristas,
     // mismo recorte que CLIP en los límites entre pisos), con una octava fina (~0,9 m) que lo hace irregular.
     // UV: u dentro de la columna del atlas (8 variantes, espejo cada 2 m), v = metros / 2. Solo visual (DECAL_).
-    if (o.hielo && o.hielo.cobertura > 0) {
-      const HI = o.hielo, cob = Math.max(0, Math.min(1, +HI.cobertura)), sd = (+HI.semilla | 0) * 13 + 101, hc = counterFrom(0), CEL = 0.5;
-      const HV = ['transparente', 'blanquecino', 'negro', 'escarcha', 'compacto', 'fragmentado', 'semiderretido', 'nieve'], fixV = HV.indexOf(HI.variante);
-      const fiAt = d => { let a = 0, b = n - 1; if (d <= dist[0]) return 0; if (d >= dist[n - 1]) return n - 1; while (b - a > 1) { const m = (a + b) >> 1; if (dist[m] <= d) a = m; else b = m; } return a + (d - dist[a]) / ((dist[b] - dist[a]) || 1); };
-      let Hm = 0; for (let i = 0; i < n; i++) Hm = Math.max(Hm, W[i] / 2); const J = Math.min(40, Math.ceil(Hm / CEL)), NC = 2 * J + 1;
-      const L = dist[n - 1] - dist[0], nr = Math.max(1, Math.ceil(L / CEL)), NR = closed ? nr : nr + 1, secs = [];
-      const fbm = (d, s) => 0.55 * pnoise(d / 7, s / 2.6, sd) + 0.3 * pnoise(d / 2.3 + 5.1, s / 1.2 - 3.3, sd + 1) + 0.15 * pnoise(d / 0.8 - 1.7, s / 0.7 + 2.9, sd + 2)
-        + 0.08 * pnoise(d / 0.9 + 11.3, s / 0.9 - 4.1, sd + 3); // octava fina: borde irregular
-      for (let k = 0; k < NR; k++) { const d = dist[0] + L * k / nr, fi = fiAt(d), i = Math.min(n - 2, Math.floor(fi)), t = fi - i, hw = Math.max(0, Wat(fi) / 2 - 0.04), cols = [];
-        for (let j = -J; j <= J; j++) { const sc = Math.max(-hw, Math.min(hw, j * CEL)), pa = pos(i, sc), pb = pos(i + 1, sc);
-          cols.push({ x: pa[0] * (1 - t) + pb[0] * t, y: pa[1] * (1 - t) + pb[1] * t, h: meshHAt(d, fi, sc) + 0.003, sc, z: fbm(d, sc) }); }
-        secs.push({ cols, d: d - dist[0], step: L / nr, dd: d }); }
-      const nseg = closed ? NR : NR - 1, NC1 = NC - 1, VA = new Int8Array(nseg * NC1).fill(-1), vals = [];
-      for (let r = 0; r < nseg; r++) { const A = secs[r], B = secs[(r + 1) % NR];
-        for (let c = 0; c < NC1; c++) { const w0 = Math.abs(A.cols[c + 1].sc - A.cols[c].sc), w1 = Math.abs(B.cols[c + 1].sc - B.cols[c].sc); if (w0 < 0.05 && w1 < 0.05) continue;
-          const dc = A.dd + CEL / 2, sc = (A.cols[c].sc + A.cols[c + 1].sc) / 2;
-          let vi = fixV; if (vi < 0) { const big = 0.75 * pnoise(dc / 160, 0.37, sd + 11) + 0.25 * pnoise(dc / 30, sc / 6, sd + 12); vi = Math.max(0, Math.min(7, Math.floor(((big - 0.5) * 2.4 + 0.5) * 8)));
-            // test318: el sesgo a variantes oscuras sobre ripio (test316) se quitó: el ripio tapado era un problema de orden de dibujo, no de variante
-          }
-          VA[r * NC1 + c] = vi; } }
-      // umbral: cuantil sobre los vértices de las celdas válidas (cada vértice una vez)
-      for (let r = 0; r < NR; r++) for (let c = 0; c < NC; c++) { const rA = r < nseg ? r : -1, rB = r > 0 ? r - 1 : closed ? nseg - 1 : -1;
-        if ((rA >= 0 && ((c < NC1 && VA[rA * NC1 + c] >= 0) || (c > 0 && VA[rA * NC1 + c - 1] >= 0))) || (rB >= 0 && ((c < NC1 && VA[rB * NC1 + c] >= 0) || (c > 0 && VA[rB * NC1 + c - 1] >= 0)))) vals.push(secs[r].cols[c].z); }
-      if (vals.length) { vals.sort((a, b) => a - b); const q = Math.min(vals.length - 1, Math.floor((1 - cob) * vals.length)), thr = cob >= 1 ? -Infinity : vals[q];
+    if (HF && HF.vals.length) {
+      const { secs, VA, thr, nseg, NC1, NR } = HF, hc = counterFrom(0), CEL = HF.CEL; {
         const tri = s => { let x = ((s / 2) % 2 + 2) % 2; return x < 1 ? x : 2 - x; }, used = [...new Set([...VA].filter(v => v >= 0))].sort((a, b) => a - b);
         const P4 = [[0, 0], [1, 0], [1, 1], [0, 1]]; // (a a lo largo, b a lo ancho): esquinas A[c], B[c], B[c+1], A[c+1]
         for (const vi of used) { let m = null, idx = null;
@@ -1598,7 +1644,7 @@ const Core = (() => {
           nuevo(); } } }
     const segs = routeSegs();
     for (const m of meshes) m.route = true;
-    return { rodadas: ROD, meshH: meshHAt, meshes, segs, C, T, hs, raw, dist, total, n, K, W, SL, SURF, PAT, SCR, closed, CS, DL: DLs, DR: DRs, EX, surfH, SP, CKL, CKR, CF, cuts, CROWN, crownAt, tipos: BTT, pesos: BTW, variantes: VTT, HUM, HO, FOR, accessPts, ctxAt, stones: stats, cordonDetalle: stats.cordon, sideBands: o.sideVis ? sideBands : null, SB: { W: SB_W, P: SB_P, M: SB_M } };
+    return { rodadas: ROD, meshH: meshHAt, hieloAt, meshes, segs, C, T, hs, raw, dist, total, n, K, W, SL, SURF, PAT, SCR, closed, CS, DL: DLs, DR: DRs, EX, surfH, SP, CKL, CKR, CF, cuts, CROWN, crownAt, tipos: BTT, pesos: BTW, variantes: VTT, HUM, HO, FOR, accessPts, ctxAt, stones: stats, cordonDetalle: stats.cordon, sideBands: o.sideVis ? sideBands : null, SB: { W: SB_W, P: SB_P, M: SB_M } };
   }
 
   // ---------- Modo ZONA (mundo abierto) ----------
