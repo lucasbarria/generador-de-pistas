@@ -40,3 +40,9 @@ Estados: PREPARADO, ENVIADO, EN EJECUCIÓN, COMPLETADO, FALLIDO, CANCELADO, BLOQ
 | test324 | Agua del barro en punta, material puddle_barro | claude_test324.ps1 | 12/12 00:12 | + fix26 | COMPLETADO | marrón y con forma redondeada; beige plano | claude_test324_log.txt |
 | test325 | Nieve: media 132, relieve 2,0 | claude_test325.ps1 | 12/12 00:31 | + fix27 | COMPLETADO | menos arrugada, gris azulada suave: aceptable | claude_test325_log.txt |
 | test326 | Agua del barro más oscura y con brillo | claude_test326.ps1 | 12/12 00:50 | + fix28 | COMPLETADO | algo más oscura; sigue plana. El piso de barro de abajo parece ripio gris oliva, no barro (pendiente) | claude_test326_log.txt |
+| test327 | Barro rehecho, sin agua | claude_test327.ps1 | 12/12 01:44 | + fix29 | COMPLETADO | barro marrón, sin aspecto de ripio; plano | claude_test327_log.txt |
+| test328 | Barro + agua clara + huellas de nieve (atlas) | claude_test328.ps1 | 12/12 02:08 | + fix30 | COMPLETADO | agua beige turbia; huellas de nieve casi invisibles; clavos en ICE muy blancos | claude_test328_log.txt |
+| test329 | Clavos sobre la capa de hielo | claude_test329.ps1 | 12/12 02:27 | — | FALLIDO (script) | control de HEAD mal escrito | claude_test329_am_log.txt |
+| test329b | Ídem | claude_test329b.ps1 | 12/12 02:50 | — | FALLIDO (script) | el script se mataba a sí mismo (patrón de limpieza de procesos con su propio nombre) | — |
+| test329c | Ídem | claude_test329c.ps1 | 12/12 03:13 | — | COMPLETADO | clavos visibles sobre la capa en todos los pisos, pero como rayas blancas macizas | claude_test329c_log.txt |
+| test330 | Barro con volumen + clavos tenues + nieve más contrastada | claude_test330.ps1 | 12/12 03:38 | + fix31 | COMPLETADO | clavos finos y tenues (bien); surcos hondos casi no se notan desde la cámara; huellas de nieve todavía muy tenues | claude_test330_log.txt |
