@@ -1562,11 +1562,11 @@ const Core = (() => {
       const sm = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
       for (let p = 0; p < ROD.passes.length; p++) { const P = ROD.passes[p], lvl = Math.max(1, Math.min(7, Math.round(P.edad * 7))), u0 = lvl / 8, u1 = (lvl + 1) / 8;
         // 12/12 SALIDAS: el tramo donde la rueda sale del camino es un calco aparte apoyado en el perfil lateral (spH) + 3 cm,
-        // con el material de tierra arrastrada al pasto (barro sobre barro, nieve sobre nieve/hielo). Empieza 0,6 m antes del borde
-        // (se solapa con la cinta del camino: sin hueco) y se corta donde la pasada se apaga.
+        // con el material de tierra arrastrada al pasto (barro sobre barro, nieve sobre nieve/hielo). Empieza 0,1 m antes del borde
+        // (test341: con 0,6 m dentro del camino el calco de nieve quedaba como una barra blanca sobre el hielo) y se corta donde la pasada se apaga.
         if (P.salida) for (const ws of [-1, 1]) { const secs = [], matOff = m => /barro/.test(m || '') ? 'fade_rodada_barro' : /nieve|hielo|clavos/.test(m || '') ? 'fade_rodada_nieve' : 'fade_rodada_tierra'; let MO = null;
           for (let i = 0; i < n; i++) { const I = P.I[i], half = 0.21 * (P.ancho / 0.2) * (0.9 + 0.7 * Math.min(1, I / Math.max(0.05, P.edad))), sw = P.c[i] + ws * ROD.sepAt(P, i) / 2, hwI = W[i] / 2;
-            if (I < 0.06 || Math.abs(sw) < hwI - half - 0.65) { secs.push({ cols: [0, 1, 2].map(() => ({ x: C[i][0], y: C[i][1], h: hs[i], u: u0 })), d: dist[i], step, skip: true }); continue; }
+            if (I < 0.06 || Math.abs(sw) < hwI - half - 0.12) { secs.push({ cols: [0, 1, 2].map(() => ({ x: C[i][0], y: C[i][1], h: hs[i], u: u0 })), d: dist[i], step, skip: true }); continue; }
             if (!MO) MO = matOff(ROD.perfil(dist[i]).mat);
             secs.push({ cols: [-1, 0, 1].map(f => { const sc = sw + f * half, [x, y] = pos(i, sc); return { x, y, h: 0, u: u0 + (u1 - u0) * (f + 1) / 2, i, sc, s: sc }; }), d: dist[i], step, skip: false }); }
           if (!MO) continue;

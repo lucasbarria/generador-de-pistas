@@ -1472,7 +1472,7 @@ function clavosCanvas() {
         const h = e * fA * (S.haze + S.scrape * zone) * (0.85 + 0.3 * vn(u, v, 12, 300, sd + 9)), o = A[q];
         A[q] = 1 - (1 - o) * (1 - h); Wt[q] = (Wt[q] * o + 0.6 * h) / Math.max(1e-6, A[q]); } }
     for (let py = 0; py < H; py++) for (let px = 0; px < CW; px++) { const q = py * CW + px, o4 = (py * W + col * CW + px) * 4, w = Wt[q], g = 0.97 + 0.06 * hs(px, py, sd);
-      d[o4] = Math.min(255, (96 + 70 * w) * g); d[o4 + 1] = Math.min(255, (100 + 70 * w) * g); d[o4 + 2] = Math.min(255, (108 + 70 * w) * g); d[o4 + 3] = Math.round(255 * Math.min(0.38, 0.5 * A[q])); /* test329c: en AC salían como rayas blancas macizas de pintura vial */ /* test313: velo bajo (sin bandas anchas); solo las rayas llegan alto */ } }
+      d[o4] = Math.min(255, (96 + 70 * w) * g); d[o4 + 1] = Math.min(255, (100 + 70 * w) * g); d[o4 + 2] = Math.min(255, (108 + 70 * w) * g); d[o4 + 3] = Math.round(255 * Math.min(0.24, 0.32 * A[q])); /* test341: en la horquilla se superponen hasta 14 pasadas y con 0,38 quedaban franjas blancas macizas */ /* test329c: en AC salían como rayas blancas macizas de pintura vial */ /* test313: velo bajo (sin bandas anchas); solo las rayas llegan alto */ } }
   x.putImageData(im, 0, 0); cv.__raw = d; cv.__clavos = true; return (CLAVOS_CV = cv);
 }
 function rodadaCanvas(k) {

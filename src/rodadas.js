@@ -115,7 +115,7 @@
     const ssf = (a, b, t) => { const q = Math.max(0, Math.min(1, (t - a) / (b - a))); return q * q * (3 - 2 * q); };
     const nCur = o.curvas === false ? 0 : Math.max(0, Math.min(6, Math.round(1.5 + 2.5 * traf)));
     for (let q = 0; q < nCur; q++) {
-      const sd = seed * 211 + q * 6151, base = RC() * 2 - 1, linea = (RC() * 2 - 1) * 1.3, lam = 30 + RC() * 90, amp = 0.25 + 0.4 * RC(), edad = 0.2 + 0.6 * RC(), cont = 0.1 + 0.35 * RC(), kMin = 0.004 + 0.008 * RC();
+      const sd = seed * 211 + q * 6151, base = RC() * 2 - 1, linea = (RC() * 2 - 1) * 1.3, lam = 14 + RC() * 26, amp = 0.5 + 0.6 * RC(), /* test341: con lam 30–120 m y amp 0,25–0,65 las pasadas de curva iban paralelas (horquilla de hielo = disco de vinilo); ahora serpentean y se cruzan */ edad = 0.2 + 0.6 * RC(), cont = 0.1 + 0.35 * RC(), kMin = 0.004 + 0.008 * RC();
       const c = new Float32Array(n), I = new Float32Array(n);
       for (let i = 0; i < n; i++) { const free = Math.max(0, HW[i] - sep / 2 - margin - (o.ancho || 0.2)), narrow = Math.min(1, free / 1.2), k = Ks[i];
         const x = base * free * 0.8 * disp * narrow + Math.sign(k) * Math.min(1, Math.abs(k) * 45) * free * linea * disp + (vn1(dist[i] / lam, sd) - 0.5) * 2 * amp * narrow;
