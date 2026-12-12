@@ -23,12 +23,24 @@ function puddleCanvas() { // agua turbia: marrón-gris oscuro, sedimento y ondas
     d[o] = 255 * L * 0.9; d[o + 1] = 255 * L * 0.95; d[o + 2] = 255 * L * 1.02; /* turbia, refleja el cielo gris (test156: salía negra) */ d[o + 3] = 255; }
   g.putImageData(im, 0, 0); cv.__obj = 1; return cv;
 }
+// 12/12 (test322 vs foto 2 de Lucas): el agua del barro salía azul grisácea (textura de 'puddle' + clase 'agua' muy especular).
+// Agua MARRÓN TURBIA y opaca: ~[92,70,48] con sedimento suave; en AC va con la clase 'agua_barro' (poco especular, sin RAIN_FX).
+function puddleBarroCanvas() {
+  const W = 256, cv = document.createElement('canvas'); cv.width = cv.height = W; const g = cv.getContext('2d'), im = g.createImageData(W, W), d = im.data;
+  const hs = (a, b) => { const v = Math.sin(a * 91.3 + b * 289.1) * 43758.5453; return v - Math.floor(v); };
+  const vn = (x, y, gr) => { const fx = x * gr, fy = y * gr, i = Math.floor(fx), j = Math.floor(fy), a = fx - i, b = fy - j, sa = a * a * (3 - 2 * a), sb = b * b * (3 - 2 * b), h = (ii, jj) => hs(((ii % gr) + gr) % gr, ((jj % gr) + gr) % gr);
+    return (h(i, j) * (1 - sa) + h(i + 1, j) * sa) * (1 - sb) + (h(i, j + 1) * (1 - sa) + h(i + 1, j + 1) * sa) * sb; };
+  for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) { const u = x / W, v = y / W, k = 0.9 + 0.14 * (vn(u, v, 4) * 0.6 + vn(u, v, 16) * 0.4) + 0.03 * vn(u, v, 48), o = (y * W + x) * 4;
+    d[o] = Math.min(255, 92 * k); d[o + 1] = Math.min(255, 70 * k); d[o + 2] = Math.min(255, 48 * k); d[o + 3] = 255; }
+  g.putImageData(im, 0, 0); cv.__obj = 1; return cv;
+}
 function aguaMeshes(B, res) {
   const C = aguaCfg(); if (!res || !res.SP || !res.n || typeof TEX === 'undefined') return [];
   // 11/12 (fotos de Lucas): el BARRO es barro porque tiene agua → excepción explícita: con clima seco (hum 0) igual se llenan los
   // surcos del MUD (aguaBarro, más abajo). El resto del agua (cunetas, huellas de otros pisos, pozos) sigue cortándose con seco.
   const conAgua = C.hum > 0;
   if (!TEX.puddle) TEX.puddle = puddleCanvas();
+  if (!TEX.puddle_barro) TEX.puddle_barro = puddleBarroCanvas(); // 12/12: agua del barro marrón turbia (material propio; 'puddle' no cambia)
   let st = (C.seed * 2654435761) >>> 0 || 1; const rn = () => { st = (st * 1664525 + 1013904223) >>> 0; return st / 4294967296; };
   const out = [], M = name => { const m = { name, mat: 'puddle', v: [], uv: [], f: [] }; out.push(m); return m; };
   const hum = i => (res.HUM && res.HUM[i] != null ? Math.max(0.2, Math.min(1.4, 0.5 + res.HUM[i])) : 1) * C.hum; // más agua en lo húmedo del tramo
@@ -76,7 +88,7 @@ function aguaMeshes(B, res) {
         const s = sAt(i), [nx, ny] = nrm(i), tx = res.T[i][0], ty = res.T[i][1], along = (rn() - 0.5) * 2, ds = (rn() - 0.5) * 0.12, cx = res.C[i][0] + nx * (s + ds) + tx * along, cy = res.C[i][1] + ny * (s + ds) + ty * along;
         const len = (0.8 + 2.2 * rn()) * C.tam * (0.7 + 0.5 * hum(i)), wid = (0.2 + 0.18 * rn()) * C.tam, nivel = h[i] + 0.004 + 0.008 * hum(i);
         blob(m, cx, cy, nivel, len, wid, Math.atan2(ty, tx) + (rn() - 0.5) * 0.15, 14); nHue++; } } }
-  let nBar = 0; if (C.hue && res.meshH) nBar = aguaBarro(res, C, barro, rn, add, () => { const m = { name: 'OBJECTS_AGUA_BARRO', mat: 'puddle', v: [], uv: [], f: [] }; out.push(m); return m; });
+  let nBar = 0; if (C.hue && res.meshH) nBar = aguaBarro(res, C, barro, rn, add, () => { const m = { name: 'OBJECTS_AGUA_BARRO', mat: 'puddle_barro', v: [], uv: [], f: [] }; out.push(m); return m; });
   if (conAgua && C.dep && typeof RELIEF !== 'undefined' && RELIEF.POZOS && res.surfH) { const m = M('9603PUDDLE');
     for (const p of RELIEF.POZOS) { let i = Math.max(0, Math.min(res.n - 2, Math.round(p.d / 2))); while (i > 0 && res.dist[i] > p.d) i--; while (i < res.n - 2 && res.dist[i + 1] <= p.d) i++;
       if (frio(i)) continue; if (rn() > Math.min(0.95, 0.75 * hum(i) * C.dens)) continue; const hw = W2(i), ss = Math.max(-hw + 0.4, Math.min(hw - 0.4, p.s)), [nx, ny] = nrm(i), tx = res.T[i][0], ty = res.T[i][1];
@@ -94,14 +106,16 @@ function aguaMeshes(B, res) {
 // siguen el surco cada 0,25 m; nivel = fondo + una fracción de la profundidad del surco (suavizado a lo largo), siempre por debajo
 // del labio; la orilla es donde ese nivel corta la malla real (meshH), como en la cuneta. Tramos discontinuos: cobertura objetivo
 // ~35–45 % del largo con seco/húmedo y ~70 % con lluvia. Solo visual (OBJECTS_: sin colisión; la física del MUD no cambia).
-const AGUA_BARRO = { seco: { cov: 0.36, fill: 0.42 }, humedo: { cov: 0.42, fill: 0.5 }, despues: { cov: 0.55, fill: 0.6 }, lluvia: { cov: 0.72, fill: 0.7 } };
+// cov = fracción de tramos mojados que se sortea; la cobertura medida queda ~0,6× (puntas, surcos poco hondos, cruces de pasadas).
+const AGUA_BARRO = { seco: { cov: 0.58, fill: 0.42 }, humedo: { cov: 0.64, fill: 0.5 }, despues: { cov: 0.78, fill: 0.6 }, lluvia: { cov: 0.92, fill: 0.7 } };
 function aguaBarro(res, C, barro, rn, add, newMesh) {
   const cfg = AGUA_BARRO[C.clima] || AGUA_BARRO.humedo, RD = res.rodadas, n = res.n, dist = res.dist, DS = 0.25;
   const mi = []; for (let i = 0; i < n; i++) if (barro(i)) mi.push(i); if (!mi.length) return 0;
   const runs = []; for (const i of mi) { const r = runs[runs.length - 1]; if (r && i === r[1] + 1) r[1] = i; else runs.push([i, i]); }
   const tracks = RD ? RD.passes.flatMap(P => [-1, 1].map(w => ({ P, w }))) : [-0.8, 0.8].map(s0 => ({ s0 }));
   const at = d => { let i = Math.max(0, Math.min(n - 2, Math.floor(d / ((dist[n - 1] - dist[0]) / (n - 1) || 2)))); while (i > 0 && dist[i] > d) i--; while (i < n - 2 && dist[i + 1] <= d) i++; return { i, t: Math.max(0, Math.min(1, (d - dist[i]) / ((dist[i + 1] - dist[i]) || 1))) }; };
-  const occ = new Map(); let m = null, nTr = 0; // ocupación lateral por muestra: dos pasadas que se cruzan no apilan dos láminas
+  const occ = new Map(); let m = null, nTr = 0; // malla nueva solo al empezar un tramo (no se corta una tira al medio)
+  // ocupación lateral por muestra: dos pasadas que se cruzan no apilan dos láminas
   for (const [a, b] of runs) { const d0 = dist[a] + 0.3, d1 = Math.min(dist[n - 1], dist[b] + ((dist[b + 1] || dist[b]) - dist[b]) * 0.5) - 0.3; if (d1 - d0 < 1) continue;
     for (const T0 of tracks) {
       const sAt = (i, t) => { if (!T0.P) return T0.s0; const sp = j => T0.P.c[j] + T0.w * (RD.sepAt ? RD.sepAt(T0.P, j) : RD.sep) / 2; return sp(i) * (1 - t) + sp(Math.min(n - 1, i + 1)) * t; };
@@ -111,27 +125,40 @@ function aguaBarro(res, C, barro, rn, add, newMesh) {
         if (vis(i, t) < 0.3 || Math.abs(s) > hw - 0.3) { S.push(null); continue; }
         let lo = Infinity, sb = s, hi = -Infinity; for (let e = -0.14; e <= 0.1401; e += 0.02) { const h = res.meshH(d, fi, s + e); if (h < lo) { lo = h; sb = s + e; } }
         for (const e of [-0.36, -0.3, 0.3, 0.36]) hi = Math.max(hi, res.meshH(d, fi, s + e));
-        S.push(hi - lo >= 0.012 ? { d, i, t, fi, sb, lo, hi, hw } : null); }
+        S.push(hi - lo >= 0.008 ? { d, i, t, fi, sb, lo, hi, hw } : null); }
       // 2) tramos mojados / secos alternados con la cobertura objetivo (semilla reproducible)
-      const cov = Math.max(0.25, Math.min(0.85, cfg.cov * (0.85 + 0.3 * rn()))), wet = new Uint8Array(S.length);
+      const cov = Math.max(0.25, Math.min(0.95, cfg.cov * (0.85 + 0.3 * rn()))), wet = new Uint8Array(S.length);
       for (let k = Math.floor(rn() * 8); k < S.length;) { const Lw = Math.round((1.2 + 2.8 * rn()) / DS), Ld = Math.max(1, Math.round(Lw * (1 - cov) / cov * (0.6 + 0.8 * rn())));
         for (let j = k; j < Math.min(S.length, k + Lw); j++) wet[j] = 1; k += Lw + Ld; }
       // 3) nivel: fondo + fracción de la profundidad, suavizado ±1 m, siempre entre fondo + 4 mm y labio − 6 mm
       const z = S.map((q, k) => { if (!q || !wet[k]) return null; let sw = 0, w = 0; for (let j = Math.max(0, k - 4); j <= Math.min(S.length - 1, k + 4); j++) { const r = S[j]; if (!r) continue; sw += r.lo + cfg.fill * (r.hi - r.lo); w++; }
         return Math.max(q.lo + 0.004, Math.min(q.hi - 0.006, sw / w)); });
-      // 4) tiras: orilla donde el nivel corta la malla real
-      let prev = null;
-      for (let k = 0; k < S.length; k++) { const q = S[k], L = z[k]; if (!q || L == null) { prev = null; continue; }
-        const edge = dir => { let e = 0; while (Math.abs(e) < 0.35 && res.meshH(q.d, q.fi, q.sb + e + dir * 0.01) < L) e += dir * 0.01; return q.sb + e; };
-        let e0 = edge(-1) + 0.004 + 0.01 * rn(), e1 = edge(1) - 0.004 - 0.01 * rn(); const key = Math.round(q.d / DS), o = occ.get(key) || [];
-        if (e1 - e0 < 0.03 || o.some(([u, v]) => e0 < v + 0.02 && e1 > u - 0.02)) { prev = null; continue; } o.push([e0, e1]); occ.set(key, o);
-        const { i, t } = q, i1 = Math.min(n - 1, i + 1), tx = res.T[i][0] * (1 - t) + res.T[i1][0] * t, ty = res.T[i][1] * (1 - t) + res.T[i1][1] * t, tl = Math.hypot(tx, ty) || 1, nx = -ty / tl, ny = tx / tl;
-        const cx = res.C[i][0] * (1 - t) + res.C[i1][0] * t, cy = res.C[i][1] * (1 - t) + res.C[i1][1] * t;
-        if (!m || m.v.length > 30000) m = newMesh();
-        if (prev && prev.m !== m) prev = null;
-        const p0 = add(m, cx + nx * e0, cy + ny * e0, L), p1 = add(m, cx + nx * e1, cy + ny * e1, L);
-        let on = false; if (prev) { m.f.push([prev.p0, p1, prev.p1], [prev.p0, p0, p1]); /* caras hacia arriba */ if (!prev.on) nTr++; on = true; }
-        prev = { p0, p1, m, on }; } } }
+      // 4) tiras (12/12, test322: se veían láminas rectangulares con cortes en escalón). Primero se buscan los tramos continuos
+      //    válidos; en cada extremo el NIVEL baja hasta el fondo y el ancho se cierra en redondo a lo largo de 0,5–1 m, así la
+      //    orilla sigue cortando la malla real hasta la punta (sin borde recto ni escalón). Borde lateral irregular con ruido suave.
+      const edges = (q, L) => { const ed = dir => { let e = 0; while (Math.abs(e) < 0.35 && res.meshH(q.d, q.fi, q.sb + e + dir * 0.01) < L) e += dir * 0.01; return q.sb + e; }; return [ed(-1), ed(1)]; };
+      const key = q => Math.round(q.d / DS), libre = (q, e0, e1) => !(occ.get(key(q)) || []).some(([u, v]) => e0 < v + 0.02 && e1 > u - 0.02);
+      const ok = S.map((q, k) => { if (!q || z[k] == null) return false; const [e0, e1] = edges(q, z[k]); return e1 - e0 >= 0.03 && libre(q, e0, e1); });
+      const ph = rn() * 100, ruido = (d, f) => 0.5 + 0.5 * Math.sin(d * f + ph) * Math.cos(d * f * 0.37 + ph * 1.7);
+      for (let k0 = 0; k0 < S.length; k0++) { if (!ok[k0]) continue; let k1 = k0; while (k1 + 1 < S.length && ok[k1 + 1]) k1++;
+        const len = (k1 - k0) * DS; if (len < 0.5) { k0 = k1; continue; }
+        const Lt = Math.min(len / 2, 0.5 + 0.5 * rn()), Lt1 = Math.min(len / 2, 0.5 + 0.5 * rn()); m = (!m || m.v.length > 30000) ? newMesh() : m; let prev = null;
+        // nivel y orilla real por muestra (a lo sumo ±0,2 m del fondo: el surco del barro mide ~0,48 m) y orilla suavizada ±0,75 m;
+        // se usa la más angosta de las dos → el borde no salta de muestra en muestra (test322) y nunca pasa sobre la malla.
+        const R = []; for (let k = k0; k <= k1; k++) { const q = S[k], u = (k - k0) * DS, f = Math.max(0, Math.min(1, u / Lt, (len - u) / Lt1)), L = q.lo + 0.002 + (z[k] - q.lo - 0.002) * Math.pow(f, 0.6), [a, b] = edges(q, L);
+          R.push({ q, f, L, a: Math.max(a, q.sb - 0.2), b: Math.min(b, q.sb + 0.2) }); }
+        const sm = (j, key) => { let sw = 0, w = 0; for (let r = Math.max(0, j - 3); r <= Math.min(R.length - 1, j + 3); r++) { const ww = 4 - Math.abs(r - j); sw += (R[r][key] - R[r].q.sb) * ww; w += ww; } return R[j].q.sb + sw / w; };
+        for (let k = k0; k <= k1; k++) { const j = k - k0, { q, f, L } = R[j], g = Math.sqrt(Math.max(0, 1 - (1 - f) * (1 - f))); // punta redonda
+          let e0 = Math.max(R[j].a, sm(j, 'a')), e1 = Math.min(R[j].b, sm(j, 'b')); if (e1 < e0) e0 = e1 = (e0 + e1) / 2;
+          const w = e1 - e0, c = (e0 + e1) / 2, ins = 0.004 + 0.016 * ruido(q.d, 2.3) * Math.min(1, w / 0.12), ins1 = 0.004 + 0.016 * ruido(q.d + 3.1, 1.9) * Math.min(1, w / 0.12);
+          e0 = c - Math.max(0, (c - e0 - ins)) * g; e1 = c + Math.max(0, (e1 - c - ins1)) * g;
+          if (f > 0) { const o = occ.get(key(q)) || []; o.push([e0, e1]); occ.set(key(q), o); }
+          const { i, t } = q, i1 = Math.min(n - 1, i + 1), tx = res.T[i][0] * (1 - t) + res.T[i1][0] * t, ty = res.T[i][1] * (1 - t) + res.T[i1][1] * t, tl = Math.hypot(tx, ty) || 1, nx = -ty / tl, ny = tx / tl;
+          const cx = res.C[i][0] * (1 - t) + res.C[i1][0] * t, cy = res.C[i][1] * (1 - t) + res.C[i1][1] * t;
+          const p0 = add(m, cx + nx * e0, cy + ny * e0, L), p1 = add(m, cx + nx * e1, cy + ny * e1, L);
+          if (prev) m.f.push([prev.p0, p1, prev.p1], [prev.p0, p0, p1]); /* caras hacia arriba */
+          prev = { p0, p1 }; }
+        nTr++; k0 = k1; } } }
   return nTr;
 }
 
@@ -161,4 +188,4 @@ function aguaFill(m, cx, cy, R, prof, gAt) {
   return n;
 }
 
-if (typeof module !== 'undefined' && module.exports) module.exports = { aguaMeshes, aguaBarro, aguaCfg, AGUA_BARRO };
+if (typeof module !== 'undefined' && module.exports) module.exports = { aguaMeshes, aguaBarro, puddleBarroCanvas, aguaCfg, AGUA_BARRO };
