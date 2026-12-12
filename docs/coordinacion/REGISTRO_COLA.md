@@ -90,3 +90,13 @@ Estados: PREPARADO, ENVIADO, EN EJECUCIÓN, COMPLETADO, FALLIDO, CANCELADO, BLOQ
 - **test339** (sol arriba, SUN_ANGLE 0): la franja oscura siguió igual, así que **no es una sombra**. Es la huella decal `fade_rodada_barro`, demasiado oscura (k 0,7 + húmedo 0,3) y con las rayas del dibujo de la cubierta.
 - **test340** (barro08): con k 0,9, húmedo 0,15 y alfa 0,6, la huella pasó de casi negra a marrón húmedo con rayas de cubierta, y el agua ya no parece una tabla flotando sobre un pozo negro. CORREGIDO, falta validación visual de Lucas.
   - Sigue habiendo un desfase lateral chico entre el agua (fondo del surco) y el centro de la huella.
+
+## test341–342 (12/12, noche): curvas de cerca
+- **test341** (run_20261212_180647): vistas a 6 m de altura en las 3 horquillas, usando la posición real del spawn (d 55, sacada de `S.result.res.zone`).
+  - En la horquilla de hielo había ~14 pasadas paralelas con rayas de clavos blancas macizas: parecía un disco de vinilo.
+  - Una salida dejaba una barra blanca (calco de nieve) dentro del camino.
+- **test342** (run_20261212_183415, curvas_rodadas03): las pasadas de curva serpentean (λ 14–40 m, amplitud 0,5–1,1 m) y los clavos tienen alfa máx. 0,24.
+  - Las rayas blancas bajaron. Las pasadas siguen bastante concéntricas en la horquilla, aunque ahora se cruzan algo.
+  - En ripio, las huellas casi no se ven desde 55 m de altura.
+  - Las salidas al pasto **todavía no se distinguen** en las capturas: el pasto alto del borde y las matas las tapan. PENDIENTE: una vista a ras del suelo, o subirles el contraste.
+  - Visto: en la horquilla de barro hay una franja azul (agua de cuneta) del lado de adentro. Revisar si invade la calzada.
