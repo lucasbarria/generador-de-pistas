@@ -238,7 +238,7 @@ function reflejoCsp(has) {
 function cspExtConfig(R) {
   const mats = [...new Set(R.meshes.filter(m => !m.physOnly && !m.pvHide).map(m => m.mat))], has = re => mats.filter(k => re.test(k));
   const grass = [...new Set([...has(/^tc_/).length ? ['tc_?'] : [], ...has(/^(grass|side_[a-d])$/)])];
-  const occAlpha = [...new Set([...has(/^sb_/).length ? ['sb_?'] : [], ...has(/^verge$/) ? ['verge'] : []])];
+  const occAlpha = [...new Set([...has(/^sb_/).length ? ['sb_?'] : [], ...has(/^verge$/) ? ['verge'] : [], ...has(/^fade_salida$/) /* test343: pasto aplastado donde un auto se salió */])];
   const occ = [...new Set([...has(/^rs_/).length ? ['rs_?'] : [], ...has(/^sb_/).length ? ['sb_?'] : [], ...has(/^(asphalt|water)$/) /* test75: ripio/cuneta ya no tapan el pasto 3D vecino (quedaba una franja plana junto a la cuneta) */])].filter(k => !occAlpha.includes(k));
   return [`; ext_config.ini generado por el Generador de Pistas (Etapa 7). Requiere Custom Shaders Patch (CSP) ≥ 0.1.79.`, ``,
     `[INCLUDE: common/materials_track.ini]`, ``,

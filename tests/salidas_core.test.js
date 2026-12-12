@@ -13,7 +13,7 @@ const ruta = (key, seed) => Core.buildRoute({ pts: PTS, closed: false, width: 7,
 
 test('alguna semilla tiene salidas: calco fuera del borde, con material de tierra/nieve según el piso', () => {
   let vistas = 0;
-  for (const [key, mat] of [['GRAVEL', 'fade_rodada_tierra'], ['SNOW', 'fade_rodada_nieve'], ['MUD', 'fade_rodada_barro']]) for (let seed = 1; seed <= 6; seed++) {
+  for (const [key, mat] of [['GRAVEL', 'fade_salida'], ['SNOW', 'fade_rodada_nieve'], ['MUD', 'fade_rodada_barro']]) for (let seed = 1; seed <= 6; seed++) {
     const r = ruta(key, seed), S = r.meshes.filter(m => m.salida); if (!S.length) continue; vistas++;
     let fuera = 0; for (const m of S) { assert.equal(m.mat, mat); assert.ok(m.blend && /^DECAL_/.test(m.name));
       for (const v of m.v) { assert.ok(v.every(Number.isFinite)); assert.ok(Math.abs(v[2] - 100) < 0.6, `altura ${v[2]}`);
