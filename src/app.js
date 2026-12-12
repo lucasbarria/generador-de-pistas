@@ -772,8 +772,8 @@ const SURF = {
   CLAY:   { name: 'Tierra arcillosa', mu: 0.79, col: [132, 108, 80],  amp: 26, sin: [0.005, 0.65], damp: 0.024, ui: '#8a6446' },
   LOOSE:  { name: 'Ripio suelto y piedras (centro y bordes)', mu: 0.78, col: [162, 140, 106], amp: 42, sin: [0.003, 0.5],   damp: 0.004, ui: '#d9b26f', dirtAdd: 0, csp: 'GRAVEL', cspMod: 'LOOSE' },
   MUD:    { name: 'Barro',          mu: 0.55, col: [86, 64, 42],    amp: 18, sin: [0.012, 0.9],  damp: 0.12, ui: '#6e4b2a' },
-  SNOW:   { name: 'Nieve',          mu: 0.50, col: [232, 236, 242], amp: 9,  sin: [0.006, 0.8],  damp: 0.04, ui: '#e8eef6' },
-  ICE:    { name: 'Hielo',          mu: 0.25, col: [186, 205, 222], amp: 6,  sin: [0, 0],        damp: 0,    ui: '#8fd3ff' },
+  SNOW:   { name: 'Nieve',          mu: 0.50, col: [232, 236, 242], amp: 9,  sin: [0.006, 0.8],  damp: 0.04, ui: '#e8eef6', csp: 'SNOW', cspMod: 'REGULAR' },
+  ICE:    { name: 'Hielo',          mu: 0.25, col: [186, 205, 222], amp: 6,  sin: [0, 0],        damp: 0,    ui: '#8fd3ff', csp: 'ICE', cspMod: 'REGULAR' }, // 11/12 (Lucas autorizó): tipo de superficie de CSP ≥0.2.5 (física de hielo/nieve según el neumático, clavos). FRICTION a definir con la prueba de manejo (A: 0,25 / B: 0,95)
   GRASS:  { name: 'Pasto',          mu: 0.60, col: [82, 106, 50],   amp: 22, sin: [0.01, 0.7],   damp: 0.03, ui: '#4f6b32', off: true, csp: 'GRASS', cspMod: 'REGULAR' },
   POWDER: { name: 'Nieve profunda', mu: 0.40, col: [244, 246, 250], amp: 6,  sin: [0.02, 1.2],   damp: 0.2,  ui: '#ffffff', off: true },
   ROCK:   { name: 'Roca',           mu: 0.85, col: [118, 116, 110], amp: 26, sin: [0.015, 0.6],  damp: 0,    ui: '#77756f', off: true },
