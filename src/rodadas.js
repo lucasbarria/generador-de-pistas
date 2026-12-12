@@ -170,13 +170,13 @@
     const v1 = (v, g, s) => vn(0.5, v, 1, g, s); // ruido solo a lo largo (periódico en el tile)
     const ss = (a, b, t) => { const q = Math.max(0, Math.min(1, (t - a) / (b - a))); return q * q * (3 - 2 * q); };
     const SN = [132, 134, 138];                  // nieve de base (nieveMix, media ~132): referencia de los colores de abajo
-    const CMP = [92, 100, 120];                  // compactada: más gris y azulada (test328: con [110,116,132] casi no se veía en AC)
-    const SHD = [66, 80, 112], LIT = [172, 174, 178], ICE = [66, 72, 84];
+    const CMP = [72, 80, 100];                   // compactada: más gris y azulada (test328: [110,116,132] no se veía; test330: [92,100,120] seguía tenue)
+    const SHD = [46, 58, 90], LIT = [186, 188, 192], ICE = [56, 62, 74];
     // alto de los grumos (para el relieve horneado): dos escalas, celdas ~4–8 cm
     const lump = (u, v, s) => 0.5 * vn(u, v, 9, 100, s) + 0.32 * vn(u, v, 20, 230, s + 1) + 0.18 * vn(u, v, 40, 470, s + 2);
     for (let col = 0; col < NC; col++) {
       const lvl = col === 0 ? 1 : col / 7, ice = col === 0, sd = 11 + (col === 0 ? 7 : col) * 17; // col 0 comparte la semilla de la 7: mismo surco, sin corte al cambiar
-      const fL = Math.pow(lvl, 0.8);
+      const fL = 0.35 + 0.65 * Math.pow(lvl, 0.8); // test331: las columnas suaves casi no se veían
       for (let py = 0; py < H; py++) { const v = (py + 0.5) / H;
         // a lo largo: medio ancho del surco, corrimiento lateral, intensidad (huella más o menos pisada) y presencia del dibujo
         const hw = 0.25 + 0.09 * (v1(v, 5, sd) - 0.5) + 0.05 * (v1(v, 13, sd + 1) - 0.5), off = 0.05 * (v1(v, 7, sd + 2) - 0.5) + 0.015 * (v1(v, 41, sd + 3) - 0.5);
@@ -196,7 +196,7 @@
             tr = (ss(0.0, 0.08, f) - ss(0.2, 0.3, f)) - 0.5 * (ss(0.3, 0.36, f) - ss(0.42, 0.5, f)); tr *= trd * (1 - ss(0.7, 0.9, t)); }
           const kC = lf * (1 - 0.07 * tr);
           R *= kC; G *= kC; B *= kC;
-          a = cz * I * fL * (0.66 + 0.12 * (vn(u, v, 4, 40, sd + 16) - 0.5)) * (1 + 0.15 * Math.abs(tr)); // alto: tapa el grano de la nieve de abajo (la compactada es LISA)
+          a = cz * I * fL * (0.8 + 0.12 * (vn(u, v, 4, 40, sd + 16) - 0.5)) * (1 + 0.15 * Math.abs(tr)); // alto: tapa el grano de la nieve de abajo (la compactada es LISA)
           // nieve suelta caída dentro del surco: granos claros dispersos (más hacia los bordes)
           const fall = ss(0.8, 0.9, vn(u, v, 20, 400, sd + 17)) * cz * (0.3 + 0.7 * ss(0.4, 0.95, t)) * I;
           if (fall > 0) { const k = 0.6 * fall; R = R + (LIT[0] - R) * k; G = G + (LIT[1] - G) * k; B = B + (LIT[2] - B) * k; }

@@ -26,12 +26,18 @@ function puddleCanvas() { // agua turbia: marrón-gris oscuro, sedimento y ondas
 // 12/12 (test322 vs foto 2 de Lucas): el agua del barro salía azul grisácea (textura de 'puddle' + clase 'agua' muy especular).
 // Agua MARRÓN TURBIA y opaca: ~[92,70,48] con sedimento suave; en AC va con la clase 'agua_barro' (poco especular, sin RAIN_FX).
 function puddleBarroCanvas() {
+  // 12/12 (test330: seguía leyéndose como mancha beige chata). Ahora la U cruza la tira de agua (0 = orilla, 1 = otra orilla) y la
+  // V corre a lo largo (d/3): orilla OSCURA (barro empapado que asoma, ~[40,29,20]) → centro más claro y liso que refleja el cielo
+  // (~[96,84,70]), como en la foto de Lucas (f104cbb4). Sedimento suave solo a lo largo (periódico en V).
   const W = 256, cv = document.createElement('canvas'); cv.width = cv.height = W; const g = cv.getContext('2d'), im = g.createImageData(W, W), d = im.data;
   const hs = (a, b) => { const v = Math.sin(a * 91.3 + b * 289.1) * 43758.5453; return v - Math.floor(v); };
   const vn = (x, y, gr) => { const fx = x * gr, fy = y * gr, i = Math.floor(fx), j = Math.floor(fy), a = fx - i, b = fy - j, sa = a * a * (3 - 2 * a), sb = b * b * (3 - 2 * b), h = (ii, jj) => hs(((ii % gr) + gr) % gr, ((jj % gr) + gr) % gr);
     return (h(i, j) * (1 - sa) + h(i + 1, j) * sa) * (1 - sb) + (h(i, j + 1) * (1 - sa) + h(i + 1, j + 1) * sa) * sb; };
-  for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) { const u = x / W, v = y / W, k = 0.9 + 0.14 * (vn(u, v, 4) * 0.6 + vn(u, v, 16) * 0.4) + 0.03 * vn(u, v, 48), o = (y * W + x) * 4;
-    d[o] = Math.min(255, 84 * k); d[o + 1] = Math.min(255, 68 * k); d[o + 2] = Math.min(255, 52 * k); /* test327 + foto de Lucas (f104cbb4): el agua turbia se ve MÁS CLARA que el barro de los lomos (refleja el cielo), no más oscura */ d[o + 3] = 255; }
+  const ss = (a, b, t) => { const q = Math.max(0, Math.min(1, (t - a) / (b - a))); return q * q * (3 - 2 * q); };
+  for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) { const u = x / W, v = y / W, o = (y * W + x) * 4;
+    const rim = 0.07 + 0.06 * vn(0.5, v, 12) + 0.03 * vn(u, v, 24), e = Math.min(u, 1 - u); // ancho de la orilla variable a lo largo
+    const c = ss(rim * 0.4, rim * 1.6, e) * (0.92 + 0.08 * (vn(u, v, 4) * 0.6 + vn(u, v, 16) * 0.4)) + 0.03 * (vn(u, v, 48) - 0.5);
+    d[o] = 40 + 56 * c; d[o + 1] = 29 + 55 * c; d[o + 2] = 20 + 50 * c; d[o + 3] = 255; }
   g.putImageData(im, 0, 0); cv.__obj = 1; return cv;
 }
 function aguaMeshes(B, res) {
@@ -159,6 +165,7 @@ function aguaBarro(res, C, barro, rn, add, newMesh) {
           const { i, t } = q, i1 = Math.min(n - 1, i + 1), tx = res.T[i][0] * (1 - t) + res.T[i1][0] * t, ty = res.T[i][1] * (1 - t) + res.T[i1][1] * t, tl = Math.hypot(tx, ty) || 1, nx = -ty / tl, ny = tx / tl;
           const cx = res.C[i][0] * (1 - t) + res.C[i1][0] * t, cy = res.C[i][1] * (1 - t) + res.C[i1][1] * t;
           const p0 = add(m, cx + nx * e0, cy + ny * e0, L), p1 = add(m, cx + nx * e1, cy + ny * e1, L);
+          m.uv[p0] = [0, q.d / 3]; m.uv[p1] = [1, q.d / 3]; // test331: U cruza la tira (orilla oscura → centro claro, puddleBarroCanvas)
           if (prev) m.f.push([prev.p0, p1, prev.p1], [prev.p0, p0, p1]); /* caras hacia arriba */
           prev = { p0, p1 }; }
         nTr++; k0 = k1; } } }
