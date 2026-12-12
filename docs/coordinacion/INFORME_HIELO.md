@@ -40,7 +40,8 @@ Rama `integration/phase-2-final`. Commits locales en la nube; en la PC entran po
 | test314–316 | Ajustes de color, alfa y clase de luz: no resolvían el ripio tapado |
 | test317 | Diagnóstico: no hay mallas superpuestas. El ripio seguía tapado con cualquier variante |
 | test318 | **Causa raíz:** la malla iba marcada opaca y AC la dibujaba antes que la calzada de ripio. Marcada transparente → el ripio se ve. Con el sesgo de variantes oscuras el hielo casi no se veía |
-| test319 | Sin el sesgo de variantes en el ripio (en curso) |
+| test319 | Sin el sesgo de variantes en el ripio: el hielo casi no se veía porque seguía el oscurecimiento ×0,6 de test315 |
+| test320 | Colores de test314 con transparencia real: se ve hielo escarchado sobre ripio, asfalto y tierra **dejando ver el piso** (piedras, grietas, color). Es el estado actual |
 
 Lección: tres intentos ajustando valores sobre la misma falla no sirvieron. El diagnóstico (contar mallas y revisar el orden de dibujo) sí.
 
@@ -64,7 +65,7 @@ Lección: tres intentos ajustando valores sobre la misma falla no sirvieron. El 
 ## 8. Clasificación
 | Ítem | Estado |
 |---|---|
-| Capa de hielo universal, translúcida, con bordes curvos | IMPLEMENTADO; apariencia comprobada en capturas de AC (asfalto, tierra; ripio desde test318). Sin prueba en movimiento |
+| Capa de hielo universal, translúcida, con bordes curvos | IMPLEMENTADO; apariencia comprobada en capturas de AC (asfalto, tierra; ripio desde test320). Sin prueba en movimiento |
 | Variantes de hielo | IMPLEMENTADO; falta calibrar cada una por separado |
 | Huellas de clavos en ICE | IMPLEMENTADO; visibles en AC (test313 en adelante) |
 | Clavos sobre la capa de hielo en otros pisos | PENDIENTE |
