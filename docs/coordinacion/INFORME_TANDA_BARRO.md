@@ -50,3 +50,8 @@ Tests nuevos: barro, barro_volumen, agua_barro, clavos_capa y nieve_huellas.
 1. Agua del barro: que se vea más honda (borde oscuro mojado, más reflejo en el centro) y huellas de nieve con más contraste.
 2. Medir FPS.
 3. Pruebas de manejo de Lucas: hielo A/B y surco del barro.
+
+## test331 (preparado, sin correr: PC apagada)
+- Agua del barro: orilla oscura de barro empapado y centro más claro que refleja el cielo (la U de la malla cruza la tira); specular 0,6 / exp 90. Test `agua_barro_orilla`.
+- Nieve: compactada [72,80,100], sombra [46,58,90], alfa 0,8; las huellas suaves tienen un piso de intensidad (0,35). En la vista previa de la nube (atlas sobre nieve base, ×2 como AC) se ven claramente más que en test330, sin ser dos líneas negras.
+- Estado: IMPLEMENTADO — NO VALIDADO en AC. Nube: 212 pass / 17 fail (las 17 fallas viejas no cambiaron); generar + exportar barro04 OK.
