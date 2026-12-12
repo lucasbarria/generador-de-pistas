@@ -17,7 +17,7 @@ test('determinista: misma semilla → mismas rodadas; otra semilla → otro patr
 test('hay trayectoria principal y secundarias; ninguna rueda sale del ancho transitable', () => {
   for (const W of [4.5, 7, 10]) { const g = ruta(1000, W, [[100, 200, 1 / 25], [400, 520, -1 / 60]]), r = R.build({ ...g, seed: 3, trafico: 1 });
     assert.ok(r.passes.length >= 3, 'secundarias'); assert.equal(r.passes.filter(p => p.principal).length, 1);
-    for (const P of r.passes) for (let i = 0; i < g.dist.length; i++) { const hw = g.W[i] / 2, ext = Math.abs(P.c[i]) + r.sep / 2 + P.ancho;
+    for (const P of r.passes.filter(p => !p.salida)) for (let i = 0; i < g.dist.length; i++) { const hw = g.W[i] / 2, ext = Math.abs(P.c[i]) + r.sep / 2 + P.ancho; /* 12/12: las SALIDAS al pasto (solo visuales) sí salen: rodadas_curvas.test.js */
       assert.ok(ext <= hw + 0.02, `W=${W} pasada sale del camino en d=${g.dist[i]}: ${ext.toFixed(2)} > ${hw}`); assert.ok(isFinite(P.c[i]) && isFinite(P.I[i])); } } });
 
 test('las pasadas no son paralelas fijas: la posición lateral cambia a lo largo y entre pasadas', () => {
@@ -38,7 +38,7 @@ test('camino angosto: las pasadas se concentran', () => {
 
 test('continuidad: las secundarias se borran por tramos y vuelven; la principal casi siempre se ve', () => {
   const g = ruta(4000, 7, []), r = R.build({ ...g, seed: 9 }); const vis = P => P.I.filter(v => v > 0.06).length / P.I.length;
-  assert.ok(vis(r.passes[0]) > 0.85); for (const P of r.passes.slice(1)) { const v = vis(P); assert.ok(v > 0.05 && v < 0.98, `visibilidad ${v}`); } });
+  assert.ok(vis(r.passes[0]) > 0.85); for (const P of r.passes.slice(1).filter(p => !p.curva && !p.salida)) { const v = vis(P); /* 12/12: las de curva y las salidas son locales (rodadas_curvas.test.js) */ assert.ok(v > 0.05 && v < 0.98, `visibilidad ${v}`); } });
 
 test('perfiles por superficie: el material elige el perfil; asfalto y hielo no se hunden; barro más hondo que ripio', () => {
   const P = k => R.PERFIL[R.perfilDeClave(k, 0)];

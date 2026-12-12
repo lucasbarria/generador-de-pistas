@@ -906,7 +906,14 @@ const Core = (() => {
     const RODA = typeof RODADAS !== 'undefined' ? RODADAS : null, rodCfg = o.rodadas || null;
     // hielo fase 2: neumáticos con clavos (o.rodadas.clavos, o si no o.hielo.clavos; sin nada = sin clavos). Piso ICE por perfil; sobre la capa fade_hielo de otros pisos, ver RODADAS más abajo (hieloAt).
     const CLAVOS = !!(rodCfg && rodCfg.clavos != null ? rodCfg.clavos : o.hielo && o.hielo.clavos);
-    const ROD = RODA && rodCfg && rodCfg.on !== false && o.reliefAt ? RODA.build({ dist, K, W, closed, seed: rodCfg.seed, trafico: rodCfg.trafico, sep: rodCfg.sep, secundarias: rodCfg.secundarias, dispersion: rodCfg.dispersion, ancho: rodCfg.ancho, centrosAt: rodCfg.centrosAt || null,
+    // 12/12 SALIDAS al pasto (rodadas.js): altura del perfil lateral (banquina/cuneta/talud, SP) a e m del borde, y cuánto puede
+    // salir la rueda de afuera sin bajar a la cuneta ni trepar el cordón (desnivel ≤ 22 cm y pendiente ≤ 35 % desde el borde;
+    // se descuenta medio ancho de rueda). Solo decide dónde se dibuja el calco: no cambia el perfil.
+    const spH = (P, e) => { if (e <= P[0][0]) return P[0][1]; for (let k = 1; k < P.length; k++) if (e <= P[k][0]) { const t = (e - P[k - 1][0]) / ((P[k][0] - P[k - 1][0]) || 1e-6); return P[k - 1][1] + (P[k][1] - P[k - 1][1]) * t; } return P[P.length - 1][1]; };
+    const fueraMaxAt = (i, lado) => { const P = SP[Math.max(0, Math.min(n - 1, i))][lado > 0 ? 0 : 1].pts, h0 = spH(P, 0); let ok = 0;
+      for (let e = 0.1; e <= 2.0001; e += 0.1) { const h = spH(P, e), hp = spH(P, e - 0.1); if (Math.abs(h - h0) > 0.22 || Math.abs(h - hp) > 0.035) break; ok = e; }
+      return Math.max(0, ok - 0.3); };
+    const ROD = RODA && rodCfg && rodCfg.on !== false && o.reliefAt ? RODA.build({ dist, K, W, closed, seed: rodCfg.seed, trafico: rodCfg.trafico, sep: rodCfg.sep, secundarias: rodCfg.secundarias, dispersion: rodCfg.dispersion, ancho: rodCfg.ancho, centrosAt: rodCfg.centrosAt || null, fueraMax: (i, lado) => fueraMaxAt(i, lado), curvas: rodCfg.curvas, salidas: rodCfg.salidas,
       perfilAt: d => { const f = Math.max(0, Math.min(n - 1, Math.round(d / step))), h = Math.max(HUM[f] || 0, (rodCfg.humClima || 0) * 0.9), m = surfMix(d); return m.t ? { a: RODA.perfilDeClave(m.a, h, CLAVOS), b: RODA.perfilDeClave(m.b, h, CLAVOS), t: m.t } : RODA.perfilDeClave(m.a, h, CLAVOS); } }) : null;
     if (RODA && rodCfg) RODA.current = ROD; // solo el camino principal (los caminos laterales no pisan las rodadas)
     // 10/12 (revisión independiente): en las filas intermedias cada 0,5 m el índice es fraccionario y W[2.25] no existe → hw NaN →
@@ -1554,9 +1561,25 @@ const Core = (() => {
       if (capaOn) mats.add(CLV);
       const sm = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
       for (let p = 0; p < ROD.passes.length; p++) { const P = ROD.passes[p], lvl = Math.max(1, Math.min(7, Math.round(P.edad * 7))), u0 = lvl / 8, u1 = (lvl + 1) / 8;
+        // 12/12 SALIDAS: el tramo donde la rueda sale del camino es un calco aparte apoyado en el perfil lateral (spH) + 3 cm,
+        // con el material de tierra arrastrada al pasto (barro sobre barro, nieve sobre nieve/hielo). Empieza 0,6 m antes del borde
+        // (se solapa con la cinta del camino: sin hueco) y se corta donde la pasada se apaga.
+        if (P.salida) for (const ws of [-1, 1]) { const secs = [], matOff = m => /barro/.test(m || '') ? 'fade_rodada_barro' : /nieve|hielo|clavos/.test(m || '') ? 'fade_rodada_nieve' : 'fade_rodada_tierra'; let MO = null;
+          for (let i = 0; i < n; i++) { const I = P.I[i], half = 0.21 * (P.ancho / 0.2) * (0.9 + 0.7 * Math.min(1, I / Math.max(0.05, P.edad))), sw = P.c[i] + ws * ROD.sepAt(P, i) / 2, hwI = W[i] / 2;
+            if (I < 0.06 || Math.abs(sw) < hwI - half - 0.65) { secs.push({ cols: [0, 1, 2].map(() => ({ x: C[i][0], y: C[i][1], h: hs[i], u: u0 })), d: dist[i], step, skip: true }); continue; }
+            if (!MO) MO = matOff(ROD.perfil(dist[i]).mat);
+            secs.push({ cols: [-1, 0, 1].map(f => { const sc = sw + f * half, [x, y] = pos(i, sc); return { x, y, h: 0, u: u0 + (u1 - u0) * (f + 1) / 2, i, sc, s: sc }; }), d: dist[i], step, skip: false }); }
+          if (!MO) continue;
+          const fine = []; for (let k = 0; k < secs.length; k++) { const A = secs[k], B = secs[k + 1]; fine.push(A); if (B && !A.skip && !B.skip) for (const q of subSecs(A, B, 4)) { q.skip = false; fine.push(q); } }
+          for (const q of fine) if (!q.skip) for (const c of q.cols) { const hw = Wat(c.i) / 2, e = Math.abs(c.s) - hw;
+            if (e < -0.02) { c.h = meshH(q.d, c.i, c.s) + 0.008; continue; }
+            const i0 = Math.max(0, Math.min(n - 1, Math.floor(c.i))), i1 = Math.min(n - 1, i0 + 1), t = Math.max(0, Math.min(1, c.i - i0)), si = c.s > 0 ? 0 : 1;
+            c.h = spH(SP[i0][si].pts, Math.max(0, e)) * (1 - t) + spH(SP[i1][si].pts, Math.max(0, e)) * t + 0.03; }
+          for (const m of ribbonMeshes(fine, closed, 'RODADA', MO, 6, rc)) { m.name = 'DECAL_' + m.name; m.sideVis = true; m.blend = true; m.salida = true; meshes.push(m); } }
         for (const ws of [-1, 1]) for (const MAT of mats) { const secs = [], BARRO9 = MAT === 'fade_rodada_barro' && !capaOn && SKINS.length > 0; // 12/12: sobre la piel honda del barro, 9 columnas y filas de 0,25 m (con 3 el calco quedaba plano sobre el surco)
           // una cinta por material de calco: donde cambia la superficie, la pasada sigue con el calco del piso nuevo
           for (let i = 0; i < n; i++) { const PF = ROD.perfil(dist[i]), propio = PF.mat === MAT, capa = capaOn && MAT === CLV && !propio, PX = propio ? PF : PCLV, I = P.I[i] * (P.principal ? 1 : PX.sec), rt = !!(o.rutAt && o.rutAt(dist[i]));
+            if (P.salida && Math.abs(P.c[i] + ws * ROD.sepAt(P, i) / 2) > W[i] / 2 - PX.ancho * (P.ancho / 0.2) - 0.05) { secs.push({ cols: [0, 1, 2].map(() => ({ x: C[i][0], y: C[i][1], h: hs[i], u: u0 })), d: dist[i], step, skip: true }); continue; } // la parte fuera del camino la dibuja el bloque SALIDAS
             if ((!propio && !capa) || I < 0.06 || rt) { secs.push({ cols: [0, 1, 2].map(() => ({ x: C[i][0], y: C[i][1], h: hs[i], u: u0 })), d: dist[i], step, skip: true }); continue; }
             const half = PX.ancho * (P.ancho / 0.2) * (0.9 + 0.7 * Math.min(1, I / Math.max(0.05, P.edad))) * (PX.calco || 1) /* 12/12: nieve, lugar para los grumos */, hwI = W[i] / 2, cs = Math.max(-hwI + half + 0.05, Math.min(hwI - half - 0.05, P.c[i] + ws * ROD.sepAt(P, i) / 2)); // nunca fuera del camino
             const cols = (BARRO9 ? [-4, -3, -2, -1, 0, 1, 2, 3, 4] : [-1, 0, 1]).map(f => { const o2 = f * half / (BARRO9 ? 4 : 1), sc = cs + o2, [x, y] = pos(i, sc); return { x, y, h: 0, u: u0 + (u1 - u0) * (o2 / half + 1) / 2, i, sc, s: sc }; });

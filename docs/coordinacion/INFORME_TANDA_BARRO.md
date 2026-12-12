@@ -55,3 +55,10 @@ Tests nuevos: barro, barro_volumen, agua_barro, clavos_capa y nieve_huellas.
 - Agua del barro: orilla oscura de barro empapado y centro más claro que refleja el cielo (la U de la malla cruza la tira); specular 0,6 / exp 90. Test `agua_barro_orilla`.
 - Nieve: compactada [72,80,100], sombra [46,58,90], alfa 0,8; las huellas suaves tienen un piso de intensidad (0,35). En la vista previa de la nube (atlas sobre nieve base, ×2 como AC) se ven claramente más que en test330, sin ser dos líneas negras.
 - Estado: IMPLEMENTADO — NO VALIDADO en AC. Nube: 212 pass / 17 fail (las 17 fallas viejas no cambiaron); generar + exportar barro04 OK.
+
+## Más pasadas en curvas y salidas al pasto (12/12, pedido de Lucas)
+- Sigue habiendo de 1 a 8 pasadas por todo el camino, aleatorias por semilla, y ahora se suman de 2 a 6 **pasadas de curva**. Solo aparecen en las curvas (entrada, vértice y salida), con líneas más dispersas que cortan o abren. Hunden la malla como una secundaria y valen para todos los pisos, incluidos los clavos sobre la capa de hielo.
+- **Salidas:** en curvas cerradas (radio menor a ~50 m), con probabilidad de 30–85 % según el tráfico, una pasada se abre y la rueda de afuera sale de 0,3 a 1,7 m del borde y vuelve. Una de cada cinco corta por adentro. Fuera del camino se dibuja con calco de tierra arrastrada (barro sobre barro, nieve sobre nieve o hielo). Se apoya en el perfil lateral y no baja a la cuneta ni trepa el cordón (`fueraMax`).
+- Las salidas son solo visuales: no cambian la malla física del camino ni la banquina.
+- Tests nuevos: `rodadas_curvas` y `salidas_core`. Ajustados porque ahora estas pasadas salen del ancho o son locales a propósito: `rodadas` y `clavos`. Resultado: 216 pass / 17 fail; las 17 fallas son las viejas. 0 triángulos degenerados en 1,6 M triángulos de calcos.
+- Estado: IMPLEMENTADO — NO VALIDADO en AC. La pista de prueba barro04 es recta, así que hace falta una pista con curvas cerradas para verlo.

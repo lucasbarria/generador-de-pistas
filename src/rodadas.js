@@ -104,6 +104,40 @@
       if (principal && typeof o.centrosAt === 'function') { sepArr = new Float32Array(n); for (let i = 0; i < n; i++) { const q = o.centrosAt(dist[i], HW[i]); cc[i] = (q[0] + q[1]) / 2; sepArr[i] = Math.abs(q[0] - q[1]); } }
       passes.push({ c: cc, sepArr, I, principal, edad, linea, ancho: (o.ancho || 0.2) * (0.85 + 0.35 * R()) });
     }
+    // 12/12 (Lucas: "varias pasadas, aleatorio; en curvas más, y en las cerradas alguna que se vaya afuera al pasto y vuelva").
+    // (a) PASADAS DE CURVA: solo aparecen en las curvas (ventana por |curvatura| suavizada ±30 m, así cubren entrada y salida),
+    //     con líneas más dispersas (cortan o abren más que las secundarias). Hunden la malla igual que una secundaria.
+    // (b) SALIDAS: en curvas cerradas (radio < ~50 m), con probabilidad según el tráfico, una pasada se abre y la rueda de
+    //     afuera sale 0,3–1,7 m del borde (a la banquina/pasto) y vuelve; a veces corta por adentro. Solo VISUAL (soloVisual:
+    //     no toca la malla física del camino). fueraMax(i, lado) (opcional, del núcleo) limita cuánto se puede salir sin caer a
+    //     la cuneta ni trepar el talud. Todo sale de la misma semilla (otra RNG: no cambia las pasadas de arriba).
+    const RC = rng(seed * 53 + 19), KsW = smoothArr(Float32Array.from(o.K), Math.max(1, Math.round(30 / step)), o.closed);
+    const ssf = (a, b, t) => { const q = Math.max(0, Math.min(1, (t - a) / (b - a))); return q * q * (3 - 2 * q); };
+    const nCur = o.curvas === false ? 0 : Math.max(0, Math.min(6, Math.round(1.5 + 2.5 * traf)));
+    for (let q = 0; q < nCur; q++) {
+      const sd = seed * 211 + q * 6151, base = RC() * 2 - 1, linea = (RC() * 2 - 1) * 1.3, lam = 30 + RC() * 90, amp = 0.25 + 0.4 * RC(), edad = 0.2 + 0.6 * RC(), cont = 0.1 + 0.35 * RC(), kMin = 0.004 + 0.008 * RC();
+      const c = new Float32Array(n), I = new Float32Array(n);
+      for (let i = 0; i < n; i++) { const free = Math.max(0, HW[i] - sep / 2 - margin - (o.ancho || 0.2)), narrow = Math.min(1, free / 1.2), k = Ks[i];
+        const x = base * free * 0.8 * disp * narrow + Math.sign(k) * Math.min(1, Math.abs(k) * 45) * free * linea * disp + (vn1(dist[i] / lam, sd) - 0.5) * 2 * amp * narrow;
+        c[i] = Math.max(-free, Math.min(free, x));
+        const on = Math.max(0, Math.min(1, (vn1(dist[i] / (20 + 40 * hashF(q, 2, seed)), sd + 3) - cont) / 0.18));
+        I[i] = edad * on * ssf(kMin, kMin * 3, Math.abs(KsW[i])) * (0.75 + 0.25 * vn1(dist[i] / 9, sd + 5)); }
+      passes.push({ c: smoothArr(c, Math.max(1, Math.round(5 / step)), o.closed), sepArr: null, I, principal: false, curva: true, edad, linea, ancho: (o.ancho || 0.2) * (0.85 + 0.35 * RC()) });
+    }
+    const pExc = o.salidas === false ? 0 : Math.min(0.85, 0.3 + 0.3 * traf), KT = 0.02, sepMin = Math.round(60 / step);
+    let ult = -1e9;
+    for (let i = 1; i < n - 1; i++) { const a = Math.abs(Ks[i]); if (a < KT || a < Math.abs(Ks[i - 1]) || a < Math.abs(Ks[i + 1]) || i - ult < sepMin) continue; ult = i;
+      if (RC() >= pExc) continue;
+      const afuera = RC() < 0.8, lado = (afuera ? -1 : 1) * Math.sign(Ks[i]); // convención del núcleo: adentro = signo de K
+      const dA = dist[i] + (afuera ? 4 + 14 * RC() : -6 + 8 * RC()), Lx = 10 + 22 * RC(), out = afuera ? 0.3 + 1.4 * RC() : 0.2 + 0.6 * RC(), edad = 0.45 + 0.45 * RC(), sd = seed * 307 + i;
+      const c = new Float32Array(n), I = new Float32Array(n);
+      for (let j = 0; j < n; j++) { const u = (dist[j] - dA) / Lx, w = Math.abs(u) < 1 ? Math.pow(Math.cos(u * Math.PI / 2), 2) : 0, wI = ssf(Lx + 18, Lx, Math.abs(dist[j] - dA));
+        const free = Math.max(0, HW[j] - sep / 2 - margin - (o.ancho || 0.2)), cB = Math.max(-free, Math.min(free, Math.sign(Ks[j]) * Math.min(1, Math.abs(Ks[j]) * 45) * free * (afuera ? -0.9 : 0.9)));
+        const fm = typeof o.fueraMax === 'function' ? Math.max(0, Math.min(out, o.fueraMax(j, lado))) : out;
+        c[j] = cB * (1 - w) + lado * (HW[j] + fm - sep / 2) * w;
+        I[j] = edad * wI * (0.8 + 0.2 * vn1(dist[j] / 6, sd)); }
+      passes.push({ c: smoothArr(c, Math.max(1, Math.round(3 / step)), o.closed), sepArr: null, I, principal: false, salida: true, soloVisual: true, lado, edad, linea: afuera ? -1 : 1, ancho: (o.ancho || 0.2) * (0.95 + 0.3 * RC()) });
+    }
     const perfilAt = o.perfilAt || (() => 'ripio');
     const st = d => { const f = Math.max(0, Math.min(n - 1.0001, (d - dist[0]) / step)), i = Math.floor(f); return [i, f - i]; };
     const R0 = {
@@ -117,6 +151,7 @@
       at(d, s, soloSecundarias, geo, pPrin, irr) {
         const [i, t] = st(d); let keep = 1, lip = 0; const J = irr > 0 ? irr : 0;
         for (let pi = 0; pi < passes.length; pi++) { const P = passes[pi], wP = soloSecundarias && P.principal ? (pPrin || 0) : 1; // la principal ya la hunde RGMASK: acá solo aporta su labio
+          if (P.soloVisual) continue; // salidas al pasto: solo calco, no hunden la malla
           const I = P.I[i] * (1 - t) + P.I[i + 1] * t; if (I < 0.02) continue; const c = P.c[i] * (1 - t) + P.c[i + 1] * t;
           const sp = P.sepArr ? P.sepArr[i] * (1 - t) + P.sepArr[i + 1] * t : sep;
           for (const ws of [-1, 1]) { const x0 = s - (c + ws * sp / 2), x = Math.abs(x0);

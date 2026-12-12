@@ -24,7 +24,7 @@ test('perfil hielo_clavos: sin surco, solo calco, mat fade_rodada_clavos', () =>
 });
 
 test('ICE con clavos → calcos fade_rodada_clavos (y ninguno fade_rodada_hielo)', () => {
-  const r = ruta('ICE', ROD({ clavos: true })), D = decals(r);
+  const r = ruta('ICE', ROD({ clavos: true })), D = decals(r).filter(m => !m.salida); /* 12/12: las salidas al pasto van con calco de nieve (rodadas_curvas) */
   assert.ok(r.rodadas.perfil(150).mat === 'fade_rodada_clavos');
   assert.ok(D.length > 0); assert.deepEqual([...new Set(D.map(m => m.mat))], ['fade_rodada_clavos']);
   for (const m of D) { const col = m.clavos * 2; for (const [u] of m.uv) assert.ok(u >= col / 8 - 1e-9 && u <= (col + 2) / 8 + 1e-9, `u ${u} fuera del estado ${m.clavos}`);
