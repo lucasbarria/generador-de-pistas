@@ -46,3 +46,9 @@ Estados: PREPARADO, ENVIADO, EN EJECUCIÓN, COMPLETADO, FALLIDO, CANCELADO, BLOQ
 | test329b | Ídem | claude_test329b.ps1 | 12/12 02:50 | — | FALLIDO (script) | el script se mataba a sí mismo (patrón de limpieza de procesos con su propio nombre) | — |
 | test329c | Ídem | claude_test329c.ps1 | 12/12 03:13 | — | COMPLETADO | clavos visibles sobre la capa en todos los pisos, pero como rayas blancas macizas | claude_test329c_log.txt |
 | test330 | Barro con volumen + clavos tenues + nieve más contrastada | claude_test330.ps1 | 12/12 03:38 | + fix31 | COMPLETADO | clavos finos y tenues (bien); surcos hondos casi no se notan desde la cámara; huellas de nieve todavía muy tenues | claude_test330_log.txt |
+
+## test331 — PENDIENTE (PC desconectada del puente)
+- Cambios: agua del barro con UV que cruza la tira (orilla oscura ~[40,29,20] → centro claro ~[96,84,70]), clase `agua_barro` specular 0,6 / exp 90; huellas en nieve con CMP [72,80,100], SHD [46,58,90], alfa compactada 0,8 y columnas suaves con piso 0,35.
+- Archivos listos: `pisos_fix32.mbox` (docs cfbfe8d + este commit, sobre "Barro con volumen"), `claude_test331.ps1`, `superficies_barro04.pista.json`.
+- Nube: tests 210/17 (17 fallas viejas); generar + exportar barro04 OK (33 tramos de agua en surcos).
+- Falta: copiar a la PC y correr la cola cuando el puente vuelva.
