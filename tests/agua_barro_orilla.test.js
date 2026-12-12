@@ -5,15 +5,16 @@ const path = __dirname + '/../src/';
 globalThis.RODADAS = require(path + 'rodadas.js');
 const Core = require(path + 'core.js');
 const { aguaMeshes, puddleBarroCanvas } = require(path + 'agua.js');
-function conDoc(fn) { const prev = [globalThis.document, globalThis.TEX]; let last = null;
-  globalThis.document = { getElementById: id => (id === 'agua_clima' ? { value: 'humedo' } : null), createElement: () => ({ getContext: () => ({ createImageData: (w, h) => (last = { data: new Uint8ClampedArray(w * h * 4) }), putImageData() {} }) }) };
-  globalThis.TEX = { puddle: {} }; try { return [fn(), last]; } finally { [globalThis.document, globalThis.TEX] = prev; } }
+function conDoc(fn) { const prev = [globalThis.document, globalThis.TEX]; let last = null, first = null;
+  globalThis.document = { getElementById: id => (id === 'agua_clima' ? { value: 'humedo' } : null), createElement: () => ({ getContext: () => ({ createImageData: (w, h) => (last = { data: new Uint8ClampedArray(w * h * 4) }, first = first || last, last), putImageData() {} }) }) };
+  globalThis.TEX = { puddle: {} }; try { return [fn(), first, last]; } finally { [globalThis.document, globalThis.TEX] = prev; } }
 
 test('textura del agua del barro: orilla oscura, centro claro, marrón', () => {
-  const [, im] = conDoc(() => puddleBarroCanvas()), d = im.data, W = 256; let orilla = 0, centro = 0, n = 0;
+  const [, im, mp] = conDoc(() => puddleBarroCanvas()), d = im.data, W = 256; let orilla = 0, centro = 0, n = 0;
   for (let y = 0; y < W; y += 4) { const L = x => { const o = (y * W + x) * 4; return (d[o] + d[o + 1] + d[o + 2]) / 3; }; orilla += (L(1) + L(W - 2)) / 2; centro += L(W / 2); n++;
     const o = (y * W + W / 2) * 4; assert.ok(d[o] > d[o + 1] && d[o + 1] > d[o + 2], 'el centro sigue siendo marrón (R > G > B)'); }
   orilla /= n; centro /= n;
+  const B = x => mp.data[(128 * W + x) * 4 + 2]; assert.ok(B(W / 2) > B(1) + 120, `reflejo centro ${B(W / 2)} vs orilla ${B(1)}`); // test332: txMaps
   assert.ok(orilla < 45, `orilla ${orilla.toFixed(1)}`); assert.ok(centro > orilla + 35, `centro ${centro.toFixed(1)} vs orilla ${orilla.toFixed(1)}`);
 });
 

@@ -5370,10 +5370,10 @@ const NM_MATS = new Set(['ditchwall', 'ditchbot', 'gravel', 'clay', 'loose', 'mu
 // 11/12 (misión nocturna, biblioteca de pisos): los pisos de foto llevan mapa normal también en modo foto (ksPerPixelNM). Sale de la
 // luminancia de la foto con pasa-altos (relieve fino: grietas, granos, terrones, la textura de la nieve), con fuerza por material.
 const PISO_NM = { asphalt: 1.1, wet: 0.7, clay: 2.2, snow: 2.0, /* test323: con 3,6 la nieve se veía arrugada como espuma */ ice: 0.9, mud: 2.6 }; // test302 vs fotos de Lucas: la nieve y el barro se veían planos (sin relieve)
-const hasNormal = m => (EXPORT_MATERIAL_MODE === 'full' && (NM_MATS.has(m) || (TEX[m] && TEX[m].__normal))) || (EXPORT_MATERIAL_MODE === 'photo' && PISO_NM[m] != null && !!(pisoFoto(m) || (m === 'mud' && surfGenCanvas('mud'))));
+const hasNormal = m => (m === 'puddle_barro' && !!TEX.puddle_barro) /* test332: agua del barro con reflejo (REFL) */ || (EXPORT_MATERIAL_MODE === 'full' && (NM_MATS.has(m) || (TEX[m] && TEX[m].__normal))) || (EXPORT_MATERIAL_MODE === 'photo' && PISO_NM[m] != null && !!(pisoFoto(m) || (m === 'mud' && surfGenCanvas('mud'))));
 // Etapa 5: en la tira del camino el normal se calcula a resolución completa (~2,3 cm/px), sólo con el detalle fino (pasa-altos)
 // y con poca fuerza: así marca piedras de 1–5 cm y no bultos de 10–30 cm ("empedrado")
-const NMAP = {}; const normalOf = m => { const K = m === 'clay' || m === 'mud' ? m + '|' + tierraHum() : m; return NMAP[K] || (NMAP[K] = m === 'fade_hielo' ? normalFromCanvas(hieloCanvas().__h, 2.4, 0.5) /* capa de hielo: relieve de grietas y grano (a media resolución) */ : m.startsWith('rs_') ? normalFromCanvas(TEX[m], 0.55, 1, 3) : PISO_NM[m] != null && (pisoFoto(m) || (m === 'mud' && surfGenCanvas('mud'))) ? normalFromCanvas(pisoFoto(m) || surfGenCanvas('mud'), PISO_NM[m], 0.5, 6) : normalFromCanvas(TEX[m], 2.2, 1)); };
+const NMAP = {}; const normalOf = m => { const K = m === 'clay' || m === 'mud' ? m + '|' + tierraHum() : m; return NMAP[K] || (NMAP[K] = m === 'puddle_barro' ? normalFromCanvas(TEX.puddle_barro, 0.35, 1) /* ondas apenas marcadas; la orilla queda como menisco */ : m === 'fade_hielo' ? normalFromCanvas(hieloCanvas().__h, 2.4, 0.5) /* capa de hielo: relieve de grietas y grano (a media resolución) */ : m.startsWith('rs_') ? normalFromCanvas(TEX[m], 0.55, 1, 3) : PISO_NM[m] != null && (pisoFoto(m) || (m === 'mud' && surfGenCanvas('mud'))) ? normalFromCanvas(pisoFoto(m) || surfGenCanvas('mud'), PISO_NM[m], 0.5, 6) : normalFromCanvas(TEX[m], 2.2, 1)); };
 async function rebuild(keepCam) {
   const B = S.base, o = opt(), t0 = performance.now();
   let meshes = [], res, spawnList, outline, length = 0, info = {};
@@ -7739,7 +7739,7 @@ async function buildKN5(R, slug, invert, opts) {
   const nmats = mats.filter(m => hasNormal(m) && !ML[m]);
   // test307: el SHADER_REPLACEMENT de CSP no cambió nada en AC. Ahora el reflejo va en el propio kn5 (ksPerPixelMultiMap: txMaps R=especular,
   // G=nitidez, B=reflejo del cielo; fresnel). Hielo siempre; barro siempre; tierra solo con lluvia. Valores iniciales, a calibrar en AC.
-  const REFL = { ice: { col: [204, 153, 178], f0: 0.06, fmax: 0.6, exp: 120 }, mud: { col: [128, 90, 102], f0: 0.03, fmax: 0.3, exp: 40 } };
+  const REFL = { ice: { col: [204, 153, 178], f0: 0.06, fmax: 0.6, exp: 120 }, mud: { col: [128, 90, 102], f0: 0.03, fmax: 0.3, exp: 40 }, puddle_barro: { col: [200, 210, 200], f0: 0.08, fmax: 0.7, exp: 150 } }; // test332: el agua del barro (test331: plato beige con borde negro) refleja el cielo, más en el centro (txMaps por píxel: puddleBarroCanvas().__maps)
   if (typeof tierraHum === 'function' && tierraHum() >= 0.7) REFL.clay = REFL.mud;
   const reflOf = m => (REFL[m] && hasNormal(m) && !ML[m] && !MAT_SHADER[m]) ? REFL[m] : null;
   // test310: la capa fade_hielo con ksPerPixelMultiMap_AT salía OPACA y blanca en AC (_AT recorta, no mezcla). Ahora va SIN reflejo,
@@ -7747,7 +7747,7 @@ async function buildKN5(R, slug, invert, opts) {
   // el brillo lo pone el piso ICE de abajo. reflAll queda como punto único por si vuelve una excepción.
   const reflAll = m => reflOf(m);
   { const solid = c => { const k = document.createElement('canvas'); k.width = k.height = 16; const y = k.getContext('2d'); y.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`; y.fillRect(0, 0, 16, 16); return k; };
-    let any = false; for (const m of mats) { const R0 = reflAll(m); if (R0) { const BM = m === 'mud' && surfGenCanvas('mud'); extra.push([`refl_maps_${m}.dds`, (BM && BM.__maps) || solid(R0.col), true]); /* 12/12: barro con brillo por píxel (barroMixData) */ any = true; } } if (any) extra.push(['refl_det.dds', solid([128, 128, 128]), true]); }
+    let any = false; for (const m of mats) { const R0 = reflAll(m); if (R0) { const BM = m === 'mud' && surfGenCanvas('mud'); extra.push([`refl_maps_${m}.dds`, (BM && BM.__maps) || (m === 'puddle_barro' && TEX.puddle_barro && TEX.puddle_barro.__maps) || solid(R0.col), true]); /* 12/12: barro con brillo por píxel (barroMixData) */ any = true; } } if (any) extra.push(['refl_det.dds', solid([128, 128, 128]), true]); }
   if (mlKeys.length || stripMasks.length) {
     extra.push(['ml_mask.dds', maskCanvas(), true], ['ml_black.dds', maskCanvas('#000000'), true]);
     for (const key of mlKeys) { const T = DETAIL._make(key); if (!T) continue; const NT = cv => EXPORT_MATERIAL_MODE === 'photo' ? detNeutral(cv, 128, 0.7) : cv; /* test42: el detalle de banquina/cuneta (v6_firme) teñía otro color que la calzada */ extra.push([`ml_det_${key}.dds`, NT(T.cv), true], [`ml_det_${key}_nm.dds`, T.nm, true]); if (T.g) extra.push([`ml_det_${key}_g.dds`, NT(T.g), true], [`ml_det_${key}_b.dds`, NT(T.b), true]); if (T.a) extra.push([`ml_det_${key}_a.dds`, EXPORT_MATERIAL_MODE === 'photo' ? detNeutral(T.a, 106, 0.3) : T.a, true]); }
