@@ -82,3 +82,22 @@ Lección: tres intentos ajustando valores sobre la misma falla no sirvieron. El 
   - recta, frenada fuerte y curva de 90° sobre el tramo de hielo;
   - comparar con y sin neumáticos de clavos;
   - anotar si el auto frena y dobla de forma creíble.
+
+## 10. Prueba de manejo (pendiente, la hace Lucas)
+Pistas instaladas el 11/12 a las 22:44 (test321, test321b y test321d). Tramo de curvas, todo de hielo, sin capa de hielo, con huellas de clavos.
+
+| Pista | Agarre de base | Tipo de superficie CSP |
+|---|---|---|
+| `hielo_fisa` | 0,25 | ICE (REGULAR) |
+| `hielo_fisb` | 0,95 | ICE (REGULAR) |
+
+El agarre de base de `hielo_fisb` se cambió a mano en el surfaces.ini instalado. El generador sigue exportando 0,25.
+
+En cada pista, con neumáticos normales y, si el auto los tiene, con neumáticos de clavos:
+1. Acelerar a fondo desde parado: ¿patina mucho o poco?
+2. Frenar fuerte desde unos 80 km/h: ¿cuánto tarda en frenar?
+3. Entrar rápido a una curva cerrada: ¿se va de frente o de cola? ¿Se puede corregir?
+
+Resultado esperado: el hielo tiene que sentirse creíble y los clavos tienen que dar claramente más agarre. Con la respuesta de Lucas se fija el FRICTION definitivo de ICE en el generador.
+
+Hasta esa prueba, la física queda NO VALIDADA.
