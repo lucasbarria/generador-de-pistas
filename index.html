@@ -18687,7 +18687,10 @@ function puddleCanvas() { // agua turbia: marrón-gris oscuro, sedimento y ondas
   g.putImageData(im, 0, 0); cv.__obj = 1; return cv;
 }
 function aguaMeshes(B, res) {
-  const C = aguaCfg(); if (!res || !res.SP || !res.n || C.hum <= 0 || typeof TEX === 'undefined') return [];
+  const C = aguaCfg(); if (!res || !res.SP || !res.n || typeof TEX === 'undefined') return [];
+  // 11/12 (fotos de Lucas): el BARRO es barro porque tiene agua → excepción explícita: con clima seco (hum 0) igual se llenan los
+  // surcos del MUD (aguaBarro, más abajo). El resto del agua (cunetas, huellas de otros pisos, pozos) sigue cortándose con seco.
+  const conAgua = C.hum > 0;
   if (!TEX.puddle) TEX.puddle = puddleCanvas();
   let st = (C.seed * 2654435761) >>> 0 || 1; const rn = () => { st = (st * 1664525 + 1013904223) >>> 0; return st / 4294967296; };
   const out = [], M = name => { const m = { name, mat: 'puddle', v: [], uv: [], f: [] }; out.push(m); return m; };
@@ -18695,11 +18698,10 @@ function aguaMeshes(B, res) {
   const W2 = i => res.W[i] / 2, nrm = i => [-res.T[i][1], res.T[i][0]];
   const add = (m, x, y, z) => { m.v.push([x, y, z]); m.uv.push([x / 3, y / 3]); return m.v.length - 1; };
   let nCun = 0, nHue = 0, nPoz = 0;
-  const barro = i => /^(MUD|SOFT)/.test(String(res.SURF && res.SURF[Math.max(0, Math.min(res.SURF.length - 1, i))] || '')); // 11/12 (refs. de Lucas: el barro siempre tiene agua en los surcos)
-  const humR = i => barro(i) ? Math.max(1.1, hum(i)) : hum(i);
+  const barro = i => /^(MUD|SOFT)/.test(String(res.SURF && res.SURF[Math.max(0, Math.min(res.SURF.length - 1, i))] || '')); // 11/12: el agua del barro la arma aguaBarro (surcos)
   const frio = i => /^(SNOW|ICE|POWDER)/.test(String(res.SURF && res.SURF[Math.max(0, Math.min(res.SURF.length - 1, i))] || '')); // test290: charcos azules sobre la nieve: no hay agua líquida en nieve/hielo
   // ---- 1) charcos en las cunetas ----
-  if (C.cun) { const m = M('9601POOL'), mud = { name: 'OBJECTS_BARRO_CUNETA', mat: 'ditchbot', v: [], uv: [], f: [] }; out.push(mud);
+  if (conAgua && C.cun) { const m = M('9601POOL'), mud = { name: 'OBJECTS_BARRO_CUNETA', mat: 'ditchbot', v: [], uv: [], f: [] }; out.push(mud);
     const hAtP = (P, e) => { for (let k = 1; k < P.length; k++) if (e <= P[k][0]) { const t = (e - P[k - 1][0]) / ((P[k][0] - P[k - 1][0]) || 1e-6); return P[k - 1][1] + (P[k][1] - P[k - 1][1]) * t; } return P[P.length - 1][1]; };
     for (const si of [0, 1]) { const sd = si === 0 ? 1 : -1, DD = si === 0 ? res.DL : res.DR, bot = new Array(res.n).fill(null);
       for (let i = 0; i < res.n; i++) { const P = res.SP[i] && res.SP[i][si] && res.SP[i][si].pts; if (!P || !(DD && DD[i] > 0.12)) continue; let lo = Infinity; for (let k = 1; k < P.length - 2; k++) lo = Math.min(lo, P[k][1]); if (isFinite(lo)) bot[i] = lo; }
@@ -18725,7 +18727,7 @@ function aguaMeshes(B, res) {
     for (let k = 0; k < N; k++) { const a = k / N * 2 * Math.PI, f = 0.7 + 0.3 * Math.sin(a * 3 + r0) * Math.cos(a * 2 + r0 * 1.7) + 0.15 * rn(), lu = Math.cos(a) * ax * f, lv = Math.sin(a) * ay * f;
       ids.push(add(m, cx + lu * ca - lv * sa, cy + lu * sa + lv * ca, z)); }
     for (let k = 0; k < N; k++) m.f.push([c, ids[k], ids[(k + 1) % N]]); };
-  if (C.hue && res.surfH) { const m = M('9602PUDDLE');
+  if (conAgua && C.hue && res.surfH) { const m = M('9602PUDDLE');
     // 10/12 (proyecto de realismo): los charcos siguen las RODADAS (cada rueda de cada pasada que se ve en ese punto) y se apoyan en la
     // malla REAL (res.meshH: con el hundimiento de las huellas y los baches). Antes iban a ±0,8 m fijos y a surfH + 1 cm, sin el relieve:
     // podían quedar flotando 1–4 cm como una franja gris plana. Ahora el agua es un nivel apenas sobre el fondo del surco y la malla
@@ -18733,18 +18735,67 @@ function aguaMeshes(B, res) {
     const RD = res.rodadas, MH = (i, s) => res.meshH ? res.meshH(res.dist[i], i, s) : res.surfH(i, s);
     const tracks = RD ? RD.passes.flatMap(P => [-1, 1].map(w => ({ P, w }))) : [-0.8, 0.8].map(s0 => ({ s0 }));
     for (const T0 of tracks) { const sAt = i => T0.P ? T0.P.c[i] + T0.w * (RD.sepAt ? RD.sepAt(T0.P, i) : RD.sep) / 2 : T0.s0, vis = i => T0.P ? T0.P.I[i] : 1, h = []; for (let i = 0; i < res.n; i++) h.push(MH(i, sAt(i)));
-      for (let i = 3; i < res.n - 3; i++) { if (vis(i) < 0.3 || frio(i)) continue; if (!(h[i] <= h[i - 2] && h[i] <= h[i + 2] && h[i] <= h[i - 3] && h[i] <= h[i + 3])) continue; if (rn() > Math.min(0.9, 0.35 * humR(i) * C.dens * (T0.P ? (T0.P.principal ? 1 : 0.25) * (0.5 + 0.5 * vis(i)) : 1) /* las secundarias juntan menos agua: misma cantidad total aprox. que con 2 huellas */)) continue;
+      for (let i = 3; i < res.n - 3; i++) { if (vis(i) < 0.3 || frio(i) || barro(i)) continue; /* barro: aguaBarro */ if (!(h[i] <= h[i - 2] && h[i] <= h[i + 2] && h[i] <= h[i - 3] && h[i] <= h[i + 3])) continue; if (rn() > Math.min(0.9, 0.35 * hum(i) * C.dens * (T0.P ? (T0.P.principal ? 1 : 0.25) * (0.5 + 0.5 * vis(i)) : 1) /* las secundarias juntan menos agua: misma cantidad total aprox. que con 2 huellas */)) continue;
         const s = sAt(i), [nx, ny] = nrm(i), tx = res.T[i][0], ty = res.T[i][1], along = (rn() - 0.5) * 2, ds = (rn() - 0.5) * 0.12, cx = res.C[i][0] + nx * (s + ds) + tx * along, cy = res.C[i][1] + ny * (s + ds) + ty * along;
-        const len = (0.8 + 2.2 * rn()) * C.tam * (0.7 + 0.5 * humR(i)) * (barro(i) ? 1.8 : 1), wid = (0.2 + 0.18 * rn()) * C.tam, nivel = h[i] + 0.004 + 0.008 * humR(i);
+        const len = (0.8 + 2.2 * rn()) * C.tam * (0.7 + 0.5 * hum(i)), wid = (0.2 + 0.18 * rn()) * C.tam, nivel = h[i] + 0.004 + 0.008 * hum(i);
         blob(m, cx, cy, nivel, len, wid, Math.atan2(ty, tx) + (rn() - 0.5) * 0.15, 14); nHue++; } } }
-  if (C.dep && typeof RELIEF !== 'undefined' && RELIEF.POZOS && res.surfH) { const m = M('9603PUDDLE');
+  let nBar = 0; if (C.hue && res.meshH) nBar = aguaBarro(res, C, barro, rn, add, () => { const m = { name: 'OBJECTS_AGUA_BARRO', mat: 'puddle', v: [], uv: [], f: [] }; out.push(m); return m; });
+  if (conAgua && C.dep && typeof RELIEF !== 'undefined' && RELIEF.POZOS && res.surfH) { const m = M('9603PUDDLE');
     for (const p of RELIEF.POZOS) { let i = Math.max(0, Math.min(res.n - 2, Math.round(p.d / 2))); while (i > 0 && res.dist[i] > p.d) i--; while (i < res.n - 2 && res.dist[i + 1] <= p.d) i++;
       if (frio(i)) continue; if (rn() > Math.min(0.95, 0.75 * hum(i) * C.dens)) continue; const hw = W2(i), ss = Math.max(-hw + 0.4, Math.min(hw - 0.4, p.s)), [nx, ny] = nrm(i), tx = res.T[i][0], ty = res.T[i][1];
       const cx = res.C[i][0] + tx * (p.d - res.dist[i]) + nx * ss, cy = res.C[i][1] + ty * (p.d - res.dist[i]) + ny * ss;
       const fondo = res.meshH ? res.meshH(p.d, i + (p.d - res.dist[i]) / ((res.dist[i + 1] - res.dist[i]) || 2), ss) : res.surfH(i, ss) - 0.02, borde = res.surfH(i, ss); // 10/12: el pozo se llena hasta ~60 % (antes tapa plana al nivel del camino)
       blob(m, cx, cy, Math.min(borde + 0.008, fondo + Math.max(0.006, (borde - fondo) * 0.6)), p.r * p.el * 0.8 * C.tam, p.r * 0.8 * C.tam, Math.atan2(ty, tx) + p.rot, 12); nPoz++; } }
-  if (typeof log === 'function') log(`Agua (${C.clima}): ${nCun} charcos en cunetas, ${nHue} en huellas, ${nPoz} en pozos (semilla ${C.seed}).`);
+  if (typeof log === 'function') log(`Agua (${C.clima}): ${nCun} charcos en cunetas, ${nHue} en huellas, ${nPoz} en pozos, ${nBar} tramos en surcos del barro (semilla ${C.seed}).`);
   return out.filter(m => m.f.length);
+}
+
+// ---------- agua en los SURCOS del barro (11/12, fotos de Lucas: agua marrón turbia dentro de las huellas del barro) ----------
+// Antes el barro usaba los charcos de huella genéricos: solo en mínimos locales (h[i] ≤ h[i±2], h[i±3]: en un surco parejo casi
+// no hay), con probabilidad, como óvalo de hasta 5 m con nivel = punto de la estación + 0,4–1,5 cm → el óvalo se metía bajo la
+// malla al subir el fondo (tapado) y con seco ni se armaba (hum 0). Ahora: por cada rueda de cada pasada visible, tiras de agua que
+// siguen el surco cada 0,25 m; nivel = fondo + una fracción de la profundidad del surco (suavizado a lo largo), siempre por debajo
+// del labio; la orilla es donde ese nivel corta la malla real (meshH), como en la cuneta. Tramos discontinuos: cobertura objetivo
+// ~35–45 % del largo con seco/húmedo y ~70 % con lluvia. Solo visual (OBJECTS_: sin colisión; la física del MUD no cambia).
+const AGUA_BARRO = { seco: { cov: 0.36, fill: 0.42 }, humedo: { cov: 0.42, fill: 0.5 }, despues: { cov: 0.55, fill: 0.6 }, lluvia: { cov: 0.72, fill: 0.7 } };
+function aguaBarro(res, C, barro, rn, add, newMesh) {
+  const cfg = AGUA_BARRO[C.clima] || AGUA_BARRO.humedo, RD = res.rodadas, n = res.n, dist = res.dist, DS = 0.25;
+  const mi = []; for (let i = 0; i < n; i++) if (barro(i)) mi.push(i); if (!mi.length) return 0;
+  const runs = []; for (const i of mi) { const r = runs[runs.length - 1]; if (r && i === r[1] + 1) r[1] = i; else runs.push([i, i]); }
+  const tracks = RD ? RD.passes.flatMap(P => [-1, 1].map(w => ({ P, w }))) : [-0.8, 0.8].map(s0 => ({ s0 }));
+  const at = d => { let i = Math.max(0, Math.min(n - 2, Math.floor(d / ((dist[n - 1] - dist[0]) / (n - 1) || 2)))); while (i > 0 && dist[i] > d) i--; while (i < n - 2 && dist[i + 1] <= d) i++; return { i, t: Math.max(0, Math.min(1, (d - dist[i]) / ((dist[i + 1] - dist[i]) || 1))) }; };
+  const occ = new Map(); let m = null, nTr = 0; // ocupación lateral por muestra: dos pasadas que se cruzan no apilan dos láminas
+  for (const [a, b] of runs) { const d0 = dist[a] + 0.3, d1 = Math.min(dist[n - 1], dist[b] + ((dist[b + 1] || dist[b]) - dist[b]) * 0.5) - 0.3; if (d1 - d0 < 1) continue;
+    for (const T0 of tracks) {
+      const sAt = (i, t) => { if (!T0.P) return T0.s0; const sp = j => T0.P.c[j] + T0.w * (RD.sepAt ? RD.sepAt(T0.P, j) : RD.sep) / 2; return sp(i) * (1 - t) + sp(Math.min(n - 1, i + 1)) * t; };
+      const vis = (i, t) => T0.P ? T0.P.I[i] * (1 - t) + T0.P.I[Math.min(n - 1, i + 1)] * t : 1;
+      // 1) muestras del surco: fondo, labio y profundidad
+      const S = []; for (let d = d0; d <= d1 + 1e-6; d += DS) { const { i, t } = at(d), fi = i + t, s = sAt(i, t), hw = (res.W[i] * (1 - t) + res.W[Math.min(n - 1, i + 1)] * t) / 2;
+        if (vis(i, t) < 0.3 || Math.abs(s) > hw - 0.3) { S.push(null); continue; }
+        let lo = Infinity, sb = s, hi = -Infinity; for (let e = -0.14; e <= 0.1401; e += 0.02) { const h = res.meshH(d, fi, s + e); if (h < lo) { lo = h; sb = s + e; } }
+        for (const e of [-0.36, -0.3, 0.3, 0.36]) hi = Math.max(hi, res.meshH(d, fi, s + e));
+        S.push(hi - lo >= 0.012 ? { d, i, t, fi, sb, lo, hi, hw } : null); }
+      // 2) tramos mojados / secos alternados con la cobertura objetivo (semilla reproducible)
+      const cov = Math.max(0.25, Math.min(0.85, cfg.cov * (0.85 + 0.3 * rn()))), wet = new Uint8Array(S.length);
+      for (let k = Math.floor(rn() * 8); k < S.length;) { const Lw = Math.round((1.2 + 2.8 * rn()) / DS), Ld = Math.max(1, Math.round(Lw * (1 - cov) / cov * (0.6 + 0.8 * rn())));
+        for (let j = k; j < Math.min(S.length, k + Lw); j++) wet[j] = 1; k += Lw + Ld; }
+      // 3) nivel: fondo + fracción de la profundidad, suavizado ±1 m, siempre entre fondo + 4 mm y labio − 6 mm
+      const z = S.map((q, k) => { if (!q || !wet[k]) return null; let sw = 0, w = 0; for (let j = Math.max(0, k - 4); j <= Math.min(S.length - 1, k + 4); j++) { const r = S[j]; if (!r) continue; sw += r.lo + cfg.fill * (r.hi - r.lo); w++; }
+        return Math.max(q.lo + 0.004, Math.min(q.hi - 0.006, sw / w)); });
+      // 4) tiras: orilla donde el nivel corta la malla real
+      let prev = null;
+      for (let k = 0; k < S.length; k++) { const q = S[k], L = z[k]; if (!q || L == null) { prev = null; continue; }
+        const edge = dir => { let e = 0; while (Math.abs(e) < 0.35 && res.meshH(q.d, q.fi, q.sb + e + dir * 0.01) < L) e += dir * 0.01; return q.sb + e; };
+        let e0 = edge(-1) + 0.004 + 0.01 * rn(), e1 = edge(1) - 0.004 - 0.01 * rn(); const key = Math.round(q.d / DS), o = occ.get(key) || [];
+        if (e1 - e0 < 0.03 || o.some(([u, v]) => e0 < v + 0.02 && e1 > u - 0.02)) { prev = null; continue; } o.push([e0, e1]); occ.set(key, o);
+        const { i, t } = q, i1 = Math.min(n - 1, i + 1), tx = res.T[i][0] * (1 - t) + res.T[i1][0] * t, ty = res.T[i][1] * (1 - t) + res.T[i1][1] * t, tl = Math.hypot(tx, ty) || 1, nx = -ty / tl, ny = tx / tl;
+        const cx = res.C[i][0] * (1 - t) + res.C[i1][0] * t, cy = res.C[i][1] * (1 - t) + res.C[i1][1] * t;
+        if (!m || m.v.length > 30000) m = newMesh();
+        if (prev && prev.m !== m) prev = null;
+        const p0 = add(m, cx + nx * e0, cy + ny * e0, L), p1 = add(m, cx + nx * e1, cy + ny * e1, L);
+        let on = false; if (prev) { m.f.push([prev.p0, p1, prev.p1], [prev.p0, p0, p1]); /* caras hacia arriba */ if (!prev.on) nTr++; on = true; }
+        prev = { p0, p1, m, on }; } } }
+  return nTr;
 }
 
 // ---------- charco puesto a mano (Lucas 07/12: "poner agua y que se amolde a los pozos del piso") ----------
@@ -18772,6 +18823,8 @@ function aguaFill(m, cx, cy, R, prof, gAt) {
     const a = V(i, j), b = V(i + 1, j), cc = V(i + 1, j + 1), d = V(i, j + 1); m.f.push([a, b, cc], [a, cc, d]); n++; }
   return n;
 }
+
+if (typeof module !== 'undefined' && module.exports) module.exports = { aguaMeshes, aguaBarro, aguaCfg, AGUA_BARRO };
 
 // ============================================================================================================
 // Etapa 7 · ENTORNO: horizonte real, referencias del lugar (OSM) y chequeos automáticos
