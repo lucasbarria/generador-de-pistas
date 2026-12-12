@@ -87,3 +87,6 @@ Estados: PREPARADO, ENVIADO, EN EJECUCIÓN, COMPLETADO, FALLIDO, CANCELADO, BLOQ
 - **test338** (barro07): saqué la sombra del agua en el kn5 (castShadows 0). Al lado de cada tira **sigue la franja oscura rayada**, así que no era la sombra del agua.
   - Hipótesis siguiente: es la sombra del labio dentro del surco de 13 cm, con acné de sombra (rayas) sobre la piel del barro.
   - Las tiras parecen apoyadas sobre el lomo y no dentro del surco. En la nube, el agua cae en el fondo del surco de la piel (comprobado con `meshHAt` contra los vértices de BARRO_SURCO), así que la diferencia está en cómo se ve en AC. PENDIENTE.
+- **test339** (sol arriba, SUN_ANGLE 0): la franja oscura siguió igual, así que **no es una sombra**. Es la huella decal `fade_rodada_barro`, demasiado oscura (k 0,7 + húmedo 0,3) y con las rayas del dibujo de la cubierta.
+- **test340** (barro08): con k 0,9, húmedo 0,15 y alfa 0,6, la huella pasó de casi negra a marrón húmedo con rayas de cubierta, y el agua ya no parece una tabla flotando sobre un pozo negro. CORREGIDO, falta validación visual de Lucas.
+  - Sigue habiendo un desfase lateral chico entre el agua (fondo del surco) y el centro de la huella.
