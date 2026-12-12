@@ -27,7 +27,13 @@
     pedregoso:      { prof: 0.006, labio: 0.004, ancho: 0.20, mat: 'fade_rodada',       sec: 0.8, fis: true },   // rígido: casi sin surco, polvo en la pasada
     tierra:         { prof: 0.016, labio: 0.007, ancho: 0.21, mat: 'fade_rodada_tierra', sec: 1.0, fis: true }, // 11/12: color de la tierra (foto), no del ripio
     tierra_humeda:  { prof: 0.026, labio: 0.010, ancho: 0.22, mat: 'fade_rodada_tierra_h',     sec: 1.0, fis: true },
-    barro:          { prof: 0.065, labio: 0.026, ancho: 0.24, mat: 'fade_rodada_barro',     sec: 1.0, fis: true },
+    // 12/12 (volumen, foto f104cbb4 de Lucas): surcos hondos de rally muy usado con lomos de barro removido. VISUAL vs FÍSICO separados:
+    // prof/labio = malla VISIBLE (piel fina OBJECTS_BARRO_SURCO de core.js); profFis/labioFis = malla FÍSICA (invisible en el MUD), más
+    // moderada para que la rueda no caiga en un surco de 13 cm hasta probarlo manejando. prin/prinFis: cuánto se hunde además la pasada
+    // PRINCIPAL (visual/física) sobre la rodera de RGMASK (≤ 3 cm), que antes era todo su hundimiento. Física de la principal ≈ 3 + 0,5 ×
+    // 7,5 ≈ 6,5 cm; visible ≈ 3 + 0,8 × 13 ≈ 13 cm: la diferencia la llena en buena parte el agua del fondo (aguaBarro). irr:
+    // irregularidad (ancho, hondura, labio y grumos a lo largo), solo en lo visual. PROVISIONALES: a ojo de la foto, sin medición.
+    barro:          { prof: 0.13, profFis: 0.075, labio: 0.06, labioFis: 0.03, ancho: 0.24, prin: 0.8, prinFis: 0.5, irr: 1, mat: 'fade_rodada_barro',     sec: 1.0, fis: true },
     nieve:          { prof: 0.030, labio: 0.020, ancho: 0.22, mat: 'fade_rodada_nieve', sec: 1.4, fis: true, calco: 1.25 },   // nieve compactada y desplazada a los costados. calco (12/12): la cinta del calco es 1,25× más ancha que la banda para que entren los grumos de nieve desplazada (nieveAtlas)
     hielo:          { prof: 0,     labio: 0,     ancho: 0.20, mat: 'fade_rodada_hielo', sec: 0.7, fis: false },  // pulido por el tránsito: solo brillo, sin surcos
     // 11/12 (hielo fase 2): neumáticos con CLAVOS sobre hielo. Sin surco (prof 0): solo calco de perforaciones y rayas. El atlas
@@ -105,26 +111,42 @@
       // compactación (0–1, superpuesta), material desplazado (0–1) y profundidad/alto en metros para (d, s)
       // geo = true: versión para la MALLA (columnas cada ~0,35 m): banda más ancha y labio más ancho para que la malla no
       // registre un surco a medias según dónde caiga la rueda entre dos columnas (revisión independiente del 10/12)
-      at(d, s, soloSecundarias, geo) {
-        const [i, t] = st(d); let keep = 1, lip = 0;
-        for (const P of passes) { const skipC = soloSecundarias && P.principal; // la principal ya la hunde RGMASK: acá solo aporta su labio
-          const I = P.I[i] * (1 - t) + P.I[i + 1] * t; if (I < 0.02) continue; const c = P.c[i] * (1 - t) + P.c[i + 1] * t, wb = geo ? Math.max(P.ancho, 0.34) : P.ancho;
-          const sp = P.sepArr ? P.sepArr[i] * (1 - t) + P.sepArr[i + 1] * t : sep, lw = geo ? 0.16 : 0.09, lo = geo ? 0.12 : 0.08;
-          for (const ws of [-1, 1]) { const x = Math.abs(s - (c + ws * sp / 2));
-            if (x < wb) { if (!skipC) { const u = x / wb, b = (1 - u * u) * (1 - u * u); keep *= 1 - I * b; } }
-            else if (x < wb + lo + 2.5 * lw) { const u = (x - wb - lo) / lw; lip = Math.max(lip, I * Math.exp(-u * u)); } } }
+      // pPrin (12/12, opcional): peso del hundimiento de la principal cuando soloSecundarias (0 = como siempre: la hunde RGMASK).
+      // irr (12/12, opcional, 0–1): irregularidad a lo largo por rueda (ancho y hondura del surco, alto, ancho y distancia del labio)
+      // y grumos en el labio. La hondura solo se ACHICA (factor ≤ 1): nunca más hondo que el perfil.
+      at(d, s, soloSecundarias, geo, pPrin, irr) {
+        const [i, t] = st(d); let keep = 1, lip = 0; const J = irr > 0 ? irr : 0;
+        for (let pi = 0; pi < passes.length; pi++) { const P = passes[pi], wP = soloSecundarias && P.principal ? (pPrin || 0) : 1; // la principal ya la hunde RGMASK: acá solo aporta su labio
+          const I = P.I[i] * (1 - t) + P.I[i + 1] * t; if (I < 0.02) continue; const c = P.c[i] * (1 - t) + P.c[i + 1] * t;
+          const sp = P.sepArr ? P.sepArr[i] * (1 - t) + P.sepArr[i + 1] * t : sep;
+          for (const ws of [-1, 1]) { const x0 = s - (c + ws * sp / 2), x = Math.abs(x0);
+            let wb = geo ? Math.max(P.ancho, 0.34) : P.ancho, lw = geo ? 0.16 : 0.09, lo = geo ? 0.12 : 0.08, fD = 1, fL = 1;
+            if (J) { const k = pi * 2 + (ws > 0 ? 1 : 0) + (x0 > 0 ? 17 : 0), sk = seed + 900 + k * 13; // cada rueda y cada costado con su ruido
+              wb *= 1 + J * 0.22 * (vn1(d / 2.1, sk) - 0.5) + J * 0.08 * (vn1(d / 0.55, sk + 1) - 0.5);           // borde desmoronado
+              fD = 1 - J * 0.3 * vn1(d / 3.3, sk + 2);                                                              // hondura despareja (≤ 1)
+              lo *= 1 + J * 0.6 * (vn1(d / 1.7, sk + 3) - 0.5); lw *= 1 + J * 0.5 * (vn1(d / 2.6, sk + 4) - 0.5);    // lomo más cerca/lejos, más ancho/angosto
+              const g = 0.55 * vn1(d / 0.38 + x * 2.6, sk + 5) + 0.45 * vn1(d / 0.21 + x * 5.3, sk + 6);              // grumos (~0,2–0,4 m)
+              fL = (0.55 + 0.75 * vn1(d / 2.2, sk + 7)) * (1 + J * 0.7 * (g - 0.5)); }
+            if (x < wb) { if (wP > 0) { const u = x / wb, b = (1 - u * u) * (1 - u * u); keep *= 1 - I * b * wP * fD; } }
+            else if (x < wb + lo + 2.5 * lw) { const u = (x - wb - lo) / lw; lip = Math.max(lip, I * fL * Math.exp(-u * u)); } } }
         const comp = 1 - keep; return { comp, lip: lip * (1 - comp) };
       },
       // perfil en d; si perfilAt devuelve { a, b, t } (cambio de superficie), profundidad y labio se mezclan de a poco
-      perfilMix(d) { const q = perfilAt(d); if (typeof q === 'string') { const P = PERFIL[q] || PERFIL.ninguno; return { nombre: q, prof: P.prof, labio: P.labio, P }; }
-        const A = PERFIL[q.a] || PERFIL.ninguno, B = PERFIL[q.b] || PERFIL.ninguno, t = q.t || 0;
-        return { nombre: t < 0.5 ? q.a : q.b, prof: A.prof * (1 - t) + B.prof * t, labio: A.labio * (1 - t) + B.labio * t, P: t < 0.5 ? A : B }; },
+      // 12/12: además de prof/labio (visual) mezcla profFis/labioFis (física; sin dato = igual a la visual), prin e irr
+      perfilMix(d) { const q = perfilAt(d), ext = P => ({ prof: P.prof, labio: P.labio, profFis: P.profFis ?? P.prof, labioFis: P.labioFis ?? P.labio, prin: P.prin || 0, prinFis: P.prinFis || 0, irr: P.irr || 0 });
+        if (typeof q === 'string') { const P = PERFIL[q] || PERFIL.ninguno; return { nombre: q, ...ext(P), P }; }
+        const A = PERFIL[q.a] || PERFIL.ninguno, B = PERFIL[q.b] || PERFIL.ninguno, t = q.t || 0, a = ext(A), b = ext(B), o = { nombre: t < 0.5 ? q.a : q.b, P: t < 0.5 ? A : B };
+        for (const k of Object.keys(a)) o[k] = a[k] * (1 - t) + b[k] * t; return o; },
       perfil(d) { return this.perfilMix(d).P; },
-      dz(d, s, soloSecundarias) { const M = this.perfilMix(d); if (!M.prof && !M.labio) return 0; const r = this.at(d, s, soloSecundarias, true);
+      // vis (12/12): false/undefined = malla FÍSICA (profFis/labioFis, principal con prinFis, sin irregularidad);
+      // true = malla VISIBLE (prof/labio, principal con prin, irregularidad irr). Sin profFis en el perfil las dos coinciden
+      // salvo prin/irr (solo barro los trae).
+      dz(d, s, soloSecundarias, vis) { const M = this.perfilMix(d), pf = vis ? M.prof : M.profFis, lb = vis ? M.labio : M.labioFis; if (!pf && !lb) return 0;
+        const r = this.at(d, s, soloSecundarias, true, vis ? M.prin : M.prinFis, vis ? M.irr : 0);
         // 11/12 (prueba universal): el labio de una pasada pegada al borde levantaba hasta 1 cm la ÚLTIMA columna del camino, que
         // comparte vértices con la banquina (sin rodadas): escalón/raja en la unión. Se apaga en los últimos 35 cm.
         const [i, t] = st(d), hw = HW[i] * (1 - t) + HW[Math.min(n - 1, i + 1)] * t, e = Math.max(0, Math.min(1, (hw - Math.abs(s)) / 0.35));
-        return (-M.prof * r.comp + M.labio * r.lip) * e; },
+        return (-pf * r.comp + lb * r.lip) * e; },
       sepAt(P, i) { return P.sepArr ? P.sepArr[i] : this.sep; },
     };
     return R0;

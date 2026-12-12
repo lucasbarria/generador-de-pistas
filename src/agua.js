@@ -107,7 +107,10 @@ function aguaMeshes(B, res) {
 // del labio; la orilla es donde ese nivel corta la malla real (meshH), como en la cuneta. Tramos discontinuos: cobertura objetivo
 // ~35–45 % del largo con seco/húmedo y ~70 % con lluvia. Solo visual (OBJECTS_: sin colisión; la física del MUD no cambia).
 // cov = fracción de tramos mojados que se sortea; la cobertura medida queda ~0,6× (puntas, surcos poco hondos, cruces de pasadas).
-const AGUA_BARRO = { seco: { cov: 0.58, fill: 0.42 }, humedo: { cov: 0.64, fill: 0.5 }, despues: { cov: 0.78, fill: 0.6 }, lluvia: { cov: 0.92, fill: 0.7 } };
+// 12/12 (barro con volumen): el surco VISIBLE ahora mide ~10–16 cm (piel de core.js; res.meshH es la altura visible). Con fill 0,42–0,7
+// el agua llegaba casi al labio y se veía como una mancha pintada; ahora llena el FONDO (~⅓–½ de la hondura), bien adentro del surco,
+// y la orilla corta la pared irregular (borde desmoronado) → orillas irregulares que el barro del borde tapa en parte.
+const AGUA_BARRO = { seco: { cov: 0.58, fill: 0.34 }, humedo: { cov: 0.64, fill: 0.4 }, despues: { cov: 0.78, fill: 0.48 }, lluvia: { cov: 0.92, fill: 0.56 } };
 function aguaBarro(res, C, barro, rn, add, newMesh) {
   const cfg = AGUA_BARRO[C.clima] || AGUA_BARRO.humedo, RD = res.rodadas, n = res.n, dist = res.dist, DS = 0.25;
   const mi = []; for (let i = 0; i < n; i++) if (barro(i)) mi.push(i); if (!mi.length) return 0;
