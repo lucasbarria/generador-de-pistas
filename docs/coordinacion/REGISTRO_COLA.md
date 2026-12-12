@@ -57,3 +57,21 @@ Estados: PREPARADO, ENVIADO, EN EJECUCIÓN, COMPLETADO, FALLIDO, CANCELADO, BLOQ
 - Pista nueva `curvas_rodadas01` (704 m, 3 horquillas de radio 28 m: grava, barro húmedo, hielo con clavos) para ver las pasadas extra en curvas y las salidas al pasto.
 - Vistas `vistas_curvas01.json`: elevada, cenital y borde exterior por horquilla. Están en el marco del spawn, suponiendo spawn ≈ d 43 como en las pistas sup3.
 - Sin parche propio: test331 aplica `pisos_fix32` (5 commits, incluido el de curvas/salidas) y test332 comprueba que HEAD sea "Rodadas: pasadas extra en curvas*".
+
+## Resultados test331–335 (12/12, mañana)
+- **test331** (run_20261212_095503): CORREGIDO, NO APROBADO. Las huellas en nieve se ven más (bandas grises), todavía suaves. El agua del barro mantiene el mismo aspecto.
+- **test332** (run_20261212_101913): la pista curvas_rodadas01 se instaló bien, pero las cámaras no apuntaban a las curvas.
+- **test334** (run_20261212_102547): con el lado izquierdo/derecho invertido (`right_m` positivo es la izquierda) se ven las rectas, pero las horquillas quedaban más adelante.
+- **test335** (run_20261212_104646): con el spawn en d ≈ 12 se ven las 3 horquillas desde arriba.
+  - En hielo con clavos se ven muchas pasadas distintas que se abren y cierran en la curva. En ripio, las huellas casi no se ven desde 55 m.
+  - Las salidas al pasto no se distinguen a esa distancia. Las vistas cercanas fallaron: una quedó dentro del pasto y otra mirando el montículo central.
+  - Encontrado: la sombra de los árboles sobre el barro sale casi negra. Corregido en test336 (más luz ambiente y menos difusa).
+- **test333** (run_20261212_104017): el kn5 tiene `puddle_barro` con ksPerPixelMultiMap, txMaps y txNormal (verificado leyendo el kn5), pero en la captura el agua no cambió.
+  - **Diagnóstico después de 5 intentos con el agua (test322, 324, 327, 331, 333):**
+    - las tiras de agua miden ≤ 0,4 m de ancho y se ven como placas beige lisas;
+    - el reflejo del cielo de AC no aparece con este sol y este ángulo;
+    - el color "más claro que el barro" sin reflejo real se lee como una tabla, no como agua.
+  - **Cambio de estrategia propuesto, pendiente:**
+    - agua oscura marrón-gris (como el barro mojado, más lisa) que dependa del reflejo;
+    - charcos más anchos que llenen el surco entero en tramos;
+    - o usar los charcos de CSP (RainFX `PUDDLES_MATERIALS`), que reflejan de verdad cuando hay humedad en el clima.
