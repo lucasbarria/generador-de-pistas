@@ -75,3 +75,6 @@ Estados: PREPARADO, ENVIADO, EN EJECUCIÓN, COMPLETADO, FALLIDO, CANCELADO, BLOQ
     - agua oscura marrón-gris (como el barro mojado, más lisa) que dependa del reflejo;
     - charcos más anchos que llenen el surco entero en tramos;
     - o usar los charcos de CSP (RainFX `PUDDLES_MATERIALS`), que reflejan de verdad cuando hay humedad en el clima.
+- **test336** (run_20261212_111403, curvas_rodadas02): el parche se aplicó (head e560623).
+  - La sombra de los árboles sobre el barro **sigue casi negra**: el cambio de ambient/diffuse no alcanzó. Puede ser que CSP no use ksAmbient con ksPerPixelMultiMap; queda PENDIENTE.
+  - Las vistas desde afuera del vértice muestran las horquillas enteras. Las salidas al pasto no se distinguen en la captura; hace falta una vista más baja y cerca, o subirles el contraste.
