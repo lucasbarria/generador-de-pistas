@@ -31,7 +31,7 @@ function puddleBarroCanvas() {
   const vn = (x, y, gr) => { const fx = x * gr, fy = y * gr, i = Math.floor(fx), j = Math.floor(fy), a = fx - i, b = fy - j, sa = a * a * (3 - 2 * a), sb = b * b * (3 - 2 * b), h = (ii, jj) => hs(((ii % gr) + gr) % gr, ((jj % gr) + gr) % gr);
     return (h(i, j) * (1 - sa) + h(i + 1, j) * sa) * (1 - sb) + (h(i, j + 1) * (1 - sa) + h(i + 1, j + 1) * sa) * sb; };
   for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) { const u = x / W, v = y / W, k = 0.9 + 0.14 * (vn(u, v, 4) * 0.6 + vn(u, v, 16) * 0.4) + 0.03 * vn(u, v, 48), o = (y * W + x) * 4;
-    d[o] = Math.min(255, 60 * k); d[o + 1] = Math.min(255, 45 * k); d[o + 2] = Math.min(255, 31 * k); /* test324: con 92/70/48 salía beige plano (AC aclara ~2×) */ d[o + 3] = 255; }
+    d[o] = Math.min(255, 84 * k); d[o + 1] = Math.min(255, 68 * k); d[o + 2] = Math.min(255, 52 * k); /* test327 + foto de Lucas (f104cbb4): el agua turbia se ve MÁS CLARA que el barro de los lomos (refleja el cielo), no más oscura */ d[o + 3] = 255; }
   g.putImageData(im, 0, 0); cv.__obj = 1; return cv;
 }
 function aguaMeshes(B, res) {

@@ -266,7 +266,7 @@
       "_nota": "10/12 (test287/288): con la clase piso_mojado (ambient 0,6) el hielo salía blanco como la nieve. Mismo brillo que la nieve y la tierra, con reflejo (test291: con specular 0,35 el reflejo del sol lo dejaba blanco de cerca; ahora 0,12)."
     },
     "agua_barro": {
-      "albedoGain": 1.0, "contrast": 1.0, "pivot": 128, "tint": [1.0, 1.0, 1.0], "ksAmbient": 0.3, "ksDiffuse": 0.3, "ksSpecular": 0.22, "ksSpecularEXP": 40, "photo": false, "shader": "ksPerPixel",
+      "albedoGain": 1.0, "contrast": 1.0, "pivot": 128, "tint": [1.0, 1.0, 1.0], "ksAmbient": 0.3, "ksDiffuse": 0.3, "ksSpecular": 0.4, "ksSpecularEXP": 60, "photo": false, "shader": "ksPerPixel",
       "_nota": "12/12 (test322 vs foto 2 de Lucas): agua turbia dentro de los surcos del barro (puddle_barro). Con la clase 'agua' (ambient 1,1 y specular 0,85) salía azul grisácea como un espejo. Misma luz que el barro (barro_mojado / piso_propio), poco reflejo; sin RAIN_FX."
     },
     "barro_mojado": {
