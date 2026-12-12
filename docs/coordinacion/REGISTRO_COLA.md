@@ -78,3 +78,12 @@ Estados: PREPARADO, ENVIADO, EN EJECUCIÓN, COMPLETADO, FALLIDO, CANCELADO, BLOQ
 - **test336** (run_20261212_111403, curvas_rodadas02): el parche se aplicó (head e560623).
   - La sombra de los árboles sobre el barro **sigue casi negra**: el cambio de ambient/diffuse no alcanzó. Puede ser que CSP no use ksAmbient con ksPerPixelMultiMap; queda PENDIENTE.
   - Las vistas desde afuera del vértice muestran las horquillas enteras. Las salidas al pasto no se distinguen en la captura; hace falta una vista más baja y cerca, o subirles el contraste.
+
+## test337–338 (12/12, tarde): charcos A vs B
+- **test337** (barro06):
+  - **A**, el agua propia: opaca, color café con leche, con espuma y orilla fina, según las fotos IMG_7134–7137 de Lucas. La textura ya se parece a las fotos.
+  - **B**, los charcos de CSP: `PUDDLES_MATERIALS` + mud/puddle_barro, capturado con lluvia (`--weather-type 7 --rain 0.6`). El cielo cambió a nublado, pero **no apareció ningún charco de CSP**.
+  - **Decisión (Lucas me dejó elegir): A.** B queda configurado: no molesta y puede sumar con lluvia real en una sesión larga.
+- **test338** (barro07): saqué la sombra del agua en el kn5 (castShadows 0). Al lado de cada tira **sigue la franja oscura rayada**, así que no era la sombra del agua.
+  - Hipótesis siguiente: es la sombra del labio dentro del surco de 13 cm, con acné de sombra (rayas) sobre la piel del barro.
+  - Las tiras parecen apoyadas sobre el lomo y no dentro del surco. En la nube, el agua cae en el fondo del surco de la piel (comprobado con `meshHAt` contra los vértices de BARRO_SURCO), así que la diferencia está en cómo se ve en AC. PENDIENTE.
