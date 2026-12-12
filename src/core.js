@@ -911,7 +911,7 @@ const Core = (() => {
     // se descuenta medio ancho de rueda). Solo decide dónde se dibuja el calco: no cambia el perfil.
     const spH = (P, e) => { if (e <= P[0][0]) return P[0][1]; for (let k = 1; k < P.length; k++) if (e <= P[k][0]) { const t = (e - P[k - 1][0]) / ((P[k][0] - P[k - 1][0]) || 1e-6); return P[k - 1][1] + (P[k][1] - P[k - 1][1]) * t; } return P[P.length - 1][1]; };
     const fueraMaxAt = (i, lado) => { const P = SP[Math.max(0, Math.min(n - 1, i))][lado > 0 ? 0 : 1].pts, h0 = spH(P, 0); let ok = 0;
-      for (let e = 0.1; e <= 2.0001; e += 0.1) { const h = spH(P, e), hp = spH(P, e - 0.1); if (Math.abs(h - h0) > 0.22 || Math.abs(h - hp) > 0.035) break; ok = e; }
+      for (let e = 0.1; e <= 2.0001; e += 0.1) { const h = spH(P, e), hp = spH(P, e - 0.1); if (Math.abs(h - h0) > 0.35 || Math.abs(h - hp) > 0.06) break; ok = e; } /* test345: con 0,22 / 0,035 la salida casi no pasaba el borde (cuneta pegada) */
       return Math.max(0, ok - 0.3); };
     const ROD = RODA && rodCfg && rodCfg.on !== false && o.reliefAt ? RODA.build({ dist, K, W, closed, seed: rodCfg.seed, trafico: rodCfg.trafico, sep: rodCfg.sep, secundarias: rodCfg.secundarias, dispersion: rodCfg.dispersion, ancho: rodCfg.ancho, centrosAt: rodCfg.centrosAt || null, fueraMax: (i, lado) => fueraMaxAt(i, lado), curvas: rodCfg.curvas, salidas: rodCfg.salidas,
       perfilAt: d => { const f = Math.max(0, Math.min(n - 1, Math.round(d / step))), h = Math.max(HUM[f] || 0, (rodCfg.humClima || 0) * 0.9), m = surfMix(d); return m.t ? { a: RODA.perfilDeClave(m.a, h, CLAVOS), b: RODA.perfilDeClave(m.b, h, CLAVOS), t: m.t } : RODA.perfilDeClave(m.a, h, CLAVOS); } }) : null;
@@ -1565,7 +1565,7 @@ const Core = (() => {
         // con el material de tierra arrastrada al pasto (barro sobre barro, nieve sobre nieve/hielo). Empieza 0,1 m antes del borde
         // (test341: con 0,6 m dentro del camino el calco de nieve quedaba como una barra blanca sobre el hielo) y se corta donde la pasada se apaga.
         if (P.salida) for (const ws of [-1, 1]) { const secs = [], matOff = m => /barro/.test(m || '') ? 'fade_rodada_barro' : /nieve|hielo|clavos/.test(m || '') ? 'fade_rodada_nieve' : 'fade_salida'; let MO = null;
-          for (let i = 0; i < n; i++) { const I = P.I[i], half = 0.21 * (P.ancho / 0.2) * (0.9 + 0.7 * Math.min(1, I / Math.max(0.05, P.edad))), sw = P.c[i] + ws * ROD.sepAt(P, i) / 2, hwI = W[i] / 2;
+          for (let i = 0; i < n; i++) { const I = P.I[i], half = 0.27 * (P.ancho / 0.2) * (0.9 + 0.7 * Math.min(1, I / Math.max(0.05, P.edad))) /* test345: más ancha (pasto aplastado + tierra arrastrada) */, sw = P.c[i] + ws * ROD.sepAt(P, i) / 2, hwI = W[i] / 2;
             if (I < 0.06 || Math.abs(sw) < hwI - half - 0.12) { secs.push({ cols: [0, 1, 2].map(() => ({ x: C[i][0], y: C[i][1], h: hs[i], u: u0 })), d: dist[i], step, skip: true }); continue; }
             if (!MO) MO = matOff(ROD.perfil(dist[i]).mat);
             secs.push({ cols: [-1, 0, 1].map(f => { const sc = sw + f * half, [x, y] = pos(i, sc); return { x, y, h: 0, u: u0 + (u1 - u0) * (f + 1) / 2, i, sc, s: sc }; }), d: dist[i], step, skip: false }); }

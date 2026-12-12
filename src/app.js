@@ -5618,6 +5618,9 @@ async function rebuild(keepCam) {
     // altura de la superficie del costado (loma, talud) a e metros del borde: la del perfil del núcleo, o el terreno si está más alto
     const sideH = (i, sd, e, x, y) => { const P = res.SP && res.SP[i] && res.SP[i][sd > 0 ? 0 : 1], t = hT(x, y); if (!P) return t; const q = P.pts;
       for (let k = 1; k < q.length; k++) if (e <= q[k][0]) { const u = (e - q[k - 1][0]) / Math.max(1e-6, q[k][0] - q[k - 1][0]); const h = q[k - 1][1] + (q[k][1] - q[k - 1][1]) * u; return t == null ? h : Math.max(h, t); } return t; };
+    // test345: donde un auto se salió al pasto (rodadas.js/core.js, SALIDAS) no hay matas: el pasto quedó aplastado
+    const SAL = (res.rodadas && res.rodadas.passes || []).filter(P => P.salida), sepR = res.rodadas ? res.rodadas.sep : 1.5;
+    const pisada = (i, sd, e) => { for (const P of SAL) { if (!(P.I[i] > 0.06) || Math.sign(P.c[i]) !== sd) continue; if (e < Math.abs(P.c[i]) + sepR / 2 - res.W[i] / 2 + 0.7) return true; } return false; };
     const m = { name: 'TREES_tufts', mat: 'tuft', v: [], uv: [], f: [], n: [] }, used = new Set(); let cnt = 0;
     const tuftCap = Math.round(260000 * Math.max(1, LARGO.km * LARGO.tuft / 3)); // antes el tope cortaba las matas después de ~7 km
     for (let i = 0; i < res.n && cnt < tuftCap; i += 1) { for (const sd of [1, -1]) {
@@ -5626,6 +5629,7 @@ async function rebuild(keepCam) {
         // test31 (Lucas: "las matas gigantes tapan la camara y llegan al borde"): sin matas a <1,5 m
         // del borde ni dentro de la cuneta; antes arrancaban a 0,35 m y taponaban la vista.
         const CR = q >= 40 && (sd > 0 ? res.DL[i] : res.DR[i]) > 0.12 /* 06/12 (foto de Lucas): fila de pasto alto en la cresta del talud */; const TR = q < 40 && (sd > 0 ? res.DL[i] : res.DR[i]) > 0.12 /* test95: matas sueltas en la transición cordón→pasto (test94 casi no ponía) */, e0 = TR ? 1.3 : 0.8 + 3.2 * hashU(Math.floor(i / 6), sd * 13, 309), e = CR ? 3.0 + Math.pow(hashU(i, sd * 7 + q, 302), 0.8) * 2.8 /* 06/12 fase G: pasto alto cubre todo el talud */ : TR ? 1.3 + Math.sqrt(hashU(i, sd * 7 + q, 302)) * 2.4 : e0 + Math.pow(hashU(i, sd * 7 + q, 302), 1.6) * (16 - e0); if (!TR && hashU(i, sd * 7 + q, 311) > Math.min(1, (e - e0) / 2.5 + 0.15)) continue; lat = sd * (res.W[i] / 2 + e), nx = -res.T[i][1], ny = res.T[i][0], x0 = res.C[i][0] + nx * lat + res.T[i][0] * hashU(i, q, 303) * 2, y0 = res.C[i][1] + ny * lat + res.T[i][1] * hashU(i, q, 303) * 2;
+        if (SAL.length && pisada(i, sd, e)) continue;
         const DD = sd > 0 ? res.DL[i] : res.DR[i]; if (DD > 0.12 && (e < 1.3 || (e < 3.6 && hashU(i, sd * 7 + q, 341) > 0.6 + 0.4 * (e - 1.3) / 2.3))) continue; /* test94 (Lucas: pasto aleatorio en la transición): matas sueltas desde el cordón */ /* test86 (Lucas: que el pasto se difumine hacia la cuneta): matas que bajan raleando por el talud */ // test31: nada dentro de la franja de cuneta
         const h = sideH(i, sd, e, x0, y0); if (h == null) continue;
         // Etapa 5 (foto 6887): matas variadas — tipo (atlas de 8), tamaño (0,12–0,55 m), forma (estrella de 3 o roseta abierta)
