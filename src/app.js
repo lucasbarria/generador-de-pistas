@@ -1277,9 +1277,9 @@ const SURFGEN_TILE_M = 4, SURFGEN_N = 2048;
 // 10/12 (Lucas: "la única que se parece a la realidad es la de foto"): asfalto, mojado, tierra, nieve y hielo pasan a ser FOTOS
 // (assets_fuente/pisos, CC0 Poly Haven aprobadas por Lucas + su foto de nieve; ver LICENCIAS.md). Cada una con su tamaño real.
 const PISOS_JPG = /*PISOS_JPG*/null, PISOS_CV = {};
-const PISO_FOTO = { asphalt: ['asfalto', 3], wet: ['asfalto_mojado', 3], clay: ['tierra', 4], snow: ['nieve', 2.5], ice: ['hielo', 3] }; // 11/12: hielo negro sobre el asfalto (tile del asfalto)
+const PISO_FOTO = { asphalt: ['asfalto', 3], wet: ['asfalto_mojado', 3], clay: ['tierra', 4], snow: ['nieve', 4], ice: ['hielo', 3] }; // 11/12: hielo negro sobre el asfalto (tile del asfalto)
 if (PISOS_JPG && typeof Image !== 'undefined') for (const k of Object.keys(PISOS_JPG)) { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; c.getContext('2d').drawImage(im, 0, 0); PISOS_CV[k] = c; }; im.src = 'data:image/jpeg;base64,' + PISOS_JPG[k]; }
-const pisoFoto = m => { const f = PISO_FOTO[m]; if (!f || !PISOS_CV[f[0]]) return null; return m === 'clay' ? (tierraMix() || PISOS_CV[f[0]]) : PISOS_CV[f[0]]; };
+const pisoFoto = m => { const f = PISO_FOTO[m]; if (!f || !PISOS_CV[f[0]]) return null; return m === 'clay' ? (tierraMix() || PISOS_CV[f[0]]) : m === 'snow' ? (nieveMix() || PISOS_CV[f[0]]) : PISOS_CV[f[0]]; };
 // 11/12 (Lucas): la tierra colorada se ve seca y mezclada con la otra tierra (marrón, det_dirt) por defecto; mojada (oscura, saturada) solo con humedad o lluvia.
 const tierraHum = () => { try { const c = typeof aguaCfg === 'function' ? aguaCfg() : null; return c ? Math.max(0, Math.min(1, c.hum)) : 0; } catch (e) { return 0; } };
 const TMIX = {};
@@ -1300,6 +1300,27 @@ function tierraMix() {
     if (w > 0) { const L = 0.3 * r + 0.59 * g + 0.11 * b, s = 1 - 0.12 * w, k = 1 - 0.4 * w; /* test306: en AC la tierra mojada salía naranja saturado; la foto es más apagada */ r = (L + (r - L) * s) * k; g = (L + (g - L) * s) * k; b = (L + (b - L) * s) * k; }
     d[o] = r; d[o + 1] = g; d[o + 2] = b; }
   x.putImageData(im, 0, 0); TMIX[k] = cv; return cv;
+}
+// 11/12 (fotos de Lucas, nieve de ruta): la foto cruda (media ~178) con AC ×2 quedaba blanca y pareja de lejos.
+// Bajamos el brillo medio a ~150-155 conservando el detalle (más contraste local) y sumamos manchones de baja
+// frecuencia periódicos en el tile de 4 m: compactada/sucia = más gris azulada; suelta = más clara.
+let NMIX = null;
+function nieveMix() {
+  const F = PISOS_CV.nieve; if (!F || typeof document === 'undefined') return null; if (NMIX && NMIX.__src === F) return NMIX;
+  const N = F.width, cv = document.createElement('canvas'); cv.width = cv.height = N; const x = cv.getContext('2d'); x.drawImage(F, 0, 0, N, N);
+  const im = x.getImageData(0, 0, N, N), d = im.data; let mL = 0, k = 0; for (let i = 0; i < d.length; i += 4 * 61) { mL += 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2]; k++; } mL /= Math.max(1, k);
+  const h = (i, j, s) => { const v = Math.sin(i * 127.1 + j * 311.7 + s * 91.3) * 43758.5453; return v - Math.floor(v); };
+  const pn = (u, v, gx, gy, s) => { const fx = u * gx, fy = v * gy, i = Math.floor(fx), j = Math.floor(fy), a = fx - i, b = fy - j, sa = a * a * (3 - 2 * a), sb = b * b * (3 - 2 * b), q = (ii, jj) => h(((ii % gx) + gx) % gx, ((jj % gy) + gy) % gy, s); return (q(i, j) * (1 - sa) + q(i + 1, j) * sa) * (1 - sb) + (q(i, j + 1) * (1 - sa) + q(i + 1, j + 1) * sa) * sb; };
+  const T = 158, CON = 1.35, SAT = 0.7; // media objetivo, contraste local (conserva el grano), croma (AC ya pone luz azulada)
+  for (let py = 0; py < N; py++) for (let px = 0; px < N; px++) { const o = (py * N + px) * 4, u = px / N, v = py / N;
+    // períodos enteros por tile (sin costura); más alargados a lo largo del camino (v)
+    const m = pn(u, v, 2, 1, 21) * 0.4 + pn(u, v, 3, 2, 22) * 0.3 + pn(u, v, 5, 4, 25) * 0.18 + pn(u, v, 9, 7, 23) * 0.12, c = Math.max(0, Math.min(1, (m - 0.38) * 2.6)), sp = pn(u, v, 11, 9, 24);
+    const gain = 1.09 - 0.23 * c + (sp - 0.5) * 0.08; // suelta (c=0) ×1,09 · compactada (c=1) ×0,86
+    let r = d[o], g = d[o + 1], b = d[o + 2]; const L = 0.3 * r + 0.59 * g + 0.11 * b, Ln = (T + (L - mL) * CON) * gain;
+    const t = [1 - 0.04 * c, 1 - 0.015 * c, 1 + 0.02 * c]; // compactada: gris azulada
+    r = (Ln + (r - L) * SAT) * t[0]; g = (Ln + (g - L) * SAT) * t[1]; b = (Ln + (b - L) * SAT) * t[2];
+    d[o] = r; d[o + 1] = g; d[o + 2] = b; }
+  x.putImageData(im, 0, 0); cv.__src = F; NMIX = cv; return cv;
 }
 function surfGenUV(m) {
   if (EXPORT_MATERIAL_MODE !== 'photo' || !SURFGEN[m.mat] || !m.road || !m.ds || m.ds.length !== m.v.length) return m;
@@ -1336,7 +1357,7 @@ const RODADA_VAR = {
   fade_rodada_h:     { k: 0.62, sat: 0.35, con: 0.28, a: 0.65, tint: [0.97, 0.96, 0.95], tread: 0.12 }, // test306: con sat 0,6 las huellas en ripio mojado salían verde oliva // 11/12 (ref. 1, 11, 12, 13): en barro y tierra húmeda se ve el dibujo del neumático
   fade_rodada_asf:   { fixed: [64, 63, 61], con: 0.12, a: 0.45 },
   fade_rodada_asfm:  { fixed: [38, 39, 42], con: 0.10, a: 0.55 },
-  fade_rodada_nieve: { fixed: [118, 126, 140], con: 0.10, a: 0.72, tread: 0.3 }, // test302: en la nieve no se veía ninguna huella; en las fotos de Lucas son líneas gris azuladas bien marcadas   // 11/12 (fotos de Lucas): la huella en nieve es nieve pisada, más gris que el resto
+  fade_rodada_nieve: { fixed: [96, 104, 120], con: 0.10, a: 0.72, tread: 0.3 }, // test302: en la nieve no se veía ninguna huella; en las fotos de Lucas son líneas gris azuladas bien marcadas   // 11/12 (fotos de Lucas): la huella en nieve es nieve pisada, más gris que el resto   // 11/12: la nieve bajó a media ~150 (nieveMix): huella más oscura para que siga contrastando
   fade_rodada_hielo: { fixed: [78, 84, 92], con: 0.05, a: 0.18, tread: 0.12 }, // test299: las huellas claras parecían pintura blanca sobre el hielo negro; ahora apenas más claras que el hielo, pulidas
   fade_rodada_tierra_h: { k: 0.72, sat: 1.0, con: 0.25, a: 0.62, tint: [1, 0.97, 0.95], src: 'tierra', tile: 4, tread: 0.12 }, // test306: la tierra mojada usaba la huella de ripio (franjas oliva)
   fade_rodada_barro: { k: 0.7, sat: 1.0, con: 0.3, a: 0.7, tint: [1, 0.98, 0.95], src: 'mud', tile: 4, tread: 0.15 }, // test306: idem en el barro
