@@ -146,7 +146,7 @@ function aguaBarro(res, C, barro, rn, add, newMesh) {
         for (const e of [-0.36, -0.3, 0.3, 0.36]) hi = Math.max(hi, res.meshH(d, fi, s + e));
         S.push(hi - lo >= 0.008 ? { d, i, t, fi, sb, lo, hi, hw } : null); }
       // 2) tramos mojados / secos alternados con la cobertura objetivo (semilla reproducible)
-      const cov = Math.max(0.2, Math.min(0.95, cfg.cov * (T0.r ? 0.6 : 1) * (0.85 + 0.3 * rn()))), fph = rn() * 100, fv = d => 0.4 + 0.75 * (0.5 + 0.5 * Math.sin(d * 0.21 + fph) * Math.cos(d * 0.083 + fph * 0.7)) /* 13/12 test361: nivel variable → la tira se angosta y ensancha (no tabla pareja) */, wet = new Uint8Array(S.length);
+      const cov = Math.max(0.2, Math.min(0.95, cfg.cov * (T0.r ? 0.6 : 1) * (0.85 + 0.3 * rn()))), fph = rn() * 100, fv = d => 0.85 + 0.25 * (0.5 + 0.5 * Math.sin(d * 0.07 + fph) * Math.cos(d * 0.031 + fph * 0.7)) /* 13/12: nivel apenas variable (test362: con 0,4–1,15 se cortaba en cadenas de hojas) */, wet = new Uint8Array(S.length);
       for (let k = Math.floor(rn() * 8); k < S.length;) { const Lw = Math.round((0.6 + 13.4 * Math.pow(rn(), 2)) / DS), Ld = Math.max(1, Math.round(Lw * (1 - cov) / cov * (0.4 + 2.2 * rn()))); /* 13/12 test354: largos 2–14 m y huecos muy variables (con 0,8–7,8 m y 3 pasadas seguía el patrón de lentes) */
         for (let j = k; j < Math.min(S.length, k + Lw); j++) wet[j] = 1; k += Lw + Ld; }
       // 3) nivel: fondo + fracción de la profundidad, suavizado ±1 m, siempre entre fondo + 4 mm y labio − 6 mm
