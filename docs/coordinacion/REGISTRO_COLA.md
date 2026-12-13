@@ -119,3 +119,9 @@ Estados: PREPARADO, ENVIADO, EN EJECUCIÓN, COMPLETADO, FALLIDO, CANCELADO, BLOQ
 - **test351** (run_20261213_003026): huellas de ripio con k 0,8 y alfa ×1,5. **Se ven claramente**, varias pasadas en la recta y en la horquilla: CORREGIDO, falta validación de Lucas.
   - Con la mezcla real, la salida al pasto dejó de verse. Probablemente la tapa la banda de banquina (sideVis), que se dibuja después. PENDIENTE: dejar la salida con alpha-to-coverage (aMul 2,4 ya la hace opaca) o dibujarla después de la banda.
 - **test352** (run_20261213_005406): la salida vuelve a alpha-to-coverage (opaca, aMul 2,4, color fijo de tierra) y **se ve otra vez**: una franja marrón pareja sobre la banquina de afuera de la horquilla. Las huellas de ripio siguen visibles. CORREGIDO, falta validación de Lucas.
+
+## 13/12 mañana
+- **Patrón en el barro (Lucas):** venía del agua del surco: lentes iguales en todas las pasadas, incluidas las de curva.
+  - **test353:** solo 3 pasadas y tramos de 0,8–7,8 m. Seguía el patrón.
+  - **test356** (run_20261213_093150): solo la principal y la secundaria más marcada, con tramos de 2–14 m y huecos variables. Quedan pocos charcos largos e irregulares y **el patrón desapareció**. CORREGIDO, falta validación de Lucas.
+- **FPS** (test354/355, `fps_muestra.py` lee acpmf_graphics.packetId durante la captura con cámara libre): curvas_rodadas14 (huellas transparentes) mediana **192 fps**, p10 158. curvas_rodadas02 (antes) mediana 189 fps, p10 112. **Sin pérdida medible.** Es una medición aproximada: cámara libre, no manejando.
