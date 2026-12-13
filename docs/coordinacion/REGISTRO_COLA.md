@@ -175,3 +175,12 @@ Conteo tras integrar: node 238 pass / 17 fail (mismas 17); pytest 86 pass / 1 fa
 | e3-sup09 / cli05 / ac03 | SUP-09, CLI-05, AC-03, AC-04 | docs/auditorias/PRUEBAS_CONDUCCION_PENDIENTES.md | Sin cambio de valores: en la PC SurfacesFX está apagado y RainFX no está instalado → hoy no hay doble penalización. Prueba F-03 preparada | — | PENDIENTE DE CONDUCCIÓN |
 Conteo: node 284 pass / 0 fail / 5 skip / 14 todo; pytest 86 pass / 2 skip.
 - **Incidente resp01:** el respaldo local copió ~11 GB y empezó un `git bundle --all`; llenó el disco de la PC (device_commit_files: «device disk full»). Se pidió a Lucas borrar `C:\Users\Lucas\respaldos_generador\respaldo_20261213` (carpeta creada por Claude, incompleta). test369 (sync E0–E3 + export barro19 + preflight) preparado y sin enviar.
+
+## MISIÓN — E4 geometría y sincronización con la PC (13/12, 17:50–19:50)
+| ID | Hallazgo | Archivos | Cambio | Tests | Resultado |
+|---|---|---|---|---|---|
+| e4-geo | GEO-01, GEO-02, GEO-03 | src/core.js, tests/escenarios/escenarios.json, tests/geo_e4_costados.test.js, RESULTADOS_VALIDADOR_GEOMETRICO.md | Costado interno limitado por el pliegue real; grilla espacial de 8 m: el costado termina 0,5 m antes de otra calzada y no la supera en altura; corrimiento del eje comprimido (0,8–1,2 m) | node 7 nuevos; no-regresión: 3 rutas normales con hash de malla idéntico | VALIDADO AUTOMÁTICAMENTE (R5/R8/zigzag14/zigzag20 ladera limpios; 50 semillas: 0 caras invertidas, 2 solapes por calzadas que se pisan). Captura AC pendiente |
+| test369/370 | — | cola | Sync E0–E3 por `git apply`: el diff se aplicó pero el `git add` se cortó (el runner trata stderr de git como error) | — | RECHAZADO (sin commit) |
+| test371 | — | cola | Commit del sync con `cmd /c` (PC HEAD cf1ced9). Export falló 3 veces: ENOSPC (C: 0 GB) | — | BLOQUEADO por disco |
+| zdisk01 / zclean01 | — | cola | Diagnóstico (C: 0 GB; `_tmp_e2e\tarea_j` 18 GB) y, con autorización de Lucas, borrado de 63 carpetas `export_cuneta_test3xx` de Claude → C: 16,96 GB libres | — | APROBADO |
+| test372 | SUP-01, HUE-01, AC-02 | cola | Build con manifiesto OK (PC), export `superficies_barro22` OK, install OK, captura `vistas_huellon` | preflight | Export/instalación OK. **Preflight se cayó en Windows** (consola cp1252 y '→') → corregido en tools/kn5_preflight.py + test. Visual de huellones igual a test366 (VALIDADO VISUALMENTE). Física: PENDIENTE DE CONDUCCIÓN en `superficies_barro22` |
