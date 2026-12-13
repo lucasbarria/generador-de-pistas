@@ -60,6 +60,10 @@ def revisar(ruta):
 
 
 def main(argv):
+    # 13/12 test372: en Windows la consola es cp1252 y los '→' de los avisos cortaban el preflight
+    for st in (sys.stdout, sys.stderr):
+        try: st.reconfigure(encoding='utf-8', errors='replace')
+        except (AttributeError, ValueError): pass
     if len(argv) < 2: print('uso: python3 tools/kn5_preflight.py <pista.zip | pista.kn5> [--json]'); return 2
     try: r = revisar(argv[1])
     except OSError as e: print(f'No se pudo leer {argv[1]}: {e}'); return 2

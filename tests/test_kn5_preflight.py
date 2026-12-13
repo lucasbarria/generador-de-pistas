@@ -105,3 +105,12 @@ def test_superficie_sin_key_es_aviso(tmp_path):
     z = tmp_path / 'zz.zip'; escribir_zip(z, kn5(meshes=[('1GRAVEL', QUAD, 0)]))
     r = kn5_preflight.revisar(str(z))
     assert r['ok'] and 'superficie sin KEY en surfaces.ini' in r['kn5'][0]['avisos']
+
+
+def test_salida_no_se_corta_con_consola_cp1252():
+    # 13/12 test372: en Windows (cp1252) el preflight se caía al imprimir '→' en los avisos
+    import subprocess, sys, os
+    code = ("import importlib.util as u, sys; s=u.spec_from_file_location('p','tools/kn5_preflight.py'); m=u.module_from_spec(s); "
+            "s.loader.exec_module(m)\ntry:\n m.main(['kn5_preflight.py'])\nexcept SystemExit: pass\nprint('\u2192 ok')")
+    r = subprocess.run([sys.executable, '-c', code], env=dict(os.environ, PYTHONIOENCODING='cp1252'), capture_output=True)
+    assert r.returncode == 0, r.stderr.decode('utf-8', 'replace')
