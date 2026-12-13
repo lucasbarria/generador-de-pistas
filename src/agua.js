@@ -66,7 +66,7 @@ function aguaMeshes(B, res) {
   if (conAgua && C.cun) { const m = M('9601POOL'), mud = { name: 'OBJECTS_BARRO_CUNETA', mat: 'ditchbot', v: [], uv: [], f: [] }; out.push(mud);
     const hAtP = (P, e) => { for (let k = 1; k < P.length; k++) if (e <= P[k][0]) { const t = (e - P[k - 1][0]) / ((P[k][0] - P[k - 1][0]) || 1e-6); return P[k - 1][1] + (P[k][1] - P[k - 1][1]) * t; } return P[P.length - 1][1]; };
     for (const si of [0, 1]) { const sd = si === 0 ? 1 : -1, DD = si === 0 ? res.DL : res.DR, bot = new Array(res.n).fill(null);
-      for (let i = 0; i < res.n; i++) { const P = res.SP[i] && res.SP[i][si] && res.SP[i][si].pts; if (!P || !(DD && DD[i] > 0.12)) continue; let lo = Infinity; for (let k = 1; k < P.length - 2; k++) lo = Math.min(lo, P[k][1]); if (isFinite(lo)) bot[i] = lo; }
+      for (let i = 0; i < res.n; i++) { const P = res.SP[i] && res.SP[i][si] && res.SP[i][si].pts; if (!P || !(DD && DD[i] > 0.12) || frio(i)) continue; /* CLI-02: sin agua líquida en nieve/hielo; con bot null el charco tampoco se extiende hacia ahí */ let lo = Infinity; for (let k = 1; k < P.length - 2; k++) lo = Math.min(lo, P[k][1]); if (isFinite(lo)) bot[i] = lo; }
       for (let i = 6; i < res.n - 6; i++) { if (bot[i] == null) continue; let isMin = true; for (let j = i - 6; j <= i + 6; j++) if (j !== i && bot[j] != null && bot[j] < bot[i]) { isMin = false; break; } if (!isMin) continue;
         if (rn() > Math.min(0.9, 0.55 * hum(i) * C.dens)) continue; // test156: llenaba la cuneta entera
         const L = bot[i] + (0.05 + 0.08 * rn()) /* sesión 2: con 1,5–6,5 cm el agua era una tira de pocos cm junto al fondo, invisible */ * Math.min(1.3, 0.5 + hum(i)) * C.tam, maxR = 3 + Math.floor(9 * rn() * C.tam); /* charco corto: 4–28 m */ let a = i, b = i;
