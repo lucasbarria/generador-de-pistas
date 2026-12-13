@@ -101,6 +101,8 @@ def validar_recursos(root, permitir_faltantes=False, overrides=None):
             errores.append(f'{path} pesa {size} B, menos que el mínimo {r["min_bytes"]} B ({r["marcador"]})')
         if rel in overrides:
             estado = 'reemplazado por variable de entorno, sin sha256'
+        elif r.get('versionado') and not r.get('sha256'):
+            estado = 'versionado (fuente editable, sin sha256)'
         elif r.get('versionado'):
             got = _sha256(path)
             if got != r['sha256']:

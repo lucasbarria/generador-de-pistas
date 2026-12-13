@@ -23,8 +23,8 @@
    "obligatorio": true,
    "min_bytes": 2,
    "versionado": true,
-   "sha256": "d2a7b4431152586561cd923cc841b2c83a6d72c2f7f8b7651090ee8f23def848",
-   "descripcion": "Catálogo de la Biblioteca."
+   "descripcion": "Catálogo de la Biblioteca.",
+   "nota_sha": "sin sha256: es fuente versionada que se edita (13/12, SUP-01)"
   },
   {
    "marcador": "PHYS",
@@ -32,8 +32,8 @@
    "obligatorio": true,
    "min_bytes": 2,
    "versionado": true,
-   "sha256": "a16f79f2be53c85d93e92fe53b52abad4cf7007a8a368eed88fdc6a94bac25f7",
-   "descripcion": "Parámetros físicos (Etapa 4)."
+   "descripcion": "Parámetros físicos (Etapa 4).",
+   "nota_sha": "sin sha256: es fuente versionada que se edita (13/12, SUP-01)"
   },
   {
    "marcador": "AO_MANIFEST",
@@ -41,8 +41,8 @@
    "obligatorio": true,
    "min_bytes": 2,
    "versionado": true,
-   "sha256": "d721e8716ce374538b21269b7147715be5f70e61ce0d2c8a01299aeca39af11f",
-   "descripcion": "Manifiesto de canales AO/rough/h."
+   "descripcion": "Manifiesto de canales AO/rough/h.",
+   "nota_sha": "sin sha256: es fuente versionada que se edita (13/12, SUP-01)"
   },
   {
    "marcador": "RENDER_PROFILES",
@@ -50,8 +50,8 @@
    "obligatorio": true,
    "min_bytes": 2,
    "versionado": true,
-   "sha256": "a7ed2be7ba73aa6093bdbacf53dfbb27d726509a5b8b890105215e946adeb5c4",
-   "descripcion": "Perfil de render AC."
+   "descripcion": "Perfil de render AC.",
+   "nota_sha": "sin sha256: es fuente versionada que se edita (13/12, SUP-01)"
   },
   {
    "marcador": "RENDER_PROFILES",
@@ -59,8 +59,8 @@
    "obligatorio": true,
    "min_bytes": 2,
    "versionado": true,
-   "sha256": "28ca835a4cb24de27ccad5587e0d2d31a012ba43a5f7cfca0e5955928e9f4492",
-   "descripcion": "Perfil de render RBR."
+   "descripcion": "Perfil de render RBR.",
+   "nota_sha": "sin sha256: es fuente versionada que se edita (13/12, SUP-01)"
   },
   {
    "marcador": "RBR_PHOTO_DDS",

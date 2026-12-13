@@ -4835,7 +4835,7 @@ const RELIEF = {
     const rutD = Math.min(0.03, (v('roderas', 'profundidad_base_m', 0.012) + v('roderas', 'profundidad_transito_m', 0.03) * Tr * (0.5 + 0.5 * N(d / 55, 2.2, 123)) + v('roderas', 'profundidad_humedad_m', 0.02) * w) * wear * (1 + v('roderas', 'extra_en_pendiente', 0.6) * Math.min(1, G / 0.1)) * g.rut);
     if ((k = K_('roderas'))) z -= rutD * m.trk * k;
     // RODADAS (10/12): pasadas secundarias hundidas y material desplazado de todas las pasadas, según el perfil del piso (src/rodadas.js)
-    if (k && typeof RODADAS !== 'undefined' && RODADAS.current) z += RODADAS.current.dz(d, s, true, !!(c && c.vis)) * k * (0.6 + 0.4 * Math.min(1.5, Tr)); // c.vis (12/12): relieve de la piel VISIBLE del barro (core.js); sin él, el de la malla física
+    if (k && typeof RODADAS !== 'undefined' && RODADAS.current) { const fK = k * (0.6 + 0.4 * Math.min(1.5, Tr)); z += RODADAS.current.dz(d, s, true, !!(c && c.vis)) * (c && c.vis ? fK : Math.min(1, fK)); } // 13/12 HUE-01: en la malla física el tránsito no agranda el surco más allá del perfil // c.vis (12/12): relieve de la piel VISIBLE del barro (core.js); sin él, el de la malla física
     if ((k = K_('lomo_central'))) z += rutD * v('lomo_central', 'fraccion_de_rodera', 0.45) * m.ridge * FQ('cordones') * k;
     // cordón de ripio suelto cerca de los bordes (lo que tiran las ruedas), más del lado de afuera de las curvas
     const out = K !== 0 && Math.sign(s) === -Math.sign(K) ? Math.min(1, Math.abs(K) * 60) : 0;

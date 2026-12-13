@@ -33,7 +33,7 @@
     // PRINCIPAL (visual/física) sobre la rodera de RGMASK (≤ 3 cm), que antes era todo su hundimiento. Física de la principal ≈ 3 + 0,5 ×
     // 7,5 ≈ 6,5 cm; visible ≈ 3 + 0,8 × 13 ≈ 13 cm: la diferencia la llena en buena parte el agua del fondo (aguaBarro). irr:
     // irregularidad (ancho, hondura, labio y grumos a lo largo), solo en lo visual. PROVISIONALES: a ojo de la foto, sin medición.
-    barro:          { prof: 0.17, profFis: 0.13, labio: 0.1, labioFis: 0.06, ancho: 0.26, prin: 0.9, prinFis: 0.8, secK: 1.8, /* 13/12 (Lucas: "deberían notarse bastante los huellones" y "varios huellones"): física 13 cm / labio 6 cm, secundarias ×1,8 */ irr: 1, mat: 'fade_rodada_barro',     sec: 1.0, fis: true },
+    barro:          { prof: 0.17, profFis: 0.09, labio: 0.1, labioFis: 0.04, /* 13/12 HUE-01: surco físico + labio ≤ 0,15 m con cualquier tránsito (×1,2 en app.js, acotado a ×1 en la física) y la rodera (≤ 3 cm) */ ancho: 0.26, prin: 0.9, prinFis: 0.8, secK: 1.8, /* 13/12 (Lucas: "deberían notarse bastante los huellones" y "varios huellones"): física 13 cm / labio 6 cm, secundarias ×1,8 */ irr: 1, mat: 'fade_rodada_barro',     sec: 1.0, fis: true },
     nieve:          { prof: 0.030, labio: 0.020, ancho: 0.22, mat: 'fade_rodada_nieve', sec: 1.4, fis: true, calco: 1.25 },   // nieve compactada y desplazada a los costados. calco (12/12): la cinta del calco es 1,25× más ancha que la banda para que entren los grumos de nieve desplazada (nieveAtlas)
     hielo:          { prof: 0,     labio: 0,     ancho: 0.20, mat: 'fade_rodada_hielo', sec: 0.7, fis: false },  // pulido por el tránsito: solo brillo, sin surcos
     // 11/12 (hielo fase 2): neumáticos con CLAVOS sobre hielo. Sin surco (prof 0): solo calco de perforaciones y rayas. El atlas
@@ -152,7 +152,7 @@
         const [i, t] = st(d); let keep = 1, lip = 0; const J = irr > 0 ? irr : 0;
         for (let pi = 0; pi < passes.length; pi++) { const P = passes[pi], wP = soloSecundarias && P.principal ? (pPrin || 0) : 1; // la principal ya la hunde RGMASK: acá solo aporta su labio
           if (P.soloVisual) continue; // salidas al pasto: solo calco, no hunden la malla
-          const I0 = P.I[i] * (1 - t) + P.I[i + 1] * t; if (I0 < 0.02) continue; const I = P.principal || !secK ? I0 : Math.min(1, I0 * secK); /* 13/12: en barro las secundarias también son huellones */ const c = P.c[i] * (1 - t) + P.c[i + 1] * t;
+          const I0 = P.I[i] * (1 - t) + P.I[i + 1] * t; if (I0 < 0.02) continue; const I = P.principal || !secK || P.curva || P.salida ? I0 : Math.min(1, I0 * secK); /* HUE-09: el ×secK no se aplica a pasadas de curva ni salidas */ /* 13/12: en barro las secundarias también son huellones */ const c = P.c[i] * (1 - t) + P.c[i + 1] * t;
           const sp = P.sepArr ? P.sepArr[i] * (1 - t) + P.sepArr[i + 1] * t : sep;
           for (const ws of [-1, 1]) { const x0 = s - (c + ws * sp / 2), x = Math.abs(x0);
             let wb = geo ? Math.max(P.ancho, 0.34) : P.ancho, lw = geo ? 0.16 : 0.09, lo = geo ? 0.12 : 0.08, fD = 1, fL = 1;

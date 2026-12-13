@@ -43,7 +43,11 @@ def test_manifiesto_coherente_con_git():
     assert len(rutas) == len(set(rutas))
     for r in MANIFEST['recursos']:
         assert r['min_bytes'] > 0
-        assert ('sha256' in r) == bool(r['versionado']), r['ruta']
+        # 13/12 (SUP-01): los .json de config son fuente editable → versionados sin sha256; los binarios versionados llevan sha256
+        if r['ruta'].endswith('.json'):
+            assert 'sha256' not in r and r['versionado'], r['ruta']
+        else:
+            assert ('sha256' in r) == bool(r['versionado']), r['ruta']
 
 
 def test_build_normal_ok_y_resumen(repo):
@@ -98,10 +102,10 @@ def test_opcional_faltante_avisa_y_sigue(repo):
 
 
 def test_sha256_distinto_aborta(repo):
-    p = repo / 'config' / 'parametros_fisicos.json'
+    p = repo / 'assets_fuente' / 'pisos' / 'hielo.jpg'  # binario aprobado y versionado
     p.write_bytes(p.read_bytes() + b' ')
     r = _build(repo)
-    assert r.returncode != 0 and 'sha256' in r.stderr and 'parametros_fisicos.json' in r.stderr
+    assert r.returncode != 0 and 'sha256' in r.stderr and 'hielo.jpg' in r.stderr
     assert not (repo / 'index.html').exists()
 
 
