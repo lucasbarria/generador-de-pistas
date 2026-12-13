@@ -2509,6 +2509,94 @@ const Core = (() => {
     return mats.map(([name, tex, kd]) => `newmtl ${name}\nKa 1 1 1\nKd ${kd}\nKs 0 0 0\nd 1\nillum 1\nmap_Kd ${tex}\n`).join('\n');
   }
 
-  return { reliefAt, MAT, profileInterp, blocksOf, buildTrees, buildRocks, roadDistFn, patchTerrain, terrainHeightFn, makeProj, resample, smooth1D, buildRoute, buildArea, buildSideRoads, buildTerrain, toOBJ, toOBJParts, toMTL, computeNormals, clodN, yieldIfOver, GEO03: DESVIO };
+  // ===== 11.2 · ÍNDICE DE DIFICULTAD DEL TRAMO POR KILÓMETRO (función pura, determinista) =====
+  // Entrada: el resultado de buildRoute (dist, K, W y, si están, hs y SURF) y opciones:
+  //   friccion: { CLAVE: agarre } (FRICTION de la app, con la baja por mojado ya incluida). Si falta, se usa
+  //             AGARRE_REL_DIF por familia de MAT: es un ORDEN relativo estimado SOLO para este índice, no física.
+  //   clima:    { lluvia, nieve, hielo } → multiplica el agarre (estimado). No pasarlo si `friccion` ya lo incluye.
+  //   eventos:  [{ d, tipo: 'jump'|'rasante'|'bump'|'pothole'|'cattle', h }] saltos y ediciones puntuales.
+  // Por estación (cada ~2 m) se calculan severidades 0–1:
+  //   curva  fc  = clamp((ln 150 − ln R) / (ln 150 − ln 10)), R = 1/|K| (R ≥ 150 m → 0, R ≤ 10 m → 1)
+  //   comb   = min(máx fc en los 60 m anteriores, máx fc en los 60 m siguientes) (curva pegada a otra curva)
+  //   cresta fcr = clamp((ln 1000 − ln Rv) / (ln 1000 − ln 100)), Rv = radio vertical de la cresta (solo convexas)
+  //   ciega  = máx fcr en [−30, +20] m × máx fc en los 80 m siguientes (curva escondida detrás de una cresta)
+  //   pendiente = |Δh| en 20 m; ancho = W; superficie fs = clamp((1 − agarre) / 0,8)
+  // Por km: curvas = 0,6·p90(fc) + 0,4·media(fc); combinaciones = clamp(1,5·media(comb)); visibilidad = 0,5·p90(fcr) + 0,5·p90(ciega);
+  //   pendiente = clamp((p90(pend) − 0,03) / 0,12); ancho = clamp((7 − media(W)) / 4); superficie = media(fs);
+  //   condiciones = 1 − multiplicador del clima (informativo: ya entra en superficie, no suma aparte); eventos = clamp(Σ pesos / 3).
+  // base = Σ PESOS·factor + 0,25·superficie·máx(curvas, combinaciones) (poco agarre agrava las curvas)
+  // índice = 1 + 9·clamp(base / 0,8), con un decimal. Global = 0,6·media ponderada por largo + 0,4·máximo.
+  // Todos los pesos y umbrales son ESTIMADOS (criterio de diseño), NO calibrados con pilotos ni con tiempos reales.
+  // Cada factor crece (o queda igual) cuando crece su causa: más curvatura nunca baja el índice.
+  const DIF_PESOS = { curvas: 0.30, combinaciones: 0.15, visibilidad: 0.15, pendiente: 0.08, ancho: 0.10, superficie: 0.12, eventos: 0.10 };
+  const AGARRE_REL_DIF = { asphalt: 1, gravel: 0.85, loose: 0.75, clay: 0.75, wet: 0.7, grass: 0.65, ditch: 0.6, mud: 0.55, snow: 0.45, powder: 0.4, ice: 0.25 };
+  const CLIMA_DIF = { lluvia: 0.85, nieve: 0.6, hielo: 0.35 };
+  const EVENTO_DIF = { jump: 1, rasante: 0.7, bump: 0.3, pothole: 0.3, cattle: 0.2 };
+  function dificultadTramo(res, opt = {}) {
+    const cl = x => Math.max(0, Math.min(1, x)), r2 = x => Math.round(x * 100) / 100;
+    const dist = res && res.dist, n = dist ? dist.length : 0;
+    if (!n) return { km: [], global: null, pesos: DIF_PESOS, estimado: true };
+    const K = res.K || [], W = res.W || [], hs = res.hs || null, SURF = res.SURF || null, fr = opt.friccion || null;
+    const lnR = (v, a, b) => cl((Math.log(a) - Math.log(v)) / (Math.log(a) - Math.log(b)));
+    const fc = dist.map((_, i) => { const k = Math.abs(K[i] || 0); return k > 0 ? lnR(1 / k, 150, 10) : 0; });
+    // ventanas por distancia (índices de inicio/fin con dos punteros)
+    const winMax = (A, back, fwd) => { const out = new Array(n); let a = 0, b = 0; const dq = [];
+      for (let i = 0; i < n; i++) { while (b < n && dist[b] <= dist[i] + fwd) { while (dq.length && A[dq[dq.length - 1]] <= A[b]) dq.pop(); dq.push(b); b++; }
+        while (dist[a] < dist[i] - back) a++; while (dq[0] < a) dq.shift(); out[i] = dq.length ? A[dq[0]] : 0; } return out; };
+    const prevMax = (A, L) => { const s = [0, ...A.slice(0, n - 1)]; return winMax(s, L, 0).map((v, i) => i ? v : 0); }; // máx en (d−L, d)
+    const nextMax = (A, L) => { const s = [...A.slice(1), 0]; return winMax(s, 0, L); };
+    const pv = prevMax(fc, 60), nx = nextMax(fc, 60), comb = fc.map((_, i) => Math.min(pv[i], nx[i]));
+    let fcr = new Array(n).fill(0), pend = new Array(n).fill(0);
+    if (hs) {
+      const at = (A, d) => { let lo = 0, hi = n - 1; if (d <= dist[0]) return A[0]; if (d >= dist[hi]) return A[hi];
+        while (hi - lo > 1) { const m = (lo + hi) >> 1; if (dist[m] <= d) lo = m; else hi = m; } const t = (d - dist[lo]) / Math.max(1e-9, dist[hi] - dist[lo]); return A[lo] + (A[hi] - A[lo]) * t; };
+      const H = 15; // medio paso para la curvatura vertical (m)
+      for (let i = 0; i < n; i++) { const d = dist[i];
+        const kv = (at(hs, d + H) - 2 * at(hs, d) + at(hs, d - H)) / (H * H); // < 0 = cresta
+        fcr[i] = kv < 0 ? lnR(1 / -kv, 1000, 100) : 0;
+        pend[i] = Math.abs(at(hs, d + 10) - at(hs, d - 10)) / Math.max(1e-9, Math.min(dist[n - 1], d + 10) - Math.max(0, d - 10)); }
+    }
+    const crAround = winMax(fcr, 30, 20), cvAhead = nextMax(fc, 80), ciega = fcr.map((_, i) => crAround[i] * cvAhead[i]);
+    const climaMul = ['lluvia', 'nieve', 'hielo'].reduce((m, c) => opt.clima && opt.clima[c] ? Math.min(m, CLIMA_DIF[c]) : m, 1);
+    const agarre = i => { const k = SURF ? SURF[i] : 'ROAD'; let mu = fr && fr[k] != null ? +fr[k] : AGARRE_REL_DIF[MAT[k]];
+      if (!(mu >= 0)) mu = AGARRE_REL_DIF.gravel; return mu * climaMul; };
+    const fs = dist.map((_, i) => cl((1 - agarre(i)) / 0.8));
+    const ev = (opt.eventos || []).filter(e => e && isFinite(e.d) && EVENTO_DIF[e.tipo]);
+    const total = Math.max(dist[n - 1], res.total || 0), nKm = Math.max(1, Math.ceil(total / 1000 - 1e-9)), out = [];
+    const p90 = A => { if (!A.length) return 0; const s = A.slice().sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(s.length * 0.9))]; };
+    const mean = A => A.length ? A.reduce((a, b) => a + b, 0) / A.length : 0;
+    for (let k = 0; k < nKm; k++) {
+      const d0 = k * 1000, d1 = Math.min(total, (k + 1) * 1000), I = [];
+      for (let i = 0; i < n; i++) if (dist[i] >= d0 && (dist[i] < d1 || (k === nKm - 1 && dist[i] <= d1))) I.push(i);
+      if (!I.length) continue;
+      const g = A => I.map(i => A[i]);
+      const evs = ev.filter(e => e.d >= d0 && (e.d < d1 || k === nKm - 1 && e.d <= d1));
+      const f = {
+        curvas: cl(0.6 * p90(g(fc)) + 0.4 * mean(g(fc))),
+        combinaciones: cl(1.5 * mean(g(comb))),
+        visibilidad: cl(0.5 * p90(g(fcr)) + 0.5 * p90(g(ciega))),
+        pendiente: cl((p90(g(pend)) - 0.03) / 0.12),
+        ancho: cl((7 - mean(I.map(i => W[i] || 0))) / 4),
+        superficie: cl(mean(g(fs))),
+        condiciones: cl(1 - climaMul),
+        eventos: cl(evs.reduce((s, e) => s + EVENTO_DIF[e.tipo] * (e.tipo === 'jump' ? Math.min(1.5, 0.5 + Math.abs(+e.h || 0)) : 1), 0) / 3),
+      };
+      let base = 0; for (const c in DIF_PESOS) base += DIF_PESOS[c] * f[c];
+      base += 0.25 * f.superficie * Math.max(f.curvas, f.combinaciones);
+      const indice = Math.round((1 + 9 * cl(base / 0.8)) * 10) / 10;
+      const kmax = Math.max(...I.map(i => Math.abs(K[i] || 0)));
+      out.push({ km: k + 1, desde_m: Math.round(d0), hasta_m: Math.round(d1), indice,
+        factores: Object.fromEntries(Object.entries(f).map(([c, v]) => [c, r2(v)])),
+        radio_min_m: kmax > 1e-6 ? Math.round(1 / kmax) : null, pendiente_max_pct: hs ? Math.round(Math.max(...g(pend)) * 1000) / 10 : null,
+        ancho_min_m: Math.round(Math.min(...I.map(i => W[i] || 0)) * 10) / 10 });
+    }
+    const L = out.map(o => o.hasta_m - o.desde_m), Lt = L.reduce((a, b) => a + b, 0) || 1;
+    const media = out.reduce((s, o, j) => s + o.indice * L[j], 0) / Lt, max = Math.max(...out.map(o => o.indice));
+    const peor = out.find(o => o.indice === max);
+    return { km: out, global: { indice: Math.round((0.6 * media + 0.4 * max) * 10) / 10, media: Math.round(media * 10) / 10, maximo: max, km_mas_dificil: peor ? peor.km : null },
+      pesos: DIF_PESOS, estimado: true };
+  }
+
+  return { reliefAt, MAT, profileInterp, blocksOf, buildTrees, buildRocks, roadDistFn, patchTerrain, terrainHeightFn, makeProj, resample, smooth1D, buildRoute, buildArea, buildSideRoads, buildTerrain, toOBJ, toOBJParts, toMTL, computeNormals, clodN, yieldIfOver, GEO03: DESVIO, dificultadTramo };
 })();
 if (typeof module !== 'undefined') module.exports = Core;

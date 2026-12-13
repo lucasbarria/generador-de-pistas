@@ -5548,6 +5548,10 @@ async function rebuild(keepCam) {
         for (const sd of ['izq', 'der']) for (const t of res.bordes[sd]) cnt[sd][t] = (cnt[sd][t] || 0) + 1;
         log(`Bordes de Río Grande (fotos 6870-6899): izquierda ${Object.entries(cnt.izq).map(([t, c]) => t + ' ' + Math.round(100 * c / res.n) + ' %').join(', ')} · derecha ${Object.entries(cnt.der).map(([t, c]) => t + ' ' + Math.round(100 * c / res.n) + ' %').join(', ')}.`); } }
     S.lastTotal = res.total;
+    try { const fr = {}; for (const k of new Set(res.SURF || [])) { const q = surfDef(k); if (q && q.mu != null) fr[k] = q.mu * wetFriction(k, q); } // 11.2: índice de dificultad por km (estimado)
+      res.dificultad = Core.dificultadTramo(res, { friccion: fr, eventos: S.edits.filter(e => e.d != null && ['jump', 'rasante', 'bump', 'pothole', 'cattle'].includes(e.kind)).map(e => ({ d: e.d, tipo: e.kind, h: e.h })) });
+      const G = res.dificultad.global; if (G) log(`Dificultad estimada (1–10, sin calibrar con pilotos): ${G.indice.toFixed(1)} global, km más difícil: ${G.km_mas_dificil} (${G.maximo.toFixed(1)}) · por km: ${res.dificultad.km.map(k => k.indice.toFixed(1)).join(' · ')}`);
+    } catch (e) { log('No se pudo calcular el índice de dificultad: ' + e.message, 'err'); }
     { const sk = $('#surfKey'); if (sk && !sk.dataset.manual && res.SURF) { const c = {}; for (const k of res.SURF) if (ROAD_KEYS.includes(k)) c[k] = (c[k] || 0) + 1; // por defecto, la superficie que manda en el camino (la del preset)
       const top = Object.entries(c).sort((a, b) => b[1] - a[1])[0]; if (top) sk.value = top[0]; } }
     if (S.edits.length && typeof edClampLog === 'function') edClampLog(res.total, !!(S.base && S.base.closed)); // cambios fuera del tramo (de un recorrido anterior): se recortan o se borran
@@ -7086,12 +7090,16 @@ function leemeTexto(I) {
   if (ref || rbr) { L.push('', '======================== RICHARD BURNS RALLY ========================');
     if (rbr) L.push(`rbr_${I.slug}/: paquete experimental (no validado en el juego).`);
     if (ref) L.push('Con BTB (Bob\'s Track Builder):', ' - eje_camino.kml / .gpx: trazado real con alturas ya editadas (lomadas, saltos y peraltes en el CSV).', ' - zonas_superficie.csv: de qué metro a qué metro va cada superficie.', ' - relieve.asc o relieve_gris.png (+ relieve_info.txt): terreno.' + (fuente ? '\n - track.obj: referencia visual del trazado y del terreno.' : '')); }
+  if (I.dificultad && I.dificultad.global) { const D = I.dificultad; L.push('', '======================== DIFICULTAD ESTIMADA ========================',
+    `Índice global: ${D.global.indice.toFixed(1)} de 10 (km más difícil: ${D.global.km_mas_dificil}, ${D.global.maximo.toFixed(1)}). Es una estimación con pesos elegidos a criterio, NO calibrada con pilotos ni con tiempos reales.`,
+    'Por km (curvas, combinaciones, visibilidad por crestas, pendiente, ancho, agarre del piso y saltos/ediciones):');
+    for (const k of D.km) L.push(`     km ${k.km}: ${k.indice.toFixed(1)}${k.radio_min_m ? ` · radio mín. ${k.radio_min_m} m` : ''}${k.pendiente_max_pct != null ? ` · pendiente máx. ${String(k.pendiente_max_pct).replace('.', ',')} %` : ''} · ancho mín. ${String(k.ancho_min_m).replace('.', ',')} m`); }
   if (fuente) L.push('', '======================== OTROS PROGRAMAS ========================', 'track.obj abre en Blender, BeamNG (vía Blender), Unity, Unreal, etc. Ejes: Y arriba, X = este, -Z = norte, 1 unidad = 1 metro.');
   return L.join('\n') + '\n';
 }
 function readme(R, slug, keys, archivos) {
   const superficies = keys.map(k => { const q = surfDef(k); if (!q) return null; const wf = wetFriction(k, q); return { clave: k, nombre: q.name, agarre: q.mu * wf, lado: q.side || null, caida: q.side ? SIDE_SURF[q.side].drop : 0, base: q.base ? SURF[q.base].name : null, mojada: wf < 1 }; }).filter(Boolean);
-  return leemeTexto({ nombre: R.o.name, slug, km: R.length / 1000, tipo: R.mode === 'route' ? (R.closed ? 'circuito cerrado' : 'tramo punto a punto') : 'mundo abierto', nieve: R.o.snow ? `Nieve desde ${R.o.snowAlt} m` : '', ediciones: S.edits.length, archivos, superficies, mojada: superficies.some(s => s.mojada) });
+  return leemeTexto({ nombre: R.o.name, slug, km: R.length / 1000, tipo: R.mode === 'route' ? (R.closed ? 'circuito cerrado' : 'tramo punto a punto') : 'mundo abierto', nieve: R.o.snow ? `Nieve desde ${R.o.snowAlt} m` : '', ediciones: S.edits.length, archivos, superficies, mojada: superficies.some(s => s.mojada), dificultad: R.res && R.res.dificultad });
 }
 
 // ---------- Vista 3D ----------
