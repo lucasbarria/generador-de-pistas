@@ -123,7 +123,7 @@ function aguaMeshes(B, res) {
 // 12/12 (barro con volumen): el surco VISIBLE ahora mide ~10–16 cm (piel de core.js; res.meshH es la altura visible). Con fill 0,42–0,7
 // el agua llegaba casi al labio y se veía como una mancha pintada; ahora llena el FONDO (~⅓–½ de la hondura), bien adentro del surco,
 // y la orilla corta la pared irregular (borde desmoronado) → orillas irregulares que el barro del borde tapa en parte.
-const AGUA_BARRO = { seco: { cov: 0.58, fill: 0.5 }, humedo: { cov: 0.66, fill: 0.62 }, despues: { cov: 0.8, fill: 0.7 }, lluvia: { cov: 0.92, fill: 0.78 } }; // test337: más llenos (en las fotos el agua ocupa todo el fondo del surco)
+const AGUA_BARRO = { seco: { cov: 0.58, fill: 0.5 }, humedo: { cov: 0.74, fill: 0.62 }, despues: { cov: 0.85, fill: 0.7 }, lluvia: { cov: 0.92, fill: 0.78 } }; // test337: más llenos (en las fotos el agua ocupa todo el fondo del surco)
 function aguaBarro(res, C, barro, rn, add, newMesh) {
   const cfg = AGUA_BARRO[C.clima] || AGUA_BARRO.humedo, RD = res.rodadas, n = res.n, dist = res.dist, DS = 0.25;
   const mi = []; for (let i = 0; i < n; i++) if (barro(i)) mi.push(i); if (!mi.length) return 0;

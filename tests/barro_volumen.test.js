@@ -9,10 +9,10 @@ const Core = require(path + 'core.js');
 
 function ruta(L, W) { const n = Math.floor(L / 2) + 1, dist = [], K = [], Wa = []; for (let i = 0; i < n; i++) { dist.push(i * 2); K.push(0); Wa.push(W); } return { dist, K, W: Wa }; }
 
-test('perfil barro: visual hondo (10–16 cm, labio 4–10 cm; 13/12 huellones como IMG_7140) y física moderada (≤ 10 cm)', () => {
+test('perfil barro: visual hondo (10–16 cm, labio 4–10 cm; 13/12 huellones como IMG_7140) y física (≤ 15 cm; 13/12 Lucas pidió que se noten)', () => {
   const P = R.PERFIL.barro;
-  assert.ok(P.prof >= 0.10 && P.prof <= 0.16 && P.labio >= 0.04 && P.labio <= 0.10, `${P.prof} / ${P.labio}`);
-  assert.ok(P.profFis <= 0.10 && P.profFis < P.prof && P.labioFis <= P.labio);
+  assert.ok(P.prof >= 0.10 && P.prof <= 0.18 && P.labio >= 0.04 && P.labio <= 0.10, `${P.prof} / ${P.labio}`);
+  assert.ok(P.profFis <= 0.15 && P.profFis < P.prof && P.labioFis <= P.labio);
 });
 
 test('dz visual más hondo que el físico, ninguno pasa su perfil, irregular a lo largo y nada en los últimos 35 cm', () => {

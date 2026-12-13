@@ -33,7 +33,7 @@
     // PRINCIPAL (visual/física) sobre la rodera de RGMASK (≤ 3 cm), que antes era todo su hundimiento. Física de la principal ≈ 3 + 0,5 ×
     // 7,5 ≈ 6,5 cm; visible ≈ 3 + 0,8 × 13 ≈ 13 cm: la diferencia la llena en buena parte el agua del fondo (aguaBarro). irr:
     // irregularidad (ancho, hondura, labio y grumos a lo largo), solo en lo visual. PROVISIONALES: a ojo de la foto, sin medición.
-    barro:          { prof: 0.15, profFis: 0.075, labio: 0.09, labioFis: 0.03, ancho: 0.24, prin: 0.8, prinFis: 0.5, irr: 1, mat: 'fade_rodada_barro',     sec: 1.0, fis: true },
+    barro:          { prof: 0.17, profFis: 0.13, labio: 0.1, labioFis: 0.06, ancho: 0.26, prin: 0.9, prinFis: 0.8, secK: 1.8, /* 13/12 (Lucas: "deberían notarse bastante los huellones" y "varios huellones"): física 13 cm / labio 6 cm, secundarias ×1,8 */ irr: 1, mat: 'fade_rodada_barro',     sec: 1.0, fis: true },
     nieve:          { prof: 0.030, labio: 0.020, ancho: 0.22, mat: 'fade_rodada_nieve', sec: 1.4, fis: true, calco: 1.25 },   // nieve compactada y desplazada a los costados. calco (12/12): la cinta del calco es 1,25× más ancha que la banda para que entren los grumos de nieve desplazada (nieveAtlas)
     hielo:          { prof: 0,     labio: 0,     ancho: 0.20, mat: 'fade_rodada_hielo', sec: 0.7, fis: false },  // pulido por el tránsito: solo brillo, sin surcos
     // 11/12 (hielo fase 2): neumáticos con CLAVOS sobre hielo. Sin surco (prof 0): solo calco de perforaciones y rayas. El atlas
@@ -148,11 +148,11 @@
       // pPrin (12/12, opcional): peso del hundimiento de la principal cuando soloSecundarias (0 = como siempre: la hunde RGMASK).
       // irr (12/12, opcional, 0–1): irregularidad a lo largo por rueda (ancho y hondura del surco, alto, ancho y distancia del labio)
       // y grumos en el labio. La hondura solo se ACHICA (factor ≤ 1): nunca más hondo que el perfil.
-      at(d, s, soloSecundarias, geo, pPrin, irr) {
+      at(d, s, soloSecundarias, geo, pPrin, irr, secK) {
         const [i, t] = st(d); let keep = 1, lip = 0; const J = irr > 0 ? irr : 0;
         for (let pi = 0; pi < passes.length; pi++) { const P = passes[pi], wP = soloSecundarias && P.principal ? (pPrin || 0) : 1; // la principal ya la hunde RGMASK: acá solo aporta su labio
           if (P.soloVisual) continue; // salidas al pasto: solo calco, no hunden la malla
-          const I = P.I[i] * (1 - t) + P.I[i + 1] * t; if (I < 0.02) continue; const c = P.c[i] * (1 - t) + P.c[i + 1] * t;
+          const I0 = P.I[i] * (1 - t) + P.I[i + 1] * t; if (I0 < 0.02) continue; const I = P.principal || !secK ? I0 : Math.min(1, I0 * secK); /* 13/12: en barro las secundarias también son huellones */ const c = P.c[i] * (1 - t) + P.c[i + 1] * t;
           const sp = P.sepArr ? P.sepArr[i] * (1 - t) + P.sepArr[i + 1] * t : sep;
           for (const ws of [-1, 1]) { const x0 = s - (c + ws * sp / 2), x = Math.abs(x0);
             let wb = geo ? Math.max(P.ancho, 0.34) : P.ancho, lw = geo ? 0.16 : 0.09, lo = geo ? 0.12 : 0.08, fD = 1, fL = 1;
@@ -168,7 +168,7 @@
       },
       // perfil en d; si perfilAt devuelve { a, b, t } (cambio de superficie), profundidad y labio se mezclan de a poco
       // 12/12: además de prof/labio (visual) mezcla profFis/labioFis (física; sin dato = igual a la visual), prin e irr
-      perfilMix(d) { const q = perfilAt(d), ext = P => ({ prof: P.prof, labio: P.labio, profFis: P.profFis ?? P.prof, labioFis: P.labioFis ?? P.labio, prin: P.prin || 0, prinFis: P.prinFis || 0, irr: P.irr || 0 });
+      perfilMix(d) { const q = perfilAt(d), ext = P => ({ prof: P.prof, labio: P.labio, profFis: P.profFis ?? P.prof, labioFis: P.labioFis ?? P.labio, prin: P.prin || 0, prinFis: P.prinFis || 0, irr: P.irr || 0, secK: P.secK || 1 });
         if (typeof q === 'string') { const P = PERFIL[q] || PERFIL.ninguno; return { nombre: q, ...ext(P), P }; }
         const A = PERFIL[q.a] || PERFIL.ninguno, B = PERFIL[q.b] || PERFIL.ninguno, t = q.t || 0, a = ext(A), b = ext(B), o = { nombre: t < 0.5 ? q.a : q.b, P: t < 0.5 ? A : B };
         for (const k of Object.keys(a)) o[k] = a[k] * (1 - t) + b[k] * t; return o; },
@@ -177,7 +177,7 @@
       // true = malla VISIBLE (prof/labio, principal con prin, irregularidad irr). Sin profFis en el perfil las dos coinciden
       // salvo prin/irr (solo barro los trae).
       dz(d, s, soloSecundarias, vis) { const M = this.perfilMix(d), pf = vis ? M.prof : M.profFis, lb = vis ? M.labio : M.labioFis; if (!pf && !lb) return 0;
-        const r = this.at(d, s, soloSecundarias, true, vis ? M.prin : M.prinFis, vis ? M.irr : 0);
+        const r = this.at(d, s, soloSecundarias, true, vis ? M.prin : M.prinFis, vis ? M.irr : 0, M.secK);
         // 11/12 (prueba universal): el labio de una pasada pegada al borde levantaba hasta 1 cm la ÚLTIMA columna del camino, que
         // comparte vértices con la banquina (sin rodadas): escalón/raja en la unión. Se apaga en los últimos 35 cm.
         const [i, t] = st(d), hw = HW[i] * (1 - t) + HW[Math.min(n - 1, i + 1)] * t, e = Math.max(0, Math.min(1, (hw - Math.abs(s)) / 0.35));
