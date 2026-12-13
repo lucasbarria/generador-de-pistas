@@ -1,8 +1,30 @@
 /* UX V2 (10/12/2026) — interfaz por pasos detrás de ?ui=v2. Diseño: docs/UX_V2_*.md.
    Reglas: una sola instancia de cada control (se MUEVEN con appendChild, nunca se clonan), todo queda dentro de <aside>
    (projectState/origenes/reset leen «aside …»), el motor y los handlers son los de siempre. Sin ?ui=v2 no se toca nada. */
+// CLI-01: «Nieve» en la UI simple tiene que dejar una nieve coherente. Antes solo prendía #snow y #snowAlt quedaba
+// en 2500 m s.n.m.: en Patagonia (rutas a 0-1000 m) no nevaba nada. Ahora también prende la nieve en el camino
+// (#snowRoad) y baja la cota a 0 m s.n.m. (nieva todo el tramo). No se deriva de la latitud: el código no tiene
+// una línea de nieve por latitud medida (SIDECAT.treeline es el límite de los árboles, no de la nieve) y no se inventa.
+// Lo que el usuario cargó a mano en Avanzado (dataset.manual) no se pisa. Lógica pura: se prueba en tests/ui_v2_nieve.test.js.
+var UIV2_NIEVE = (function () {
+  var ALT_TODO_EL_TRAMO = 0;
+  function marcar(e) { e.dataset.manual = '1'; e.dataset.origen = 'usuario'; }
+  // c = { snow, snowRoad, snowAlt }: elementos (o dobles con checked/value/dataset). Devuelve los que cambió, para avisarles con «change».
+  function aplicar(c, nieve) {
+    var cambiados = [];
+    if (c.snow) { c.snow.checked = !!nieve; marcar(c.snow); cambiados.push(c.snow); }
+    if (!nieve) return cambiados;
+    if (c.snowRoad && !c.snowRoad.dataset.manual) { c.snowRoad.checked = true; marcar(c.snowRoad); cambiados.push(c.snowRoad); }
+    if (c.snowAlt && !c.snowAlt.dataset.manual) { c.snowAlt.value = String(ALT_TODO_EL_TRAMO); marcar(c.snowAlt); cambiados.push(c.snowAlt); }
+    return cambiados;
+  }
+  return { ALT_TODO_EL_TRAMO: ALT_TODO_EL_TRAMO, aplicar: aplicar };
+})();
+if (typeof module !== 'undefined' && module.exports) module.exports = { UIV2_NIEVE: UIV2_NIEVE };
+
 (function () {
   'use strict';
+  if (typeof location === 'undefined' || typeof document === 'undefined') return; // en node (tests) solo se carga UIV2_NIEVE
   var Q = new URLSearchParams(location.search);
   if (Q.get('ui') !== 'v2') return;
   var $1 = function (s) { return document.querySelector(s); }, $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
@@ -88,7 +110,7 @@
   // líneas «qué cambia / qué no» SOLO donde el código lo respalda (ver UX_V2_TECHNICAL_AUDIT.md C.9)
   var AYUDA_EXTRA = {
     'Estado del camino': [['Qué cambia', 'Relieve del piso, desgaste y tránsito a la vez (0,6 / 1 / 1,6): baches, surcos y montoncitos de la calzada.'], ['Qué no cambia', 'El trazado, el ancho ni la vegetación.'], ['Recomendado', 'Normal.']],
-    'Condición del día': [['Qué cambia', 'Charcos (agua.js) y, con humedad alta, menos agarre en el juego. Nieve: capa de nieve.'], ['Qué no cambia', 'La forma del camino.'], ['Recomendado', 'Húmedo (default).']],
+    'Condición del día': [['Qué cambia', 'Charcos (agua.js) y, con humedad alta, menos agarre en el juego. Nieve: capa de nieve en todo el tramo, también sobre el camino (lo que cargaste a mano en Avanzado se respeta).'], ['Qué no cambia', 'La forma del camino.'], ['Recomendado', 'Húmedo (default).']],
     'Variante': [['Qué cambia', 'El sorteo de baches, cunetas y entorno. Mismo número = misma pista.'], ['Qué no cambia', 'Ninguna otra opción.']],
     'Vista y edición': [['Atajos del visor', 'WASD para moverte, H ayuda, Ctrl+Z deshacer, Ctrl+Enter confirmar.']],
   };
@@ -122,8 +144,9 @@
   var gDia = grupo('entorno', 'Condición del día', null, ['agua_clima', 'snow', 'season']);
   compuesto(gDia, 'Condición', 'v2dia', [['seco', 'Seco'], ['humedo', 'Húmedo'], ['lluvia', 'Lluvia'], ['despues', 'Después de la lluvia'], ['nieve', 'Nieve']],
     function () { var s = byId('snow'), a = byId('agua_clima'); return s && s.checked ? 'nieve' : (a ? a.value : 'humedo'); },
-    function (v) { var s = byId('snow'), a = byId('agua_clima'); if (s) { s.checked = v === 'nieve'; s.dataset.manual = '1'; s.dataset.origen = 'usuario'; }
-      if (a) { a.value = v === 'nieve' ? 'humedo' : v; a.dataset.manual = '1'; a.dataset.origen = 'usuario'; } if (s) s.dispatchEvent(new Event('change', { bubbles: true })); if (a) a.dispatchEvent(new Event('change', { bubbles: true })); });
+    function (v) { var a = byId('agua_clima'), cambiados = UIV2_NIEVE.aplicar({ snow: byId('snow'), snowRoad: byId('snowRoad'), snowAlt: byId('snowAlt') }, v === 'nieve');
+      if (a) { a.value = v === 'nieve' ? 'humedo' : v; a.dataset.manual = '1'; a.dataset.origen = 'usuario'; cambiados.push(a); }
+      cambiados.forEach(function (e) { e.dispatchEvent(new Event('change', { bubbles: true })); }); });
   moverId(gDia, 'season');
   var gVar = grupo('entorno', 'Variante', null, ['variante']); moverId(gVar, 'variante');
   var gGen = grupo('entorno', 'Generar', null, ['gen']); moverId(gGen, 'gen'); mover(gGen, byId('prog'));
