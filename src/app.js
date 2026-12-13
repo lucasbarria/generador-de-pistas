@@ -3285,12 +3285,48 @@ function raiseSection(e, dist, h, hAt) {
     else if (d > e.d1 && d < e.d1 + fz) { const w = sm5(1 - (d - e.d1) / fz); out[i] = h[i] + (B + s * (d - e.d1) - h[i]) * w; } }
   return out;
 }
+// GEO-07: salto con rampa de despegue real (forma 'rampa'). Los saltos sin `forma` (proyectos viejos) siguen con la loma
+// suavizada de antes, para no cambiar pistas guardadas. Parámetros (m y %): h = altura del labio, len = rampa de entrada,
+// lip = pendiente del labio (%), land = recepción, rec = pendiente al empezar la recepción (%).
+// Rampa: cúbica de Hermite que arranca tangente al camino y sube hasta el labio con la pendiente pedida (siempre cóncava:
+// lip entre 1,5·h/len y 3·h/len; si se pide más empinado, la rampa se acorta). Recepción: cúbica que baja del labio con la
+// pendiente rec y llega al camino tangente; se alarga sola hasta que la curvatura no pase de SALTO_KMAX (quiebre ≤ 7 % cada 2 m).
+const SALTO_KMAX = 0.035;
+function saltoGeo(e) {
+  const h = Math.max(0, +e.h || 0), len0 = Math.max(1, +e.len || 24);
+  let sLip = e.lip != null ? Math.max(0, +e.lip / 100) : 3 * h / len0; sLip = Math.max(sLip, 1.5 * h / len0);
+  const len = Math.max(0.5, Math.min(len0, 3 * h / Math.max(1e-6, sLip)));
+  const kRec = (L, sL) => Math.max(Math.abs(-6 * h + 4 * sL * L), Math.abs(6 * h - 2 * sL * L)) / (L * L);
+  const sRec = L => { const v = e.rec != null ? Math.abs(+e.rec) / 100 : 1.5 * h / L; return Math.max(1.5 * h / L, Math.min(3 * h / L, v)); };
+  let land = Math.max(0.5, e.land != null ? +e.land : len0 * 0.3), sL = sRec(land);
+  for (let k = 0; k < 200 && h > 0 && kRec(land, sL) > SALTO_KMAX; k++) { land *= 1.05; sL = sRec(land); }
+  e._lip = +(sLip * 100).toFixed(1); e._len = +len.toFixed(2); e._land = +land.toFixed(2); e._rec = +(sL * 100).toFixed(1);
+  return { h, len, sLip, land, sL };
+}
+function saltoAt(e, g, x) {
+  if (e.forma !== 'rampa') { // forma anterior (proyectos viejos): loma con smoothstep a los dos lados
+    const ss = t => t * t * (3 - 2 * t), land = e.land != null ? e.land : e.len * 0.3;
+    if (x <= 0 && x > -e.len) return e.h * ss(1 + x / e.len);
+    if (x > 0 && x < land) return e.h * ss(1 - x / land);
+    return 0; }
+  if (x <= 0 && x > -g.len) { const t = 1 + x / g.len; return g.h * t * t * (3 - 2 * t) + g.sLip * g.len * t * t * (t - 1); }
+  if (x > 0 && x < g.land) { const u = x / g.land; return g.h * (2 * u * u * u - 3 * u * u + 1) - g.sL * g.land * u * (u - 1) * (u - 1); }
+  return 0;
+}
 function editFns(o, total, closed) {
   const wrap = (d, c) => { let x = d - c; if (closed && total) x = ((x + total / 2) % total + total) % total - total / 2; return x; };
   const bell = (x, half) => Math.abs(x) >= half ? 0 : 0.5 * (1 + Math.cos(Math.PI * x / half));
   const ss = t => t * t * (3 - 2 * t);
   const inSec = (d, e) => d >= e.d0 && d <= e.d1;
+  const JG = new Map(), jg = e => { let g = JG.get(e); if (!g) JG.set(e, g = e.forma === 'rampa' ? saltoGeo(e) : null); return g; };
+  // GEO-06: quiebres de las ediciones puntuales (la malla de la calzada pone una fila justo ahí: forma exacta)
+  const md = d => (closed && total ? ((d % total) + total) % total : d), brk = [];
+  for (const e of S.edits) {
+    if (e.kind === 'cattle') { const half = (e.len || 2.6) / 2; for (const x of [-half - 0.6, -half, half, half + 0.6]) brk.push(md(e.d + x)); }
+    else if (e.kind === 'jump' && e.forma === 'rampa') { const g = jg(e); for (const x of [-g.len, 0, g.land]) brk.push(md(e.d + x)); }
+  }
   return {
+    offsetBreaks: brk,
     offsetAt: d => {
       let s = 0;
       for (const e of S.edits) {
@@ -3300,12 +3336,8 @@ function editFns(o, total, closed) {
           if (e.d1 - e.d0 < 1) s += e.h * bell(wrap(d, e.d0), e.r || 30);
         } else if (e.kind === 'bump') s += e.h * bell(wrap(d, e.d), e.len / 2);
         else if (e.kind === 'pothole') s -= e.h * bell(wrap(d, e.d), e.len / 2);
-        else if (e.kind === 'jump') {
-          // rampa de entrada (len) hasta la cresta y caída de recepción (land)
-          const x = wrap(d, e.d), land = e.land != null ? e.land : e.len * 0.3;
-          if (x <= 0 && x > -e.len) s += e.h * ss(1 + x / e.len);
-          else if (x > 0 && x < land) s += e.h * ss(1 - x / land);
-        } else if (e.kind === 'rasante') s += rasanteAt(e, wrap(d, e.d));
+        else if (e.kind === 'jump') s += saltoAt(e, jg(e), wrap(d, e.d)); // rampa de entrada (len) hasta el labio y recepción (land)
+        else if (e.kind === 'rasante') s += rasanteAt(e, wrap(d, e.d));
         else if (e.kind === 'cattle') {
           // guardaganado: foso poco profundo con bordes casi verticales (las barras se dibujan aparte)
           const x = Math.abs(wrap(d, e.d)), half = (e.len || 2.6) / 2;

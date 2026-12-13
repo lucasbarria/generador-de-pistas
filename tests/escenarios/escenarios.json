@@ -15,6 +15,8 @@
     { "id": "bache",         "tipo": "recta",     "params": { "largo": 400, "edits": [ { "kind": "pothole", "d": 200, "h": 0.3, "len": 6 } ] }, "conocido": {}, "desvioEjeMax": 0.05 },
     { "id": "lomo",          "tipo": "recta",     "params": { "largo": 400, "edits": [ { "kind": "bump", "d": 200, "h": 0.4, "len": 8 } ] }, "conocido": {}, "desvioEjeMax": 0.05 },
     { "id": "salto",         "tipo": "recta",     "params": { "largo": 400, "edits": [ { "kind": "jump", "d": 200, "h": 1.2, "len": 24, "land": 8 } ] }, "conocido": {}, "desvioEjeMax": 0.05 },
+    { "id": "salto_rampa",   "tipo": "recta",     "params": { "largo": 400, "edits": [ { "kind": "jump", "d": 200, "h": 1.2, "len": 24, "land": 8, "forma": "rampa" } ] }, "conocido": {}, "desvioEjeMax": 0.05 },
+    { "id": "guardaganado",  "tipo": "recta",     "params": { "largo": 400, "edits": [ { "kind": "cattle", "d": 201.3, "h": 0.08, "len": 2.6 } ] }, "conocido": {}, "desvioEjeMax": 0.05 },
     { "id": "nieve_tierra",  "tipo": "recta",     "params": { "largo": 400, "edits": [ { "kind": "surface", "d0": 0, "d1": 200, "key": "SNOW" }, { "kind": "surface", "d0": 200, "d1": 400, "key": "CLAY" } ] }, "conocido": {}, "desvioEjeMax": 0.05 },
     { "id": "barro_ripio",   "tipo": "recta",     "params": { "largo": 400, "edits": [ { "kind": "surface", "d0": 0, "d1": 200, "key": "MUD" }, { "kind": "surface", "d0": 200, "d1": 400, "key": "GRAVEL" } ] }, "conocido": {}, "desvioEjeMax": 0.05 }
   ]

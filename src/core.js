@@ -321,8 +321,21 @@ const Core = (() => {
       });
     }
     if (o.profileApply) hs = hs.map((h, i) => o.profileApply(dist[i], h)); // perfiles por puntos de control
-    if (o.offsetAt) hs = hs.map((h, i) => h + o.offsetAt(dist[i]));
-    if (o.levelApply) hs = o.levelApply(dist, hs); // aplanar / pendiente constante (después de las demás ediciones de altura)
+    // GEO-06: las ediciones puntuales (offsetAt) se muestrean en las estaciones (cada 2 m) para el eje y los costados, y
+    // en las filas de 0,5 m de la calzada se suma el RESTO (valor exacto − interpolación lineal entre estaciones), ver edRes.
+    const OFF = o.offsetAt ? dist.map(d => o.offsetAt(d)) : null, hs0 = hs;
+    if (OFF) hs = hs.map((h, i) => h + OFF[i]);
+    // LAM[i] = cuánto de la edición puntual sobrevive en la estación i después de aplanar / pendiente / tramo elevado (0–1)
+    let LAM = null;
+    if (o.levelApply) { const hsOff = hs; hs = o.levelApply(dist, hsOff); // aplanar / pendiente constante (después de las demás ediciones de altura)
+      if (OFF && OFF.some(v => Math.abs(v) > 1e-6)) {
+        const B = o.levelApply(dist, hs0); o.levelApply(dist, hsOff); // la 3.ª llamada repone los datos auxiliares (_fa, _fz) de la 1.ª
+        const ok = i => Math.abs(OFF[i]) > 1e-4;
+        LAM = new Float32Array(n);
+        for (let i = 0; i < n; i++) if (ok(i)) LAM[i] = Math.max(0, Math.min(1, (hs[i] - B[i]) / OFF[i]));
+        for (let i = 0; i < n; i++) if (!ok(i)) { let v = NaN; // sin edición en la estación: el valor de la vecina con edición más cercana
+          for (let k = 1; k <= 2 && Number.isNaN(v); k++) { if (i - k >= 0 && ok(i - k)) v = LAM[i - k]; else if (i + k < n && ok(i + k)) v = LAM[i + k]; }
+          LAM[i] = Number.isNaN(v) ? (Math.abs(B[i] - hs0[i]) < 1e-6 ? 1 : 0) : v; } } }
     if (o.raise) hs = hs.map((h, i) => h + o.raise(C[i][0], C[i][1])); // rampas de acceso a puentes
     // ancho, peralte, superficie
     let W = dist.map(d => o.widthAt ? o.widthAt(d) : o.width);
@@ -1025,6 +1038,26 @@ const Core = (() => {
     // 10/12 (revisión independiente): en las filas intermedias cada 0,5 m el índice es fraccionario y W[2.25] no existe → hw NaN →
     // esas filas quedaban SIN relieve (la malla era un peine: baches y huellas solo en las filas cada 2 m). Ahora el ancho se interpola.
     const Wat = fi => { const a = Math.max(0, Math.min(n - 1, Math.floor(fi))), b = Math.min(n - 1, a + 1), t = Math.max(0, Math.min(1, fi - a)); return W[a] * (1 - t) + W[b] * t; };
+    // GEO-06: resto de las ediciones puntuales entre las estaciones a y b (t ∈ [0, 1]); vale 0 en las estaciones. Así un
+    // guardaganado de 2,6 m o un bache de 6 m quedan en la malla física de 0,5 m con su largo y su profundidad (antes la
+    // interpolación cada 2 m los convertía en un pozo de 4–6 m o les cambiaba la profundidad hasta un 25 % según dónde caían).
+    // Se apaga en los últimos ED_BORDE m de la calzada: el borde sigue la interpolación de las estaciones, igual que los
+    // costados (sin rajas entre la calzada y la banquina).
+    const ED_BORDE = 0.35;
+    const edRes = OFF && OFF.some(v => Math.abs(v) > 1e-6) ? (d, a, b, t) => (o.offsetAt(d) - (OFF[a] * (1 - t) + OFF[b] * t)) * (LAM ? LAM[a] * (1 - t) + LAM[b] * t : 1) : null;
+    const edTaper = (s, hw) => Math.max(0, Math.min(1, (hw - Math.abs(s)) / ED_BORDE));
+    // filas intermedias de la calzada: cada 0,5 m y además en los quiebres de las ediciones (o.offsetBreaks: bordes del
+    // guardaganado, labio y pie del salto), así la forma lineal por tramos queda exacta. Una fila de la grilla a menos de
+    // 0,1 m de un quiebre se corre al quiebre (sin filas casi pegadas).
+    const BRK = edRes && Array.isArray(o.offsetBreaks) ? o.offsetBreaks.filter(Number.isFinite).sort((a, b) => a - b) : [];
+    const edRows = (dA, dB) => { const L = dB - dA, ts = [0.25, 0.5, 0.75], fijo = [false, false, false]; if (!BRK.length || !(L > 0)) return ts;
+      for (const b0 of BRK) for (const b of closed ? [b0, b0 + total] : [b0]) { if (b <= dA + 0.05 || b >= dB - 0.05) continue; const t = (b - dA) / L;
+        let k = -1, m = 0.1 / L; for (let j = 0; j < 3; j++) { const g = Math.abs(ts[j] - t); if (!fijo[j] && g < m) { m = g; k = j; } }
+        if (k >= 0) { ts[k] = t; fijo[k] = true; } else if (ts.every(x => Math.abs(x - t) * L > 0.01)) ts.push(t); }
+      return ts.sort((a, b) => a - b); };
+    const addEd = (q, A, B) => { if (!edRes) return q; const t = Math.max(0, Math.min(1, (q.d - A.d) / ((B.d - A.d) || 1))), r = edRes(q.d, A.cols[0].i, B.cols[0].i, t);
+      if (Math.abs(r) < 1e-7) return q; q.edR = Math.abs(r) > 1e-4; const hw = Math.abs(q.cols[q.cols.length - 1].s);
+      for (const c of q.cols) c.h += r * edTaper(c.s, hw); return q; };
     const addRelief = sc => { if (!o.reliefAt) return sc; const c = ctxAt(sc.d), hw = Wat(sc.cols[0].i) / 2;
       for (const q of sc.cols) if (Math.abs(q.s) < hw - 0.01) q.h += o.reliefAt(sc.d, q.s, hw, c); return sc; };
     // altura REAL de la calzada (eje + bombeo + peralte + relieve) en (d, índice fraccionario fi, s), interpolada entre columnas como la malla.
@@ -1035,14 +1068,20 @@ const Core = (() => {
     // eso: relieve en las columnas de cada estación (cacheado) e interpolación lineal entre estaciones y entre columnas.
     const RCACHE = new Map();
     const meshHFis = (d, fi, s) => { const i0 = Math.max(0, Math.min(n - 1, Math.floor(fi))), i1 = Math.min(n - 1, i0 + 1), t = Math.max(0, Math.min(1, fi - i0)), hw = Wat(fi) / 2;
-      const base = surfH(i0, s) * (1 - t) + surfH(i1, s) * t; if (!o.reliefAt || Math.abs(s) >= hw - 0.01) return base;
+      const base = surfH(i0, s) * (1 - t) + surfH(i1, s) * t; if ((!o.reliefAt && !edRes) || Math.abs(s) >= hw - 0.01) return base;
       // la malla tiene filas cada 0,5 m (4 por estación) y columnas SCR·hw: relieve exacto en esa grilla e interpolación bilineal
       const q = fi * 4, r0 = Math.floor(q + 1e-9), r1 = r0 + 1, tr = q - r0, f = s / hw; let j = 0; while (j < SCR.length - 2 && SCR[j + 1] < f) j++;
-      const relRC = (r, jj) => { const key = r * 64 + jj; let v = RCACHE.get(key); if (v === undefined) { const fr = r / 4, a = Math.max(0, Math.min(n - 1, Math.floor(fr))), b = Math.min(n - 1, a + 1), u = fr - a, dd = dist[a] * (1 - u) + dist[b] * u, hr = Wat(fr) / 2, sc = SCR[jj] * hr;
-        v = Math.abs(sc) < hr - 0.01 ? o.reliefAt(dd, sc, hr, ctxAt(dd)) : 0; RCACHE.set(key, v); } return v; };
       const sa = SCR[j] * hw, sb = SCR[j + 1] * hw, u = Math.max(0, Math.min(1, (s - sa) / ((sb - sa) || 1)));
-      const R0 = relRC(r0, j) + (relRC(r0, j + 1) - relRC(r0, j)) * u, R1 = relRC(r1, j) + (relRC(r1, j + 1) - relRC(r1, j)) * u;
-      return base + R0 + (R1 - R0) * tr; };
+      let out = base;
+      if (o.reliefAt) {
+        const relRC = (r, jj) => { const key = r * 64 + jj; let v = RCACHE.get(key); if (v === undefined) { const fr = r / 4, a = Math.max(0, Math.min(n - 1, Math.floor(fr))), b = Math.min(n - 1, a + 1), u = fr - a, dd = dist[a] * (1 - u) + dist[b] * u, hr = Wat(fr) / 2, sc = SCR[jj] * hr;
+          v = Math.abs(sc) < hr - 0.01 ? o.reliefAt(dd, sc, hr, ctxAt(dd)) : 0; RCACHE.set(key, v); } return v; };
+        const R0 = relRC(r0, j) + (relRC(r0, j + 1) - relRC(r0, j)) * u, R1 = relRC(r1, j) + (relRC(r1, j + 1) - relRC(r1, j)) * u;
+        out += R0 + (R1 - R0) * tr; }
+      // GEO-06: la edición puntual se evalúa en la distancia exacta (la malla tiene filas en sus quiebres, ver edRows) y se
+      // apaga hacia el borde con la misma interpolación entre columnas que la malla
+      if (edRes && i1 > i0) out += edRes(dist[i0] * (1 - t) + dist[i1] * t, i0, i1, t) * (edTaper(sa, hw) * (1 - u) + edTaper(sb, hw) * u);
+      return out; };
     // 12/12 BARRO CON VOLUMEN (foto f104cbb4 de Lucas): en el MUD la malla FÍSICA queda invisible (physOnly) y lo que se ve es una
     // PIEL fina (OBJECTS_BARRO_SURCO, sin colisión) = malla física + extra visual (surco más hondo, lomos con grumos; RODADAS.dz con
     // c.vis). SKINS guarda ese extra en la grilla fina de cada piel; meshHAt (calcos, agua) devuelve la altura VISIBLE y meshHFis la
@@ -1055,7 +1094,8 @@ const Core = (() => {
         const e0 = g(a, c0) * (1 - u) + g(a, c0 + 1) * u, e1 = g(b, c0) * (1 - u) + g(b, c0 + 1) * u; return e0 + (e1 - e0) * tr; } return 0; };
     const meshHAt = (d, fi, s) => meshHFis(d, fi, s) + (SKINS.length ? visExtra(fi, s) : 0);
     // secciones intermedias cada 0,5 m (entre los puntos del eje, que van cada 2 m): los baches necesitan esa resolución
-    const subSecs = (A, B, parts) => { const out = []; for (let k = 1; k < parts; k++) { const t = k / parts;
+    const subSecs = (A, B, parts) => { const out = [], TS = Array.isArray(parts) ? parts : Array.from({ length: parts - 1 }, (_, k) => (k + 1) / parts); if (Array.isArray(parts)) parts = parts.length + 1;
+      for (const t of TS) {
       out.push({ cols: A.cols.map((a, j) => { const b = B.cols[j]; return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, h: a.h + (b.h - a.h) * t, u: a.u + (b.u - a.u) * t, s: a.s + (b.s - a.s) * t, i: b.i === a.i + 1 ? a.i + t : a.i, sc: a.sc + (b.sc - a.sc) * t }; }), /* índice fraccionario: el editor interpola el cambio de altura */ d: A.d + (B.d - A.d) * t, step: A.step / parts }); } return out; };
     // Etapa 5 · franjas físicas a lo ancho que siguen la máscara (o.bandClass): huella firme (T), ripio normal (N), lomo y
     // bordes sueltos (L) y banco de ripio afuera de las curvas (B). Cada rueda pisa la superficie de su franja.
@@ -1187,7 +1227,8 @@ const Core = (() => {
       const rutMode = !!run.rt;
       let prev = null;
       for (let i = run.j0 != null ? run.j0 : run.i0; i <= (run.j1 != null ? run.j1 : run.i1) + 1; i++) { const cur = sec(i % n, 0, i >= n ? total : 0, rutMode);
-        if (prev && o.reliefAt) for (const q of subSecs(prev, cur, 4)) secs.push(addRelief(q));
+        // GEO-06: sin relieve, las filas de 0,5 m se agregan solo entre las estaciones donde cae una edición puntual
+        if (prev && (o.reliefAt || edRes)) { const sub = subSecs(prev, cur, edRows(prev.d, cur.d)).map(q => addEd(q, prev, cur)); if (o.reliefAt || sub.some(q => q.edR)) for (const q of sub) secs.push(addRelief(q)); }
         secs.push(prev = cur); }
       if (o.reliefAt) for (const q of secs) if (q.step === step) addRelief(q);
       // Etapa 5: cada celda de la malla (0,5 m × 1/20 del ancho) toma la superficie de su franja: huella, normal, lomo/bordes

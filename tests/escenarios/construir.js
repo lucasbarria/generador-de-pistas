@@ -31,18 +31,43 @@ function vuelta(P, { x0, xe, y0, gap, Rt, dir, lado }) {
   return P;
 }
 
-// Réplica mínima de editFns (src/app.js:3241) para bump / pothole / jump / cattle / surface / section.
+// GEO-07: réplica de saltoGeo / saltoAt (src/app.js): salto con rampa de despegue (forma 'rampa') o la loma de antes.
+const SALTO_KMAX = 0.035;
+function saltoGeo(e) {
+  const h = Math.max(0, +e.h || 0), len0 = Math.max(1, +e.len || 24);
+  let sLip = e.lip != null ? Math.max(0, +e.lip / 100) : 3 * h / len0; sLip = Math.max(sLip, 1.5 * h / len0);
+  const len = Math.max(0.5, Math.min(len0, 3 * h / Math.max(1e-6, sLip)));
+  const kRec = (L, sL) => Math.max(Math.abs(-6 * h + 4 * sL * L), Math.abs(6 * h - 2 * sL * L)) / (L * L);
+  const sRec = L => { const v = e.rec != null ? Math.abs(+e.rec) / 100 : 1.5 * h / L; return Math.max(1.5 * h / L, Math.min(3 * h / L, v)); };
+  let land = Math.max(0.5, e.land != null ? +e.land : len0 * 0.3), sL = sRec(land);
+  for (let k = 0; k < 200 && h > 0 && kRec(land, sL) > SALTO_KMAX; k++) { land *= 1.05; sL = sRec(land); }
+  return { h, len, sLip, land, sL };
+}
+function saltoAt(e, g, x) {
+  if (e.forma !== 'rampa') { const land = e.land != null ? e.land : e.len * 0.3;
+    if (x <= 0 && x > -e.len) return e.h * ss(1 + x / e.len); if (x > 0 && x < land) return e.h * ss(1 - x / land); return 0; }
+  if (x <= 0 && x > -g.len) { const t = 1 + x / g.len; return g.h * t * t * (3 - 2 * t) + g.sLip * g.len * t * t * (t - 1); }
+  if (x > 0 && x < g.land) { const u = x / g.land; return g.h * (2 * u * u * u - 3 * u * u + 1) - g.sL * g.land * u * (u - 1) * (u - 1); }
+  return 0;
+}
+
+// Réplica mínima de editFns (src/app.js) para bump / pothole / jump / cattle / surface / section (con offsetBreaks, GEO-06).
 // app.js depende del estado global S y no se puede cargar en Node: ver el hook propuesto en RESULTADOS_VALIDADOR_GEOMETRICO.md.
 function editFns(edits, base = 'GRAVEL') {
   const bell = (x, half) => (Math.abs(x) >= half ? 0 : 0.5 * (1 + Math.cos(Math.PI * x / half)));
   const inSec = (d, e) => d >= e.d0 && d <= e.d1;
+  const JG = new Map(edits.filter(e => e.kind === 'jump').map(e => [e, e.forma === 'rampa' ? saltoGeo(e) : null])), brk = [];
+  for (const e of edits) {
+    if (e.kind === 'cattle') { const half = (e.len || 2.6) / 2; for (const x of [-half - 0.6, -half, half, half + 0.6]) brk.push(e.d + x); }
+    else if (e.kind === 'jump' && e.forma === 'rampa') { const g = JG.get(e); for (const x of [-g.len, 0, g.land]) brk.push(e.d + x); }
+  }
   const out = {
+    offsetBreaks: brk,
     offsetAt: d => { let s = 0;
       for (const e of edits) {
         if (e.kind === 'bump') s += e.h * bell(d - e.d, e.len / 2);
         else if (e.kind === 'pothole') s -= e.h * bell(d - e.d, e.len / 2);
-        else if (e.kind === 'jump') { const x = d - e.d, land = e.land != null ? e.land : e.len * 0.3;
-          if (x <= 0 && x > -e.len) s += e.h * ss(1 + x / e.len); else if (x > 0 && x < land) s += e.h * ss(1 - x / land); }
+        else if (e.kind === 'jump') s += saltoAt(e, JG.get(e), d - e.d);
         else if (e.kind === 'cattle') { const x = Math.abs(d - e.d), half = (e.len || 2.6) / 2; if (x < half + 0.6) s -= (e.h != null ? e.h : 0.08) * Math.min(1, (half + 0.6 - x) / 0.6); }
       }
       return s; },
@@ -111,4 +136,4 @@ function aleatorio(seed) {
   return { id: 'semilla_' + seed, tipo: 'aleatorio', params: { seed, width, pendLat, pendLon, L, amp, lam, gap, Rt, edits }, pts: P, args, conocido: null };
 }
 
-module.exports = { DEF, prng, horquilla, vuelta, editFns, construir, escenarios, aleatorio };
+module.exports = { DEF, prng, horquilla, vuelta, editFns, saltoGeo, construir, escenarios, aleatorio };
