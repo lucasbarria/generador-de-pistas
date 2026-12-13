@@ -1,0 +1,9 @@
+{
+  "name": "generador-de-pistas",
+  "private": true,
+  "description": "Generador de pistas (Assetto Corsa / RBR). Sin dependencias: los tests usan node:test.",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "test:py": "python3 -m pytest -q tests"
+  }
+}

@@ -72,5 +72,24 @@ test('sin hielo: con clavos activos no aparece fade_rodada_clavos en otros pisos
 test('exportación: fade_rodada_clavos en la clase huella de ac.json y en SOAKING_MATERIALS', () => {
   const fs = require('fs'), ac = JSON.parse(fs.readFileSync(__dirname + '/../config/render/ac.json', 'utf8'));
   const h = ac.materialMap.find(e => e.clase === 'huella'); assert.ok(new RegExp(h.match).test('fade_rodada_clavos'));
-  assert.match(fs.readFileSync(path + 'entorno.js', 'utf8'), /SOAKING_MATERIALS[^\n]*fade_rodada_clavos/);
+  // SEG-07: antes era una regex sobre el texto de entorno.js (`SOAKING_MATERIALS[^\n]*fade_rodada_clavos`).
+  // Ahora se ejecuta cspExtConfig (la función real) sobre las mallas de una ruta ICE con clavos generada por
+  // Core.buildRoute: prueba que el material sale en la ruta Y que el ext_config lo declara en RainFX.
+  // La regex vieja se quita porque esta prueba la cubre entera (mismo hecho, verificado de punta a punta).
+  const ent = fs.readFileSync(path + 'entorno.js', 'utf8'), i0 = ent.indexOf('function cspExtConfig(');
+  assert.ok(i0 >= 0, 'falta cspExtConfig en entorno.js');
+  let d = 0, j = ent.indexOf('{', i0), q = null, esc = false;
+  for (; j < ent.length; j++) { const c = ent[j];
+    if (q) { if (esc) esc = false; else if (c === '\\') esc = true; else if (c === q) q = null; continue; }
+    if (c === '"' || c === "'" || c === '`') { q = c; continue; }
+    if (c === '{') d++; else if (c === '}' && --d === 0) break; }
+  const cspExtConfig = new Function(ent.slice(i0, j + 1) + '\nreturn cspExtConfig;')();
+  const r = ruta('ICE', ROD({ clavos: true }));
+  assert.ok(r.meshes.some(m => m.mat === 'fade_rodada_clavos'), 'la ruta ICE con clavos debe traer fade_rodada_clavos');
+  const soak = cspExtConfig(r).split(/\r?\n/).find(l => l.startsWith('SOAKING_MATERIALS = '));
+  assert.ok(soak, 'falta SOAKING_MATERIALS en el ext_config');
+  assert.ok(soak.slice('SOAKING_MATERIALS = '.length).split(', ').includes('fade_rodada_clavos'), soak);
+  // y sin clavos no se declara un material que la pista no tiene
+  const sin = cspExtConfig(ruta('ICE', ROD({ clavos: false }))).split(/\r?\n/).find(l => l.startsWith('SOAKING_MATERIALS = '));
+  assert.ok(!sin.split(', ').includes('fade_rodada_clavos'), sin);
 });

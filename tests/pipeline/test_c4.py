@@ -180,8 +180,12 @@ class InstallAndReportTests(unittest.TestCase):
             'v4a': raiz / 'tools/pipeline/runs/run_20261123_022130_816978_pipeline_rio_grande_visual_v4'
                          / 'capturas/sector_02_pos3076.png',
         }
+        # SEG-06 (a): tools/pipeline/runs/ no está versionado. Si falta alguna captura real, el test se
+        # saltea nombrándola (no se puede probar el defecto S2 sin la evidencia); si están, corre completo.
+        faltan = [str(p.relative_to(raiz)) for p in capturas.values() if not p.is_file()]
+        if faltan:
+            self.skipTest('falta evidencia/recurso no versionado: ' + ', '.join(faltan))
         for version, path in capturas.items():
-            self.assertTrue(path.is_file(), f'falta evidencia real: {path}')
             v = audit(path, [], cfg=DEFAULTS)
             self.assertFalse(v['ok'], (version, v['reasons']))
             self.assertTrue(any(r.startswith('cluster casi negro S2')

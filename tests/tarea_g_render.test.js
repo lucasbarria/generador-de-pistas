@@ -10,7 +10,11 @@ const root = path.join(__dirname, '..');
 const RP = require(path.join(root, 'src', 'render_profiles.js'));
 const AC = JSON.parse(fs.readFileSync(path.join(root, 'config', 'render', 'ac.json'), 'utf8'));
 const RBR = JSON.parse(fs.readFileSync(path.join(root, 'config', 'render', 'rbr.json'), 'utf8'));
-const FICHA = JSON.parse(fs.readFileSync(path.join(root, 'assets_fuente', 'texturas_rbr', 'ficha.json'), 'utf8'));
+// SEG-06: assets_fuente/texturas_rbr/ no está versionado (ficha.json + foto det_ripio_T.dds).
+// Si falta, se saltean sólo (c), (e) y (f), que leen esa ficha/foto (directo o vía calibrar_render.py).
+const { motivoSkip } = require('./helpers/evidencia');
+const RBR_SKIP = motivoSkip(['assets_fuente/texturas_rbr/ficha.json', 'assets_fuente/texturas_rbr/det_ripio_T.dds']);
+const FICHA = RBR_SKIP ? null : JSON.parse(fs.readFileSync(path.join(root, 'assets_fuente', 'texturas_rbr', 'ficha.json'), 'utf8'));
 const PHOTO = path.join(root, 'assets_fuente', 'texturas_rbr', 'det_ripio_T.dds');
 const CALIBRAR = path.join(root, 'tools', 'pipeline', 'calibrar_render.py');
 const SHA = 'bd2c834ffd63819d9478aff1fe92713186ddbf091ad47bdce72870847dc0d190';
@@ -64,7 +68,7 @@ test('(b) mover el slider de una clase no altera las demas clases', () => {
   assert.equal(RP.serializeOverrides().ac, undefined);
 });
 
-test('(c) ganancia 0.44 / contraste 1.45 / pivot 160 reproduce [73,70,62]', () => {
+test('(c) ganancia 0.44 / contraste 1.45 / pivot 160 reproduce [73,70,62]', { skip: RBR_SKIP }, () => {
   ready();
   const photo = fs.readFileSync(PHOTO);
   assert.equal(require('node:crypto').createHash('sha256').update(photo).digest('hex'), SHA);
@@ -110,7 +114,7 @@ test('(d) falta el perfil: error visible y exportacion bloqueada', () => {
   }
 });
 
-test('(e) calibracion por biseccion: converge +/-8 sin bajar ksDiffuse de 0.3', () => {
+test('(e) calibracion por biseccion: converge +/-8 sin bajar ksDiffuse de 0.3', { skip: RBR_SKIP }, () => {
   ready();
   const input = path.join(tmp, 'ac_entrada.json');
   const output = path.join(tmp, 'ac_calibrado.json');
@@ -135,7 +139,7 @@ test('(e) calibracion por biseccion: converge +/-8 sin bajar ksDiffuse de 0.3', 
   assert.ok(Math.abs(rbrRoad.ganancia - 1) <= 0.01, 'RBR no debe agregar ganancia');
 });
 
-test('(f) overrides del usuario sobreviven a la calibracion', () => {
+test('(f) overrides del usuario sobreviven a la calibracion', { skip: RBR_SKIP }, () => {
   ready();
   const custom = {
     ac: { global: { brightness: 0.95 }, clases: { calzada: { brightness: 0.9, tint: 0.03 } } },

@@ -9,8 +9,12 @@ const root = path.join(__dirname, '..');
 const app = fs.readFileSync(path.join(root, 'src', 'app.js'), 'utf8');
 const cfg = JSON.parse(fs.readFileSync(path.join(root, 'config', 'parametros_fisicos.json'), 'utf8'));
 const preset = JSON.parse(fs.readFileSync(path.join(root, 'presets', 'pisos', 'ripio_rio_grande', 'preset.json'), 'utf8'));
-const med = JSON.parse(fs.readFileSync(path.join(root, 'docs', 'evidence', 'stage5_bc_rio_grande',
-  'real_execution', 'run_20261122_T5_p2_p3', 'logs', 'mediana_photo_metrics.json'), 'utf8'));
+// SEG-06: la medición vive en docs/evidence/ (no versionada). Si falta, sólo se saltea la
+// comparación contra ella (P2.1b); el resto del archivo corre igual.
+const { motivoSkip } = require('./helpers/evidencia');
+const MED_REL = 'docs/evidence/stage5_bc_rio_grande/real_execution/run_20261122_T5_p2_p3/logs/mediana_photo_metrics.json';
+const MED_SKIP = motivoSkip([MED_REL]);
+const med = MED_SKIP ? null : JSON.parse(fs.readFileSync(path.join(root, MED_REL), 'utf8'));
 
 function grabFn(src, name) {
   const i = src.indexOf('function ' + name + '(');
@@ -49,11 +53,14 @@ const luma = ([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
 test('P2.1: la paleta de la config es la medición documentada, no un color nuevo', () => {
   assert.equal(cfg.paleta.bioma, 'estepa fueguina (sin árboles)');
   assert.equal(preset.bioma, 'estepa fueguina (sin árboles)');
+  assert.equal(cfg.paleta.tolerancia_saturacion, 0.15);
+  assert.match(cfg.paleta.fuente, /photo_metrics\.csv/);
+});
+
+test('P2.1b: rgb y saturación de la config coinciden con la medición de evidencia', { skip: MED_SKIP }, () => {
   assert.deepEqual(cfg.paleta.rgb_medido, med.rgb_redondeado);
   assert.equal(cfg.paleta.saturacion_medida, med.mediana.sat_mean);
-  assert.equal(cfg.paleta.tolerancia_saturacion, 0.15);
   assert.deepEqual(med.rango_sat_p2, [0.1356, 0.1834]);
-  assert.match(cfg.paleta.fuente, /photo_metrics\.csv/);
 });
 
 test('P2.2: REFS.cal.verge manda; sin fotos cae a la mediana medida; sin config no recolorea', () => {
