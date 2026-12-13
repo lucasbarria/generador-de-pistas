@@ -1,7 +1,54 @@
 // ===== Aplicación (navegador) =====
 const $ = s => document.querySelector(s);
 const logEl = () => $('#log');
-function log(msg, cls) { const d = document.createElement('div'); d.textContent = msg; if (cls) d.className = cls; logEl().appendChild(d); logEl().scrollTop = 1e9; }
+function log(msg, cls) { if (cls === 'err') DIAG.registrar(msg, 'log'); logLinea(msg, cls); }
+function logLinea(msg, cls) { const d = document.createElement('div'); d.textContent = msg; if (cls) d.className = cls; logEl().appendChild(d); logEl().scrollTop = 1e9; }
+// UX-09 (13/12/2026): diagnóstico de errores. Guarda los últimos 50 errores (con hora) de cualquier lado: los que
+// escribe log(…, 'err'), los que nadie atrapó (manejador global de 'error', el mismo evento que window.onerror, y de
+// 'unhandledrejection') y los de los catch que llaman a DIAG.registrar. «Copiar diagnóstico» (abajo de la versión) arma
+// un texto con versión, commit, navegador y estos errores, para pegarlo en un reporte sin abrir la consola.
+// Lógica pura (la ventana se inyecta): tests/diag_autoguardado.test.js. Los errores del <script> de core.js que
+// ocurran ANTES de que cargue app.js no llegan acá (el manejador se instala al cargar este archivo).
+const DIAG = (function () {
+  const MAX = 50, buf = [];
+  const texto = x => { try { return x == null ? String(x) : (x.message != null ? String(x.message) : typeof x === 'string' ? x : JSON.stringify(x)); } catch (e) { return String(x); } };
+  const pila = x => (x && typeof x.stack === 'string') ? x.stack.split('\n').slice(0, 4).map(s => s.trim()).join(' | ') : '';
+  // ctx: de dónde vino (log, error sin atrapar, promesa…). El mismo error seguido se cuenta (×n), no ocupa otra entrada.
+  function registrar(err, ctx, ahora) {
+    const msg = texto(err).slice(0, 500), c = String(ctx || ''), t = ahora != null ? ahora : Date.now(), u = buf[buf.length - 1];
+    if (u && u.msg === msg && u.ctx === c) { u.n++; u.t = t; return u; }
+    const e = { t, ctx: c, msg, pila: pila(err), n: 1 }; buf.push(e); if (buf.length > MAX) buf.splice(0, buf.length - MAX); return e;
+  }
+  function lista() { return buf.map(e => Object.assign({}, e)); }
+  function limpiar() { buf.length = 0; }
+  // win: la ventana (o un EventTarget en los tests). avisar(texto): lo muestra en el log de la app (sin volver a registrarlo).
+  function instalar(win, avisar) {
+    if (!win || !win.addEventListener || win.__diagInstalado) return false; win.__diagInstalado = true;
+    const decir = m => { if (!avisar) return; try { avisar(m); } catch (e) { registrar(e, 'aviso de diagnóstico'); } };
+    win.addEventListener('error', ev => { if (!ev || (!ev.error && !ev.message)) return; // carga de una imagen/recurso: no es un error de código
+      const lugar = ev.filename ? ' (' + String(ev.filename).split('/').pop() + ':' + (ev.lineno || 0) + ')' : '';
+      const e = registrar(ev.error || ev.message, 'error sin atrapar' + lugar); if (e.n === 1) decir('Error inesperado: ' + e.msg + ' (para reportarlo: «Copiar diagnóstico», abajo de todo).'); });
+    win.addEventListener('unhandledrejection', ev => { const e = registrar(ev ? ev.reason : 'promesa rechazada', 'promesa sin catch'); if (e.n === 1) decir('Error inesperado en segundo plano: ' + e.msg + ' (para reportarlo: «Copiar diagnóstico», abajo de todo).'); });
+    return true;
+  }
+  const hora = t => { try { return new Date(t).toISOString(); } catch (e) { return String(t); } };
+  // info: { build, navegador, url, ahora, extra: { clave: valor } }. No lleva datos del proyecto (recorrido, token, evidencia).
+  function informe(info) {
+    const i = info || {}, b = i.build || {}, L = [];
+    L.push('Diagnóstico — Generador de pistas', 'Hora: ' + hora(i.ahora != null ? i.ahora : Date.now()));
+    L.push('Versión: ' + (b.version || 'sin datos de compilación') + (b.id ? ' · build ' + b.id : '') + (b.date ? ' · compilada ' + b.date : ''));
+    L.push('Commit: ' + (b.commit || b.base || 'desconocido') + (b.baseStatus ? ' (' + b.baseStatus + ')' : ''));
+    if (i.navegador) L.push('Navegador: ' + i.navegador);
+    if (i.url) L.push('Página: ' + i.url);
+    Object.keys(i.extra || {}).forEach(k => L.push(k + ': ' + i.extra[k]));
+    L.push('', 'Errores registrados (' + buf.length + ', se guardan los últimos ' + MAX + '):');
+    if (!buf.length) L.push('  (ninguno)');
+    buf.forEach(e => L.push('  ' + hora(e.t) + ' [' + e.ctx + '] ' + e.msg + (e.n > 1 ? ' (×' + e.n + ')' : '') + (e.pila ? '\n      ' + e.pila : '')));
+    return L.join('\n');
+  }
+  return { MAX, registrar, lista, limpiar, instalar, informe };
+})();
+DIAG.instalar(typeof window !== 'undefined' ? window : null, m => logLinea(m, 'err'));
 const tick = () => new Promise(r => setTimeout(r, 0));
 const D2R = Math.PI / 180;
 
@@ -5936,6 +5983,9 @@ async function runExportZip(opts) {
   $('#prog').textContent = 'Preparando exportación…';
   let writer = null;
   let picked = { handle: null, streamed: false, reason: 'fallback' };
+  // UX-04: la V2 marca el ZIP como listo con este registro (antes leía #dl, que en modo streaming queda oculto).
+  // La huella se toma al EMPEZAR: si se cambia algo durante la exportación, el ZIP queda «de una versión anterior».
+  const zipResult = S.result; let zipHuella = null; try { zipHuella = (window.UIV2 && typeof window.UIV2.huella === 'function') ? window.UIV2.huella() : null; } catch (e) { DIAG.registrar(e, 'huella del ZIP'); }
   try {
     EXPORT.begin('zip-export', (m) => { if (m.stage === 'kn5_blob' || m.stage === 'zip_done') console.log('[export]', m); });
     if (!options.reuseCheckpoint) picked = await exportPickZipHandle(slug);
@@ -5963,6 +6013,7 @@ async function runExportZip(opts) {
     }
     // el botón queda visible: se puede volver a exportar el mismo resultado sin regenerar (hallazgo H1, Stage 5)
     EXPORT.end(true, { size: res.size, streamed: !!res.streamed });
+    S.lastZip = { seq: (S.lastZip ? S.lastZip.seq : 0) + 1, at: Date.now(), nombre: slug + '.zip', size: res.size, streamed: !!res.streamed, result: zipResult, huella: zipHuella };
   } catch (e) {
     const aborted = EXPORT.isAborted() || /cancelad/i.test(e?.message || '');
     try { if (writer) await writer.abort(); } catch (_) { }
@@ -8962,25 +9013,179 @@ $('#openProj').onchange = async ev => {
   ev.target.value = '';
 };
 // guardado automático en este navegador (solo lo confirmado: los cambios pendientes del editor no se guardan hasta OK)
+// UX-05/UX-06 (13/12/2026): antes había UNA sola clave que se pisaba cada 4 s: si al abrir no se tocaba «Recuperar»,
+// el trabajo que se ofrecía recuperar se perdía, y con dos pestañas ganaba la última que escribía. Ahora:
+//  · 4 ranuras rotativas (generador-pistas-auto:0…3, cada una con su «:meta»: pestaña, fecha, tamaño, latido).
+//  · Cada carga de la página toma UNA ranura (la vacía, descartada o más vieja) y escribe siempre en esa: así quedan las
+//    últimas 4 sesiones, no los últimos 16 segundos de la misma.
+//  · Nunca se toma la ranura que se está ofreciendo recuperar (mientras la barra está visible) ni la de otra pestaña
+//    abierta (latido de menos de 15 s con otro id de pestaña). El id de pestaña vive en sessionStorage (sobrevive al
+//    recargar); por BroadcastChannel se avisa qué ranura tomó cada pestaña y se detecta una pestaña duplicada.
+//  · Si guardar falla, se avisa con una barra fija en la clásica (y en la V2, además del indicador de arriba).
+//    Si es por cuota, primero se liberan las ranuras viejas de otras sesiones; si aun así no entra, se avisa con el tamaño.
+// Decisión de almacenamiento: se queda en localStorage. IndexedDB (que ya se usa para la caché en 'generador-pistas' v3)
+// tiene más cuota, pero agregarle un almacén obliga a subir la versión de esa base (módulo de caché, fuera de este
+// cambio), es asíncrono (no se puede asegurar la escritura al cerrar) y no hay medición de cuánto ocupa un proyecto
+// largo (UX-06: REQUIERE INVESTIGACIÓN). Con el aviso, ya no hay pérdida silenciosa: si no entra, se pide guardar el
+// archivo .pista.json. Pasar a IndexedDB queda como paso siguiente si aparecen proyectos que no entran.
+// Lógica pura (almacén y reloj inyectados): tests/diag_autoguardado.test.js.
+const AUTOGUARDADO = (function () {
+  const PREF = 'generador-pistas-auto', DESCARTADO = PREF + '-descartado';
+  const kDatos = i => i === 'legado' ? PREF : PREF + ':' + i, kMeta = i => PREF + ':' + i + ':meta';
+  const esCuota = e => !!e && (e.name === 'QuotaExceededError' || e.name === 'NS_ERROR_DOM_QUOTA_REACHED' || e.code === 22 || e.code === 1014 || /quota/i.test(e.message || ''));
+  const mb = b => (b / 1e6).toFixed(1).replace('.', ',');
+  // op: { almacen (API de localStorage), ahora(), tab, inst, n = 4, vida = 15000 ms }
+  function crear(op) {
+    const A = op.almacen, ahora = op.ahora || (() => Date.now()), N = op.n || 4, VIDA = op.vida || 15000, inst = op.inst || ('i' + ahora().toString(36));
+    let tab = op.tab || inst, mia = null; const protegidas = new Set();
+    const meta = i => { try { return JSON.parse(A.getItem(kMeta(i)) || 'null'); } catch (e) { return null; } };
+    const ponerMeta = (i, m) => A.setItem(kMeta(i), JSON.stringify(m));
+    const vivaDeOtra = (i, m) => { m = m || meta(i); return !!m && m.inst !== inst && m.tab !== tab && ahora() - (m.vivo || 0) < VIDA; };
+    const ocupadaPorOtraInstancia = (i, m) => { m = m || meta(i); return !!m && m.inst !== inst && ahora() - (m.vivo || 0) < VIDA; };
+    const tieneDatos = i => A.getItem(kDatos(i)) != null;
+    // Lo que se ofrece recuperar al abrir: lo más nuevo primero. No se ofrece lo de otra pestaña abierta ni lo descartado.
+    function ofrecibles() {
+      const L = [];
+      for (let i = 0; i < N; i++) { const m = meta(i); if (!tieneDatos(i) || (m && m.descartado) || vivaDeOtra(i, m)) continue; L.push({ slot: i, saved: m ? m.saved || 0 : 0, nombre: m ? m.nombre || '' : '', bytes: m ? m.bytes || 0 : 0 }); }
+      if (A.getItem(PREF) != null) { let s = 0, nom = ''; try { const p = JSON.parse(A.getItem(PREF)); s = Date.parse(p.saved) || 0; nom = (p.inputs && p.inputs.tname) || ''; } catch (e) { DIAG.registrar(e, 'autoguardado viejo ilegible'); } L.push({ slot: 'legado', saved: s, nombre: nom, bytes: A.getItem(PREF).length * 2 }); }
+      return L.sort((a, b) => b.saved - a.saved);
+    }
+    function elegir() {
+      let mejor = null, clave = null;
+      for (let i = 0; i < N; i++) {
+        if (protegidas.has(i)) continue; const m = meta(i); if (ocupadaPorOtraInstancia(i, m)) continue;
+        const k = !tieneDatos(i) ? -2 : (m && m.descartado ? -1 : (m ? m.saved || 0 : 0)); // vacía < descartada < más vieja
+        if (clave === null || k < clave) { clave = k; mejor = i; }
+      }
+      return mejor;
+    }
+    function liberarUna() { // para hacer lugar: la ranura más vieja que no es mía, ni protegida, ni de otra pestaña abierta
+      let cand = null, s = Infinity;
+      for (let i = 0; i < N; i++) { if (i === mia || protegidas.has(i) || !tieneDatos(i)) continue; const m = meta(i); if (ocupadaPorOtraInstancia(i, m)) continue; const v = m ? m.saved || 0 : 0; if (v < s) { s = v; cand = i; } }
+      if (cand === null) return null; const copia = { slot: cand, datos: A.getItem(kDatos(cand)), meta: A.getItem(kMeta(cand)) }; A.removeItem(kDatos(cand)); A.removeItem(kMeta(cand)); return copia;
+    }
+    // json: el proyecto ya serializado. info: { nombre }. Devuelve { ok, slot, bytes, liberadas, error: { tipo, msg } }.
+    function guardar(json, info) {
+      const bytes = json.length * 2, liberadas = [], copias = []; // localStorage cuenta en UTF-16
+      if (mia !== null) { const m = meta(mia); if (m && m.inst !== inst) mia = null; } // otra pestaña la tomó: busco otra
+      if (mia === null) { mia = elegir(); if (mia === null) return { ok: false, bytes, liberadas, error: { tipo: 'sin-ranura', msg: 'No hay ranura libre para el autoguardado (hay otras pestañas del generador abiertas o versiones pendientes de recuperar).' } }; }
+      for (;;) {
+        try { A.setItem(kDatos(mia), json); ponerMeta(mia, { tab, inst, saved: ahora(), vivo: ahora(), nombre: (info && info.nombre) || '', bytes }); return { ok: true, slot: mia, bytes, liberadas }; }
+        catch (e) {
+          if (!esCuota(e)) return { ok: false, slot: mia, bytes, liberadas, error: { tipo: 'error', msg: 'No se pudo guardar en el navegador: ' + (e && e.message || e) } };
+          const l = liberarUna(); if (l !== null) { copias.push(l); liberadas.push(l.slot); continue; }
+          // ni liberando todo entra: se devuelven las ranuras liberadas (entraban antes, entran de nuevo) para no perderlas en vano
+          copias.reverse().forEach(c => { try { if (c.datos != null) A.setItem(kDatos(c.slot), c.datos); if (c.meta != null) A.setItem(kMeta(c.slot), c.meta); } catch (e2) { DIAG.registrar(e2, 'autoguardado: devolver la ranura ' + c.slot); } });
+          liberadas.length = 0;
+          // si setItem falla, la ranura conserva la última versión que entró (no se borra)
+          return { ok: false, slot: mia, bytes, liberadas, error: { tipo: 'cuota', msg: 'El proyecto (≈' + mb(bytes) + ' MB) no entra en el almacenamiento del navegador: lo último que quedó guardado acá es de antes. Guardalo como archivo con «Guardar proyecto».' } };
+        }
+      }
+    }
+    function latido() { if (mia === null) return false; const m = meta(mia); if (!m || m.inst !== inst) return false; m.vivo = ahora(); try { ponerMeta(mia, m); return true; } catch (e) { DIAG.registrar(e, 'autoguardado: latido'); return false; } }
+    function leer(i) { const t = A.getItem(kDatos(i)); return t == null ? null : JSON.parse(t); }
+    // Recuperar = seguir trabajando sobre esa ranura (lo hecho antes de recuperar queda en la ranura propia anterior).
+    function adoptar(i) {
+      protegidas.delete(i);
+      if (i === 'legado') { const t = A.getItem(PREF); mia = null; if (t != null) { let nom = ''; try { const p = JSON.parse(t); nom = (p.inputs && p.inputs.tname) || ''; } catch (e) { DIAG.registrar(e, 'autoguardado viejo ilegible'); } const r = guardar(t, { nombre: nom }); if (r.ok) A.removeItem(PREF); return r.ok ? r.slot : null; } return null; }
+      const m = meta(i) || {}; mia = i; m.tab = tab; m.inst = inst; m.vivo = ahora(); m.descartado = false; try { ponerMeta(i, m); } catch (e) { DIAG.registrar(e, 'autoguardado: adoptar'); } return i;
+    }
+    // Descartar: lo más nuevo pasa a «descartado» (se puede deshacer) y lo demás ofrecido se marca para no volver a ofrecerlo.
+    function descartar(slots) {
+      (slots || []).forEach((i, k) => {
+        protegidas.delete(i);
+        if (k === 0) { const t = A.getItem(kDatos(i)); if (t != null) A.setItem(DESCARTADO, t); A.removeItem(kDatos(i)); if (i !== 'legado') A.removeItem(kMeta(i)); if (mia === i) mia = null; return; }
+        if (i === 'legado') { A.removeItem(PREF); return; }
+        const m = meta(i) || {}; m.descartado = true; ponerMeta(i, m);
+      });
+    }
+    return { N, ofrecibles, guardar, latido, leer, adoptar, descartar, proteger: i => protegidas.add(i), desproteger: i => protegidas.delete(i), protegidas: () => [...protegidas],
+      ranura: () => mia, soltar: i => { if (i === undefined || i === mia) mia = null; }, tab: () => tab, inst: () => inst, cambiarTab: t => { tab = t; } };
+  }
+  return { PREF, DESCARTADO, crear, esCuota };
+})();
+const AG = (function () {
+  // ids de pestaña con crypto (no se usa el azar del motor JS en la app: ver texture_determinism)
+  const azar = () => (typeof crypto !== 'undefined' && crypto.getRandomValues) ? crypto.getRandomValues(new Uint32Array(1))[0].toString(36) : (typeof performance !== 'undefined' ? Math.floor(performance.now() * 1000) : 0).toString(36);
+  let tab = null; const inst = 'i' + Date.now().toString(36) + azar();
+  const nuevoTab = () => 't' + Date.now().toString(36) + azar();
+  try { tab = sessionStorage.getItem('generador-pistas-tab'); if (!tab) { tab = nuevoTab(); sessionStorage.setItem('generador-pistas-tab', tab); } } catch (e) { DIAG.registrar(e, 'autoguardado: id de pestaña'); tab = inst; }
+  const ag = AUTOGUARDADO.crear({ almacen: localStorage, tab, inst });
+  try { // otras pestañas del generador: quién tomó qué ranura, y pestañas duplicadas (mismo id copiado de sessionStorage)
+    const bc = new BroadcastChannel('generador-pistas-auto'); ag.bc = bc;
+    bc.onmessage = ev => { const m = ev.data || {}; if (m.inst === inst) return;
+      if (m.tipo === 'ranura' && m.slot === ag.ranura()) ag.soltar(m.slot);
+      if (m.tipo === 'hola' && m.tab === ag.tab()) bc.postMessage({ tipo: 'mismo-tab', tab: m.tab, para: m.inst, inst });
+      if (m.tipo === 'mismo-tab' && m.para === inst) { const t = nuevoTab(); ag.cambiarTab(t); try { sessionStorage.setItem('generador-pistas-tab', t); } catch (e) { DIAG.registrar(e, 'autoguardado: id de pestaña'); } } };
+    bc.postMessage({ tipo: 'hola', tab, inst });
+  } catch (e) { DIAG.registrar(e, 'autoguardado: BroadcastChannel no disponible (se usa solo el id de pestaña)'); }
+  return ag;
+})();
+function avisoAutoguardado(msg) { // UX-06: barra fija (clásica y V2) mientras el autoguardado falle
+  let el = $('#autoAviso');
+  if (!msg) { if (el) el.style.display = 'none'; return; }
+  if (!el) { el = document.createElement('div'); el.id = 'autoAviso'; el.setAttribute('role', 'alert'); el.style.cssText = 'background:#7f1d1d;color:#fff;padding:8px 10px;font-size:12.5px;line-height:1.4';
+    const ref = $('#recover'); if (ref && ref.parentNode) ref.parentNode.insertBefore(el, ref); else { const a = $('aside'); if (a) a.prepend(el); } }
+  el.textContent = '⚠ ' + msg; el.style.display = '';
+}
 let lastAuto = '';
 function saveAutoNow() {
+  let st;
   try {
-    const st = projectState(); if (!st.pick.path.length && !st.wps.length && !st.rect && !st.side.length && !st.placed.length) return;
+    st = projectState(); if (!st.pick.path.length && !st.wps.length && !st.rect && !st.side.length && !st.placed.length) return;
     const s = JSON.stringify({ ...st, saved: undefined, view: undefined, meta: undefined });
-    if (s !== lastAuto) { lastAuto = s; localStorage.setItem('generador-pistas-auto', JSON.stringify(st)); } S.lastAutoAt = Date.now(); S.lastAutoErr = null;
-  } catch (e) { S.lastAutoErr = e.message; } // UX V2: indicador de guardado
+    if (s === lastAuto && AG.ranura() !== null) { AG.latido(); S.lastAutoAt = Date.now(); return; }
+    const r = AG.guardar(JSON.stringify(st), { nombre: (st.inputs && st.inputs.tname) || '' });
+    if (r.ok) { lastAuto = s; S.lastAutoAt = Date.now(); S.autoSlot = r.slot; if (S.lastAutoErr) { S.lastAutoErr = null; avisoAutoguardado(null); log('Autoguardado funcionando de nuevo.', 'ok'); }
+      if (AG.bc && r.slot !== S._autoSlotAnunciada) { S._autoSlotAnunciada = r.slot; try { AG.bc.postMessage({ tipo: 'ranura', slot: r.slot, inst: AG.inst() }); } catch (e) { DIAG.registrar(e, 'autoguardado: aviso a otras pestañas'); } }
+      return; }
+    autoFallo(r.error.msg, r.error.tipo);
+  } catch (e) { autoFallo('No se pudo guardar en el navegador: ' + (e && e.message || e), 'error', e); }
+}
+function autoFallo(msg, tipo, e) { // UX V2: indicador de guardado (S.lastAutoErr); UX-06: aviso en las dos interfaces
+  const nuevo = S.lastAutoErr !== msg; S.lastAutoErr = msg; S.lastAutoErrTipo = tipo; avisoAutoguardado(msg);
+  if (nuevo) { DIAG.registrar(e || msg, 'autoguardado'); logLinea(msg, 'err'); }
 }
 setInterval(saveAutoNow, 4000);
 try {
-  const prev = JSON.parse(localStorage.getItem('generador-pistas-auto') || 'null');
-  if (prev && prev.app === 'generador-de-pistas') {
-    const bar = $('#recover'); bar.style.display = '';
-    $('#recoverInfo').textContent = `Hay un trabajo sin guardar de ${new Date(prev.saved).toLocaleString()}.`;
-    $('#recoverYes').onclick = () => { bar.style.display = 'none'; loadProject(prev).catch(e => log('No se pudo recuperar: ' + e.message, 'err')); };
-    $('#recoverNo').onclick = () => { bar.style.display = 'none'; try { localStorage.setItem('generador-pistas-auto-descartado', localStorage.getItem('generador-pistas-auto') || ''); localStorage.removeItem('generador-pistas-auto'); } catch (e) { } log('Trabajo sin guardar descartado. Si fue sin querer: «Recuperar lo descartado» (abajo del log).');
-      const u = document.createElement('button'); u.className = 'b'; u.textContent = 'Recuperar lo descartado'; u.onclick = () => { try { const d = JSON.parse(localStorage.getItem('generador-pistas-auto-descartado') || 'null'); if (d) loadProject(d).catch(e => log('No se pudo recuperar: ' + e.message, 'err')); u.remove(); } catch (e) { log('No se pudo recuperar: ' + e.message, 'err'); } }; try { logEl().after(u); } catch (e) { } };
+  const ofr = AG.ofrecibles();
+  if (ofr.length) {
+    const bar = $('#recover'), info = $('#recoverInfo'); bar.style.display = '';
+    const fecha = o => o.saved ? new Date(o.saved).toLocaleString() : 'fecha desconocida';
+    let elegida = ofr[0].slot; AG.proteger(elegida);
+    info.textContent = `Hay un trabajo sin guardar de ${fecha(ofr[0])}${ofr[0].nombre ? ' («' + ofr[0].nombre + '»)' : ''}.`;
+    if (ofr.length > 1) { // versiones anteriores (ranuras rotativas): se elige cuál abrir
+      const sel = document.createElement('select'); sel.dataset.recover = 'slot'; sel.setAttribute('aria-label', 'Versión a recuperar'); sel.style.marginLeft = '6px';
+      ofr.forEach((o, k) => { const op = document.createElement('option'); op.value = String(o.slot); op.textContent = (k ? '' : 'Última: ') + fecha(o) + (o.nombre ? ' · ' + o.nombre : ''); sel.appendChild(op); });
+      sel.onchange = () => { AG.desproteger(elegida); elegida = sel.value === 'legado' ? 'legado' : +sel.value; AG.proteger(elegida); };
+      const l = document.createElement('label'); l.className = 'f'; l.textContent = `Versiones guardadas (${ofr.length}):`; l.appendChild(sel); info.appendChild(document.createElement('br')); info.appendChild(l);
+    }
+    $('#recoverYes').onclick = () => { bar.style.display = 'none'; let prev = null;
+      try { prev = AG.leer(elegida); } catch (e) { log('No se pudo recuperar: ' + e.message, 'err'); return; }
+      if (!prev) { log('No se pudo recuperar: esa versión ya no está en el navegador.', 'err'); return; }
+      const adoptada = AG.adoptar(elegida); if (adoptada !== null) S.autoSlot = adoptada; lastAuto = '';
+      loadProject(prev).catch(e => log('No se pudo recuperar: ' + e.message, 'err')); };
+    $('#recoverNo').onclick = () => { bar.style.display = 'none';
+      try { const orden = [elegida].concat(ofr.map(o => o.slot).filter(s => s !== elegida)); AG.descartar(orden); } catch (e) { log('No se pudo descartar el autoguardado: ' + e.message, 'err'); }
+      log('Trabajo sin guardar descartado. Si fue sin querer: «Recuperar lo descartado» (abajo del log).');
+      const u = document.createElement('button'); u.className = 'b'; u.textContent = 'Recuperar lo descartado'; u.onclick = () => { try { const d = JSON.parse(localStorage.getItem(AUTOGUARDADO.DESCARTADO) || 'null'); if (d) loadProject(d).catch(e => log('No se pudo recuperar: ' + e.message, 'err')); u.remove(); } catch (e) { log('No se pudo recuperar: ' + e.message, 'err'); } };
+      try { logEl().after(u); } catch (e) { DIAG.registrar(e, 'recuperar lo descartado: botón'); } };
   }
-} catch (e) { }
+} catch (e) { DIAG.registrar(e, 'autoguardado: oferta de recuperación'); log('No se pudo leer el autoguardado del navegador: ' + (e && e.message || e), 'err'); }
+// UX-09: «Copiar diagnóstico» (abajo de la versión). Si el portapapeles no está disponible, el texto queda a la vista para copiarlo a mano.
+function textoDiagnostico() {
+  let b = null; try { b = BUILD; } catch (e) { b = null; } // BUILD es const al final del archivo
+  const nav = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+  return DIAG.informe({ build: b, navegador: nav, url: typeof location !== 'undefined' ? location.origin + location.pathname + location.search : '',
+    extra: { 'Interfaz': document.body.classList.contains('ui-v2') ? 'V2' : 'clásica', 'Autoguardado': S.lastAutoErr ? 'FALLA — ' + S.lastAutoErr : (S.lastAutoAt ? 'ok, ranura ' + S.autoSlot + ' (' + new Date(S.lastAutoAt).toISOString() + ')' : 'todavía no guardó'),
+      'Guardado a disco (File System Access)': typeof window.showSaveFilePicker === 'function' ? 'sí' : 'no', 'Pista generada': S.result ? 'sí' : 'no' } });
+}
+$('#diagCopy') && ($('#diagCopy').onclick = async () => {
+  const t = textoDiagnostico();
+  try { await navigator.clipboard.writeText(t); log('Diagnóstico copiado al portapapeles (' + DIAG.lista().length + ' errores registrados). Pegalo en el reporte.', 'ok'); }
+  catch (e) { DIAG.registrar(e, 'copiar diagnóstico'); let ta = $('#diagTexto'); if (!ta) { ta = document.createElement('textarea'); ta.id = 'diagTexto'; ta.readOnly = true; ta.rows = 8; ta.style.width = '100%'; $('#diagCopy').after(ta); }
+    ta.value = t; ta.select(); log('No se pudo copiar solo: el diagnóstico quedó en el cuadro de abajo de la versión, copialo a mano.', 'err'); }
+});
 
 // ---------- Ayuda: explicación de cada control al pasar el mouse (o tocarlo en el celular) ----------
 const HELP = {

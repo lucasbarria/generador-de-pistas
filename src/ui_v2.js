@@ -20,7 +20,43 @@ var UIV2_NIEVE = (function () {
   }
   return { ALT_TODO_EL_TRAMO: ALT_TODO_EL_TRAMO, aplicar: aplicar };
 })();
-if (typeof module !== 'undefined' && module.exports) module.exports = { UIV2_NIEVE: UIV2_NIEVE };
+// UX-03 (13/12/2026): huella de «lo que cambia el resultado». Antes era opt() + 21 ids fijos: quedaban afuera el hielo
+// (hielo_*), las rodadas (rod_*), el entorno nuevo (env*), el piso, etc., y cambiar eso dejaba «listo» un resultado viejo.
+// Ahora entra TODO control con id del panel (igual que projectState) salvo los que no tocan el resultado, más el
+// estado que no vive en un control (S.rodadas, S.texOpt, entorno). Se separa en dos partes:
+//   gen: lo que usa «Generar» (si cambia, la pista y todo lo que sigue quedan desactualizados).
+//   exp: lo que solo usa la exportación (si cambia, solo el ZIP queda desactualizado).
+// Lógica pura (recibe los controles ya leídos): tests/ui_v2_estado.test.js.
+var UIV2_HUELLA = (function () {
+  // no cambian el resultado: nombre (va aparte), archivos, token, buscador y modo de trazado (el recorrido entra por
+  // su geometría), la marca «ya revisé», la vista del agarre y el selector de clase del panel de luz (solo elige qué editar).
+  var FUERA = ['tname', 'openProj', 'gpsFile', 'demFile', 'packFiles', 'packDir', 'mlyToken', 'traceMode', 'stA', 'stB', 'freePts', 'valOk', 'showGrip', 'rpClase'];
+  var SOLO_EXPORT = ['withRBRs', 'withRBR', 'layouts', 'aiRacing', 'invertSpawn', 'withSrc', 'mlDetail', 'rpDestino'];
+  // c: { id, type, zona } con zona 'editor' (parámetros de herramientas: entran por S.edits al aplicarlas), 'recon'
+  // (procedencia/evidencia), 'render' (luz y color por destino: solo exportación) o vacía.
+  function clase(c) {
+    if (!c || !c.id || c.type === 'file' || c.type === 'password' || c.type === 'button') return null;
+    if (FUERA.indexOf(c.id) >= 0 || c.zona === 'editor' || c.zona === 'recon' || /^recon/.test(c.id)) return null;
+    if (SOLO_EXPORT.indexOf(c.id) >= 0 || c.zona === 'render' || /^rp(Global|Class)/.test(c.id)) return 'exp';
+    return 'gen';
+  }
+  function fnv(str) { var h = 0x811c9dc5; for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = (h + ((h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24))) >>> 0; } return h.toString(36); }
+  // controles: [{ id, type, value, checked, zona }]. extra: { gen: {...}, exp: {...} } (estado fuera de los controles).
+  function calcular(controles, extra) {
+    var g = [], x = []; (controles || []).forEach(function (c) { var k = clase(c); if (!k) return; var v = c.type === 'checkbox' || c.type === 'radio' ? !!c.checked : String(c.value);
+      (k === 'gen' ? g : x).push([c.id, v]); });
+    var ord = function (a, b) { return a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0; }; g.sort(ord); x.sort(ord);
+    var e = extra || {}; return { gen: fnv(JSON.stringify([g, e.gen || null])), exp: fnv(JSON.stringify([x, e.exp || null])) };
+  }
+  // Estado del paso Exportación. zip: S.lastZip ({ result, huella }); resultado: S.result; ahora: huella completa
+  // actual; desact: la pista está desactualizada. El ZIP guardado por streaming cuenta igual que el de memoria.
+  function estadoZip(zip, resultado, ahora, desact) {
+    if (!zip || !resultado || zip.result !== resultado) return 'pendiente';
+    return desact || !zip.huella || zip.huella !== ahora ? 'aviso' : 'listo';
+  }
+  return { FUERA: FUERA, SOLO_EXPORT: SOLO_EXPORT, clase: clase, calcular: calcular, estadoZip: estadoZip, fnv: fnv };
+})();
+if (typeof module !== 'undefined' && module.exports) module.exports = { UIV2_NIEVE: UIV2_NIEVE, UIV2_HUELLA: UIV2_HUELLA };
 
 (function () {
   'use strict';
@@ -29,6 +65,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { UIV2_NIE
   if (Q.get('ui') !== 'v2') return;
   var $1 = function (s) { return document.querySelector(s); }, $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
   var byId = function (id) { return document.getElementById(id); };
+  // UX-09: los errores de la V2 van al diagnóstico (DIAG, app.js) en lugar de tragarse en silencio
+  var diag = function (e, ctx) { if (typeof DIAG !== 'undefined') DIAG.registrar(e, 'V2: ' + ctx); else if (typeof console !== 'undefined') console.warn('V2: ' + ctx, e); };
   var unidad = function (id) { var e = byId(id); if (!e) return null; var l = e.closest('label'); return l && l.closest('aside') ? l : e; };
   var PASOS = [['proyecto', 'Proyecto'], ['recorrido', 'Recorrido'], ['entorno', 'Entorno'], ['edicion', 'Edición'], ['revision', 'Revisión'], ['exportacion', 'Exportación']];
   var aside = $1('aside'); if (!aside) return;
@@ -104,7 +142,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { UIV2_NIE
       document.body.appendChild(p); var r = b.getBoundingClientRect(); p.style.left = Math.max(6, Math.min(innerWidth - 330, r.left - 150)) + 'px'; p.style.top = (r.bottom + scrollY + 6) + 'px';
       p._b = b; POP = p; b.setAttribute('aria-expanded', 'true'); p.focus(); };
     return b; }
-  function cerrarPop() { if (!POP) return; POP._b.setAttribute('aria-expanded', 'false'); var b = POP._b; POP.remove(); POP = null; try { b.focus(); } catch (e) { } }
+  function cerrarPop() { if (!POP) return; POP._b.setAttribute('aria-expanded', 'false'); var b = POP._b; POP.remove(); POP = null; try { b.focus(); } catch (e) { diag(e, 'foco de la ayuda'); } }
   document.addEventListener('click', function (ev) { if (POP && !POP.contains(ev.target)) cerrarPop(); });
   document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && POP) cerrarPop(); });
   // líneas «qué cambia / qué no» SOLO donde el código lo respalda (ver UX_V2_TECHNICAL_AUDIT.md C.9)
@@ -204,40 +242,51 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { UIV2_NIE
 
   // ---------- modos ----------
   function setModoV2(m, quiet) { ['simple', 'avanzado', 'diag'].forEach(function (k) { document.body.classList.toggle('modo-' + k, k === m); });
-    try { if (typeof setModo === 'function') setModo(m === 'simple' ? 'simple' : 'adv'); } catch (e) { }
+    try { if (typeof setModo === 'function') setModo(m === 'simple' ? 'simple' : 'adv'); } catch (e) { diag(e, 'cambiar de modo'); }
     $$('#v2bar [data-m]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.m === m)); });
-    try { localStorage.setItem('uiv2Modo', m); } catch (e) { } if (!quiet) anunciar(); }
+    try { localStorage.setItem('uiv2Modo', m); } catch (e) { diag(e, 'recordar el modo'); } if (!quiet) anunciar(); }
   $$('#v2bar [data-m]').forEach(function (b) { b.onclick = function () { setModoV2(b.dataset.m); }; });
 
   // ---------- riel (←/→/Home/End) ----------
   var actual = 'proyecto';
   function irA(p, foco) { actual = p; $$('#v2rail [role=tab]').forEach(function (b) { var on = b.dataset.paso === p; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; if (on && foco) b.focus(); });
-    Object.keys(panels).forEach(function (k) { panels[k].classList.toggle('on', k === p); }); try { localStorage.setItem('uiv2Paso', p); } catch (e) { } actualizar(); }
+    Object.keys(panels).forEach(function (k) { panels[k].classList.toggle('on', k === p); }); try { localStorage.setItem('uiv2Paso', p); } catch (e) { diag(e, 'recordar el paso'); } actualizar(); }
   rail.addEventListener('click', function (ev) { var b = ev.target.closest('[role=tab]'); if (b) irA(b.dataset.paso); });
   rail.addEventListener('keydown', function (ev) { var ks = PASOS.map(function (p) { return p[0]; }), i = ks.indexOf(actual), n = null;
     if (ev.key === 'ArrowRight') n = ks[(i + 1) % ks.length]; else if (ev.key === 'ArrowLeft') n = ks[(i + ks.length - 1) % ks.length]; else if (ev.key === 'Home') n = ks[0]; else if (ev.key === 'End') n = ks[ks.length - 1];
     if (n) { ev.preventDefault(); irA(n, true); } });
-  tabs.addEventListener('click', function (ev) { var b = ev.target.closest('[data-t]'); if (!b) return; document.body.classList.toggle('v2-mapa', b.dataset.t === 'mapa'); try { map.invalidateSize(); } catch (e) { } });
+  tabs.addEventListener('click', function (ev) { var b = ev.target.closest('[data-t]'); if (!b) return; document.body.classList.toggle('v2-mapa', b.dataset.t === 'mapa'); try { map.invalidateSize(); } catch (e) { diag(e, 'redibujar el mapa'); } });
 
   // ---------- estados (UX_V2_STATE_MODEL.md): huellas baratas, sin regenerar ----------
-  function fnv(str) { var h = 0x811c9dc5; for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = (h + ((h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24))) >>> 0; } return h.toString(36); }
-  function huellaCfg() { try { var o = opt(); delete o.name; delete o.tname; var extra = ['variante', 'agua_clima', 'agua_dens', 'agua_tam', 'agua_seed', 'pozos', 'paisaje', 'paisajeK', 'paisajeSeed', 'wear', 'traffic', 'relief', 'season', 'gravelStyle', 'cunVar', 'autoObj', 'usnea', 'castor', 'treeLean'].map(function (id) { var e = byId(id); return e ? (e.type === 'checkbox' ? e.checked : e.value) : null; });
-      var geo = $$('input[id^="geo_"]').map(function (e) { return e.checked ? 1 : 0; }).join(''); return fnv(JSON.stringify(o) + JSON.stringify(extra) + geo); } catch (e) { return 'x'; } }
-  function huellaGeo() { try { return fnv(JSON.stringify([G.path, (S.wps || []).map(function (p) { return [p.lat, p.lng]; }), S.rectBounds ? S.rectBounds.toBBoxString() : null, S.side])); } catch (e) { return 'x'; } }
-  var H = { res: null, val: null, zip: null, ultRes: null, ultVal: null, ultZip: null };
-  function huellaActual() { return huellaCfg() + '.' + huellaGeo() + '.' + fnv(JSON.stringify(S.edits || [])); }
+  // UX-03: la huella sale de UIV2_HUELLA (todos los controles que cambian el resultado + estado fuera de los controles)
+  var fnv = UIV2_HUELLA.fnv;
+  function leerControles() { return $$('aside input[id], aside select[id]').map(function (e) {
+    return { id: e.id, type: e.type, value: e.value, checked: e.checked, zona: e.closest('#editor') ? 'editor' : e.closest('#reconProject') ? 'recon' : e.closest('#renderProfilesPanel') ? 'render' : '' }; }); }
+  function huellaGeo() { return fnv(JSON.stringify([G.path, (S.wps || []).map(function (p) { return [p.lat, p.lng]; }), S.rectBounds ? S.rectBounds.toBBoxString() : null, S.side, S.spawn ? [S.spawn.lat, S.spawn.lng] : null])); }
+  function huellas() {
+    var ent = null; try { ent = typeof ENTORNO_UI !== 'undefined' && ENTORNO_UI.valores ? ENTORNO_UI.valores() : null; } catch (e) { diag(e, 'huella: entorno'); }
+    var rend = null; try { rend = typeof RenderProfiles !== 'undefined' ? RenderProfiles.serializeOverrides() : null; } catch (e) { diag(e, 'huella: perfiles de render'); }
+    var mat = typeof EXPORT_MATERIAL_MODE !== 'undefined' ? EXPORT_MATERIAL_MODE : null;
+    var p = UIV2_HUELLA.calcular(leerControles(), { gen: { rodadas: S.rodadas || null, texOpt: S.texOpt || null, entorno: ent }, exp: { render: rend, material: mat } });
+    var gen = p.gen + '.' + huellaGeo() + '.' + fnv(JSON.stringify([S.edits || [], S.placed || []]));
+    return { gen: gen, todo: gen + '|' + p.exp };
+  }
+  function huellaSegura() { try { return huellas(); } catch (e) { diag(e, 'huella'); var u = 'x' + Date.now() + Math.random(); return { gen: u, todo: u }; } } // si falla, nunca «listo»
+  var H = { res: null, val: null, ultRes: null, ultVal: null, genInicio: null };
+  // la huella se toma al tocar «Generar» (no al ver el resultado): lo que se cambie mientras genera deja la pista desactualizada
+  document.addEventListener('click', function (ev) { if (ev.target && ev.target.closest && ev.target.closest('#gen')) H.genInicio = { h: huellaSegura().gen, seq: typeof EXPORT !== 'undefined' ? EXPORT.genSeq : null }; }, true);
   function estados() {
-    var e = {}, hay = !!S.result, cur = huellaActual();
-    if (S.result !== H.ultRes) { H.ultRes = S.result; H.res = hay ? cur : null; H.val = null; H.zip = null; }
+    var e = {}, hay = !!S.result, hh = huellaSegura(), cur = hh.gen;
+    if (S.result !== H.ultRes) { H.ultRes = S.result; var gi = H.genInicio; H.res = hay ? (gi && gi.seq != null && S.result.genId === gi.seq + 1 ? gi.h : cur) : null; H.genInicio = null; H.val = null; }
     var vl = typeof VALID !== 'undefined' ? VALID.last : null; if (vl !== H.ultVal) { H.ultVal = vl; H.val = vl ? H.res : null; }
-    var dl = byId('dl'), dlOn = dl && dl.style.display !== 'none' && /^blob:/.test(dl.href || ''); var dh = dlOn ? dl.href : null; if (dh !== H.ultZip) { H.ultZip = dh; H.zip = dh ? H.res : null; }
     var tn = byId('tname'); e.proyecto = byId('recover') && byId('recover').style.display !== 'none' ? 'aviso' : (tn && tn.value.trim() ? 'listo' : 'pendiente');
     var rg = (S.routeGeom && S.routeGeom.length >= 2) || !!S.rectBounds, kw = byId('kmWarn'); e.recorrido = rg ? (kw && kw.style.display !== 'none' && kw.textContent.trim() ? 'aviso' : 'listo') : 'pendiente';
     e.entorno = byId('zonaBanner') ? 'aviso' : 'listo';
-    var desact = hay && H.res && H.res !== cur, sinConf = typeof ED !== 'undefined' && ED.session;
+    var desact = !!(hay && H.res && H.res !== cur), sinConf = typeof ED !== 'undefined' && ED.session;
     e.edicion = !hay ? 'pendiente' : (desact || sinConf ? 'aviso' : 'listo');
     e.revision = !H.val ? 'pendiente' : (H.val !== H.res || desact || (vl && vl.zones && vl.zones.length) ? 'aviso' : 'listo');
-    e.exportacion = !H.zip ? 'pendiente' : (H.zip !== H.res || desact ? 'aviso' : 'listo');
+    // UX-04: el ZIP se marca con S.lastZip (lo escribe runExportZip), sea streaming a disco o descarga en memoria
+    e.exportacion = UIV2_HUELLA.estadoZip(S.lastZip, S.result, hh.todo, desact);
     return { e: e, desact: desact, hay: hay, vl: vl, sinConf: sinConf };
   }
   var ultimoResumen = '';
@@ -252,16 +301,18 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { UIV2_NIE
     else if (x.vl.zones && x.vl.zones.length) { sem.dataset.c = 'amarillo'; sem.textContent = x.vl.zones.length + ' zona(s) para revisar. Tocá una zona de la lista para ir al lugar.'; }
     else { sem.dataset.c = 'verde'; sem.textContent = 'Sin zonas para revisar.'; }
     // tamaño del ZIP (dato real del enlace) o aviso
-    var dl = byId('dl'); tam.textContent = H.zip ? (H.zip !== H.res || x.desact ? 'El ZIP es de una versión anterior: prepará la descarga de nuevo.' : (dl.textContent || '').replace(/^Descargar\s*/, 'Listo: ')) : (x.hay ? 'El tamaño se conoce al preparar la descarga (en una prueba de 0,4 km: 253 MB).' : 'Primero generá la pista.');
+    var z = S.lastZip; tam.textContent = x.e.exportacion === 'aviso' ? 'El ZIP es de una versión anterior: prepará la descarga de nuevo.'
+      : x.e.exportacion === 'listo' ? 'Listo: ' + z.nombre + ' (' + (z.size / 1e6).toFixed(1).replace('.', ',') + ' MB)' + (z.streamed ? ', ya guardado en el disco.' : '.')
+      : (x.hay ? 'El tamaño se conoce al preparar la descarga (en una prueba de 0,4 km: 253 MB).' : 'Primero generá la pista.');
     resEnt.textContent = resumenEntorno();
     // guardado
     var gtxt = [];
-    if (S.lastAutoErr) gtxt.push('⚠ Error al guardar en el navegador'); else if (S.lastAutoAt) gtxt.push('Guardado en este navegador hace ' + hace(S.lastAutoAt));
+    if (S.lastAutoErr) gtxt.push(S.lastAutoErrTipo === 'cuota' ? '⚠ No entra en el navegador: guardalo como archivo' : '⚠ Error al guardar en el navegador'); else if (S.lastAutoAt) gtxt.push('Guardado en este navegador hace ' + hace(S.lastAutoAt));
     if (S.lastFile) gtxt.push('Archivo: ' + S.lastFile.name); else if (S.lastAutoAt) gtxt.push('sin guardar en archivo');
     byId('v2guardado').textContent = gtxt.join(' · ');
     // botón principal (móvil): Generar o Descargar
-    var mb = byId('v2mainBtn'); if (mb) { var zipOk = x.e.exportacion === 'listo'; mb.textContent = zipOk ? 'Descargar' : (x.hay && !x.desact ? 'Preparar descarga' : 'Generar pista');
-      mb.onclick = function () { if (zipOk) byId('dl').click(); else if (x.hay && !x.desact && byId('zipBtn')) byId('zipBtn').click(); else byId('gen').click(); }; }
+    var mb = byId('v2mainBtn'); if (mb) { var zipOk = x.e.exportacion === 'listo', enDisco = zipOk && S.lastZip.streamed; mb.textContent = enDisco ? 'ZIP guardado (exportar de nuevo)' : zipOk ? 'Descargar' : (x.hay && !x.desact ? 'Preparar descarga' : 'Generar pista');
+      mb.onclick = function () { if (enDisco) byId('zipBtn').click(); else if (zipOk) byId('dl').click(); else if (x.hay && !x.desact && byId('zipBtn')) byId('zipBtn').click(); else byId('gen').click(); }; }
     var lines = resumenGeneral(x); if (lines !== ultimoResumen) { ultimoResumen = lines; res.textContent = lines; }
     origenes();
   }
@@ -296,7 +347,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { UIV2_NIE
   var toast = document.createElement('div'); toast.id = 'v2toast'; toast.setAttribute('role', 'status'); document.body.appendChild(toast);
   var rno = byId('recoverNo'); if (rno) { rno.textContent = 'Empezar de cero'; rno.addEventListener('click', function () {
     toast.innerHTML = 'Se descartó el último trabajo. <button type="button" class="b" id="v2undoDesc">Deshacer</button>'; toast.style.display = 'block';
-    byId('v2undoDesc').onclick = function () { try { var d = JSON.parse(localStorage.getItem('generador-pistas-auto-descartado') || 'null'); if (d) loadProject(d); } catch (e) { } toast.style.display = 'none'; };
+    byId('v2undoDesc').onclick = function () { try { var d = JSON.parse(localStorage.getItem('generador-pistas-auto-descartado') || 'null'); if (d) loadProject(d).catch(function (e) { log('No se pudo recuperar: ' + e.message, 'err'); }); } catch (e) { diag(e, 'deshacer el descarte'); log('No se pudo recuperar lo descartado: ' + e.message, 'err'); } toast.style.display = 'none'; };
     clearTimeout(toast._t); toast._t = setTimeout(function () { toast.style.display = 'none'; }, 10000); }); }
   var ryes = byId('recoverYes'); if (ryes) ryes.textContent = 'Abrir';
 
@@ -308,8 +359,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { UIV2_NIE
   // ---------- Nuevo proyecto (con deshacer 10 s; no toca archivos ni exportaciones; el token queda) ----------
   var nb = document.createElement('button'); nb.type = 'button'; nb.className = 'b'; nb.id = 'v2nuevo'; nb.textContent = '🆕 Nuevo proyecto'; g1.appendChild(nb);
   nb.onclick = function () { if (!confirm('¿Empezar un proyecto nuevo? Se borra el recorrido y las ediciones de esta pantalla (se puede deshacer durante 10 s; tus archivos guardados no se tocan).')) return;
-    var snap = null; try { snap = projectState(); } catch (e) { }
-    try { byId('clear').click(); S.edits = []; S.placed = []; if (typeof editsChanged === 'function') editsChanged(); byId('tname').value = 'Mi pista'; if (typeof resetDefaults === 'function') resetDefaults(); } catch (e) { }
+    var snap = null; try { snap = projectState(); } catch (e) { diag(e, 'nuevo proyecto: copia para deshacer'); }
+    try { byId('clear').click(); S.edits = []; S.placed = []; if (typeof editsChanged === 'function') editsChanged(); byId('tname').value = 'Mi pista'; if (typeof resetDefaults === 'function') resetDefaults(); } catch (e) { diag(e, 'nuevo proyecto'); log('Nuevo proyecto: no se pudo limpiar todo (' + e.message + ').', 'err'); }
     toast.innerHTML = 'Proyecto nuevo. <button type="button" class="b" id="v2undoNuevo">Deshacer</button>'; toast.style.display = 'block';
     byId('v2undoNuevo').onclick = function () { if (snap) loadProject(snap); toast.style.display = 'none'; };
     clearTimeout(toast._t); toast._t = setTimeout(function () { toast.style.display = 'none'; }, 10000); };
@@ -319,5 +370,5 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { UIV2_NIE
   var p0 = (function () { try { return localStorage.getItem('uiv2Paso'); } catch (e) { return null; } })(); irA(PASOS.some(function (p) { return p[0] === p0; }) ? p0 : 'proyecto');
   setInterval(actualizar, 1000);
   aside.addEventListener('change', function () { clearTimeout(aside._v2t); aside._v2t = setTimeout(actualizar, 50); });
-  window.UIV2 = { irA: irA, setModo: setModoV2, estados: estados, actualizar: actualizar, panels: panels };
+  window.UIV2 = { irA: irA, setModo: setModoV2, estados: estados, actualizar: actualizar, panels: panels, huella: function () { return huellaSegura().todo; } };
 })();
