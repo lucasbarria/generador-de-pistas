@@ -7713,6 +7713,18 @@ function kn5MatProps(mat, cfg) {
   // se corrige en el albedo, no apagando la luz directa que da el relieve de las piedras.
   return P;
 }
+// SEG-11: corta la exportación si una malla tiene posiciones, normales o UV no finitos (NaN/Infinity), nombrando la malla.
+// N = normales ya calculadas (opcional). checkUv: solo si la malla escribe m.uv (en modo foto varias usan UV de mundo = v / tile).
+function kn5MeshFinite(m, N, checkUv) {
+  const nom = (m && m.name) || '(sin nombre)', fin = Number.isFinite;
+  const v = m && m.v; if (!Array.isArray(v)) throw new Error(`Malla «${nom}»: sin vértices`);
+  for (let i = 0; i < v.length; i++) { const p = v[i]; if (!p || !fin(p[0]) || !fin(p[1]) || !fin(p[2])) throw new Error(`Malla «${nom}»: posición no finita en el vértice ${i} (${p && p.slice(0, 3).join(', ')}); no se escribe el KN5`); }
+  if (N) for (let i = 0; i < N.length; i++) { const n = N[i]; if (!n || !fin(n[0]) || !fin(n[1]) || !fin(n[2])) throw new Error(`Malla «${nom}»: normal no finita en el vértice ${i}; no se escribe el KN5`); }
+  if (!checkUv) return true;
+  const uv = m.uv; if (!uv || uv.length < v.length) throw new Error(`Malla «${nom}»: ${uv ? uv.length : 0} UV para ${v.length} vértices; no se escribe el KN5`);
+  for (let i = 0; i < v.length; i++) { const t = uv[i]; if (!t || !fin(t[0]) || !fin(t[1])) throw new Error(`Malla «${nom}»: UV no finita en el vértice ${i}; no se escribe el KN5`); }
+  return true;
+}
 async function buildKN5(R, slug, invert, opts) {
   const prof = opts?.profile !== false;
   SPLIT_N = 0; const w = new BinW();
@@ -7754,6 +7766,9 @@ async function buildKN5(R, slug, invert, opts) {
     }
     if (bad) throw new Error(`SIDEVIS con ${bad} normales nulos (ej. ${first}); revisar relleno de columnas antes de exportar`);
   }
+  // SEG-11 / AC-02: posiciones finitas en TODAS las mallas antes de escribir (un NaN hace que AC cargue mal o se cuelgue
+  // sin diagnóstico). Normales y UV se controlan al serializar cada malla (ahí se calculan y se sabe qué UV usa).
+  for (const m of meshes) kn5MeshFinite(m, null, false);
   const mats = [...new Set(meshes.map(m => m.mat))];
   for (const m of mats) if (String(m).startsWith('fade_')) { if (!TEX[m]) TEX[m] = fadeCanvas(m); MAT_SHADER[m] = { shader: 'ksPerPixelAT', alpha: true, blend: true }; } // v15: franjas de fundido; test170 (Lucas: 'se ve una línea donde cortan los colores'): mezcla alfa real, antes recorte binario al 50 %
   // detalle fino (ksMultilayer_fresnel_nm): esos materiales llevan máscara + detalle + normal del detalle en vez de su normal propio
@@ -7810,9 +7825,11 @@ async function buildKN5(R, slug, invert, opts) {
   }
   };
   // Lucas 10/12: solo se exportan las texturas que algún material usa; las demás van como DDS de 4×4 (no se puede saltear: el KN5 ya declaró la cantidad)
+  // AC-01: limpiar el dedupe ANTES del ensayo en seco. Si no, writeMats(r) resolvía texAlias() con los alias de la
+  // exportación anterior: una textura que dejó de estar duplicada quedaba fuera de TEXREFS y salía como DDS 4×4 negro.
+  TEXDEDUP.seen.clear(); TEXDEDUP.alias.clear();
   const TEXREFS = (() => { const r = { refs: new Set(), i32() { }, u8() { }, f32() { }, str(x) { if (/\.dds$/i.test(x)) this.refs.add(x); } }; try { writeMats(r); return r.refs; } catch (e) { console.warn('refs', e); return null; } })();
   const texUsed = (name, bytes) => { if (!TEXREFS || TEXREFS.has(name) || !bytes || bytes.length < 4096) return bytes; (S.texOptLog = S.texOptLog || []).push({ name, op: 'sin uso', antes: bytes.length + 'B', despues: '4x4' }); return canvasToDDS({ width: 4, height: 4, __raw: new Uint8ClampedArray(64) }, null, true); };
-  TEXDEDUP.seen.clear(); TEXDEDUP.alias.clear();
   w.i32(mats.length + nmats.length + extra.length);
   for (const [nm, cv, dxt] of extra) { if (EXPORT.isAborted()) throw new Error(EXPORT.active?.abortReason || 'Exportación cancelada'); const data = texUsed(nm, texOptApply(nm, canvasToDDS(cv, null, dxt))); w.i32(1); w.str(nm); w.i32(data.length); w.bytes(data); if ((prk = Core.yieldIfOver(t0k)) != null) { await prk; t0k = performance.now(); } }
   for (const m of nmats) { if (EXPORT.isAborted()) throw new Error(EXPORT.active?.abortReason || 'Exportación cancelada'); const nm = normalOf(m), data = texUsed(m + '_nm.dds', texOptApply(m + '_nm.dds', canvasToDDS(nm, null, m === 'fade_hielo' || m.startsWith('rs_') || (PISO_NM[m] != null && !!(pisoFoto(m) || m === 'mud'))))); w.i32(1); w.str(m + '_nm.dds'); w.i32(data.length); w.bytes(data); if ((prk = Core.yieldIfOver(t0k)) != null) { await prk; t0k = performance.now(); } }
@@ -7857,6 +7874,7 @@ async function buildKN5(R, slug, invert, opts) {
     // test43 (Lucas: 'un tono más oscuro a la izquierda y otro a la derecha'): el bombeo de la calzada inclina las normales ±2–3°
     // y con el sol bajo de AC una mitad salía ~25 % más clara. Normales de sombreado casi verticales (la física no cambia).
     const flatN = EXPORT_MATERIAL_MODE === 'photo' && !/^OBJECTS_monticulos/.test(m.name) /* los montículos necesitan su sombreado */ && /^(rs_|sb_|loose|verge|ditchbot|ditchwall)/.test(String(m.mat)); const wallMat = String(m.mat).startsWith('ditchwall'); // test51: el cordón (4CORDON) usa ditchwall // test47: + cordón/banquina/fondo de cuneta (normales inclinadas = más oscuros con sol bajo). test42: calzada + banquina + cuneta con la MISMA UV de mundo → foto continua, sin línea
+    kn5MeshFinite(m, N, !photoUv); // SEG-11: normales y UV que se van a escribir (posiciones ya revisadas arriba)
     const visual = !/^(LINES|TREES|ROCKS|STONES|BANNERS|OBJECTS)_/.test(m.name);
     w.u8(m.mat === 'line' || m.mat === 'tuft' || String(m.mat).startsWith('fade_') /* test91: decals sin sombra */ || /^(puddle|puddle_barro|water)$/.test(String(m.mat)) /* test337: el agua del surco tiraba sombra sobre el fondo del surco (franja negra al lado: se leía como una tabla apoyada) */ || (EXPORT_MATERIAL_MODE === 'photo' && !/^OBJECTS_monticulos/.test(m.name) && /^(rs_|sb_|loose|verge|ditchbot|ditchwall)/.test(String(m.mat))) /* test49: capas de suelo casi coplanares (calzada + GRAVEL/LOOSE/BANK) se sombreaban entre sí con sol bajo: franja oscura */ || m.physOnly || isSideVisMesh(m) ? 0 : 1); /* test48: las matas son tarjetas alfa; en la sombra AC las toma macizas y tiraban una franja oscura de ~2,5 m sobre el camino con sol bajo */ w.u8(m.physOnly ? 0 : 1); w.u8(/^fade_(hielo|rodada|rodada_.+)$/.test(String(m.mat)) ? 1 : 0) /* test351: la salida vuelve a alpha-to-coverage (opaca con aMul): transparente la tapaba la banda de banquina */ /* test317: con mezcla real (modo 1) y la malla marcada opaca, AC dibujaba el hielo antes que el ripio (orden de la lista) y lo mezclaba con el cielo: salía opaco */; // sombras (OC-V1: SIDEVIS_*/sb_* tampoco proyectan), visible (las franjas físicas de los costados no se ven: se ve la banda pintada), transparente
     w.i32(m.v.length);
