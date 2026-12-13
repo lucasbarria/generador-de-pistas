@@ -6876,7 +6876,7 @@ async function buildZip(R, opts) {
   await add(trPrefix + 'MATERIALES.txt', materialsReport(), { compression: 'DEFLATE' });
   await add(trPrefix + 'VEGETACION.txt', VEGCLASS.report(vegSectorRows(R)) + (R.o && !R.o.veg ? '\nVegetación desactivada por el usuario (densidad 0): no se plantaron árboles.\n' : ''), { compression: 'DEFLATE' });
   { const rep = VALID.run(R); if (rep) { VALID.show(rep); await add(trPrefix + 'VALIDACION.txt', VALID.text(rep) + `\n\nAprobado por el usuario antes de exportar: ${$('#valOk') && $('#valOk').checked ? 'sí' : 'no (exportado sin aprobar)'}\n`, { compression: 'DEFLATE' }); log(`Validación: ${rep.zones.length} zonas para revisar (detalle en VALIDACION.txt y en el mapa).`); } }
-  await add(trPrefix + 'LICENCIAS_DATOS.txt', ['Datos usados para generar esta pista:', '- Calles, agua y edificios: © colaboradores de OpenStreetMap (ODbL), vía OpenFreeMap.', '- Elevación: ' + [DEM.used && DEM.used.cop ? COP_ATTR : '', DEM.used && DEM.used.ter ? 'Terrain Tiles (AWS Open Data / Mapzen)' : '', ...DEM.custom.map(r => r.name)].filter(Boolean).join('; ') + '.', '- Texturas: todas generadas por la app (materiales internos)' + (PACK.on && PACK.items.length ? '; detalle fino de tu pack DDS local (verificá su licencia antes de publicar la pista)' : '') + '.', '- La imagen satelital se usó solo para analizar (ancho del camino, piso, bosque); no está incluida en la pista.'].filter(Boolean).join('\n'), { compression: 'DEFLATE' });
+  await add(trPrefix + 'LICENCIAS_DATOS.txt', licenciasDatosTexto(exportFuentesUsadas(R, usedMats)), { compression: 'DEFLATE' });
   await add(trPrefix + 'ui/ui_track.json', JSON.stringify({ name: o.name, description: `Generada desde datos reales (OpenStreetMap + elevación). ${(R.length / 1000).toFixed(2)} km.${S.imgStats && S.imgStats.src ? ' Texturas del terreno: ' + S.imgStats.src.attr : ''}`, tags, geotags: [R.lat0.toFixed(5), R.lon0.toFixed(5)], country: '', city: '', length: Math.round(R.length) + 'm', width: o.width + 'm', pitboxes: String(o.pits), run: R.closed ? 'clockwise' : '' }, null, 2), { compression: 'DEFLATE' });
   if (useLayouts) {
     // AC multi-layout: models_<layout>.ini junta el .kn5 grande (sin puntos de salida) con un .kn5 chico de cada layout que
@@ -6925,7 +6925,7 @@ async function buildZip(R, opts) {
   for (let k = 0; k < nx * ny; k++) { const gg = Math.round((grid[k] - gmin) / Math.max(1e-6, gmax - gmin) * 255); im.data[k * 4] = im.data[k * 4 + 1] = im.data[k * 4 + 2] = gg; im.data[k * 4 + 3] = 255; }
   hctx.putImageData(im, 0, 0); await add(refPrefix + 'relieve_gris.png', await canvasBlob(hc), { compression: 'STORE' });
   await add(refPrefix + 'relieve_info.txt', `Relieve natural del terreno (sin aplanar el camino).\nAncho: ${nx} px, alto: ${ny} px, ${hr} m por pixel => ${((nx - 1) * hr).toFixed(0)} x ${((ny - 1) * hr).toFixed(0)} m\nAltura mínima: ${gmin.toFixed(1)} m, máxima: ${gmax.toFixed(1)} m (negro = mínima, blanco = máxima)\nCentro geográfico: ${R.lat0.toFixed(6)}, ${R.lon0.toFixed(6)}\nOrigen local (0,0) = ese centro. Altura base restada en el OBJ: ${R.h0} m\n`, { compression: 'DEFLATE' });
-  await add('LEEME.txt', readme(R, slug, keys, usedMats), { compression: 'DEFLATE' });
+  { const td = new TextDecoder(); await add('LEEME.txt', readme(R, slug, keys, writer.entries.map(en => td.decode(en.nameBytes))), { compression: 'DEFLATE' }); } // AC-05: el LEEME describe lo que de verdad quedó en el ZIP
   EXPORT.mark('zip_files_ready', { entries: writer.entries.length, bytes: writer.offset });
   $('#prog').textContent = writer.streamed ? 'Cerrando ZIP en disco…' : 'Comprimiendo ZIP…';
   const res = await writer.close();
@@ -6934,59 +6934,113 @@ async function buildZip(R, opts) {
   return res;
 }
 
-function readme(R, slug, keys, mats) {
-  const surfLines = keys.map(k => { const q = surfDef(k); return `     ${k.padEnd(11)} ${q ? q.name + ' — agarre ' + q.mu.toFixed(3) : ''}`; }).join('\n');
-  return `PISTA: ${R.o.name}
-Longitud: ${(R.length / 1000).toFixed(2)} km · Tipo: ${R.mode === 'route' ? (R.closed ? 'circuito cerrado' : 'tramo punto a punto') : 'mundo abierto'}${R.o.snow ? ` · Nieve desde ${R.o.snowAlt} m` : ''}
-Ediciones aplicadas: ${S.edits.length}
-Datos: OpenStreetMap (calles, © colaboradores de OpenStreetMap, licencia ODbL) y elevación Terrarium (AWS Open Data / Mapzen).
-
-CONTENIDO
- content/tracks/${slug}/   -> carpeta de la pista para Assetto Corsa (falta agregar ${slug}.kn5, ver pasos)
-     data/surfaces.ini    -> agarre de cada superficie (editable)
- fuente_${slug}/            -> modelo 3D (track.obj + texturas) y script de Blender
- referencia_rbr_btb/        -> eje del camino (GPX/KML/CSV), zonas de superficie, puntos críticos y relieve
-
-SUPERFICIES DE ESTA PISTA (el número delante del nombre del objeto solo lo numera):
-${surfLines}
-     LINES_n  pintura (solo visual, sin física)
-     TREES_n  copas de los árboles (solo visual)
-     nWALL    troncos de los árboles cercanos al camino y piedras grandes: obstáculos sólidos, se choca
-     ROCKS_n  piedras chicas (solo visual)
-     nDITCH…  cunetas y banquinas: agarre del camino de al lado, apenas menor (3–4 %)
-
-======================== ASSETTO CORSA ========================
-LISTO PARA USAR: la carpeta content/tracks/${slug} ya trae el modelo ${slug}.kn5.
- - Con Content Manager: arrastrá este ZIP (o la carpeta content/tracks/${slug}) a la ventana de Content Manager
-   y confirmá la instalación.
- - Sin Content Manager: copiá la carpeta content/tracks/${slug} dentro de la carpeta de Assetto Corsa
-   (…/steamapps/common/assettocorsa/content/tracks/).
-Entrá en modo Práctica con la pista "${R.o.name}".
-
-Si los autos aparecen mirando para atrás: en el generador marcá "Invertir dirección de salida" y exportá de nuevo.
-
-Opcional (para retocar el modelo a mano): marcá "Incluir archivos fuente" al exportar y vas a tener fuente_${slug}
-con el modelo como track.obj, sus texturas y blender_a_fbx.py para pasarlo a FBX y abrirlo en KsEditor.
-
-Agarre: lo define data/surfaces.ini. FRICTION 1.0 = asfalto seco; hielo 0.25; nieve 0.50; barro 0.55.
-Si una superficie te parece muy o poco resbaladiza, cambiá ese número: no hace falta volver a exportar.
-Con Custom Shaders Patch (CSP) el clima y la lluvia del juego se suman a estos valores.
-
-Notas: no trae línea de IA (sin rivales de la computadora). Los túneles no se generan y los puentes
-siguen el terreno. Más allá del margen de terreno no hay suelo. El minimapa (map.png / map.ini) usa el mismo origen que el modelo (ver referencia_rbr_btb/diagnostico_alineacion.txt).\n\nCOPILOTO (Rally Copilot de CSP, también la versión de eRally): la pista trae ai/fast_lane.ai (línea de IA). El copiloto calcula dónde está el auto sobre esa línea y genera las notas solo: sin ese archivo aparece pero no canta nada. Activá la app, empezá desde la salida (modo Hotlap o Rally Stage) y elegí "Generated pacenotes". También va data/generador_pacenotes.rc-notes con las notas del generador (mismo largo y mismos puntos que la línea de IA): si no aparece en la lista de la app, copialo a la carpeta de notas de Rally Copilot (Documents\\Assetto Corsa\\cfg\\…, la que abre el botón de notas de la app). Codriver (Patrick Brunner) usa otro formato (XML grabado en el juego): no se genera.
-La "velocidad segura" y los puntos críticos son una estimación física simple (agarre, radio de curva,
-peralte y pendiente de entrada), no datos medidos del lugar.
-
-======================== RICHARD BURNS RALLY ========================
-RBR no tiene un importador directo de modelos. El camino habitual es BTB (Bob's Track Builder):
- - eje_camino.kml / .gpx: trazado real con alturas ya editadas (incluye tus lomadas, saltos y peraltes en el CSV).
- - zonas_superficie.csv: de qué metro a qué metro va cada superficie, para asignarlas en BTB.
- - relieve.asc o relieve_gris.png (+ relieve_info.txt): terreno.
- - track.obj: referencia visual del trazado y del terreno.
-
-======================== OTROS PROGRAMAS ========================
-track.obj abre en Blender, BeamNG (vía Blender), Unity, Unreal, etc. Ejes: Y arriba, X = este, -Z = norte, 1 unidad = 1 metro.
-`;
+// ---------- AC-05 / SEG-08: LEEME.txt y LICENCIAS_DATOS.txt salen de lo que REALMENTE lleva esta exportación ----------
+// Antes eran texto fijo y se contradecían con el ZIP («falta el kn5», «sin línea de IA», «cuneta −3–4 %» cuando es −15 %).
+// LIC_FUENTES: catálogo de fuentes posibles con la licencia DOCUMENTADA en el repo (docs/LICENCIAS_ASSETS.md,
+// assets_fuente/pisos/LICENCIAS.md, assets/MANIFIESTO.csv, assets/biblioteca/README.md). Lo que no tiene licencia
+// documentada se marca «licencia no verificada — no redistribuir sin revisar»: no se inventa ninguna licencia.
+const LIC_NO_VERIF = 'licencia no verificada — no redistribuir sin revisar';
+const LIC_FUENTES = {
+  osm: { grupo: 'mapas', nombre: 'Calles, agua y edificios: © colaboradores de OpenStreetMap, vía OpenFreeMap', licencia: 'ODbL 1.0 (Open Database License). Atribución obligatoria: «© colaboradores de OpenStreetMap». Una base de datos derivada se comparte con la misma licencia', estado: 'declarada' },
+  copernicus: { grupo: 'elevacion', nombre: 'Elevación: ' + COP_ATTR, licencia: 'atribución obligatoria con el texto de arriba (es lo declarado en el repo; el texto completo de la licencia no está incluido)', estado: 'declarada' },
+  terrarium: { grupo: 'elevacion', nombre: 'Elevación: Terrain Tiles Terrarium (AWS Open Data / Mapzen)', licencia: 'datos abiertos de AWS Open Data; la licencia de cada fuente que los compone no está verificada en el repo', estado: 'no_verificada' },
+  dem_usuario: { grupo: 'elevacion', nombre: 'Elevación: archivo propio cargado por el usuario', licencia: 'la que tenga ese archivo: el generador no la conoce', estado: 'no_verificada' },
+  esri_analisis: { grupo: 'analisis', nombre: 'Satélite Esri World Imagery (y Sentinel-2): solo para analizar (ancho del camino, piso, bosque). Ningún píxel de esas imágenes está en la pista', licencia: 'no se redistribuye', estado: 'no_incluida' },
+  imagen_terreno: { grupo: 'texturas', nombre: 'Color del terreno tomado de una imagen aérea/satelital', licencia: '', estado: 'declarada' },
+  generadas: { grupo: 'texturas', nombre: 'Texturas, máscaras y objetos generados por la app (procedurales: terreno, franjas, cartelería, alambrados, edificios)', licencia: 'propias del generador', estado: 'propia' },
+  pisos_polyhaven: { grupo: 'texturas', nombre: 'Pisos de foto (asfalto, asfalto mojado, tierra, hielo): Poly Haven asphalt_02, asphalt_04, red_laterite_soil_stones (Amal Kumar), red_mud_stones, red_dirt_mud_01 — polyhaven.com', licencia: 'CC0 1.0 (dominio público), según assets_fuente/pisos/LICENCIAS.md', estado: 'declarada' },
+  nieve_propia: { grupo: 'fotos', nombre: 'Piso de nieve: foto propia de Lucas Barria (IMG_1445)', licencia: 'propia del autor del proyecto', estado: 'propia' },
+  fotos_lucas: { grupo: 'fotos', nombre: 'Cuneta y talud: texturas armadas con fotos propias de Lucas Barria (IMG_7013, IMG_7022)', licencia: 'propia del autor del proyecto (declarado en docs, sin manifiesto por archivo)', estado: 'propia' },
+  tf_claude_v1: { grupo: 'fotos', nombre: 'Tiles de bordes tf_* (cordón, cuneta, pasto, coirón): texturas claude_v1 hechas con fotos propias de Lucas (Parque Nacional)', licencia: 'propia del autor del proyecto, según assets/biblioteca/README.md', estado: 'propia' },
+  ripio_det: { grupo: 'texturas', nombre: 'Detalle del ripio del camino: det_ripio_T_tierra_8m_test33.dds, derivado de det_ripio_T.dds del paquete RBR 7006 (origen del original no documentado)', licencia: LIC_NO_VERIF, estado: 'no_verificada' },
+  fotos_tdf_app: { grupo: 'fotos', nombre: 'Fotos de suelos y árboles de Tierra del Fuego incluidas en la app (assets_ui/foto_*.webp): autor y origen no documentados', licencia: LIC_NO_VERIF, estado: 'no_verificada' },
+  ripio_ab: { grupo: 'fotos', nombre: 'Foto de ripio de Aguas Blancas (assets_ui/ripio_aguas_blancas.jpg): autor y origen no documentados', licencia: LIC_NO_VERIF, estado: 'no_verificada' },
+  aguas_blancas_ref: { grupo: 'fotos', nombre: 'Materiales de Aguas Blancas: derivados de fotos de referencia (Street View, fotos de rally de terceros, capturas de video y fotos propias)', licencia: LIC_NO_VERIF + ' (incluye fotos de terceros)', estado: 'no_verificada' },
+  polyhaven_lib: { grupo: 'texturas', nombre: 'Biblioteca libre de materiales: Poly Haven (polyhaven.com)', licencia: 'CC0 (guardada por material al descargarlo)', estado: 'declarada' },
+  pack_dds: { grupo: 'texturas', nombre: 'Detalle fino del pack DDS local (carpeta «texture» de Drive, autor Nikolas)', licencia: 'permiso verbal del autor confirmado por Lucas el 18/11/2026, no verificado por escrito — no redistribuir sin revisar', estado: 'permiso_verbal' },
+  biblioteca_claude_v1: { grupo: 'objetos', nombre: 'Mallas y texturas de la Biblioteca claude_v1 (lengas, piedras): hechas con fotos propias de Lucas (Parque Nacional)', licencia: 'propia del autor del proyecto, según assets/biblioteca/README.md (borrador, sin manifiesto por archivo)', estado: 'propia' },
+};
+// Texto de LICENCIAS_DATOS.txt (función pura: recibe la lista de fuentes usadas [{ id, detalle?, licencia? }]).
+function licenciasDatosTexto(usadas) {
+  const NOMB = { mapas: 'DATOS DE MAPAS', elevacion: 'ELEVACIÓN', texturas: 'TEXTURAS', fotos: 'FOTOGRAFÍAS', objetos: 'OBJETOS 3D', analisis: 'USADO SOLO PARA ANALIZAR (no incluido)' };
+  const EST = { declarada: 'licencia declarada', propia: 'propia', permiso_verbal: 'PERMISO VERBAL, NO VERIFICADO POR ESCRITO', no_verificada: 'LICENCIA NO VERIFICADA', no_incluida: 'no incluido en la pista' };
+  const filas = [], visto = new Set();
+  for (const u of usadas || []) { const f = LIC_FUENTES[u.id]; if (!f) continue; const k = u.id + '|' + (u.detalle || ''); if (visto.has(k)) continue; visto.add(k); filas.push({ ...f, ...u, licencia: u.licencia || f.licencia, estado: u.estado || f.estado }); }
+  const out = ['Fuentes usadas para generar ESTA pista (generado al exportar, según lo que se usó en esta exportación).', ''];
+  for (const g of Object.keys(NOMB)) { const fg = filas.filter(f => f.grupo === g); if (!fg.length) continue; out.push(NOMB[g] + ':');
+    for (const f of fg) out.push(`- ${f.nombre}${f.detalle ? ' — ' + f.detalle : ''}.`, `  Licencia: ${f.licencia || LIC_NO_VERIF} [${EST[f.estado] || EST.no_verificada}]`); out.push(''); }
+  const malas = filas.filter(f => f.estado === 'no_verificada' || f.estado === 'permiso_verbal');
+  out.push(malas.length ? `ATENCIÓN: ${malas.length} fuente(s) sin licencia verificada para redistribuir (marcadas arriba). Antes de publicar o compartir la pista, revisalas o reemplazalas.` : 'Todas las fuentes de esta exportación tienen licencia declarada o son propias.');
+  out.push('Detalle y estado de cada asset: docs/LICENCIAS_ASSETS.md del generador.');
+  return out.join('\n') + '\n';
+}
+// Qué fuentes usó esta exportación (lee el estado de la app: DEM, modo de materiales, pack, biblioteca, fotos).
+function exportFuentesUsadas(R, usedMats) {
+  const U = [], mats = new Set(usedMats || []), photo = typeof EXPORT_MATERIAL_MODE !== 'undefined' && EXPORT_MATERIAL_MODE === 'photo', usa = l => l.some(m => mats.has(m));
+  U.push({ id: 'osm' });
+  if (DEM.used && DEM.used.cop) U.push({ id: 'copernicus' });
+  if (DEM.used && DEM.used.ter) U.push({ id: 'terrarium' });
+  for (const r of DEM.custom || []) U.push({ id: 'dem_usuario', detalle: r.name });
+  U.push({ id: 'generadas' });
+  if (S.imgStats && S.imgStats.src) U.push({ id: 'imagen_terreno', detalle: S.imgStats.src.attr || S.imgStats.src.name, licencia: S.imgStats.src.lic || LIC_NO_VERIF, estado: S.imgStats.src.lic ? 'declarada' : 'no_verificada' });
+  if (photo && typeof RBR_PHOTO_DDS === 'string' && RBR_PHOTO_DDS && (usa(['road', 'loose', 'ditch', 'ditchbot', 'ditchwall', 'ditchside', 'ditchmud', 'ditchrock', 'verge', 'mud']) || [...mats].some(m => /^rs_/.test(m)))) U.push({ id: 'ripio_det' });
+  const pisos = Object.keys(PISO_FOTO).filter(m => mats.has(m) && PISOS_CV[PISO_FOTO[m][0]]);
+  if (pisos.some(m => m !== 'snow')) U.push({ id: 'pisos_polyhaven' });
+  if (pisos.includes('snow') || pisos.includes('ice')) U.push({ id: 'nieve_propia' });
+  if (photo && ((typeof CUNETA_DDS === 'string' && CUNETA_DDS && usa(['ditchwall', 'ditchbot'])) || (typeof TALUD_DDS === 'string' && TALUD_DDS && usa(['grass', 'side_c'])))) U.push({ id: 'fotos_lucas' });
+  if (TF_PHOTOS && Object.keys(TF_PHOTOS).length && usa(Object.keys(TF_MAT))) U.push({ id: 'tf_claude_v1' });
+  if (Object.keys(PHOTO_CANVAS).length && usa(['gravel', 'loose', 'wet', 'mud', 'forest', 'ditch', 'tree', 'snow', 'grass'])) U.push({ id: 'fotos_tdf_app' });
+  if (PHOTO_CANVAS.ab && TEX.gravel === PHOTO_CANVAS.ab && mats.has('gravel')) U.push({ id: 'ripio_ab' });
+  if (PHOTOMAT.on) U.push({ id: 'aguas_blancas_ref' });
+  if (MATLIB.active) U.push({ id: 'polyhaven_lib' });
+  if (PACK.on && PACK.items.length) U.push({ id: 'pack_dds', detalle: PACK.items.length + ' archivos' });
+  if (R.bibInstancias && R.bibInstancias.length && window.BIBLIOTECA && BIBLIOTECA.listo && BIBLIOTECA.listo()) U.push({ id: 'biblioteca_claude_v1' });
+  U.push({ id: 'esri_analisis' });
+  return U;
+}
+// Texto de LEEME.txt (función pura). I = { nombre, slug, km, tipo, nieve, ediciones, archivos: [nombres en el ZIP],
+// superficies: [{ clave, nombre, agarre, lado, caida, base }], mojada }. Todo lo que dice sale de I: si un archivo no
+// está en `archivos`, el LEEME no lo promete.
+function leemeTexto(I) {
+  const A = I.archivos || [], tr = `content/tracks/${I.slug}/`, has = n => A.includes(n), pre = p => A.some(n => n.startsWith(p));
+  const kn5 = has(tr + I.slug + '.kn5'), ai = A.some(n => n.startsWith(tr) && /(^|\/)ai\/fast_lane\.ai$/.test(n)), notas = A.some(n => n.startsWith(tr) && /generador_pacenotes\.rc-notes$/.test(n));
+  const fuente = pre(`fuente_${I.slug}/`), rbr = pre(`rbr_${I.slug}/`), ref = pre('referencia_rbr_btb/'), lay = ['ida', 'vuelta'].filter(l => has(tr + `models_${l}.ini`));
+  const cam = A.some(n => n.startsWith(tr) && /data\/cameras_1\.ini$/.test(n)), csp = has(tr + 'extension/ext_config.ini'), mapa = A.some(n => n.startsWith(tr) && /map\.png$/.test(n));
+  const pct = x => (Math.round(x * 1000) / 10).toString().replace('.', ',');
+  const L = [];
+  L.push(`PISTA: ${I.nombre}`, `Longitud: ${I.km.toFixed(2)} km · Tipo: ${I.tipo}${I.nieve ? ' · ' + I.nieve : ''}`, `Ediciones aplicadas: ${I.ediciones}`,
+    'Datos y licencias de lo que se usó: ver LICENCIAS_DATOS.txt' + (has(tr + 'LICENCIAS_DATOS.txt') ? ` (en ${tr}).` : ' (no se incluyó en este ZIP).'), '', 'CONTENIDO DE ESTE ZIP');
+  L.push(` ${tr}   -> carpeta de la pista para Assetto Corsa` + (kn5 ? ` (trae el modelo ${I.slug}.kn5)` : ` (SIN el modelo ${I.slug}.kn5: la exportación no lo generó)`));
+  if (has(tr + 'data/surfaces.ini')) L.push('     data/surfaces.ini    -> agarre de cada superficie (editable)');
+  if (ai) L.push('     ai/fast_lane.ai      -> línea de IA (rivales de la computadora y copiloto)');
+  if (cam) L.push('     data/cameras_1.ini   -> cámaras de repetición');
+  if (csp) L.push('     extension/ext_config.ini -> ajustes para Custom Shaders Patch');
+  if (lay.length) L.push(`     layouts: ${lay.join(' y ')} (cada sentido con su carpeta, su largada y su línea de IA)`);
+  if (fuente) L.push(` fuente_${I.slug}/            -> modelo 3D (track.obj + texturas) y script de Blender`);
+  if (rbr) L.push(` rbr_${I.slug}/               -> paquete para Richard Burns Rally (experimental)`);
+  if (ref) L.push(' referencia_rbr_btb/        -> eje del camino (GPX/KML/CSV), zonas de superficie, puntos críticos y relieve');
+  if (pre('biblioteca/')) L.push(' biblioteca/                -> mallas de la Biblioteca usadas en este tramo');
+  L.push('', 'SUPERFICIES DE ESTA PISTA (el número delante del nombre del objeto solo lo numera; agarre = FRICTION de surfaces.ini):');
+  for (const s of I.superficies || []) L.push(`     ${s.clave.padEnd(11)} ${s.nombre} — agarre ${s.agarre.toFixed(3)}${s.lado ? ` (${pct(s.caida)} % menos que el ${String(s.base || 'camino').toLowerCase()} de al lado)` : ''}`);
+  if (I.mojada) L.push('     (pista mojada: los agarres ya incluyen la baja por el clima elegido)');
+  L.push('     LINES_n  pintura (solo visual, sin física)', '     TREES_n  copas de los árboles (solo visual)', '     nWALL    troncos de los árboles cercanos al camino y piedras grandes: obstáculos sólidos, se choca', '     ROCKS_n  piedras chicas (solo visual)');
+  L.push('', '======================== ASSETTO CORSA ========================');
+  if (kn5) L.push(`LISTO PARA USAR: la carpeta ${tr} ya trae el modelo ${I.slug}.kn5.`, ' - Con Content Manager: arrastrá este ZIP (o la carpeta) a la ventana de Content Manager y confirmá la instalación.', ` - Sin Content Manager: copiá la carpeta content/tracks/${I.slug} dentro de …/steamapps/common/assettocorsa/content/tracks/.`, `Entrá en modo Práctica con la pista "${I.nombre}".`, '', 'Si los autos aparecen mirando para atrás: en el generador marcá "Invertir dirección de salida" y exportá de nuevo.');
+  else L.push(`ATENCIÓN: este ZIP no trae ${I.slug}.kn5, así que Assetto Corsa no puede cargar la pista. Volvé a exportar.`);
+  if (!fuente) L.push('', `Opcional (para retocar el modelo a mano): marcá "Incluir archivos fuente" al exportar y vas a tener fuente_${I.slug} con track.obj, sus texturas y blender_a_fbx.py.`);
+  L.push('', 'Agarre: lo define data/surfaces.ini (FRICTION 1.0 = asfalto seco; los valores de esta pista están arriba). Si una superficie te parece muy o poco resbaladiza, cambiá ese número: no hace falta volver a exportar. Con Custom Shaders Patch (CSP) el clima y la lluvia del juego se suman a estos valores.');
+  L.push('', 'Notas: ' + (ai ? 'trae línea de IA (ai/fast_lane.ai): hay rivales de la computadora y el copiloto puede cantar.' : 'no trae línea de IA (sin rivales de la computadora; el copiloto de CSP no canta).') + ' Los túneles no se generan y los puentes siguen el terreno. Más allá del margen de terreno no hay suelo.' + (mapa ? ' El minimapa (map.png / map.ini) usa el mismo origen que el modelo' + (has('referencia_rbr_btb/diagnostico_alineacion.txt') ? ' (ver referencia_rbr_btb/diagnostico_alineacion.txt).' : '.') : ''));
+  if (ai) L.push('', 'COPILOTO (Rally Copilot de CSP, también la versión de eRally): usa ai/fast_lane.ai para saber dónde está el auto. Activá la app, empezá desde la salida (modo Hotlap o Rally Stage) y elegí "Generated pacenotes".' + (notas ? ' También va data/generador_pacenotes.rc-notes con las notas del generador (mismo largo y mismos puntos que la línea de IA): si no aparece en la lista de la app, copialo a la carpeta de notas de Rally Copilot (Documents\\Assetto Corsa\\cfg\\…, la que abre el botón de notas de la app).' : '') + ' Codriver (Patrick Brunner) usa otro formato: no se genera.');
+  if (ref) L.push('La "velocidad segura" y los puntos críticos son una estimación física simple (agarre, radio de curva, peralte y pendiente de entrada), no datos medidos del lugar.');
+  if (ref || rbr) { L.push('', '======================== RICHARD BURNS RALLY ========================');
+    if (rbr) L.push(`rbr_${I.slug}/: paquete experimental (no validado en el juego).`);
+    if (ref) L.push('Con BTB (Bob\'s Track Builder):', ' - eje_camino.kml / .gpx: trazado real con alturas ya editadas (lomadas, saltos y peraltes en el CSV).', ' - zonas_superficie.csv: de qué metro a qué metro va cada superficie.', ' - relieve.asc o relieve_gris.png (+ relieve_info.txt): terreno.' + (fuente ? '\n - track.obj: referencia visual del trazado y del terreno.' : '')); }
+  if (fuente) L.push('', '======================== OTROS PROGRAMAS ========================', 'track.obj abre en Blender, BeamNG (vía Blender), Unity, Unreal, etc. Ejes: Y arriba, X = este, -Z = norte, 1 unidad = 1 metro.');
+  return L.join('\n') + '\n';
+}
+function readme(R, slug, keys, archivos) {
+  const superficies = keys.map(k => { const q = surfDef(k); if (!q) return null; const wf = wetFriction(k, q); return { clave: k, nombre: q.name, agarre: q.mu * wf, lado: q.side || null, caida: q.side ? SIDE_SURF[q.side].drop : 0, base: q.base ? SURF[q.base].name : null, mojada: wf < 1 }; }).filter(Boolean);
+  return leemeTexto({ nombre: R.o.name, slug, km: R.length / 1000, tipo: R.mode === 'route' ? (R.closed ? 'circuito cerrado' : 'tramo punto a punto') : 'mundo abierto', nieve: R.o.snow ? `Nieve desde ${R.o.snowAlt} m` : '', ediciones: S.edits.length, archivos, superficies, mojada: superficies.some(s => s.mojada) });
 }
 
 // ---------- Vista 3D ----------
