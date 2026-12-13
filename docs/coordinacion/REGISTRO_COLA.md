@@ -164,7 +164,7 @@ Estados: PREPARADO, ENVIADO, EN EJECUCIÓN, COMPLETADO, FALLIDO, CANCELADO, BLOQ
 Conteo tras integrar: node 238 pass / 17 fail (mismas 17); pytest 86 pass / 1 fail / 1 skip. Commits locales (cherry-pick desde worktrees aislados): ver `git log` 34c05a8..4c02548.
 - resp01 (cola PC): SEG-05 respaldo local en `C:\Users\Lucas\respaldos_generador\respaldo_20261213\` — en curso. PC: 82 commits locales no en origin (son los mismos cambios aplicados por `git am`, con otros hashes; origin ya tiene el contenido equivalente).
 
-## MISIÓN — E1 y E3 (13/12, 17:25–18:40)
+## MISIÓN — E1 y E3 (13/12, 17:25–17:50)
 | ID | Hallazgo | Archivos | Cambio | Tests | Resultado |
 |---|---|---|---|---|---|
 | e1-geo | GEO-11, PROC-08, PROC-09 | tools/geo_validador.js, tests/escenarios/*, tests/escenarios_geo.test.js, docs/auditorias/RESULTADOS_VALIDADOR_GEOMETRICO.md | Validador geométrico puro + 15 escenarios + barrido de 50 semillas (12 limpias, 28 solape, 10 caras invertidas+solape). Hallazgo nuevo: zigzag 20 m con ladera 25 % también se solapa | node (5 todo = defectos conocidos) | VALIDADO AUTOMÁTICAMENTE |
