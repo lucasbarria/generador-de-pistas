@@ -213,7 +213,7 @@ function edCancel() {
 }
 // descripción de cada operación del historial (comparando el estado antes y después)
 function edOpLabel(a, b) {
-  const A = JSON.parse(a), B = JSON.parse(b), ea = A.e || [], eb = B.e || [], txt = e => (EDIT_TXT[e.kind] ? EDIT_TXT[e.kind](e) : e.kind);
+  const A = JSON.parse(a), B = JSON.parse(b), ea = A.e || [], eb = B.e || [], txt = e => editTxtPlano(e);
   if (eb.length > ea.length) return 'Nuevo: ' + txt(eb[eb.length - 1]);
   if (eb.length < ea.length) { const gone = ea.find(x => !eb.some(y => JSON.stringify(y) === JSON.stringify(x))); return 'Borrado: ' + (gone ? txt(gone) : 'cambio'); }
   for (let k = 0; k < eb.length; k++) if (JSON.stringify(ea[k]) !== JSON.stringify(eb[k])) return 'Ajuste: ' + txt(eb[k]);
@@ -231,7 +231,7 @@ function edBar() {
   if ($('#edBar2')) { $('#edUndo2').disabled = $('#edUndoB').disabled; $('#edRedo2').disabled = $('#edRedoB').disabled; $('#edOk2').disabled = $('#edOk').disabled; $('#edCancel2').disabled = $('#edCancel').disabled;
     $('#edState2').textContent = $('#edState').textContent; $('#edState2').style.color = dirty ? '#ffd200' : ''; }
   const h = $('#edHist'); if (h) { const L = []; for (let k = 0; k < ED.undo.length; k++) L.push(edOpLabel(ED.undo[k], ED.undo[k + 1] || edSnap()));
-    h.innerHTML = L.length ? L.map((t, k) => `<div>${k + 1}. ${t}</div>`).join('') + ED.redo.slice().reverse().map(() => '').join('') : '<div class="mut">Sin operaciones en esta sesión.</div>'; }
+    h.innerHTML = L.length ? L.map((t, k) => `<div>${k + 1}. ${escHtml(t)}</div>`).join('') + ED.redo.slice().reverse().map(() => '').join('') : '<div class="mut">Sin operaciones en esta sesión.</div>'; }
 }
 
 // ---------- actualización en vivo ----------
@@ -756,7 +756,7 @@ function edEndDrag() {
 }
 function edLiveReadout() {
   const D = ED.drag; if (!D) return;
-  const txt = EDIT_TXT[D.e.kind] ? EDIT_TXT[D.e.kind](D.e) : '';
+  const txt = editTxtPlano(D.e);
   const p = edAt(D.g.d); edHint(`${txt} · ${(D.g.d / 1000).toFixed(3)} km · camino a ${(p.hs + S.result.h0).toFixed(2)} m · ${D.g.tip}  (Shift = fino)`);
   edPanel(true);
 }
@@ -857,10 +857,10 @@ function edPanel(light) {
     if (kind === 'estr') html += `<label class="vp-p">Tipo <select id="vpEstrT">${[['puente', 'Puente'], ['tunel', 'Túnel']].map(([v, t]) => `<option value="${v}"${(e ? e.tipo : ED.estrTipo || 'puente') === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>`;
     if (kind === 'rasante') html += `<label class="vp-p">Tipo <select id="vpRas">${Object.keys(RAS_DEF).map(k => `<option value="${k}"${(e ? e.type : ED.rasType) === k ? ' selected' : ''}>${RAS_NAME[k]}</option>`).join('')}</select></label>`;
     if (e) {
-      html += `<div class="vp-e"><b>${EDIT_TXT[e.kind](e)}</b> <button class="b sm" id="vpDel" title="Eliminar este cambio (Supr)">🗑 Eliminar</button></div>`;
+      html += `<div class="vp-e"><b>${editTxt(e)}</b> <button class="b sm" id="vpDel" title="Eliminar este cambio (Supr)">🗑 Eliminar</button></div>`;
       html += ps.map(([key, name, unit, step, mn, mx]) => { const val = e[key] != null ? e[key] : (key === 'h1' ? e.h : key === 'f0' || key === 'f1' ? 25 : key === 'r' ? 30 : key === 'land' ? e.len * 0.3 : 0);
         return `<label class="vp-p">${name} <span><input type="number" data-k="${key}" value="${+(+val).toFixed(3)}" step="${step}"${mn != null ? ` min="${mn}"` : ''}${mx != null ? ` max="${mx}"` : ''}> ${unit}</span></label>`; }).join('');
-      const tr = edTransInfo(e); if (tr) html += `<div class="mut">${tr}</div>`;
+      const tr = edTransInfo(e); if (tr) html += `<div class="mut">${escHtml(tr)}</div>`;
     } else if (['jump', 'bump', 'pothole', 'cattle', 'rasante'].includes(kind)) html += `<button class="b wide" id="vpMake">Crear ${ED_TOOLS.find(t => t[0] === ED.tool)[1].slice(2)} acá</button>`;
     else if (kind === 'piso') html += `<button class="b wide" id="vpMake">Aplicar ${s.d1 - s.d0 < 10 ? 'alrededor del punto (±25 m)' : 'al tramo elegido'}</button>`;
     else if (kind === 'barr') html += `<button class="b wide" id="vpMake">Crear barrera ${s.d1 - s.d0 < 10 ? 'alrededor del punto (±25 m)' : 'en el tramo elegido'}</button>`;
@@ -895,7 +895,7 @@ function edPanel(light) {
   }
   // ediciones cercanas y sus transiciones
   const near = S.edits.filter(x => { const [a, b] = edExtent(x); return b >= d - 200 && a <= d + 200; });
-  $('#vpNear').innerHTML = near.length ? '<div class="vp-t">Cambios cercanos</div>' + near.map(x => `<div class="vp-n${x === ED.active ? ' on' : ''}" data-k="${S.edits.indexOf(x)}">${EDIT_TXT[x.kind](x)} <span class="mut">· ${where(x)}${edTransInfo(x) ? ' · ' + edTransInfo(x) : ''}</span></div>`).join('') : '';
+  $('#vpNear').innerHTML = edNearHtml(near, ED.active, S.edits);
   $('#vpNear').querySelectorAll('.vp-n').forEach(div => div.onclick = () => edFocusEdit(S.edits[+div.dataset.k], true));
 }
 function edProfilePanel(e) {
@@ -956,6 +956,11 @@ function edProfilePanel(e) {
 }
 function edFocusCp(e) { const pt = e.pts[ED.cpSel]; S.sel = { d0: pt.d, d1: pt.d }; ED.anchor = pt.d; selInfo(); drawSel(); edRefresh(); drawProfile(); }
 document.addEventListener('click', ev => { const b = ev.target.closest && ev.target.closest('#vpParams [data-op]'); if (b) edProfOp(b.dataset.op, parseFloat($('#cpAmp').value) || 1); });
+// HTML de "Cambios cercanos" (puro, SEG-01): textos del proyecto siempre escapados
+function edNearHtml(near, activo, todos) {
+  return near.length ? '<div class="vp-t">Cambios cercanos</div>' + near.map(x => { const tr = edTransInfo(x);
+    return `<div class="vp-n${x === activo ? ' on' : ''}" data-k="${todos.indexOf(x)}">${editTxt(x)} <span class="mut">· ${escHtml(where(x))}${tr ? ' · ' + escHtml(tr) : ''}</span></div>`; }).join('') : '';
+}
 function edTransInfo(e) {
   if (e.kind === 'raise') { if (!(e.d1 - e.d0 >= 1)) return `transición ±${(+e.r || 30).toFixed(0)} m`;
     const f0 = e._fa != null ? e._fa : e.f0 != null ? e.f0 : 25, f1 = e._fz != null ? e._fz : e.f1 != null ? e.f1 : 25, p0 = e._pct != null ? e._pct : ((e.h1 != null ? e.h1 : e.h) - e.h) / (e.d1 - e.d0) * 100, p = isFinite(p0) ? p0 : 0;

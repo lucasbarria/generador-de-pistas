@@ -6076,7 +6076,7 @@ const EDIT_TXT = {
   profile: e => `Perfil por puntos (${e.pts.length})`, rasante: e => `${RAS_NAME[e.type] || 'Rasante'} ${fmtH(+(+e.h).toFixed(2))} m`,
   smooth: () => 'Suavizar', flat: e => `Aplanar (${{ start: 'altura inicial', end: 'altura final', avg: 'promedio', abs: (e.h ?? 0).toFixed(1) + ' m' }[e.ref || 'start']}${(e.k ?? 1) < 1 ? ', ' + Math.round(e.k * 100) + '%' : ''})`, grade: e => `Pendiente constante ${e.pct != null ? (e.pct > 0 ? '+' : '') + e.pct.toFixed(1) + '%' : fmtH(e.dh) + ' m'}`, bump: e => `Lomada ${+e.h.toFixed(2)} m`, jump: e => `Salto ${+e.h.toFixed(2)} m`, cattle: () => 'Guardaganado',
   shape: e => `Curva movida ${Math.hypot(e.dx, e.dy).toFixed(1)} m`, pothole: e => `Bache ${+e.h.toFixed(2)} m`, width: e => `Ancho ${+e.w.toFixed(1)} m`,
-  bank: e => e.abs ? `Inclinación ${+e.deg.toFixed(1)}°` : `Peralte ${+e.deg.toFixed(1)}°`, surface: e => SURF[e.key].name, bank: e => `Banco de ripio ${+e.int === 0 ? 'apagado' : '×' + e.int}${e.side && e.side !== 'auto' ? (e.side === 'L' ? ' a la izquierda' : ' a la derecha') : ''}`, floor: e => `Piso ${e.type === 'pedregoso' ? 'pedregoso' : 'ripio suelto'} (transición ${e.len} m, irregularidad ${e.irr})`,
+  bank: e => e.abs ? `Inclinación ${+e.deg.toFixed(1)}°` : `Peralte ${+e.deg.toFixed(1)}°`, surface: e => SURF[e.key].name, gbank: e => `Banco de ripio ${+e.int === 0 ? 'apagado' : '×' + e.int}${e.side && e.side !== 'auto' ? (e.side === 'L' ? ' a la izquierda' : ' a la derecha') : ''}`, floor: e => `Piso ${e.type === 'pedregoso' ? 'pedregoso' : 'ripio suelto'} (transición ${e.len} m, irregularidad ${e.irr})`,
   section: e => `Sección ${{ both: 'ambos lados', L: 'izquierda', R: 'derecha' }[e.side || 'both']}: ` + [e.ditch == null ? null : e.ditch === 0 ? 'sin cuneta' : `cuneta ${e.ditch} m`, e.wf != null && e.wf !== 1 ? `ancho ×${e.wf}` : null, e.berm != null ? `banquina ${e.berm} m` : null, e.talud != null ? `talud ${e.talud}:1` : null].filter(Boolean).join(', '),
   segc: e => `Cuneta ${{ both: 'ambos lados', L: 'izquierda', R: 'derecha' }[e.side || 'both']}: ` + [e.forma && e.forma !== 'auto' ? 'forma ' + e.forma.replace('_', ' ') : null, e.morro && e.morro !== 'auto' ? 'morro ' + ({ tierra: 'tierra sola', piedras: 'con piedras', azar: 'al azar' }[e.morro]) + (e.pied != null ? ` ×${e.pied}` : '') : null].filter(Boolean).join(', '),
   barr: e => `${{ guard: 'Guardarraíl', muro: 'Muro', alambre: 'Alambrado', none: 'Sin barrera' }[e.tipo] || 'Barrera'} ${{ both: 'a los dos lados', L: 'a la izquierda', R: 'a la derecha' }[e.side || 'both']}`,
@@ -6086,11 +6086,22 @@ const EDIT_TXT = {
   lock: e => `Punto fijo ${fmtH(+(e.h + (S.result ? S.result.h0 : 0)).toFixed(2))} m (${e.ref === 'dato' ? 'dato medido' : 'altura fijada'})`,
 };
 const fmtH = h => (h > 0 ? '+' : '') + (+h.toFixed(2));
+// SEG-01: el texto de un cambio puede venir de un proyecto ajeno. editTxtPlano = texto (para textContent/log);
+// editTxt = el mismo texto ya escapado para meter en innerHTML. Tipos fuera de la lista blanca no ejecutan nada.
+function editTxtPlano(e) {
+  if (!e || typeof e.kind !== 'string' || !Object.prototype.hasOwnProperty.call(EDIT_TXT, e.kind)) return 'Cambio desconocido';
+  try { return String(EDIT_TXT[e.kind](e)); } catch (err) { return 'Cambio con datos incompletos (' + e.kind + ')'; }
+}
+function editTxt(e) { return escHtml(editTxtPlano(e)); }
 function where(e) { return e.d !== undefined ? `${(e.d / 1000).toFixed(2)} km` : e.d1 - e.d0 < 1 ? `${(e.d0 / 1000).toFixed(2)} km` : `${(e.d0 / 1000).toFixed(2)}–${(e.d1 / 1000).toFixed(2)} km`; }
+// HTML de la lista de cambios (puro: se prueba sin DOM). Todo texto que sale del proyecto va escapado.
+function editsHtml(list, activo) {
+  return list.length ? list.map((e, k) => `<div class="edit${e === activo ? ' on' : ''}" data-k="${k}"><span>${editTxt(e)} <span class="mut">· ${escHtml(where(e))}</span></span><button class="x" data-k="${k}" title="Quitar">✕</button></div>`).join('')
+    : '<div class="mut">Todavía no hay cambios.</div>';
+}
 function renderEdits() {
   $('#editCount').textContent = S.edits.length;
-  $('#edits').innerHTML = S.edits.length ? S.edits.map((e, k) => `<div class="edit${e === ED.active ? ' on' : ''}" data-k="${k}"><span>${EDIT_TXT[e.kind](e)} <span class="mut">· ${where(e)}</span></span><button class="x" data-k="${k}" title="Quitar">✕</button></div>`).join('')
-    : '<div class="mut">Todavía no hay cambios.</div>';
+  $('#edits').innerHTML = editsHtml(S.edits, ED.active);
   $('#edits').querySelectorAll('.x').forEach(b => b.onclick = ev => { ev.stopPropagation(); edPushUndo(); const e = S.edits.splice(+b.dataset.k, 1)[0]; if (e === ED.active) ED.active = null; editsChanged(); });
   $('#edits').querySelectorAll('.edit').forEach(div => div.onclick = () => edFocusEdit(S.edits[+div.dataset.k], true));
 }
@@ -8068,15 +8079,159 @@ function notesText(R) {
     (R.info.notes || []).map(o => `${(o.d / 1000).toFixed(2).padStart(6)} km   ${o.gap.padStart(4)}  ${o.txt}`).join('\n') + '\n';
 }
 
+// <proyecto_valida> SEG-02/SEG-03: validación PURA del proyecto (sin DOM ni globales de la app).
+// Se valida TODO antes de tocar la interfaz. Errores = el proyecto no se abre (nada cambia).
+// Cambios del editor o objetos con datos raros = se descartan con aviso, el resto carga igual.
+// Los rangos son cotas de cordura (órdenes de magnitud), no valores físicos del generador.
+const PROYECTO_SCHEMA = 2; // 1 = proyectos sin campo "schema" (v:1); 2 = agrega schema + meta (versión, commit, id de generación)
+const ProyectoValida = (function () {
+  const KINDS = ['ruts', 'raise', 'profile', 'rasante', 'smooth', 'flat', 'grade', 'bump', 'jump', 'cattle', 'shape', 'pothole', 'width', 'bank', 'gbank', 'surface', 'floor', 'section', 'segc', 'barr', 'piso', 'estr', 'seg', 'lock'];
+  const KSET = new Set(KINDS);
+  const PROHIBIDAS = new Set(['__proto__', 'constructor', 'prototype']);
+  const POS = [-1e4, 1e7], ALT = [-1e4, 1e4], LARGO = [0, 1e5], GEN = [-1e6, 1e6];
+  const RANGO = { d: POS, d0: POS, d1: POS, h: ALT, h1: ALT, dh: ALT, deg: [-90, 90], pct: [-1000, 1000], w: [0, 1000], dx: [-1e5, 1e5], dy: [-1e5, 1e5],
+    len: LARGO, land: LARGO, r: LARGO, f0: LARGO, f1: LARGO, f: LARGO, ramp: LARGO, lenIn: LARGO, lenOut: LARGO, top: LARGO, wl: LARGO, off: LARGO, prof: LARGO, n: LARGO };
+  const NUM_EDIT = new Set([...Object.keys(RANGO), 'D', 'rw', 'sep', 'irr', 'k', 'int', 'dens', 'alt', 'ditch', 'berm', 'talud', 'wf', 'pied', 'pIn', 'pOut', 'round', 'lv', 'vc', 'blend', 'alto', 'eros', 'suav', '_fa', '_fz', '_pct']);
+  const STR_EDIT = new Set(['kind', 'key', 'type', 'side', 'tipo', 'ref', 'forma', 'morro', 'road', 'cuneta', 'pasto', 'migrado', 'interp']);
+  // campos sin los que el texto o la geometría del cambio no se pueden armar
+  const PUNTUAL = ['bump', 'pothole', 'jump', 'cattle', 'rasante', 'shape', 'lock', 'gbank'];
+  const REQ = { raise: ['h'], bump: ['h'], pothole: ['h'], jump: ['h', 'len'], width: ['w'], shape: ['dx', 'dy'], rasante: ['h'], lock: ['h'] };
+  const NUM_OBJ = new Set(['rot', 'h', 's', 'prof', 'len', 'w', 'diam', 'n', 'r', 'depth', 'top', 'lift', 'sd', 'imp', 'esc', 'dens']);
+  const MODOS = new Set(['route', 'area']);
+  const LIM_STR = 100000, LIM_PROF = 64, LIM_NODOS = 5e6;
+  const esObj = x => x !== null && typeof x === 'object' && !Array.isArray(x);
+  const fin = x => typeof x === 'number' && Number.isFinite(x);
+  const latlon = p => Array.isArray(p) && p.length >= 2 && fin(p[0]) && fin(p[1]) && Math.abs(p[0]) <= 90 && Math.abs(p[1]) <= 180;
+  // recorre cualquier valor: números finitos, sin claves peligrosas, profundidad y tamaño acotados
+  function revisarProfundo(v, ruta, errores) {
+    const pila = [[v, ruta, 0]]; let nodos = 0;
+    while (pila.length) { const [x, r, p] = pila.pop();
+      if (++nodos > LIM_NODOS) { errores.push(`${ruta}: demasiados datos`); return; }
+      if (typeof x === 'number') { if (!Number.isFinite(x)) errores.push(`${r}: número inválido (${x})`); continue; }
+      if (typeof x === 'string') { if (x.length > LIM_STR) errores.push(`${r}: texto demasiado largo`); continue; }
+      if (x === null || typeof x === 'boolean' || x === undefined) continue;
+      if (typeof x !== 'object') { errores.push(`${r}: tipo no admitido (${typeof x})`); continue; }
+      if (p >= LIM_PROF) { errores.push(`${r}: anidamiento demasiado profundo`); continue; }
+      for (const k of Object.keys(x)) { if (PROHIBIDAS.has(k)) { errores.push(`${r}: clave no permitida "${k}"`); continue; } pila.push([x[k], Array.isArray(x) ? `${r}[${k}]` : `${r}.${k}`, p + 1]); }
+      if (errores.length > 50) return; }
+  }
+  // un cambio del editor: devuelve el motivo si hay que descartarlo, o null si está bien
+  function motivoEdit(e, surfaces) {
+    if (!esObj(e)) return 'no es un objeto';
+    if (typeof e.kind !== 'string' || !KSET.has(e.kind)) return `tipo desconocido "${String(e.kind).slice(0, 40)}"`;
+    for (const k of Object.keys(e)) { const v = e[k];
+      if (PROHIBIDAS.has(k)) return `clave no permitida "${k}"`;
+      if (v === null || v === undefined || typeof v === 'boolean') continue;
+      if (NUM_EDIT.has(k)) { if (!fin(v)) return `${k} no es un número válido`; const R = RANGO[k] || GEN; if (v < R[0] || v > R[1]) return `${k} fuera de rango (${v})`; continue; }
+      if (STR_EDIT.has(k)) { if (typeof v !== 'string' || v.length > 64) return `${k} no es un texto válido`; continue; }
+      if (k === 'pts') { if (!Array.isArray(v) || v.length > 20000) return 'pts no es una lista válida';
+        for (const p of v) { if (!esObj(p) || !fin(p.d) || !fin(p.h) || p.d < POS[0] || p.d > POS[1] || Math.abs(p.h) > ALT[1]) return 'punto de control inválido';
+          for (const q of Object.values(p)) if (typeof q === 'number' ? !Number.isFinite(q) : (q !== null && typeof q === 'object')) return 'punto de control inválido'; }
+        continue; }
+      if (typeof v === 'number') { if (!fin(v)) return `${k} no es un número válido`; continue; }
+      if (typeof v === 'string') { if (v.length > 500) return `${k} demasiado largo`; continue; }
+      const er = []; revisarProfundo(v, k, er); if (er.length) return er[0];
+    }
+    if (PUNTUAL.includes(e.kind)) { if (!fin(e.d)) return 'falta la posición (d)'; }
+    else if (e.kind === 'profile') { if (!Array.isArray(e.pts) || e.pts.length < 2) return 'perfil sin puntos'; }
+    else if (!(fin(e.d0) && fin(e.d1)) && !(e.kind === 'bank' && fin(e.d))) return 'falta el tramo (d0/d1)';
+    for (const k of REQ[e.kind] || []) if (!fin(e[k])) return `falta ${k}`;
+    if (e.kind === 'surface' && (typeof e.key !== 'string' || (surfaces && !surfaces.includes(e.key)))) return `superficie desconocida "${String(e.key).slice(0, 40)}"`;
+    return null;
+  }
+  function motivoObjeto(o) {
+    if (!esObj(o)) return 'no es un objeto';
+    if (typeof o.k !== 'string' || !o.k || o.k.length > 32) return 'tipo de objeto inválido';
+    if (o.ll != null && !latlon(o.ll)) return 'posición inválida';
+    if (o.txt != null && (typeof o.txt !== 'string' || o.txt.length > 200)) return 'texto inválido';
+    if (o.t != null && (typeof o.t !== 'string' || o.t.length > 64)) return 'subtipo inválido';
+    for (const k of Object.keys(o)) { const v = o[k];
+      if (PROHIBIDAS.has(k)) return `clave no permitida "${k}"`;
+      if (NUM_OBJ.has(k) && v != null && !fin(v)) return `${k} no es un número válido`;
+      if (typeof v === 'number' && !Number.isFinite(v)) return `${k} no es un número válido`;
+      if (typeof v === 'string' && v.length > 500) return `${k} demasiado largo`; }
+    const er = []; revisarProfundo(o, 'objeto', er); return er.length ? er[0] : null;
+  }
+  // migración de esquema: no cambia el comportamiento de proyectos viejos (solo marca el esquema)
+  function migrar(st) { const out = Object.assign({}, st), notas = [];
+    const s = st.schema == null ? 1 : st.schema;
+    if (s < PROYECTO_SCHEMA) { notas.push(`esquema ${s} → ${PROYECTO_SCHEMA}`); }
+    out.schema = Math.max(s, 1); return { proyecto: out, notas }; }
+  // valida; opts.surfaces = claves de superficie conocidas (opcional)
+  function validar(st, opts) {
+    const o = opts || {}, errores = [], avisos = [];
+    if (!esObj(st)) return { ok: false, errores: ['El archivo no contiene un proyecto (se esperaba un objeto JSON).'], avisos, proyecto: null };
+    if (st.app !== 'generador-de-pistas') return { ok: false, errores: ['No es un proyecto del generador.'], avisos, proyecto: null };
+    if (st.schema != null && !(Number.isInteger(st.schema) && st.schema >= 1)) errores.push('schema: tiene que ser un entero ≥ 1');
+    if (st.v != null && !fin(st.v)) errores.push('v: número inválido');
+    if (st.mode != null && !MODOS.has(st.mode)) errores.push(`mode: modo desconocido "${String(st.mode).slice(0, 40)}"`);
+    if (st.saved != null && (typeof st.saved !== 'string' || isNaN(Date.parse(st.saved)))) errores.push('saved: fecha inválida');
+    if (st.meta != null && !esObj(st.meta)) errores.push('meta: tiene que ser un objeto');
+    if (st.inputs != null) { if (!esObj(st.inputs)) errores.push('inputs: tiene que ser un objeto');
+      else for (const [k, v] of Object.entries(st.inputs)) { if (!/^[A-Za-z][\w-]{0,99}$/.test(k)) { errores.push(`inputs: control con nombre inválido "${k.slice(0, 40)}"`); continue; }
+        if (!(typeof v === 'boolean' || fin(v) || (typeof v === 'string' && v.length <= 10000))) errores.push(`inputs.${k}: valor inválido`); } }
+    if (st.origenes != null) { if (!esObj(st.origenes)) errores.push('origenes: tiene que ser un objeto');
+      else for (const [k, v] of Object.entries(st.origenes)) if (typeof v !== 'string' || v.length > 32) errores.push(`origenes.${k}: valor inválido`); }
+    if (st.exportMaterial != null && typeof st.exportMaterial !== 'string') errores.push('exportMaterial: tiene que ser texto');
+    for (const k of ['renderOverrides', 'entorno', 'texOpt', 'rodadas', 'recon']) if (st[k] != null && !esObj(st[k])) errores.push(`${k}: tiene que ser un objeto`);
+    if (st.pick != null) { if (!esObj(st.pick)) errores.push('pick: tiene que ser un objeto');
+      else { if (st.pick.path != null && (!Array.isArray(st.pick.path) || st.pick.path.some(x => typeof x !== 'string' || x.length > 200))) errores.push('pick.path: lista inválida');
+        if (st.pick.steps != null && (!Array.isArray(st.pick.steps) || st.pick.steps.some(x => !Number.isInteger(x) || x < 0))) errores.push('pick.steps: lista inválida');
+        if (st.pick.virtual != null && (!Array.isArray(st.pick.virtual) || st.pick.virtual.some(x => !esObj(x)))) errores.push('pick.virtual: lista inválida'); } }
+    if (st.wps != null && (!Array.isArray(st.wps) || !st.wps.every(latlon))) errores.push('wps: puntos de paso inválidos');
+    if (st.gps != null && (!Array.isArray(st.gps) || !st.gps.every(p => latlon(p) && (p[2] == null || fin(p[2]))))) errores.push('gps: traza inválida');
+    if (st.gpsRef != null && (!esObj(st.gpsRef) || !Array.isArray(st.gpsRef.pts) || !st.gpsRef.pts.every(latlon) || (st.gpsRef.name != null && typeof st.gpsRef.name !== 'string'))) errores.push('gpsRef: traza de referencia inválida');
+    if (st.rect != null && (!Array.isArray(st.rect) || st.rect.length !== 4 || !latlon([st.rect[0], st.rect[1]]) || !latlon([st.rect[2], st.rect[3]]))) errores.push('rect: área inválida');
+    if (st.spawn != null && !latlon(st.spawn)) errores.push('spawn: salida inválida');
+    if (st.view != null && (!Array.isArray(st.view) || st.view.length < 3 || !latlon(st.view) || !fin(st.view[2]) || st.view[2] < 0 || st.view[2] > 30)) errores.push('view: vista del mapa inválida');
+    if (st.side != null && (!Array.isArray(st.side) || !st.side.every(s => esObj(s) && Array.isArray(s.pts) && s.pts.every(latlon)))) errores.push('side: caminos laterales inválidos');
+    if (st.edits != null && !Array.isArray(st.edits)) errores.push('edits: tiene que ser una lista');
+    if (st.placed != null && !Array.isArray(st.placed)) errores.push('placed: tiene que ser una lista');
+    if (st.notasUsuario != null && !Array.isArray(st.notasUsuario)) errores.push('notasUsuario: tiene que ser una lista');
+    // todo lo demás: números finitos, sin claves peligrosas (los cambios/objetos/notas se revisan uno por uno abajo)
+    for (const k of Object.keys(st)) { if (PROHIBIDAS.has(k)) { errores.push(`clave no permitida "${k}"`); continue; }
+      if (k !== 'edits' && k !== 'placed' && k !== 'notasUsuario') revisarProfundo(st[k], k, errores); }
+    if (errores.length) return { ok: false, errores, avisos, proyecto: null };
+    const { proyecto, notas } = migrar(st);
+    const surfaces = Array.isArray(o.surfaces) ? o.surfaces : null;
+    const descartar = (lista, motivo, nombre) => { const ok = []; (lista || []).forEach((x, i) => { const m = motivo(x); if (m) avisos.push(`${nombre} ${i + 1} descartado: ${m}.`); else ok.push(x); }); return ok; };
+    if (Array.isArray(st.edits)) proyecto.edits = descartar(st.edits, e => motivoEdit(e, surfaces), 'Cambio');
+    if (Array.isArray(st.placed)) proyecto.placed = descartar(st.placed, motivoObjeto, 'Objeto');
+    if (Array.isArray(st.notasUsuario)) proyecto.notasUsuario = descartar(st.notasUsuario, n => !esObj(n) ? 'no es un objeto' : !fin(n.d) ? 'posición inválida'
+      : (n.txt != null && (typeof n.txt !== 'string' || n.txt.length > 200)) ? 'texto inválido' : (n.kind != null && typeof n.kind !== 'string') ? 'tipo inválido'
+      : (n.len != null && !fin(n.len)) ? 'largo inválido' : (n.aviso != null && typeof n.aviso === 'object') ? 'aviso inválido' : null, 'Nota');
+    return { ok: true, errores, avisos, migracion: notas, proyecto };
+  }
+  // SEG-03: metadatos que se guardan con el proyecto
+  function metadatos(build, idGeneracion) { const b = build || {};
+    return { appVersion: b.version || null, commit: b.commit || b.base || null, buildId: b.id || null, idGeneracion: idGeneracion || null }; }
+  // aviso (no bloqueante) si el proyecto viene de otra versión de la app o de otro esquema; null si coincide
+  function avisoVersion(st, build) { const b = build || {}, m = st && esObj(st.meta) ? st.meta : null, s = st && st.schema != null ? st.schema : 1, out = [];
+    if (s > PROYECTO_SCHEMA) out.push(`el proyecto usa un formato más nuevo (esquema ${s}; esta app entiende hasta el ${PROYECTO_SCHEMA}): puede haber datos que no se lean`);
+    if (!m || !m.appVersion) out.push(s < PROYECTO_SCHEMA ? 'el proyecto se guardó con una versión anterior de la app (sin datos de versión); se abre igual, sin cambios en la pista' : 'el proyecto no trae la versión de la app con la que se guardó');
+    else if (s < PROYECTO_SCHEMA) out.push(`el proyecto usa un formato anterior (esquema ${s}); se abre igual, sin cambios en la pista`);
+    else if (b.version && m.appVersion !== b.version) out.push(`se guardó con la versión ${m.appVersion}${m.commit ? ' (commit ' + String(m.commit).slice(0, 7) + ')' : ''} y esta es la ${b.version}`);
+    return out.length ? 'Ojo: ' + out.join('; ') + '.' : null; }
+  return { KINDS, validar, motivoEdit, motivoObjeto, migrar, metadatos, avisoVersion, SCHEMA: PROYECTO_SCHEMA };
+})();
+// </proyecto_valida>
 // ---------- Proyectos: guardar, abrir y recuperar automáticamente ----------
 // UX-004: las credenciales nunca viajan en el proyecto (el token de Mapillary queda solo en localStorage)
 function SECRET_INPUT(id, el) { return id === 'mlyToken' || (el && el.type === 'password'); }
+// SEG-03: id de la generación actual (uno nuevo por cada "Generar pista"; se repite en los guardados de esa misma generación)
+function idGeneracionActual() {
+  if (!S.result) return null;
+  if (S._idGenDe !== S.result.genId || !S._idGen) { S._idGenDe = S.result.genId; S._idGen = (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID()
+    : (typeof crypto !== 'undefined' && crypto.getRandomValues) ? Array.from(crypto.getRandomValues(new Uint32Array(4)), x => x.toString(16).padStart(8, '0')).join('-')
+    : Date.now().toString(36) + '-' + (S.result.genId >>> 0).toString(36); } // sin azar del motor JS (ver texture_determinism)
+  return S._idGen;
+}
 function projectState() {
   const inputs = {};
   document.querySelectorAll('aside input[id], aside select[id]').forEach(el => { if (el.type === 'file' || el.type === 'password' || el.id === 'mlyToken') return; inputs[el.id] = el.type === 'checkbox' ? el.checked : el.value; });
   const b = S.rectBounds;
   return {
-    v: 1, app: 'generador-de-pistas', saved: new Date().toISOString(), mode: S.mode, inputs, ...(S.texOpt ? { texOpt: S.texOpt } : {}), ...(S.rodadas ? { rodadas: S.rodadas } : {}), origenes: origenes(), // UX-003: campo opcional; proyectos viejos sin él = nada marcado como manual
+    v: 1, app: 'generador-de-pistas', schema: PROYECTO_SCHEMA, meta: ProyectoValida.metadatos(typeof BUILD !== 'undefined' ? BUILD : null, idGeneracionActual()), saved: new Date().toISOString(), mode: S.mode, inputs, ...(S.texOpt ? { texOpt: S.texOpt } : {}), ...(S.rodadas ? { rodadas: S.rodadas } : {}), origenes: origenes(), // UX-003: campo opcional; proyectos viejos sin él = nada marcado como manual
     exportMaterial: EXPORT_MATERIAL_MODE,
     renderOverrides: (typeof RenderProfiles !== 'undefined' ? RenderProfiles.serializeOverrides() : {}),
     entorno: (typeof ENTORNO_UI !== 'undefined' && ENTORNO_UI.valores) ? ENTORNO_UI.valores() : null, // tarea D
@@ -8097,7 +8252,10 @@ async function loadProject(st) {
   // quedan inicializadas antes de tocarlas; sin esto loadProject llamado temprano
   // por el pipeline CDP cae en TDZ: EXPORT_MATERIAL_MODE, ED, OB, S, UI_ASSETS).
   await new Promise(r => setTimeout(r, 0));
-  if (!st || st.app !== 'generador-de-pistas') throw new Error('No es un proyecto del generador.');
+  // SEG-02: se valida TODO antes de tocar la interfaz; si algo está mal no se cambia nada.
+  const val = ProyectoValida.validar(st, { surfaces: typeof SURF !== 'undefined' ? Object.keys(SURF) : null });
+  if (!val.ok) throw new Error('el proyecto tiene datos inválidos y no se cargó nada. ' + val.errores.slice(0, 5).join(' · ') + (val.errores.length > 5 ? ` (y ${val.errores.length - 5} más)` : ''));
+  const stOrig = st; st = val.proyecto;
   if (typeof setExportMaterialMode === 'function') try { setExportMaterialMode(st.exportMaterial); } catch (e) { }
   if (typeof RenderProfiles !== 'undefined') RenderProfiles.setOverrides(st.renderOverrides || {});
   for (const [id, v] of Object.entries(st.inputs || {})) { const el = document.getElementById(id); if (!el) continue; if (SECRET_INPUT(id, el)) continue; delete el.dataset.manual; const og = st.origenes && st.origenes[id]; if (og) el.dataset.origen = og; if (og === 'usuario') el.dataset.manual = '1'; if (el.type === 'checkbox') el.checked = v; else el.value = v; }
@@ -8150,6 +8308,9 @@ async function loadProject(st) {
   if (!st.recon) Recon.syncRouteFromLegacy(S.recon, { routeGeom: S.routeGeom, gps: S.gpsTrack, path: G.path, wps: S.wps },
     { kind: 'legacy-project', label: 'Proyecto anterior del generador', provenance: S.gpsTrack ? Recon.PROVENANCE.MEASURED : Recon.PROVENANCE.OBSERVED, retrievedAt: st.saved || new Date().toISOString() });
   renderReconPanel();
+  for (const a of val.avisos.slice(0, 20)) log(a, 'warn');
+  if (val.avisos.length > 20) log(`… y ${val.avisos.length - 20} aviso(s) más.`, 'warn');
+  { const av = ProyectoValida.avisoVersion(stOrig, typeof BUILD !== 'undefined' ? BUILD : null); if (av) log(av, 'warn'); } // SEG-03: aviso no bloqueante
   log(`Proyecto cargado${st.saved ? ' (guardado ' + new Date(st.saved).toLocaleString() + ')' : ''}. Apretá "Generar pista" para reconstruirlo.`, 'ok');
 }
 
@@ -8628,7 +8789,7 @@ let lastAuto = '';
 function saveAutoNow() {
   try {
     const st = projectState(); if (!st.pick.path.length && !st.wps.length && !st.rect && !st.side.length && !st.placed.length) return;
-    const s = JSON.stringify({ ...st, saved: undefined, view: undefined });
+    const s = JSON.stringify({ ...st, saved: undefined, view: undefined, meta: undefined });
     if (s !== lastAuto) { lastAuto = s; localStorage.setItem('generador-pistas-auto', JSON.stringify(st)); } S.lastAutoAt = Date.now(); S.lastAutoErr = null;
   } catch (e) { S.lastAutoErr = e.message; } // UX V2: indicador de guardado
 }
@@ -8640,7 +8801,7 @@ try {
     $('#recoverInfo').textContent = `Hay un trabajo sin guardar de ${new Date(prev.saved).toLocaleString()}.`;
     $('#recoverYes').onclick = () => { bar.style.display = 'none'; loadProject(prev).catch(e => log('No se pudo recuperar: ' + e.message, 'err')); };
     $('#recoverNo').onclick = () => { bar.style.display = 'none'; try { localStorage.setItem('generador-pistas-auto-descartado', localStorage.getItem('generador-pistas-auto') || ''); localStorage.removeItem('generador-pistas-auto'); } catch (e) { } log('Trabajo sin guardar descartado. Si fue sin querer: «Recuperar lo descartado» (abajo del log).');
-      const u = document.createElement('button'); u.className = 'b'; u.textContent = 'Recuperar lo descartado'; u.onclick = () => { try { const d = JSON.parse(localStorage.getItem('generador-pistas-auto-descartado') || 'null'); if (d) loadProject(d); u.remove(); } catch (e) { } }; try { logEl().after(u); } catch (e) { } };
+      const u = document.createElement('button'); u.className = 'b'; u.textContent = 'Recuperar lo descartado'; u.onclick = () => { try { const d = JSON.parse(localStorage.getItem('generador-pistas-auto-descartado') || 'null'); if (d) loadProject(d).catch(e => log('No se pudo recuperar: ' + e.message, 'err')); u.remove(); } catch (e) { log('No se pudo recuperar: ' + e.message, 'err'); } }; try { logEl().after(u); } catch (e) { } };
   }
 } catch (e) { }
 
