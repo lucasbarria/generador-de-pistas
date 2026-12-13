@@ -125,3 +125,8 @@ Estados: PREPARADO, ENVIADO, EN EJECUCIÓN, COMPLETADO, FALLIDO, CANCELADO, BLOQ
   - **test353:** solo 3 pasadas y tramos de 0,8–7,8 m. Seguía el patrón.
   - **test356** (run_20261213_093150): solo la principal y la secundaria más marcada, con tramos de 2–14 m y huecos variables. Quedan pocos charcos largos e irregulares y **el patrón desapareció**. CORREGIDO, falta validación de Lucas.
 - **FPS** (test354/355, `fps_muestra.py` lee acpmf_graphics.packetId durante la captura con cámara libre): curvas_rodadas14 (huellas transparentes) mediana **192 fps**, p10 158. curvas_rodadas02 (antes) mediana 189 fps, p10 112. **Sin pérdida medible.** Es una medición aproximada: cámara libre, no manejando.
+- **test357** (run_20261213_113719): pozos y charcos aleatorios, a pedido de Lucas.
+  - Pozos: radio 0,22–1,5 m con muchos chicos y pocos grandes, alargamiento 1–3,6×, y un 22 % sale en grupos de 2–3.
+  - Charcos en huellas: 0,35–5,4 m de largo, con cola larga.
+  - Agua del surco del barro: tramos de 0,6–14 m.
+  - En la horquilla de barro ahora hay tiras cortas y largas y un pozo grande irregular con agua. Falta la validación de Lucas.
