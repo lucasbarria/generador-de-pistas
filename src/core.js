@@ -1574,7 +1574,7 @@ const Core = (() => {
           for (const q of fine) if (!q.skip) for (const c of q.cols) { const hw = Wat(c.i) / 2, e = Math.abs(c.s) - hw;
             if (e < -0.02) { c.h = meshH(q.d, c.i, c.s) + 0.008; continue; }
             const i0 = Math.max(0, Math.min(n - 1, Math.floor(c.i))), i1 = Math.min(n - 1, i0 + 1), t = Math.max(0, Math.min(1, c.i - i0)), si = c.s > 0 ? 0 : 1;
-            c.h = spH(SP[i0][si].pts, Math.max(0, e)) * (1 - t) + spH(SP[i1][si].pts, Math.max(0, e)) * t + 0.03; }
+            c.h = spH(SP[i0][si].pts, Math.max(0, e)) * (1 - t) + spH(SP[i1][si].pts, Math.max(0, e)) * t + 0.07; /* test347: con +3 cm quedaba a 0–4 cm de la banda sb_ y la banquina (LOOSE) y AC la tapaba */ }
           for (const m of ribbonMeshes(fine, closed, 'RODADA', MO, 6, rc)) { m.name = 'DECAL_' + m.name; m.sideVis = true; m.blend = true; m.salida = true; meshes.push(m); } }
         for (const ws of [-1, 1]) for (const MAT of mats) { const secs = [], BARRO9 = MAT === 'fade_rodada_barro' && !capaOn && SKINS.length > 0; // 12/12: sobre la piel honda del barro, 9 columnas y filas de 0,25 m (con 3 el calco quedaba plano sobre el surco)
           // una cinta por material de calco: donde cambia la superficie, la pasada sigue con el calco del piso nuevo
