@@ -150,7 +150,7 @@ function aguaBarro(res, C, barro, rn, add, newMesh) {
       for (let k = Math.floor(rn() * 8); k < S.length;) { const Lw = Math.round((0.6 + 13.4 * Math.pow(rn(), 2)) / DS), Ld = Math.max(1, Math.round(Lw * (1 - cov) / cov * (0.4 + 2.2 * rn()))); /* 13/12 test354: largos 2–14 m y huecos muy variables (con 0,8–7,8 m y 3 pasadas seguía el patrón de lentes) */
         for (let j = k; j < Math.min(S.length, k + Lw); j++) wet[j] = 1; k += Lw + Ld; }
       // 3) nivel: fondo + fracción de la profundidad, suavizado ±1 m, siempre entre fondo + 4 mm y labio − 6 mm
-      const z = S.map((q, k) => { if (!q || !wet[k]) return null; let sw = 0, w = 0; for (let j = Math.max(0, k - 4); j <= Math.min(S.length - 1, k + 4); j++) { const r = S[j]; if (!r) continue; sw += r.lo + Math.min(0.92, cfg.fill * fv(r.d)) * (r.hi - r.lo); w++; }
+      const z = S.map((q, k) => { if (!q || !wet[k]) return null; let sw = 0, w = 0; for (let j = Math.max(0, k - 1); j <= Math.min(S.length - 1, k + 1); j++) /* 13/12 test363: con ±1 m el fondo ondulado (pasadas que se cruzan) cortaba el agua en cadenas de hojas; ±0,25 m sigue el fondo */ { const r = S[j]; if (!r) continue; sw += r.lo + Math.min(0.92, cfg.fill * fv(r.d)) * (r.hi - r.lo); w++; }
         return Math.max(q.lo + 0.004, Math.min(q.hi - 0.006, sw / w)); });
       // 4) tiras (12/12, test322: se veían láminas rectangulares con cortes en escalón). Primero se buscan los tramos continuos
       //    válidos; en cada extremo el NIVEL baja hasta el fondo y el ancho se cierra en redondo a lo largo de 0,5–1 m, así la
