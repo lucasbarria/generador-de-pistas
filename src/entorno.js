@@ -41,17 +41,64 @@ function hzLomas(x, y, bb) { const fade = hzSmooth(0, 700, hzEdge(x, y, bb)); if
   const ancho = vn2(x / 780, y / 780, 991) - 0.5, medio = vn2(x / 320, y / 320, 992) - 0.5;
   return (ancho * 3.2 + medio * 1.1) * fade; }
 
+// ---------- TER-01 (13/12): el horizonte sigue el bioma del tramo (antes: siempre estepa ocre) ----------
+// La macro de estepa sigue siendo la base. Encima, SIN tocar alturas (no se inventa topografía), se tiñe por píxel con lo que
+// dicen los datos: (1) altura real (DEM lejano + h0) sobre el límite de los árboles de la latitud → roca/tierra (como side_d);
+// (2) nieve sobre snowAlt solo si el usuario activó «Nieve»; (3) cota ≤ 0,5 m → mar (Terrarium da 0 o negativo en el mar);
+// (4) bosque: polígonos natural=wood / landuse=forest de OSM; si OSM no tiene y el tramo es de bosque (bioma o satélite), manchas
+// de ruido con la fracción de bosque del tramo, solo por debajo del límite de los árboles. En estepa sin datos queda como antes.
+// Colores: ESTIMADOS (mismo criterio que HZ.COL: levantados ~1,5× antes del SOIL_GAIN de AC); roca = side_d de SIDECAT levantado.
+const HZ_BIO = { bosque: [104, 112, 80], roca: [150, 146, 138], nieve: [226, 228, 230], mar: [126, 138, 142] }; // ESTIMADO
+function hzBioma(info) { const q = info || {}, b = q.biome || 'auto', ff = Number.isFinite(q.forestFrac) ? Math.max(0, Math.min(1, q.forestFrac)) : null;
+  const tl = Number.isFinite(q.tl) ? q.tl : null, nieve = q.snow && Number.isFinite(q.snowAlt) ? q.snowAlt : null;
+  let tipo = 'estepa', bosque = 0;
+  if (/^(forest|forestw|tdf|tdfo)$/.test(b)) { tipo = 'bosque'; bosque = ff != null ? Math.max(0.35, ff) : 0.6; }
+  else if (b === 'mountain') { tipo = 'montana'; bosque = ff != null ? ff : 0.4; }
+  else if (b === 'auto' && ff != null && ff > 0.55) { tipo = 'bosque'; bosque = ff; }
+  else if (b === 'auto' && ff != null && ff > 0.25) bosque = ff * 0.6; // campo con montes sueltos
+  if (tipo === 'estepa' && tl != null && Number.isFinite(q.altMax) && q.altMax > tl - 100) tipo = 'montana';
+  return { tipo, bosque, tl, nieve }; }
+// tinte de un píxel del campo lejano. p = { hAbs, slope, wood (0..1, OSM), osmWoods (hay bosques de OSM), ruido, ruido2 (0..1) }
+function hzTinte(rgb, p, bio) { let [r, g, b] = rgb; const mix = (c, t) => { if (!(t > 0)) return; r += (c[0] - r) * t; g += (c[1] - g) * t; b += (c[2] - b) * t; };
+  const h = p.hAbs, tl = bio.tl;
+  if (Number.isFinite(h) && h <= 0.5) { mix(HZ_BIO.mar, 0.85); return [r, g, b]; }
+  const sobre = tl != null && Number.isFinite(h) ? hzSmooth(tl - 60, tl + 80, h + (p.ruido - 0.5) * 120) : 0; // franja irregular, no curva de nivel
+  let wood = Math.max(0, Math.min(1, p.wood || 0));
+  if (bio.bosque > 0 && !p.osmWoods) { const u = 1 - bio.bosque; wood = Math.max(wood, hzSmooth(u - 0.06, u + 0.06, p.ruido2) * (1 - hzSmooth(0.6, 1.0, p.slope))); }
+  mix(HZ_BIO.bosque, wood * (1 - sobre) * 0.8);
+  mix(HZ_BIO.roca, sobre * (0.55 + 0.35 * hzSmooth(0.2, 0.6, p.slope)));
+  if (bio.nieve != null && Number.isFinite(h)) mix(HZ_BIO.nieve, hzSmooth(bio.nieve - 30, bio.nieve + 60, h + (p.ruido - 0.5) * 80) * (1 - hzSmooth(0.9, 1.3, p.slope)) * 0.9);
+  return [r, g, b]; }
+// ---------- TER-10 (13/12): el sombreado horneado ilumina desde el lado del sol del mediodía ----------
+// Antes: (−gx·0,5 + gy·0,8)·3,2 → luz del sudeste en cualquier lugar. Ahora la luz viene del NORTE en el hemisferio sur y del SUR en
+// el norte (sol del mediodía; AC ubica el sol con los geotags del ui_track.json). Misma amplitud (±6 %, |l| = 0,94).
+// gx = sube hacia el este, gy = sube hacia el norte (m/m); gx no participa (al mediodía el sol no tiene componente este-oeste).
+// Ladera que mira al sol (normal horizontal = −grad) → más clara. Sin latitud: hemisferio sur (el generador es patagónico).
+function hzShade(gx, gy, lat0) { const ly = (Number.isFinite(lat0) && lat0 > 0) ? -0.94 : 0.94; void gx;
+  return 1 + Math.max(-0.06, Math.min(0.06, -gy * ly * 3.2)); }
+// datos del tramo para hzBioma (globales de la app; si no están, queda estepa como antes)
+function hzInfoTramo(B, o, tot) { const q = { snow: !!(o && o.snow), snowAlt: o ? +o.snowAlt : NaN };
+  try { q.biome = typeof $ === 'function' && $('#biome') ? $('#biome').value : 'auto';
+    const SA = typeof S !== 'undefined' && S.autoSurf && S.autoSurf.at; tot = tot || 0;
+    if (SA) { let f = 0, c = 0; for (let d = 0; d <= Math.max(tot, 100); d += 100) { const v = SA(d); if (!v) continue; f += Math.min(1, v.forest / 1.1); c++; } if (c) q.forestFrac = f / c; }
+    if (typeof SIDECAT !== 'undefined' && SIDECAT.treeline && Number.isFinite(B.lat0)) q.tl = SIDECAT.treeline(B.lat0);
+  } catch (e) { log('Horizonte: no se pudo leer el bioma del tramo (' + e.message + '); queda estepa.', 'warn'); }
+  return q; }
+
 async function overpassFar(B, ext) {
   const P = B.P, cx = (B.bbox.minx + B.bbox.maxx) / 2, cy = (B.bbox.miny + B.bbox.maxy) / 2, [n, w] = P.inv(cx - ext, cy + ext), [s, e] = P.inv(cx + ext, cy - ext), bb = `${s},${w},${n},${e}`;
-  const q = `[out:json][timeout:40];(way["natural"~"water|wetland"](${bb});relation["natural"~"water|wetland"](${bb});way["water"](${bb});way["building"](${bb});node["place"~"farm|isolated_dwelling|hamlet"](${bb});way["power"~"line|minor_line"](${bb});way["highway"~"track|unclassified|tertiary|secondary|primary|trunk"](${bb}););out geom;`;
+  const q = `[out:json][timeout:40];(way["natural"~"water|wetland"](${bb});relation["natural"~"water|wetland"](${bb});way["water"](${bb});way["building"](${bb});node["place"~"farm|isolated_dwelling|hamlet"](${bb});way["power"~"line|minor_line"](${bb});way["highway"~"track|unclassified|tertiary|secondary|primary|trunk"](${bb});way["natural"="wood"](${bb});way["landuse"="forest"](${bb});relation["natural"="wood"](${bb});relation["landuse"="forest"](${bb}););out geom;`;
   for (const host of ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://overpass.kumi.systems/api/interpreter']) {
     try { const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 25000);
       const r = await fetch(host, { method: 'POST', body: 'data=' + encodeURIComponent(q), signal: ctl.signal }); clearTimeout(tm); if (!r.ok) continue;
-      const j = await r.json(), out = { water: [], blds: [], farms: [], power: [], roads: [] }, pts = g => g.map(p => P.fwd(p.lat, p.lon));
+      const j = await r.json(), out = { water: [], blds: [], farms: [], power: [], roads: [], woods: [] }, pts = g => g.map(p => P.fwd(p.lat, p.lon));
       for (const el of j.elements || []) { const t = el.tags || {};
         if (el.type === 'node') { out.farms.push({ p: P.fwd(el.lat, el.lon), name: t.name || '' }); continue; }
+        const bosque = t.natural === 'wood' || t.landuse === 'forest'; // TER-01: masa forestal lejana
+        if (el.type === 'relation' && bosque) { for (const m of el.members || []) if (m.geometry && m.role !== 'inner') out.woods.push(pts(m.geometry)); continue; }
         if (el.type === 'relation') { for (const m of el.members || []) if (m.geometry && m.role !== 'inner') out.water.push({ pts: pts(m.geometry), wet: t.natural === 'wetland', int: t.intermittent === 'yes' || t.seasonal === 'yes' || /intermittent|salt/.test(t.water || '') }); continue; }
         if (!el.geometry) continue; const g = pts(el.geometry);
+        if (bosque) { out.woods.push(g); continue; }
         if (t.building) out.blds.push(g); else if (t.power) out.power.push(g); else if (t.highway) out.roads.push({ pts: g, k: t.highway });
         else out.water.push({ pts: g, wet: t.natural === 'wetland', int: t.intermittent === 'yes' || t.seasonal === 'yes' || /intermittent|salt/.test(t.water || '') }); }
       return out; } catch (e) { }
@@ -66,11 +113,20 @@ async function overpassFar(B, ext) {
 function paintFarland(ext, cx, cy, hAt, osm, bb) {
   const N = HZ.TEX, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d'), im = x.createImageData(N, N), o = im.data, C = HZ.COL, mpp = 2 * ext / N;
   const SH = 256, hs = new Float32Array(SH * SH); for (let j = 0; j < SH; j++) for (let i = 0; i < SH; i++) hs[j * SH + i] = hAt(cx - ext + (i + 0.5) / SH * 2 * ext, cy + ext - (j + 0.5) / SH * 2 * ext);
-  const cell = 2 * ext / SH;
+  const cell = 2 * ext / SH, A = HZ.amb || {}; // TER-01/TER-10: { lat0, hAbs, info } que deja buildHorizon (sin él: estepa y luz del norte)
+  // TER-01: altura ABSOLUTA (modelo grueso) por celda, bioma del tramo y máscara de bosques de OSM
+  const ha = A.hAbs ? new Float32Array(SH * SH) : null; let altMax = -Infinity;
+  if (ha) for (let j = 0; j < SH; j++) for (let i = 0; i < SH; i++) { const v = A.hAbs(cx - ext + (i + 0.5) / SH * 2 * ext, cy + ext - (j + 0.5) / SH * 2 * ext); ha[j * SH + i] = v; if (v > altMax) altMax = v; }
+  const bio = hzBioma({ ...(A.info || {}), altMax });
+  const WM = 512, woods = osm && osm.woods ? osm.woods.filter(w => w.length >= 3) : []; let wm = null;
+  if (woods.length) { const wc = document.createElement('canvas'); wc.width = wc.height = WM; const wctx = wc.getContext('2d'); wctx.fillStyle = '#fff';
+    for (const w of woods) { wctx.beginPath(); w.forEach((p, i) => { const u = (p[0] - (cx - ext)) / (2 * ext) * WM, v = ((cy + ext) - p[1]) / (2 * ext) * WM; i ? wctx.lineTo(u, v) : wctx.moveTo(u, v); }); wctx.closePath(); wctx.fill(); }
+    wm = wctx.getImageData(0, 0, WM, WM).data; }
+  const tintar = !!ha; // sin cota absoluta (tests, DEM caído) queda la macro de estepa como antes
   const mc = HZ.macroCv, md = mc ? mc.getContext('2d').getImageData(0, 0, mc.width, mc.height).data : null, MW = mc ? mc.width : 0;
   for (let py = 0; py < N; py++) { const wy = cy + ext - (py + 0.5) * mpp, gj = Math.min(SH - 2, Math.max(0, Math.floor((py + 0.5) / N * SH - 0.5)));
     for (let px = 0; px < N; px++) { const wx = cx - ext + (px + 0.5) * mpp, gi = Math.min(SH - 2, Math.max(0, Math.floor((px + 0.5) / N * SH - 0.5)));
-      const k = gj * SH + gi, gx = (hs[k + 1] - hs[k]) / cell, gy = (hs[k] - hs[k + SH]) / cell, slope = Math.hypot(gx, gy), shade = 1 + Math.max(-0.06, Math.min(0.06, (-gx * 0.5 + gy * 0.8) * 3.2));
+      const k = gj * SH + gi, gx = (hs[k + 1] - hs[k]) / cell, gy = (hs[k] - hs[k + SH]) / cell, slope = Math.hypot(gx, gy), shade = hzShade(gx, gy, A.lat0);
       // Fundido difuso con ruido de baja frecuencia (420 m): en la costura manda el tono neutro del pasto detallado.
       const borde = 1 - hzSmooth(0, 900, hzEdge(wx, wy, bb) + (vn2(wx / 420, wy / 420, 909) - 0.5) * 260);
       const tex = 0.97 + 0.06 * vn2(wx / 37, wy / 37, 904);
@@ -89,6 +145,8 @@ function paintFarland(ext, cx, cy, hAt, osm, bb) {
         const bar = hzSmooth(0.25, 0.55, slope) * 0.35; // talud ocre, nunca ladrillo: solo en pendientes verdaderas
         r = r * (1 - bar) + C.barranca[0] * bar; g = g * (1 - bar) + C.barranca[1] * bar; b = b * (1 - bar) + C.barranca[2] * bar;
       }
+      if (tintar) { const hv = ha[k], wv = wm ? wm[(Math.min(WM - 1, Math.floor(py / N * WM)) * WM + Math.min(WM - 1, Math.floor(px / N * WM))) * 4 + 3] / 255 : 0;
+        [r, g, b] = hzTinte([r, g, b], { hAbs: hv, slope, wood: wv, osmWoods: !!wm, ruido: vn2(wx / 900, wy / 900, 911), ruido2: vn2(wx / 600, wy / 600, 912) * 0.7 + vn2(wx / 170, wy / 170, 913) * 0.3 }, bio); }
       r = r * (1 - borde) + C.borde[0] * borde; g = g * (1 - borde) + C.borde[1] * borde; b = b * (1 - borde) + C.borde[2] * borde;
       const q = (py * N + px) * 4; o[q] = Math.min(255, r * shade * tex); o[q + 1] = Math.min(255, g * shade * tex); o[q + 2] = Math.min(255, b * shade * tex); o[q + 3] = 255; } }
   x.putImageData(im, 0, 0);
@@ -136,7 +194,9 @@ async function buildHorizon(B, o, res, ter, meshes) {
     V.push([x, y, h]); UV.push([(x - (cx - ext)) / (2 * ext), (y - (cy - ext)) / (2 * ext)]); }
   const F = []; for (let j = 0; j < NY - 1; j++) for (let i = 0; i < NX - 1; i++) { const a = j * NX + i, b = a + 1, c = a + NX + 1, d = a + NX;
     if (inside[a] && inside[b] && inside[c] && inside[d]) continue; F.push([a, b, c], [a, c, d]); }
-  TEX.farland = paintFarland(ext, cx, cy, hAt, osm, bb); TEX.farland.__ext = ext; TEX_DEFAULT.farland = TEX.farland; if (PV.mats && PV.mats.farland) { try { PV.mats.farland.map.dispose(); } catch (e) { } delete PV.mats.farland; }
+  const hAbs = (x, y) => { const [la, lo] = P.inv(x, y); return DEMF.sample(la, lo); }; // TER-01: cota real (m s. n. m.) del modelo grueso
+  HZ.amb = { lat0: B.lat0, hAbs, info: hzInfoTramo(B, o, res && res.total) };
+  try { TEX.farland = paintFarland(ext, cx, cy, hAt, osm, bb); } finally { HZ.amb = null; } TEX.farland.__ext = ext; TEX_DEFAULT.farland = TEX.farland; if (PV.mats && PV.mats.farland) { try { PV.mats.farland.map.dispose(); } catch (e) { } delete PV.mats.farland; }
   const m = { name: 'far_terreno', mat: 'farland', v: V, uv: UV, f: F, far: true, ext }; m.n = Core.computeNormals ? Core.computeNormals(m) : undefined; if (!m.n || m.n.length !== V.length) delete m.n;
   meshes.push(m);
   const land = await buildLandmarks(B, o, res, hAt, hT, osm, cx, cy); meshes.push(...land.meshes);
