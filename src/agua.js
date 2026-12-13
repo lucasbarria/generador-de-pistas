@@ -20,7 +20,7 @@ function puddleCanvas() { // agua turbia: marrón-gris oscuro, sedimento y ondas
   const vn = (x, y, gr) => { const fx = x * gr, fy = y * gr, i = Math.floor(fx), j = Math.floor(fy), a = fx - i, b = fy - j, sa = a * a * (3 - 2 * a), sb = b * b * (3 - 2 * b), h = (ii, jj) => hs(((ii % gr) + gr) % gr, ((jj % gr) + gr) % gr);
     return (h(i, j) * (1 - sa) + h(i + 1, j) * sa) * (1 - sb) + (h(i, j + 1) * (1 - sa) + h(i + 1, j + 1) * sa) * sb; };
   for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) { const u = x / W, v = y / W, sed = vn(u, v, 4) * 0.6 + vn(u, v, 16) * 0.4, rip = vn(u, v, 32), L = 0.42 + 0.1 * sed + 0.05 * rip, o = (y * W + x) * 4;
-    d[o] = 255 * L * 0.9; d[o + 1] = 255 * L * 0.95; d[o + 2] = 255 * L * 1.02; /* turbia, refleja el cielo gris (test156: salía negra) */ d[o + 3] = 255; }
+    d[o] = 200 * L; d[o + 1] = 170 * L; d[o + 2] = 130 * L; /* 13/12 (Lucas: "el agua no tiene que ser azul"): marrón turbio, café con leche como el agua del barro (antes gris azulado que con la clase 'agua' reflejaba el cielo azul) */ d[o + 3] = 255; }
   g.putImageData(im, 0, 0); cv.__obj = 1; return cv;
 }
 // 12/12 (test322 vs foto 2 de Lucas): el agua del barro salía azul grisácea (textura de 'puddle' + clase 'agua' muy especular).

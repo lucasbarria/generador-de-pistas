@@ -33,7 +33,7 @@
     // PRINCIPAL (visual/física) sobre la rodera de RGMASK (≤ 3 cm), que antes era todo su hundimiento. Física de la principal ≈ 3 + 0,5 ×
     // 7,5 ≈ 6,5 cm; visible ≈ 3 + 0,8 × 13 ≈ 13 cm: la diferencia la llena en buena parte el agua del fondo (aguaBarro). irr:
     // irregularidad (ancho, hondura, labio y grumos a lo largo), solo en lo visual. PROVISIONALES: a ojo de la foto, sin medición.
-    barro:          { prof: 0.13, profFis: 0.075, labio: 0.06, labioFis: 0.03, ancho: 0.24, prin: 0.8, prinFis: 0.5, irr: 1, mat: 'fade_rodada_barro',     sec: 1.0, fis: true },
+    barro:          { prof: 0.15, profFis: 0.075, labio: 0.09, labioFis: 0.03, ancho: 0.24, prin: 0.8, prinFis: 0.5, irr: 1, mat: 'fade_rodada_barro',     sec: 1.0, fis: true },
     nieve:          { prof: 0.030, labio: 0.020, ancho: 0.22, mat: 'fade_rodada_nieve', sec: 1.4, fis: true, calco: 1.25 },   // nieve compactada y desplazada a los costados. calco (12/12): la cinta del calco es 1,25× más ancha que la banda para que entren los grumos de nieve desplazada (nieveAtlas)
     hielo:          { prof: 0,     labio: 0,     ancho: 0.20, mat: 'fade_rodada_hielo', sec: 0.7, fis: false },  // pulido por el tránsito: solo brillo, sin surcos
     // 11/12 (hielo fase 2): neumáticos con CLAVOS sobre hielo. Sin surco (prof 0): solo calco de perforaciones y rayas. El atlas

@@ -313,7 +313,7 @@
     },
     {
       "match": "^puddle$",
-      "clase": "agua"
+      "clase": "agua_barro"
     },
     {
       "match": "^fade_(tr|mancha)_.+$",
