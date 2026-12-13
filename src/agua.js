@@ -161,13 +161,13 @@ function aguaBarro(res, C, barro, rn, add, newMesh) {
       const ph = rn() * 100, ruido = (d, f) => 0.5 + 0.5 * Math.sin(d * f + ph) * Math.cos(d * f * 0.37 + ph * 1.7);
       for (let k0 = 0; k0 < S.length; k0++) { if (!ok[k0]) continue; let k1 = k0; while (k1 + 1 < S.length && ok[k1 + 1]) k1++;
         const len = (k1 - k0) * DS; if (len < 1.2) { k0 = k1; continue; } /* 13/12: sin charquitos sueltos de < 1,2 m */
-        const Lt = Math.min(len / 2, 0.25 + 0.35 * rn()), Lt1 = Math.min(len / 2, 0.25 + 0.35 * rn()); /* puntas más cortas: menos forma de hoja */ m = (!m || m.v.length > 30000) ? newMesh() : m; let prev = null;
+        const Lt = Math.min(len / 3, 0.7 + 0.8 * rn()), Lt1 = Math.min(len / 3, 0.7 + 0.8 * rn()); /* 13/12 test366: con 0,25–0,6 m las puntas se veían rectas; con tramos ≥ 2,5 m ya no hacen hojas */ m = (!m || m.v.length > 30000) ? newMesh() : m; let prev = null;
         // nivel y orilla real por muestra (a lo sumo ±0,2 m del fondo: el surco del barro mide ~0,48 m) y orilla suavizada ±0,75 m;
         // se usa la más angosta de las dos → el borde no salta de muestra en muestra (test322) y nunca pasa sobre la malla.
         const R = []; for (let k = k0; k <= k1; k++) { const q = S[k], u = (k - k0) * DS, f = Math.max(0, Math.min(1, u / Lt, (len - u) / Lt1)), L = q.lo + 0.002 + (z[k] - q.lo - 0.002) * Math.pow(f, 0.6), [a, b] = edges(q, L);
           R.push({ q, f, L, a: Math.max(a, q.sb - 0.26), b: Math.min(b, q.sb + 0.26) }); }
         const sm = (j, key) => { let sw = 0, w = 0; for (let r = Math.max(0, j - 3); r <= Math.min(R.length - 1, j + 3); r++) { const ww = 4 - Math.abs(r - j); sw += (R[r][key] - R[r].q.sb) * ww; w += ww; } return R[j].q.sb + sw / w; };
-        for (let k = k0; k <= k1; k++) { const j = k - k0, { q, f, L } = R[j], g = Math.sqrt(Math.max(0, 1 - (1 - f) * (1 - f))); // punta redonda
+        for (let k = k0; k <= k1; k++) { const j = k - k0, { q, f, L } = R[j], g = Math.pow(Math.max(0, 1 - (1 - f) * (1 - f)), 0.75); // punta redonda, algo más aguzada (13/12)
           let e0 = Math.max(R[j].a, sm(j, 'a')), e1 = Math.min(R[j].b, sm(j, 'b')); if (e1 < e0) e0 = e1 = (e0 + e1) / 2;
           const w = e1 - e0, c = (e0 + e1) / 2, ins = 0.004 + 0.016 * ruido(q.d, 2.3) * Math.min(1, w / 0.12), ins1 = 0.004 + 0.016 * ruido(q.d + 3.1, 1.9) * Math.min(1, w / 0.12);
           e0 = c - Math.max(0, (c - e0 - ins)) * g; e1 = c + Math.max(0, (e1 - c - ins1)) * g;
