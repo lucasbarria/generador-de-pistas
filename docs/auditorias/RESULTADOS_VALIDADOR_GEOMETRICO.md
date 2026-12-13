@@ -1,0 +1,130 @@
+# Resultados del validador geométrico (GEO-11 + PROC-08 + PROC-09)
+
+Fecha: 13/12/2026 · Base: `4c02548` · Generado con `node tools/geo_validador.js --md` (escenarios de `tests/escenarios/escenarios.json` + semillas 1–50 de `aleatorio()`).
+
+## Qué hay
+
+| Archivo | Qué hace |
+|---|---|
+| `tests/escenarios/escenarios.json` | PROC-09: definiciones versionadas (parámetros) de 15 escenarios: horquillas R5/R8/R12, zigzag 14 m, 20 m (ladera 10 % y 25 %) y 24 m, cresta, cambio de piso, cuneta editada, bache, lomo, salto, nieve→tierra, barro→ripio. Cada uno lleva los defectos **conocidos** (código → ID de la auditoría) y un techo de desvío del eje (GEO-03). |
+| `tests/escenarios/construir.js` | Arma los argumentos de `Core.buildRoute`, el PRNG con semilla (mulberry32) y el generador `aleatorio(seed)` del barrido (PROC-08). |
+| `tools/geo_validador.js` | Validador puro (no toca `src/`, no muta la ruta). Módulo (`validar(r, ptsEntrada)`, `defectos(M)`) y CLI. |
+| `tests/escenarios_geo.test.js` | Test de comportamiento (≈ 8 s): 19 pass + 5 `todo` (defectos conocidos). |
+
+## Métricas (por escenario)
+
+- **Caras invertidas**: normal 3D con `nz/|n| < −0,05` en mallas que tienen que mirar hacia arriba (calzada, `grass`, `verge`, `ditchside`, `fade_*`, etc.). Se excluyen piedras (`stones`/`physStones`) y mezclas visuales (`blend`).
+- **No finitos**: vértices con NaN/Infinity y normales no finitas. **Degeneradas**: índices repetidos o área < 1e‑6 m².
+- **Desvío del eje (GEO-03)**: Hausdorff simétrico entre el eje generado `r.C` y la polilínea de entrada.
+- **Radio geométrico mínimo**: circunradio a ±3 estaciones de `r.C`, contra `1/max|K|` (la curvatura suavizada que usa `pos()`).
+- **Separación mínima entre tramos no contiguos**: estaciones a más de `Lnc = W + 2·EX` por el eje que en planta quedan a menos de `Lnc` y a menos de 0,7 × esa separación (o sea, el camino vuelve sobre sí mismo). `—` = no hay.
+- **Solape (GEO-02)**: vértices de costado (mallas con `ri`, no calzada) que caen dentro de la calzada (|s| ≤ W/2) de una estación no contigua; *dentro* = todos, *encima* = los que quedan a más de −1 cm de `r.surfH` de esa calzada (escalón/golpe fantasma), *dz máx* = el más alto.
+- **Autointersección del eje**: cruces entre segmentos no adyacentes de `r.C`.
+
+Defectos que marca `defectos(M)`: `NO_FINITO`, `DEGENERADAS`, `INVERTIDAS`, `SOLAPE` (solo *encima*), `EJE_SE_CRUZA`.
+
+## Cómo decide el test
+
+- Escenarios con defecto **conocido** (`horquilla_R5`: INVERTIDAS GEO-01 + SOLAPE GEO-02; `horquilla_R8`: INVERTIDAS GEO-01; `zigzag_14` y `zigzag_20_ladera25`: SOLAPE GEO-02): un test `todo` confirma que el validador lo ve. Si E4 lo arregla, el `todo` lo avisa y hay que sacarlo de `conocido`.
+- Cualquier defecto **que no esté en `conocido`** hace fallar (en los 10 escenarios limpios no se tolera ninguno). También falla si el desvío del eje supera el techo de `desvioEjeMax`.
+- Un test sin `todo` comprueba que el validador ve defectos **inyectados** (cara invertida, degenerada, vértice NaN y un vértice de pasto 0,2 m sobre la calzada del otro tramo) y que reproduce las cifras de la auditoría.
+- Barrido de 50 semillas: falla si aparece un no finito o una degenerada, si el generador cruza el eje, o si hay caras invertidas con `R_geo ≥ W/2 + EX` o solape sin tramos cercanos (o sea, defectos que GEO-01/GEO-02 no explican).
+
+## Resultados: escenarios
+
+| escenario | parámetros | R geo / 1/Kmax (m) | desvío eje (m) | sep. mín. tramos (m) | invertidas (por mat) | solape: dentro / encima / dz máx (m) | degen. | no finitos | defectos |
+|---|---|---|---|---|---|---|---|---|---|
+| horquilla_R5 | R 5 | 4,04 / 6,39 | 2,707 | 10 | 30 (ditchside 8, grass 22) | 281 / 13 / 0,036 | 0 | 0 | INVERTIDAS (conocido GEO-01), SOLAPE (conocido GEO-02) |
+| horquilla_R8 | R 8 | 6,43 / 7,94 | 1,96 | 15,77 | 6 (grass 6) | 198 / 0 / -0,17 | 0 | 0 | INVERTIDAS (conocido GEO-01) |
+| horquilla_R12 | R 12 | 10,45 / 11,05 | 1,42 | 22,21 | 0 (0) | 0 / 0 / — | 0 | 0 | limpio |
+| zigzag_14 | gap 14, Rvuelta 16, pendLat 0.25 | 14,77 / 14,95 | 1,088 | 14,03 | 0 (0) | 318 / 131 / 0,837 | 0 | 0 | SOLAPE (conocido GEO-02) |
+| zigzag_20 | gap 20, Rvuelta 16, pendLat 0.1 | 14,75 / 14,97 | 1,083 | 20 | 0 (0) | 0 / 0 / — | 0 | 0 | limpio |
+| zigzag_20_ladera25 | gap 20, Rvuelta 16, pendLat 0.25 | 14,75 / 14,97 | 1,083 | 20 | 0 (0) | 45 / 45 / 0,703 | 0 | 0 | SOLAPE (conocido GEO-02) |
+| zigzag_24_ladera25 | gap 24, Rvuelta 16, pendLat 0.25 | 14,78 / 14,98 | 1,08 | 24 | 0 (0) | 0 / 0 / — | 0 | 0 | limpio |
+| cresta | largo 400, cresta 10 m | — / — | 0 | — | 0 (0) | 0 / 0 / — | 0 | 0 | limpio |
+| cambio_piso | largo 400, ROAD 120–200 m, LOOSE 200–280 m | — / — | 0 | — | 0 (0) | 0 / 0 / — | 0 | 0 | limpio |
+| cuneta | largo 400, section 150 m | — / — | 0 | — | 0 (0) | 0 / 0 / — | 0 | 0 | limpio |
+| bache | largo 400, pothole 200 m | — / — | 0 | — | 0 (0) | 0 / 0 / — | 0 | 0 | limpio |
+| lomo | largo 400, bump 200 m | — / — | 0 | — | 0 (0) | 0 / 0 / — | 0 | 0 | limpio |
+| salto | largo 400, jump 200 m | — / — | 0 | — | 0 (0) | 0 / 0 / — | 0 | 0 | limpio |
+| nieve_tierra | largo 400, SNOW 0–200 m, CLAY 200–400 m | — / — | 0 | — | 0 (0) | 0 / 0 / — | 0 | 0 | limpio |
+| barro_ripio | largo 400, MUD 0–200 m, GRAVEL 200–400 m | — / — | 0 | — | 0 (0) | 0 / 0 / — | 0 | 0 | limpio |
+
+Coincide con la auditoría: R5 → 30 caras invertidas (`grass` 22, `ditchside` 8), R8 → 6 (`grass`), R12 limpio; `1/max|K|` = 6,39 m contra 4,04 m de radio geométrico con R5; desvío del eje en el vértice 2,71 / 1,96 / 1,42 m (R5 / R8 / R12). Los 8 escenarios rectos (cresta, pisos, cuneta, bache, lomo, salto) salen limpios.
+
+**Hallazgo nuevo (GEO-02 es más amplio de lo medido):** la auditoría dijo que con 20 m entre ejes ya no hay solape, pero solo miró el pasto del tramo de *abajo* metiéndose en el de *arriba*. Con ladera del 25 % el pasto del tramo de **arriba** baja hasta y ≈ 2–3 m del eje de abajo y queda hasta **0,70 m por encima** de esa calzada (45 vértices). Con ladera del 10 % o con 24 m de separación queda limpio. En `zigzag_14` (vuelta en bulbo de R 16 m, para separar GEO-02 de GEO-01) el máximo es 0,84 m (la auditoría reportó 0,14 m midiendo solo el sentido ascendente con vuelta de R 7).
+
+## Resultados: barrido de 50 semillas (PROC-08)
+
+Serpentinas de 2–3 vueltas, separación entre ejes 10–40 m, radio de vuelta 5–40 m (vuelta en bulbo si R > sep/2), ancho 3–12 m, ladera 0–30 %, pendiente longitudinal ±8 %, ondulación lateral 0–6 m; la mitad lleva un lomo, bache o salto. El generador garantiza que el eje de entrada no se cruza (≥ ancho + 2 m entre ejes).
+
+- **12 limpias, 28 con SOLAPE, 10 con INVERTIDAS + SOLAPE.** Ninguna con no finitos, caras degeneradas ni eje cruzado.
+- **GEO-01:** las 10 semillas con caras invertidas tienen radio geométrico del eje ≤ 8,01 m; ninguna con radio mayor se pliega, y hay semillas sin pliegue desde 7,66 m (depende del ancho y del costado). Además de `grass` aparece `ditchside` (semillas 23 y 43).
+- **GEO-02:** hay solape *encima* con separaciones mínimas de hasta **22,8 m** (ancho 12 m, ladera 20 %); sin solape a partir de 12,1 m solo con anchos chicos (3,9 m). El `dz` máximo del barrido llega a **2,27 m** por encima de la calzada vecina. El criterio de la auditoría «tramos a menos de W + 2·EX» explica todos los casos.
+- **GEO-03:** desvío máximo del eje 2,44 m (semillas con R ≈ 4,7 m).
+- Tiempo: 5,5 s de `buildRoute` + 3,5 s de validación para las 50 semillas (sin piedras: `stones: 0`).
+
+| escenario | parámetros | R geo / 1/Kmax (m) | desvío eje (m) | sep. mín. tramos (m) | invertidas (por mat) | solape: dentro / encima / dz máx (m) | degen. | no finitos | defectos |
+|---|---|---|---|---|---|---|---|---|---|
+| semilla_1 | W 8.69, sep 17.5/16.61, Rt 8.75/14.07, ladera 0.136 | 7,07 / 8,39 | 1,868 | 12,37 | 5 (grass 5) | 430 / 124 / 0,764 | 0 | 0 | INVERTIDAS, SOLAPE |
+| semilla_2 | W 7.34, sep 17.25/11.83/31.51, Rt 8.63/11.32/15.76, ladera 0.001 | 6,98 / 8,3 | 1,884 | 10,75 | 4 (grass 4) | 543 / 99 / 0,111 | 0 | 0 | INVERTIDAS, SOLAPE |
+| semilla_3 | W 6.14, sep 30.88/29.46/12.17, Rt 19.56/14.73/19.25, ladera 0.001, pothole | 13,43 / 13,69 | 1,175 | 10,29 | 0 (0) | 315 / 97 / 0,139 | 0 | 0 | SOLAPE |
+| semilla_4 | W 4.64, sep 29.17/13.2/14.05, Rt 15.42/8.93/7.68, ladera 0.109, bump | 5,99 / 7,56 | 2,083 | 10,35 | 7 (grass 7) | 230 / 66 / 0,836 | 0 | 0 | INVERTIDAS, SOLAPE |
+| semilla_5 | W 5.72, sep 29.87/12.43, Rt 18.73/27.45, ladera 0.226, jump | 17,6 / 17,85 | 0,928 | 9 | 0 (0) | 146 / 56 / 0,686 | 0 | 0 | SOLAPE |
+| semilla_6 | W 6.89, sep 25.1/28.16, Rt 25.46/23.93, ladera 0.182 | 18,63 / 23,24 | 1,205 | 15,4 | 0 (0) | 53 / 20 / 0,395 | 0 | 0 | SOLAPE |
+| semilla_7 | W 9.27, sep 28.43/16.66/24.63, Rt 14.21/17.53/12.31, ladera 0.115 | 10,8 / 11,28 | 1,385 | 14,43 | 0 (0) | 250 / 86 / 1,041 | 0 | 0 | SOLAPE |
+| semilla_8 | W 11.93, sep 30.73/32.71, Rt 15.37/16.36, ladera 0.206 | 14,11 / 14,3 | 1,127 | 27,57 | 0 (0) | 0 / 0 / — | 0 | 0 | limpio |
+| semilla_9 | W 7.13, sep 18.87/15.74, Rt 9.57/11.13, ladera 0.284, pothole | 8,01 / 8,92 | 1,74 | 12,07 | 2 (grass 2) | 444 / 192 / 1,927 | 0 | 0 | INVERTIDAS, SOLAPE |
+| semilla_10 | W 5.65, sep 28.45/36.78/39.23, Rt 23.27/18.39/20.18, ladera 0.245, bump | 17,28 / 17,43 | 0,948 | 26,63 | 0 (0) | 0 / 0 / — | 0 | 0 | limpio |
+| semilla_11 | W 9.91, sep 36.44/14.25/32.77, Rt 18.22/27.59/18.33, ladera 0.015, jump | 17,13 / 17,33 | 0,955 | 12,64 | 0 (0) | 252 / 54 / 0,237 | 0 | 0 | SOLAPE |
+| semilla_12 | W 7.01, sep 34.44/32.53/36.98, Rt 17.22/16.27/24.72, ladera 0.226 | 15,02 / 15,23 | 1,065 | 26,23 | 0 (0) | 0 / 0 / — | 0 | 0 | limpio |
+| semilla_13 | W 10.56, sep 20/33.47, Rt 28.73/21.99, ladera 0.144, bump | 21,05 / 21,17 | 0,798 | 14,98 | 0 (0) | 179 / 66 / 0,804 | 0 | 0 | SOLAPE |
+| semilla_14 | W 8.98, sep 27.82/14.05, Rt 13.91/9.42, ladera 0.007, pothole | 7,66 / 8,63 | 1,768 | 12,33 | 0 (0) | 343 / 41 / 0,021 | 0 | 0 | SOLAPE |
+| semilla_15 | W 7.07, sep 23.5/15.48/34.89, Rt 11.75/15.27/17.45, ladera 0.238, bump | 10,24 / 10,79 | 1,449 | 13,34 | 0 (0) | 185 / 63 / 1,021 | 0 | 0 | SOLAPE |
+| semilla_16 | W 4.52, sep 16.69/23.34, Rt 21.3/11.67, ladera 0.154, pothole | 10,34 / 10,77 | 1,453 | 11,04 | 0 (0) | 70 / 17 / 0,842 | 0 | 0 | SOLAPE |
+| semilla_17 | W 4.21, sep 36.35/23.06, Rt 18.95/31.77, ladera 0.114 | 14,06 / 18,04 | 1,49 | 16,04 | 0 (0) | 0 / 0 / — | 0 | 0 | limpio |
+| semilla_18 | W 10.34, sep 30.7/20.67/30.38, Rt 17.11/15.64/15.19, ladera 0.084 | 13,89 / 14,15 | 1,14 | 17,81 | 0 (0) | 94 / 49 / 0,456 | 0 | 0 | SOLAPE |
+| semilla_19 | W 10.73, sep 17.82/13.9/30, Rt 8.91/10.88/15, ladera 0.146, bump | 7,22 / 8,56 | 1,851 | 13,26 | 2 (grass 2) | 854 / 356 / 1,344 | 0 | 0 | INVERTIDAS, SOLAPE |
+| semilla_20 | W 7.92, sep 26.5/27.3/10.98, Rt 18.18/13.65/16.88, ladera 0.037 | 12,27 / 12,59 | 1,262 | 10,4 | 0 (0) | 391 / 96 / 0,452 | 0 | 0 | SOLAPE |
+| semilla_21 | W 3.52, sep 27.46/29.33, Rt 35/21.11, ladera 0.216, jump | 20,12 / 20,26 | 0,952 | 8,54 | 0 (0) | 22 / 5 / 0,276 | 0 | 0 | SOLAPE |
+| semilla_22 | W 6.96, sep 24.26/25.3/30.82, Rt 13.47/13.12/26.15, ladera 0.225, jump | 11,7 / 12,08 | 1,308 | 14,16 | 0 (0) | 45 / 24 / 1,042 | 0 | 0 | SOLAPE |
+| semilla_23 | W 7.84, sep 11.09/12.56/26.75, Rt 6.23/6.28/14.14, ladera 0.063, jump | 4,71 / 6,8 | 2,443 | 10,42 | 38 (ditchside 2, grass 36) | 667 / 223 / 0,71 | 0 | 0 | INVERTIDAS, SOLAPE |
+| semilla_24 | W 9.69, sep 21.28/34.37, Rt 23.56/17.18, ladera 0.036, jump | 16,13 / 16,25 | 1,043 | 15,76 | 0 (0) | 52 / 5 / 0,191 | 0 | 0 | SOLAPE |
+| semilla_25 | W 6.11, sep 38.3/35.63, Rt 26.12/31.25, ladera 0.264 | 22,69 / 25,44 | 1,005 | 25,3 | 0 (0) | 0 / 0 / — | 0 | 0 | limpio |
+| semilla_26 | W 11.51, sep 17.52/15.63, Rt 10.56/11.51, ladera 0.082, pothole | 8,92 / 9,67 | 1,589 | 14,31 | 0 (0) | 729 / 205 / 1,205 | 0 | 0 | SOLAPE |
+| semilla_27 | W 11.96, sep 13.13/30.07, Rt 22.68/15.04, ladera 0.122, jump | 13,76 / 13,97 | 1,152 | 13,13 | 0 (0) | 609 / 271 / 1,894 | 0 | 0 | SOLAPE |
+| semilla_28 | W 11.53, sep 26.53/10.42/36.2, Rt 13.27/18.21/18.1, ladera 0.096, bump | 11,83 / 12,21 | 1,292 | 10,43 | 0 (0) | 1372 / 703 / 1,526 | 0 | 0 | SOLAPE |
+| semilla_29 | W 8.15, sep 24.34/23.71, Rt 18.83/16.75, ladera 0.001 | 15,63 / 15,79 | 1,036 | 17,2 | 0 (0) | 15 / 0 / -0,089 | 0 | 0 | limpio |
+| semilla_30 | W 9.06, sep 29.84/18.53/39.37, Rt 14.92/26.71/25.81, ladera 0.281 | 13,61 / 13,86 | 1,154 | 12,7 | 0 (0) | 269 / 117 / 2,265 | 0 | 0 | SOLAPE |
+| semilla_31 | W 7.79, sep 14.46/32.78, Rt 24.89/16.39, ladera 0.01, jump | 15,35 / 15,44 | 1,059 | 12,08 | 0 (0) | 147 / 28 / 0,265 | 0 | 0 | SOLAPE |
+| semilla_32 | W 7.22, sep 10.35/21.16/16.68, Rt 7.5/10.59/16.83, ladera 0.135 | 5,73 / 7,23 | 2,134 | 9,76 | 13 (grass 13) | 359 / 179 / 1,36 | 0 | 0 | INVERTIDAS, SOLAPE |
+| semilla_33 | W 4.98, sep 17.3/31.61, Rt 20.75/22.59, ladera 0.21, pothole | 19,78 / 19,89 | 0,843 | 10,69 | 0 (0) | 66 / 33 / 0,405 | 0 | 0 | SOLAPE |
+| semilla_34 | W 11.83, sep 29.74/38.74/36.61, Rt 19.26/19.37/35.11, ladera 0.1 | 18,18 / 18,38 | 0,909 | 18,26 | 0 (0) | 37 / 17 / 0,661 | 0 | 0 | SOLAPE |
+| semilla_35 | W 7.59, sep 16.05/14.54/29.2, Rt 8.04/8.79/14.6, ladera 0.195 | 6,34 / 7,86 | 2,018 | 11,69 | 14 (grass 14) | 387 / 157 / 1,666 | 0 | 0 | INVERTIDAS, SOLAPE |
+| semilla_36 | W 8.85, sep 27.71/11.78/26.03, Rt 13.86/20.15/13.02, ladera 0.075, jump | 11,58 / 11,97 | 1,31 | 11,28 | 0 (0) | 360 / 133 / 0,678 | 0 | 0 | SOLAPE |
+| semilla_37 | W 11.96, sep 35.18/28.24, Rt 17.59/26.18, ladera 0.203 | 16,43 / 16,61 | 0,99 | 22,77 | 0 (0) | 11 / 11 / 1,215 | 0 | 0 | SOLAPE |
+| semilla_38 | W 4.16, sep 28.46/28.14/24.74, Rt 19.02/14.07/18.14, ladera 0.222 | 12,76 / 12,99 | 1,224 | 17,74 | 0 (0) | 0 / 0 / — | 0 | 0 | limpio |
+| semilla_39 | W 4.77, sep 33.36/33.94/24.15, Rt 21.33/16.97/12.07, ladera 0.23 | 10,64 / 11,09 | 1,402 | 19,22 | 0 (0) | 0 / 0 / — | 0 | 0 | limpio |
+| semilla_40 | W 3.22, sep 14.37/30.81/16.18, Rt 13.52/15.4/18.21, ladera 0.275 | 12,07 / 12,36 | 1,278 | 9,42 | 0 (0) | 84 / 30 / 0,792 | 0 | 0 | SOLAPE |
+| semilla_41 | W 10.45, sep 37.51/13.18, Rt 18.75/30.91, ladera 0.045 | 17,7 / 17,88 | 0,929 | 12,8 | 0 (0) | 258 / 70 / 0,412 | 0 | 0 | SOLAPE |
+| semilla_42 | W 7.15, sep 16.98/38.78, Rt 36.32/19.39, ladera 0.234, pothole | 18,43 / 18,55 | 0,901 | 11,35 | 0 (0) | 180 / 63 / 1,35 | 0 | 0 | SOLAPE |
+| semilla_43 | W 9.18, sep 30.87/18.45/27.49, Rt 15.57/9.22/13.82, ladera 0.004, jump | 7,5 / 8,87 | 1,79 | 14,69 | 2 (ditchside 2) | 196 / 22 / 0,002 | 0 | 0 | INVERTIDAS, SOLAPE |
+| semilla_44 | W 6.48, sep 37.44/37.64, Rt 21.66/18.91, ladera 0.151, pothole | 17,87 / 18,03 | 0,92 | — | 0 (0) | 0 / 0 / — | 0 | 0 | limpio |
+| semilla_45 | W 4, sep 35.82/23.92/20.46, Rt 20.55/25.04/24.13, ladera 0.059 | 19,64 / 19,75 | 0,85 | 7,88 | 0 (0) | 68 / 19 / 0,207 | 0 | 0 | SOLAPE |
+| semilla_46 | W 9.91, sep 36.23/39.18, Rt 19.38/19.59, ladera 0.295 | 18,32 / 18,46 | 0,905 | 34,38 | 0 (0) | 0 / 0 / — | 0 | 0 | limpio |
+| semilla_47 | W 3.94, sep 17.66/28.4, Rt 14.53/15.3, ladera 0.044 | 13,05 / 13,45 | 1,667 | 12,09 | 0 (0) | 30 / 0 / -0,051 | 0 | 0 | limpio |
+| semilla_48 | W 11.93, sep 32.2/15.89/18.43, Rt 16.1/8.73/9.21, ladera 0.194 | 7,07 / 8,35 | 1,86 | 14,8 | 2 (grass 2) | 746 / 292 / 2,138 | 0 | 0 | INVERTIDAS, SOLAPE |
+| semilla_49 | W 11.78, sep 11.05/37.43, Rt 29.05/18.71, ladera 0.063 | 17,63 / 17,8 | 0,929 | 11,05 | 0 (0) | 1691 / 811 / 0,887 | 0 | 0 | SOLAPE |
+| semilla_50 | W 6, sep 28.55/34.3/38.65, Rt 18.73/17.15/30.24, ladera 0.235 | 15,97 / 16,12 | 1,02 | 20 | 0 (0) | 0 / 0 / — | 0 | 0 | limpio |
+
+## Hooks propuestos en `src/` (no se tocó)
+
+1. **`editFns` puro en `src/app.js:3241`**: hoy depende del estado global `S` y no se carga en Node; `construir.js` tiene una réplica mínima (bump, pothole, jump, cattle, surface, section). Proponer `editFnsDe(edits, {total, closed, base})` exportable y que `editFns` lo use, así los escenarios usan exactamente el mismo código que la app.
+2. **CHEQ / VALID (GEO-11)**: `entorno.js:197-230` puede llamar a `validar(r, ptsEntrada)` (es O(caras) + grilla de 10 m; ≈ 30–100 ms por km en Node) y mostrar caras invertidas por material, solape encima/dz y desvío del eje en `VALID.text` (`app.js:5822-5880`). Haría falta empaquetar `tools/geo_validador.js` en `build.py` o moverlo a `src/`.
+3. **Polilínea de entrada en el resultado**: `buildRoute` no devuelve `o.pts`; el desvío se mide pasando `pts` aparte. Agregar `r.entrada = o.pts` simplificaría el chequeo en la app.
+
+## Límites
+
+- El solape solo mira mallas de costado con `ri` (no la malla de terreno ni las mezclas `blend`, que copian la de abajo) y `Lnc = W + 2·EX`: un pliegue dentro de la misma curva (GEO-01) se cuenta como invertida, no como solape.
+- La normal se evalúa con el orden de índices tal como lo escribe `core.js` (CCW visto desde arriba = +Z); si un exportador da vuelta el winding, el criterio se invierte con él.
+- Las cifras de GEO-02 dependen de la ladera porque el costado sigue el terreno; no se midió física en AC.
