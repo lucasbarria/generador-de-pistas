@@ -1418,7 +1418,7 @@ const RODADA_VAR = {
   fade_rodada_tierra_h: { k: 0.72, sat: 1.0, con: 0.25, a: 0.62, tint: [1, 0.97, 0.95], src: 'tierra', tile: 4, tread: 0.12 }, // test306: la tierra mojada usaba la huella de ripio (franjas oliva)
   fade_rodada_barro: { k: 0.9, sat: 1.0, con: 0.3, a: 0.6, tint: [1, 0.98, 0.95], src: 'mud', tile: 4, tread: 0.15, hum: 0.15 }, /* test339: con k 0,7 + hum 0,3 la huella salía casi negra junto al agua (con el sol arriba igual: no era sombra) */ // test306: idem en el barro. hum (12/12, barro con volumen): pared HÚMEDA del surco, más oscura hacia el centro (junto al agua) y sin cambio en el borde (alfa ya va a 0)
   fade_rodada_clavos: { clavos: true }, // hielo fase 2: neumáticos con clavos sobre hielo (atlas propio: clavosCanvas)
-  fade_salida: { k: 0.62, sat: 0.85, con: 0.3, a: 0.95, /* test345: sobre el pasto casi no se veía */ tint: [1, 0.97, 0.93], src: 'mud', tile: 4 }, /* test343: con src 'tierra' (tierra colorada) salía una raya rojiza */ // 12/12 test343: salida al pasto (core.js, SALIDAS): tierra arrastrada sobre el pasto, más oscura y opaca que la huella del camino; material propio para que el pasto 3D de CSP no crezca encima (OCCLUDING_MATERIALS_ALPHA)
+  fade_salida: { k: 0.62, sat: 0.85, con: 0.3, a: 0.95, aMul: 2.4, /* test345: sobre el pasto casi no se veía */ tint: [1, 0.97, 0.93], src: 'mud', tile: 4 }, /* test343: con src 'tierra' (tierra colorada) salía una raya rojiza */ // 12/12 test343: salida al pasto (core.js, SALIDAS): tierra arrastrada sobre el pasto, más oscura y opaca que la huella del camino; material propio para que el pasto 3D de CSP no crezca encima (OCCLUDING_MATERIALS_ALPHA)
   fade_rodada_tierra: { k: 0.94, sat: 0.9, con: 0.22, a: 0.5, /* test291: con 0,78 eran manchas oscuras */ tint: [1, 0.98, 0.96], src: 'tierra', tile: 4 }, // test290: sobre la tierra colorada la rodada de ripio era una franja gris
 };
 // HIELO fase 2 · CLAVOS: atlas 512×2048 con las mismas medidas que las rodadas (8 columnas de 64 px, v = metros / 6, se repite a
@@ -1500,7 +1500,7 @@ function rodadaCanvas(k) {
       if (V.hum) { const wf = 1 - V.hum * Math.max(0, 1 - r * r) ** 1.5 * (0.8 + 0.4 * streak); R *= wf; Gc *= wf; B *= wf; } // 12/12: barro mojado más oscuro en el fondo/pared baja del surco
       d[o4] = Math.max(0, Math.min(255, R)); d[o4 + 1] = Math.max(0, Math.min(255, Gc)); d[o4 + 2] = Math.max(0, Math.min(255, B));
       const core = Math.max(0, 1 - r * r) ** 0.7, holes = Math.max(0, Math.min(1, (vnz(u, v, 3, 9, 8) * 0.7 + vnz(u, v, 8, 40, 10) * 0.3 - 0.12) * 2.2)); // manchones suaves: la huella no es una cinta pareja (sin cortes regulares)
-      d[o4 + 3] = Math.round(255 * Math.max(0, Math.min(1, core * V.a * lvl * (0.55 + 0.45 * holes) * (0.85 + 0.3 * (streak - 0.5))))); } }
+      d[o4 + 3] = Math.round(255 * Math.max(0, Math.min(1, (V.aMul || 1) * core * V.a * lvl * (0.55 + 0.45 * holes) * (0.85 + 0.3 * (streak - 0.5))))); } } /* test348: aMul (salida al pasto): con alpha-to-coverage AC corta en 0,5 y solo quedaba el 12 % del calco */
   x.putImageData(im, 0, 0); cv.__raw = d; return cv;
 }
 // configuración de RODADAS para cualquier tramo: valores de config/parametros_fisicos.json (geometria.rodadas) + lo que el
