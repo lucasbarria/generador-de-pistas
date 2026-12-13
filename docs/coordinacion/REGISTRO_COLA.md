@@ -135,3 +135,8 @@ Estados: PREPARADO, ENVIADO, EN EJECUCIÓN, COMPLETADO, FALLIDO, CANCELADO, BLOQ
   - Dibujo de cubierta en V marcado (tread 0,42) y red de grietas de secado (Voronoi, fuerte en seco y nada con lluvia).
   - Agua de charcos y cunetas marrón turbia con la clase agua_barro, ya no azul.
 - **test359** (run_20261213_122453): barro marrón más grisáceo, más parecido a la foto. Falta la validación de Lucas.
+
+## test360 / test361 — 13/12 — Huellones que se sienten
+- Cambio (pisos_fix54, commit afd90f8 en PC): barro profFis 0.075→0.13, labioFis 0.03→0.06, prinFis 0.5→0.8, secundarias ×1,8 (varios huellones), más cobertura de agua en surcos.
+- test360: pista.json no copiada a tarea_j → se generó la plantilla rio_grande (capturas en pasto). Sin valor; corregido en test361.
+- test361 (superficies_barro13, run_20261213_131624_011249): agua en canales largos dentro de los surcos, labios levantados, grietas. **Vista APROBADA (captura). Física IMPLEMENTADO — NO VALIDADO (falta manejo de Lucas).**
