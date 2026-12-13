@@ -7005,15 +7005,30 @@ function pvCanvas(cv, max = 512) {
   }
   return e.cv;
 }
+// REN-01: caché de texturas del visor por fuente (lienzo). `ver` invalida la entrada si los bytes de la fuente cambiaron
+// (p. ej. __raw de una máscara nueva). La textura vieja la siguen liberando sus materiales por conteo (pvOwnTex).
+const PV_SHARED_TEX = new WeakMap();
+function pvSharedTex(src, key, make, ver) {
+  if (!src || typeof src !== 'object') return make(src);
+  let e = PV_SHARED_TEX.get(src); if (!e) PV_SHARED_TEX.set(src, e = new Map());
+  const hit = e.get(key); if (hit && hit.tex && (ver === undefined || hit.ver === ver)) return hit.tex;
+  const tex = make(src); if (tex) e.set(key, { tex, ver }); return tex;
+}
+let PV_DEF_MASK = null; // máscara «todo R» única para los materiales sin máscara propia
+function pvDefaultMask() { return PV_DEF_MASK || (PV_DEF_MASK = maskCanvas()); }
 function dtPrototype(M0, fl, w, h) { const dt = new THREE.DataTexture(fl, w, h, THREE.RGBAFormat); dt.magFilter = dt.minFilter = THREE.LinearFilter; dt.needsUpdate = true; return dt; }
 function pvDetail(mat, k) {
   const D = DETAIL.of(k); if (!D) return mat;
   { const T0 = DETAIL.terrain(); if (!T0 || !T0.R || !T0.G || !T0.B || !T0.A) return mat; } // sin detalle de piso: material simple
-  const T = DETAIL.terrain(), tx = c => { const t = new THREE.CanvasTexture(c.cv || c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.repeat.set(ROAD_TILE_MULT, ROAD_TILE_MULT); return t; };
+  if (PV.safe) return mat; // REN-02: después de perder el contexto WebGL el visor arranca sin detalle multicapa
+  // REN-01: antes cada material creaba 4 CanvasTexture propias de 512×4096 (Three r128 sube una textura GL por
+  // objeto Texture, aunque compartan el lienzo): la VRAM crecía con los km. Ahora la misma fuente da la misma
+  // THREE.Texture (mismo repeat y filtros en todos los materiales); pvOwnTex lleva la cuenta de usuarios.
+  const T = DETAIL.terrain(), txKey = 'det|' + ROAD_TILE_MULT, tx = c => pvSharedTex(c.cv || c, txKey, cv => { const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.repeat.set(ROAD_TILE_MULT, ROAD_TILE_MULT); return t; });
   const U = { dR: tx(T.R), dG: tx(T.G), dB: tx(T.B), dA: tx(T.A) }, M0 = TEX['mk_' + k];
-  let mk = new THREE.CanvasTexture(M0 || maskCanvas());
-  if (M0 && M0.__raw && THREE.DataTexture) { const w = M0.width, h = M0.height, fl = new Uint8Array(w * h * 4); fl.set(M0.__raw); const dt = dtPrototype(M0, fl, w, h); mk.dispose && mk.dispose(); mk = dt; }
-  else { mk.wrapS = mk.wrapT = THREE.ClampToEdgeWrapping; }
+  let mk = M0 && M0.__raw && THREE.DataTexture ? null : pvSharedTex(M0 || pvDefaultMask(), 'mk', cv => { const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t; });
+  if (!mk) mk = pvSharedTex(M0, 'mkraw', () => { let mk = new THREE.CanvasTexture(M0); // máscara con __raw: DataTexture sin premultiplicar, una por lienzo y por bytes
+    const w = M0.width, h = M0.height, fl = new Uint8Array(w * h * 4); fl.set(M0.__raw); const dt = dtPrototype(M0, fl, w, h); mk.dispose && mk.dispose(); mk = dt; return mk; }, M0.__raw);
   U.mk = mk;
   const MV = D.multV || [1, 1, 1, 1];
   const { dR, dG, dB, dA } = U, detTrackAO = U.dA;
@@ -7033,7 +7048,7 @@ function pvDetail(mat, k) {
         diffuseColor.rgb *= mix(1.0, texture2D(detTrackAO, vUv).r, dm.a * 0.35);
         diffuseColor.rgb = (dr * dm.r + dg * dm.g + db * dm.b + da * dm.a) / s;`);
   };
-  mat.customProgramCacheKey = () => 'v6multi|' + k;
+  mat.customProgramCacheKey = () => 'v6multi'; // el shader no depende de k (todo va por uniforms): un programa compartido
   return mat;
 }
 
@@ -7112,22 +7127,106 @@ function pvSync(m) {
 }
 function exportReleasePreview(opts) {
   const o = opts || {};
-  try { if (typeof PVGRASS !== 'undefined' && PVGRASS.clear) PVGRASS.clear(); } catch (_) { }
+  try { if (typeof PVGRASS !== 'undefined') { if (PVGRASS.dispose) PVGRASS.dispose(); else if (PVGRASS.clear) PVGRASS.clear(); } } catch (e) { console.warn('pasto', e); }
+  let nMat = 0, nGeo = 0;
   try {
+    // REN-03: antes sólo se liberaba m.map; detalle, máscara, normal, AO, rugosidad y altura quedaban vivos en la GPU.
+    // pvDispose libera todo lo registrado con pvOwnTex y respeta las texturas compartidas (conteo de usuarios).
+    const done = new Set(), rel = m => { if (!m || done.has(m)) return; done.add(m); nMat++;
+      if (m.userData && m.userData.pvTex) pvDispose(m);
+      else { try { if (m.map && m.map.dispose) m.map.dispose(); } catch (e) { console.warn('visor: map.dispose', e); } try { if (m.dispose) m.dispose(); } catch (e) { console.warn('visor: dispose', e); } } };
+    if (PV && PV.mats) for (const k in PV.mats) rel(PV.mats[k]);
     if (PV && PV.group) {
       while (PV.group.children.length) {
         const c = PV.group.children.pop();
-        if (c.geometry) c.geometry.dispose();
-        if (c.material) {
-          const mats = Array.isArray(c.material) ? c.material : [c.material];
-          for (const m of mats) { try { if (m && m.map && m.map.dispose) m.map.dispose(); } catch (_) { } try { if (m && m.dispose) m.dispose(); } catch (_) { } }
-        }
+        if (c.geometry) { c.geometry.dispose(); nGeo++; }
+        if (c.material) for (const m of [].concat(c.material)) rel(m);
+        if (c.customDepthMaterial) { try { c.customDepthMaterial.dispose(); } catch (e) { console.warn('visor: depth.dispose', e); } } // comparte el map con el material: sólo el material
       }
     }
-  } catch (_) { }
-  try { if (PV) { PV.terrain = []; PV.byMesh = new Map(); PV.mats = {}; } } catch (_) { }
-  try { if (PV && PV.renderer && o.disposeRenderer) { PV.renderer.dispose(); if (PV.renderer.domElement && PV.renderer.domElement.parentNode) PV.renderer.domElement.parentNode.removeChild(PV.renderer.domElement); PV.renderer = null; } } catch (_) { }
-  EXPORT.mark('preview_released', { disposeRenderer: !!o.disposeRenderer });
+  } catch (e) { console.warn('visor: liberar', e); }
+  if (PV) { PV.terrain = []; PV.byMesh = new Map(); PV.mats = {}; }
+  try { if (PV && PV.renderer && o.disposeRenderer) { PV.renderer.dispose(); if (PV.renderer.domElement && PV.renderer.domElement.parentNode) PV.renderer.domElement.parentNode.removeChild(PV.renderer.domElement); PV.renderer = null; PV.gen = (PV.gen || 0) + 1; } } catch (e) { console.warn('visor: renderer.dispose', e); }
+  EXPORT.mark('preview_released', { disposeRenderer: !!o.disposeRenderer, materiales: nMat, geometrias: nGeo });
+}
+
+// REN-02: aviso sobre el lienzo (el log solo no alcanza: el usuario ve la vista en blanco).
+function pvAviso(txt, ms) {
+  const host = $('#viewer3d'); if (!host) return; let el = document.getElementById('pvAviso');
+  clearTimeout(PV._avisoT);
+  if (!txt) { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'pvAviso'; el.setAttribute('role', 'status');
+    el.style.cssText = 'position:absolute;left:12px;right:12px;top:12px;z-index:5;padding:10px 14px;background:rgba(20,24,28,.9);color:#fff;font:14px/1.4 system-ui,sans-serif;border-radius:6px;pointer-events:none';
+    if (getComputedStyle(host).position === 'static') host.style.position = 'relative'; host.appendChild(el); }
+  el.textContent = txt; if (ms) PV._avisoT = setTimeout(() => pvAviso(null), ms);
+}
+// Modo seguro: 1 = calidad rápida, sin detalle multicapa ni pasto 3D; 2 (tras 3 cortes) además dibuja hasta 1 km.
+const PV_SAFE_STEP_MS = 30000;
+function pvContextLost(ev) {
+  ev.preventDefault(); PV.ctxLost = true; PV.lostCount = (PV.lostCount || 0) + 1; clearTimeout(PV._safeT);
+  if (PV.controls && PV.camera) PV._camKeep = { p: PV.camera.position.clone(), t: PV.controls.target.clone() };
+  pvAviso('La vista 3D se quedó sin memoria de video (¿hay otro juego abierto?). La vuelvo a armar en calidad reducida apenas el navegador la devuelva… La exportación no cambia.');
+  log('La vista 3D se quedó sin memoria de video (¿hay otro juego abierto?). La vuelvo a armar en calidad reducida en cuanto el navegador la devuelva…', 'warn');
+}
+function pvContextRestored() {
+  PV.ctxLost = false;
+  setTimeout(async () => {
+    try {
+      PV.safe = PV.lostCount >= 3 ? 2 : 1;
+      exportReleasePreview({ disposeRenderer: true });
+      if (S.result) await showPreview(S.result, true);
+      const ck = PV._camKeep; if (ck && PV.camera) { PV.camera.position.copy(ck.p); PV.controls.target.copy(ck.t); PV.controls.update(); PV.invalidate(3); }
+      pvAviso('Vista 3D recuperada en calidad reducida (sin detalle fino ni pasto 3D' + (PV.safe > 1 ? ', solo lo cercano' : '') + '). Para volver a la calidad completa elegí «final» en la calidad de la vista.', 9000);
+      log('Vista 3D recuperada en calidad reducida para que no se vuelva a cortar. La exportación no cambia.', 'ok');
+      PV._safeT = setTimeout(pvSafeStep, PV_SAFE_STEP_MS);
+    } catch (e) { pvAviso('No pude rearmar la vista 3D. Tocá «Ver en 3D» de nuevo.'); log('No pude rearmar la vista 3D (' + e.message + '). Tocá «Ver en 3D» de nuevo.', 'err'); }
+  }, 300);
+}
+// Restauración gradual: si la vista aguantó sin cortarse, sube de «rápida» a «media» (resolución y sombras).
+// El detalle multicapa y el pasto 3D vuelven sólo si el usuario elige «final».
+function pvSafeStep() {
+  if (!PV.renderer || PV.ctxLost || !PV.safe) return;
+  if (PV.quality === 'rapida') { PV.setQuality('media', true); log('La vista 3D aguantó 30 s sin cortarse: subo a calidad media.', 'ok'); }
+}
+// Rearma los materiales del visor (p. ej. al salir del modo seguro) sin regenerar las mallas.
+function pvRebuildMats() {
+  if (!PV.byMesh) return;
+  if (PV.mats) { for (const k in PV.mats) pvDispose(PV.mats[k]); PV.mats = {}; }
+  for (const [m, mesh] of PV.byMesh) { const nm = pvMat(m.mat); if (PV.satMat && mesh.material === PV.satMat) continue; mesh.material = nm; if (mesh.material.aoMap && !mesh.geometry.getAttribute('uv2') && mesh.geometry.getAttribute('uv')) mesh.geometry.setAttribute('uv2', new THREE.BufferAttribute(new Float32Array(mesh.geometry.getAttribute('uv').array), 2)); }
+  for (const t of PV.terrain || []) t.mat = pvMat(t.src.mat);
+  PV.invalidate(3);
+}
+// REN-04: culling por distancia. Conservador: sólo oculta (1) detalle decorativo con LOD corto de AC (piedras, ramas,
+// cordón: lodOut ≤ 60 m) más allá de 3× su lodOut (mínimo 150 m), y (2) mallas que la niebla ya tapa del todo.
+// Nunca toca terreno, horizonte, cielo ni agua; no saca nada de PV.byMesh (el editor y la selección siguen igual:
+// el Raycaster de r128 no mira .visible) y no cambia la exportación.
+function pvCullLimit(m, fogFar) {
+  if (!m || m.terrain || m.mat === 'farland' || /^(TERRAIN|WATER|SKY|FARLAND|HORIZ)/i.test(m.name || '')) return Infinity;
+  let d = fogFar;
+  if (m.lod && m.lod[1] > 0 && m.lod[1] <= 60) d = Math.min(d, Math.max(150, m.lod[1] * 3));
+  return d;
+}
+function pvFogFar() {
+  const f = PV.scene && PV.scene.fog; let far = Infinity;
+  if (f && f.isFog) far = f.far * 1.05; else if (f && f.isFogExp2 && f.density > 0) far = 2.4 / f.density; // exp2: a 2,4/k la niebla tapa > 99,6 %
+  if (PV.safe > 1) far = Math.min(far, 1000);
+  return far;
+}
+function pvCull(force) {
+  if (!PV.byMesh || !PV.camera) return 0;
+  const p = PV.camera.position, last = PV._cullAt;
+  if (!force && !PV._cullDirty && last && Math.abs(p.x - last.x) + Math.abs(p.y - last.y) + Math.abs(p.z - last.z) < 25) return -1;
+  PV._cullAt = p.clone(); PV._cullDirty = false;
+  const far = pvFogFar(); let hidden = 0;
+  for (const [m, mesh] of PV.byMesh) {
+    const base = !(m.pvHide || m.physOnly); if (!base) { mesh.visible = false; continue; }
+    const lim = pvCullLimit(m, far); let vis = true;
+    if (lim < Infinity) { const g = mesh.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); const bs = g.boundingSphere;
+      vis = !bs || !isFinite(bs.radius) || p.distanceTo(bs.center) - bs.radius <= lim; }
+    if (mesh.visible !== vis) { mesh.visible = vis; PV._dirty = true; }
+    if (!vis) hidden++;
+  }
+  PV.culled = hidden; return hidden;
 }
 
 async function showPreview(R, keepCam) {
@@ -7139,8 +7238,8 @@ async function showPreview(R, keepCam) {
     // 09/12 (video de Lucas: la vista 3D quedó con el cielo y solo las piedras, sin suelo ni camino): si la placa de video
     // se queda sin memoria (p. ej. con Assetto Corsa abierto) el navegador corta el contexto WebGL y las mallas grandes
     // (terreno, camino) no vuelven. Ahora se detecta y la vista se arma de nuevo sola.
-    PV.renderer.domElement.addEventListener('webglcontextlost', ev => { ev.preventDefault(); PV.ctxLost = true; log('La vista 3D se quedó sin memoria de video (¿hay otro juego abierto?). La vuelvo a armar en cuanto el navegador la devuelva…', 'warn'); }, false);
-    PV.renderer.domElement.addEventListener('webglcontextrestored', () => { PV.ctxLost = false; setTimeout(async () => { try { exportReleasePreview({ disposeRenderer: true }); if (S.result) await showPreview(S.result, true); log('Vista 3D recuperada.', 'ok'); } catch (e) { log('No pude rearmar la vista 3D (' + e.message + '). Tocá «Ver en 3D» de nuevo.', 'err'); } }, 300); }, false);
+    PV.renderer.domElement.addEventListener('webglcontextlost', pvContextLost, false);
+    PV.renderer.domElement.addEventListener('webglcontextrestored', pvContextRestored, false); // REN-02: se rearma en calidad reducida
     PV.scene = new THREE.Scene(); PV.scene.fog = new THREE.Fog(0xc6cdd3, 220, 2600); // aire húmedo fueguino: los cerros del fondo se aclaran y pierden contraste
     try { const sk = makeSkyTex(); PV.scene.background = THREE.CanvasTexture ? new THREE.CanvasTexture(sk) : new THREE.Color(0x9fc3e0); } catch (e) { PV.scene.background = new THREE.Color(0x9fc3e0); }
     PV.camera = new THREE.PerspectiveCamera(55, 1, 0.3, 30000);
@@ -7165,16 +7264,18 @@ async function showPreview(R, keepCam) {
     PV.render = () => { if (!PV.renderer) return; const t0 = performance.now(); PV.renderer.render(PV.scene, PV.camera); const dt = performance.now() - t0; PV.msAvg = PV.msAvg ? PV.msAvg * 0.9 + dt * 0.1 : dt; };
     // 09/12 (pedido: vista previa rápida / media / final). Solo cambia cómo se DIBUJA la vista: resolución, sombras y pasto 3D.
     // No toca las mallas ni las texturas que se exportan (el ZIP sale igual en las tres).
-    PV.setQuality = q => { PV.quality = q; const dpr = window.devicePixelRatio || 1;
+    PV.setQuality = (q, auto) => { if (PV.safe && q === 'final' && !auto) { PV.safe = 0; pvRebuildMats(); } PV.quality = q; const dpr = window.devicePixelRatio || 1;
       PV.renderer.setPixelRatio(q === 'rapida' ? Math.min(0.6, dpr) : q === 'media' ? Math.min(1, dpr) : dpr);
       PV.renderer.shadowMap.enabled = q !== 'rapida'; if (PV.sun) PV.sun.castShadow = q !== 'rapida'; PV.scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => { m.needsUpdate = true; }); });
       if (typeof PVGRASS !== 'undefined') { PVGRASS.on = q === 'final'; if (!PVGRASS.on && PVGRASS.clear) try { PVGRASS.clear(); } catch (e) { } }
-      resize(); PV.msAvg = 0; try { localStorage.setItem('gp_pvq', q); } catch (e) { }
+      resize(); PV.msAvg = 0; if (!auto) { try { localStorage.setItem('gp_pvq', q); } catch (e) { console.warn('gp_pvq', e); } } { const qs = document.getElementById('pvQual'); if (qs && qs.value !== q) qs.value = q; }
       setTimeout(() => log(`Vista previa ${q === 'rapida' ? 'rápida' : q}: ${PV.msAvg ? PV.msAvg.toFixed(1) + ' ms por cuadro (medido)' : 'sin medir todavía'}. La exportación no cambia.`), 1500); };
-    { const qs = document.getElementById('pvQual'); let q0 = 'final'; try { q0 = localStorage.getItem('gp_pvq') || 'final'; } catch (e) { } if (qs) { qs.value = q0; qs.onchange = () => PV.setQuality(qs.value); } setTimeout(() => PV.setQuality(q0), 0); }
+    { const qs = document.getElementById('pvQual'); let q0 = 'final'; try { q0 = localStorage.getItem('gp_pvq') || 'final'; } catch (e) { } if (PV.safe) q0 = 'rapida'; /* REN-02: tras un corte arranca en rápida sin pisar la preferencia guardada */ if (qs) { qs.value = q0; qs.onchange = () => PV.setQuality(qs.value); } setTimeout(() => PV.setQuality(q0, !!PV.safe), 0); }
     PV.mats = {};
     setTimeout(edHookViewer, 0);
+    PV.cull = pvCull; const gen = PV.gen = (PV.gen || 0) + 1; // al rearmar el renderer el bucle viejo se corta (antes quedaban dos dibujando)
     const loop = () => {
+      if (PV.gen !== gen) return;
       requestAnimationFrame(loop);
       if ($('#viewer').style.display === 'none' || !PV.renderer) return;
       const p = PV.camera.position, t = PV.controls.target;
@@ -7185,6 +7286,7 @@ async function showPreview(R, keepCam) {
       PV.controls.update();
       if (PV.sunFollow && !PV.sunFixed) PV.sunFollow();
       const moved = p.x !== px || p.y !== py || p.z !== pz || t.x !== tx || t.y !== ty || t.z !== tz;
+      if (PV.cull) { try { PV.cull(false); } catch (e) { console.warn('visor: culling apagado', e); PV.cull = null; } }
       if (PV.drive || moved || PV._dirty || PV._frames > 0) {
         PV.render(); PV._dirty = false;
         if (PV._frames > 0) PV._frames--;
@@ -7196,7 +7298,8 @@ async function showPreview(R, keepCam) {
   // pasar millones de vértices a geometría THREE toma segundos en tramos largos: se hace por lotes
   { const Y = Core.yieldIfOver; let t0pv = performance.now(), prvP = null;
     for (const m of R.meshes) { pvAdd(m); if ((prvP = Y(t0pv, 60)) != null) { await prvP; t0pv = performance.now(); } } }
-  if (typeof PVGRASS !== 'undefined') { try { PVGRASS.clear(); PVGRASS.prep(R); } catch (e) { console.warn('pasto', e); } }
+  if (typeof PVGRASS !== 'undefined') { try { PVGRASS.clear(); PVGRASS.prep(R); if (PV.safe) PVGRASS.on = false; } catch (e) { console.warn('pasto', e); } }
+  PV._cullDirty = true;
   $('#drive').style.display = R.mode === 'route' ? '' : 'none';
   if (PV.sat) loadSat().then(() => { applySat(); PV.invalidate(2); }).catch(() => {}); else { applySat(); PV.invalidate(2); }
   edRefresh();

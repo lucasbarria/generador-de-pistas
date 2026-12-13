@@ -272,6 +272,9 @@ const PVGRASS = { on: true, last: null, objs: [],
     const flw = (() => { const g = new THREE.BufferGeometry(), pos = [], r = 0.5; for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283, b = (k + 1) / 8 * 6.283; pos.push(0, 1, 0, Math.cos(a) * r, 1, Math.sin(a) * r, Math.cos(b) * r, 1, Math.sin(b) * r); } pos.push(0, 0, 0, 0.04, 0, 0, 0, 1, 0); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); const n = g.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0); return g; })();
     return (this.G = { tuft: mk(5, 0.09, 0.35), weed: mk(7, 0.06, 0.25), ros, flw }); },
   clear() { for (const o of this.objs) { PV.scene.remove(o); o.dispose && o.dispose(); } this.objs = []; },
+  // REN-03: un solo material para todas las matas (antes se creaban 4 por cada movimiento de 8 m y nunca se liberaban).
+  material() { return this._mat || (this._mat = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide })); },
+  dispose() { this.clear(); if (this._mat) { this._mat.dispose(); this._mat = null; } if (this.G) { for (const k in this.G) this.G[k].dispose(); this.G = null; } this.last = null; },
   // alturas: terreno detallado (exacto) y bandas de los costados (vértice más cercano en celdas de 0,5 m)
   prep(R) { const res = R.res; this.R = R; this.hT = Core.terrainHeightFn(R.ter, R.bbox, R.o.res); const H = new Map(), key = (x, y) => (Math.round(x * 2) + 200000) * 400000 + Math.round(y * 2) + 200000;
     for (const m of R.meshes) if (m.sideVis || (m.route && /grass|verge|side_|^tc_/.test(m.mat) && !m.physOnly)) for (const v of m.v) { const k = key(v[0], v[1]); if (!H.has(k)) H.set(k, v[2]); }
@@ -298,7 +301,7 @@ const PVGRASS = { on: true, last: null, objs: [],
           if (mt === 'weed' || coiron || (arc < 0.9 && arc > 0.05 && u < 0.35)) T.weed.push([x, y, z, 0.2 + 0.25 * u, dry]);
           else if (u < 0.05) T.flw.push([x, y, z, 0.07 + 0.05 * u * 20, dry]); else if (u < 0.12) T.ros.push([x, y, z, 0.06 + 0.06 * (u - 0.05) * 14, dry]); else T.tuft.push([x, y, z, 0.06 + 0.11 * u, dry]); } }
       rmin = rmax; }
-    const mat = (col) => new THREE.MeshLambertMaterial({ color: col, side: THREE.DoubleSide }), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), Sc = new THREE.Vector3(), cl = new THREE.Color();
+    const mat = () => this.material(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), Sc = new THREE.Vector3(), cl = new THREE.Color();
     const put = (geo, list, base, colFn, flat) => { if (!list.length) return; const im = new THREE.InstancedMesh(geo, mat(0xffffff), list.length);
       list.forEach((p, k) => { E.set(flat ? 0 : (hashU(k, 1, 31) - 0.5) * 0.3, hashU(k, 2, 31) * 6.283, flat ? 0 : (hashU(k, 3, 31) - 0.5) * 0.3); Q.setFromEuler(E); V.set(p[0], p[2] - 0.01, -p[1]); const sc = p[3]; Sc.set(flat ? sc : sc * 0.9, flat ? 1 : sc, flat ? sc : sc * 0.9); M.compose(V, Q, Sc); im.setMatrixAt(k, M); colFn(cl, p, k); im.setColorAt(k, cl); });
       im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.frustumCulled = false; im.receiveShadow = true; PV.scene.add(im); this.objs.push(im); };
