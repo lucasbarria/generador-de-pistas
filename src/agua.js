@@ -147,7 +147,7 @@ function aguaBarro(res, C, barro, rn, add, newMesh) {
         S.push(hi - lo >= 0.008 ? { d, i, t, fi, sb, lo, hi, hw } : null); }
       // 2) tramos mojados / secos alternados con la cobertura objetivo (semilla reproducible)
       const cov = Math.max(0.2, Math.min(0.95, cfg.cov * (T0.r ? 0.6 : 1) * (0.85 + 0.3 * rn()))), fph = rn() * 100, fv = d => 0.85 + 0.25 * (0.5 + 0.5 * Math.sin(d * 0.07 + fph) * Math.cos(d * 0.031 + fph * 0.7)) /* 13/12: nivel apenas variable (test362: con 0,4–1,15 se cortaba en cadenas de hojas) */, wet = new Uint8Array(S.length);
-      for (let k = Math.floor(rn() * 8); k < S.length;) { const Lw = Math.round((0.6 + 13.4 * Math.pow(rn(), 2)) / DS), Ld = Math.max(1, Math.round(Lw * (1 - cov) / cov * (0.4 + 2.2 * rn()))); /* 13/12 test354: largos 2–14 m y huecos muy variables (con 0,8–7,8 m y 3 pasadas seguía el patrón de lentes) */
+      for (let k = Math.floor(rn() * 8); k < S.length;) { const Lw = Math.round((2.5 + 11.5 * Math.pow(rn(), 1.5)) / DS), Ld = Math.max(Math.round(0.6 / DS), Math.round(Lw * (1 - cov) / cov * (0.4 + 2.2 * rn()))); /* 13/12 test365: tramos de 0,6–2 m con huecos chicos → cadena de hojas; ahora mínimo 2,5 m y huecos ≥ 0,6 m */ /* 13/12 test354: largos 2–14 m y huecos muy variables (con 0,8–7,8 m y 3 pasadas seguía el patrón de lentes) */
         for (let j = k; j < Math.min(S.length, k + Lw); j++) wet[j] = 1; k += Lw + Ld; }
       // 3) nivel: fondo + fracción de la profundidad, suavizado ±1 m, siempre entre fondo + 4 mm y labio − 6 mm
       const z = S.map((q, k) => { if (!q || !wet[k]) return null; let sw = 0, w = 0; for (let j = Math.max(0, k - 1); j <= Math.min(S.length - 1, k + 1); j++) /* 13/12 test363: con ±1 m el fondo ondulado (pasadas que se cruzan) cortaba el agua en cadenas de hojas; ±0,25 m sigue el fondo */ { const r = S[j]; if (!r) continue; sw += r.lo + Math.min(0.92, cfg.fill * fv(r.d)) * (r.hi - r.lo); w++; }
@@ -160,8 +160,8 @@ function aguaBarro(res, C, barro, rn, add, newMesh) {
       const ok = S.map((q, k) => { if (!q || z[k] == null) return false; const [e0, e1] = edges(q, z[k]); return e1 - e0 >= 0.03 && libre(q, e0, e1); });
       const ph = rn() * 100, ruido = (d, f) => 0.5 + 0.5 * Math.sin(d * f + ph) * Math.cos(d * f * 0.37 + ph * 1.7);
       for (let k0 = 0; k0 < S.length; k0++) { if (!ok[k0]) continue; let k1 = k0; while (k1 + 1 < S.length && ok[k1 + 1]) k1++;
-        const len = (k1 - k0) * DS; if (len < 0.5) { k0 = k1; continue; }
-        const Lt = Math.min(len / 2, 0.5 + 0.5 * rn()), Lt1 = Math.min(len / 2, 0.5 + 0.5 * rn()); m = (!m || m.v.length > 30000) ? newMesh() : m; let prev = null;
+        const len = (k1 - k0) * DS; if (len < 1.2) { k0 = k1; continue; } /* 13/12: sin charquitos sueltos de < 1,2 m */
+        const Lt = Math.min(len / 2, 0.25 + 0.35 * rn()), Lt1 = Math.min(len / 2, 0.25 + 0.35 * rn()); /* puntas más cortas: menos forma de hoja */ m = (!m || m.v.length > 30000) ? newMesh() : m; let prev = null;
         // nivel y orilla real por muestra (a lo sumo ±0,2 m del fondo: el surco del barro mide ~0,48 m) y orilla suavizada ±0,75 m;
         // se usa la más angosta de las dos → el borde no salta de muestra en muestra (test322) y nunca pasa sobre la malla.
         const R = []; for (let k = k0; k <= k1; k++) { const q = S[k], u = (k - k0) * DS, f = Math.max(0, Math.min(1, u / Lt, (len - u) / Lt1)), L = q.lo + 0.002 + (z[k] - q.lo - 0.002) * Math.pow(f, 0.6), [a, b] = edges(q, L);
