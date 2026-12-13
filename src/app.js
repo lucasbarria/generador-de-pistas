@@ -9019,7 +9019,7 @@ photoReady.then(async () => { try { await MATLIB.apply(); } catch (e) { } render
 
 
 // ---------- Versión: qué compilación es esta y si es la última publicada en GitHub ----------
-const BUILD = {"id": "05c9d68d9634", "date": "2026-11-25T02:04:26Z", "version": "2026.11.25+05c9d68", "base": "601473e0f00b79c7fa84fc7127456f640c710afe", "baseStatus": "ok"};
+const BUILD = /*BUILD*/null; // 13/12 (SEG-06): el build mete los datos reales; quedaba fijo el del 25/11 desde 65063f3
 const VER = {
   repo: 'lucasbarria/generador-de-pistas',
   set(state, txt, cls) { const el = $('#verInfo'); if (!el) return; const b = BUILD || {}; const dt = b.date ? new Date(b.date).toLocaleString() : '?';
