@@ -1327,7 +1327,7 @@ function barroMixData(d, N, hum) {
     const rem = Math.max(ss(0.55, 0.68, fR) * 0.75, edge * ss(0.35, 0.55, fR), 0.45) * (1 - comp) * (1 - 0.7 * sat); // algo de grumo en todo lo no pisado
     // color base: terroso / rojizo / marrón oscuro en manchones grandes
     const hv = pn(u, v, 5, 4, 61), dk = ss(0.55, 0.82, pn(u, v, 3, 3, 62)) * 0.65;
-    let r = 92 + (95 - 92) * hv, g = 71 + (64 - 71) * hv, b = 51 + (46 - 51) * hv; r += (68 - r) * dk; g += (47 - g) * dk; b += (33 - b) * dk; // marrón chocolate (con [68,51,39] los manchones se leían grises)
+    let r = 88 + (91 - 88) * hv, g = 74 + (68 - 74) * hv, b = 60 + (54 - 60) * hv; r += (64 - r) * dk; g += (52 - g) * dk; b += (42 - b) * dk; /* 13/12 (IMG_7140): marrón más grisáceo, menos rojizo */ // marrón chocolate (con [68,51,39] los manchones se leían grises)
     let Lm = 1 + det * 1.1 * (1 - 0.65 * comp) + (mid - 0.5) * 0.34 * (1 - 0.6 * comp) * (1 - 0.5 * sat);
     // compactado por las ruedas: liso, apenas más claro, estrías finas a lo largo (u entero por tile)
     if (comp > 0) { const st = (Math.sin(2 * Math.PI * (u * 150 + 2.5 * pn(u, v, 6, 3, 44))) * 0.6 + Math.sin(2 * Math.PI * (u * 340 + 4 * pn(u, v, 11, 5, 46))) * 0.4) * ss(0.45, 0.8, pn(u, v, 30, 3, 45)); Lm += comp * (0.04 + 0.05 * st); r *= 1 + 0.03 * comp; }
