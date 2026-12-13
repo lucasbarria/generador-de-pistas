@@ -152,3 +152,14 @@ Estados: PREPARADO, ENVIADO, EN EJECUCIÓN, COMPLETADO, FALLIDO, CANCELADO, BLOQ
 - 367 (curvas_rodadas17, run_20261213_155101_976591): puntas 0,7–1,5 m aguzadas; horquilla de barro (vistas_curvas12 h2): canales siguiendo las rodadas curvas. APROBADO (vista).
 - 368 (curvas_rodadas18, run_20261213_162101_070810): descarta tiras < 7 cm; diferencia visual mínima (0,3 % píxeles). APROBADO.
 - Física de huellones e hielo: IMPLEMENTADO — NO VALIDADO (manejo de Lucas).
+
+## MISIÓN CONSOLIDACIÓN — E0 (13/12, 16:50–17:25)
+| ID | Hallazgo | Archivos | Cambio | Tests | Resultado |
+|---|---|---|---|---|---|
+| e0-seg04 | SEG-04 | build.py, config/build_manifest.json, tests/test_build_manifest.py | Manifiesto de recursos; valida existencia, tamaño mínimo y sha256 (versionados) antes de escribir; falla nombrando el archivo; `--permitir-faltantes` solo para obligatorios no versionados | pytest 10 | VALIDADO AUTOMÁTICAMENTE. index.html idéntico byte a byte con los mismos recursos |
+| e0-cli01 | CLI-01 | src/ui_v2.js, tests/ui_v2_nieve.test.js | «Nieve» en UI simple activa snowRoad y snowAlt 0 m sin pisar valores manuales | node 4 | VALIDADO AUTOMÁTICAMENTE; captura AC pendiente. Riesgo: applyBiome desmarca #snow si el bioma no es montaña |
+| e0-cli02 | CLI-02 | src/agua.js, tests/agua_cuneta_frio.test.js | Sin charcos de cuneta sobre nieve/hielo | node 5 | VALIDADO AUTOMÁTICAMENTE |
+| e0-seg01-03 | SEG-01/02/03 | src/app.js, src/editor3d.js, tests/seg_proyecto.test.js, tests/fixtures/proyecto_* | Escape + lista blanca de `kind` (#edits, #vpNear, #vpParams, historial); validador puro `ProyectoValida`; loadProject valida antes de tocar la UI; `schema: 2` + `meta` (versión, commit, buildId, idGeneracion) y aviso al abrir otra versión. Corrige clave `bank` duplicada en EDIT_TXT | node 11 | VALIDADO AUTOMÁTICAMENTE; prueba en navegador real pendiente |
+| e0-ac01 | AC-01, AC-02, SEG-11 | src/app.js (buildKN5, kn5MeshFinite), tools/kn5_auditoria.py, tools/kn5_preflight.py, tests/kn5_export_preflight.test.js, tests/test_kn5_preflight.py | Limpieza de TEXDEDUP antes de TEXREFS (bug reproducido en Chrome headless y corregido); finitud de mallas antes de escribir; preflight de KN5/ZIP con código de salida | node 2, pytest 13 | VALIDADO AUTOMÁTICAMENTE |
+Conteo tras integrar: node 238 pass / 17 fail (mismas 17); pytest 86 pass / 1 fail / 1 skip. Commits locales (cherry-pick desde worktrees aislados): ver `git log` 34c05a8..4c02548.
+- resp01 (cola PC): SEG-05 respaldo local en `C:\Users\Lucas\respaldos_generador\respaldo_20261213\` — en curso. PC: 82 commits locales no en origin (son los mismos cambios aplicados por `git am`, con otros hashes; origin ya tiene el contenido equivalente).
