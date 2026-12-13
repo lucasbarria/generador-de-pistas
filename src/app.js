@@ -1409,7 +1409,7 @@ function surfGenCanvas(m, sinFoto) {
 const RODADA_VAR = {
   // test284 (AC): con k 1,12 y saturación 0,55 las rodadas se veían como franjas amarillas pintadas: la calzada (multicapa) se ve más
   // oscura y apagada que su foto. Ahora apenas más claras que el piso, casi sin saturación y más transparentes.
-  fade_rodada:       { k: 0.86, sat: 0.3, con: 0.25, a: 0.6, tint: [1, 0.99, 0.97] },
+  fade_rodada:       { k: 0.8, sat: 0.3, con: 0.25, a: 0.6, aMul: 1.5, tint: [1, 0.99, 0.97] }, // test350 (Lucas: más visibles en ripio): con mezcla real se ven, pero apenas; algo más oscuras y opacas
   fade_rodada_h:     { k: 0.62, sat: 0.35, con: 0.28, a: 0.65, tint: [0.97, 0.96, 0.95], tread: 0.12 }, // test306: con sat 0,6 las huellas en ripio mojado salían verde oliva // 11/12 (ref. 1, 11, 12, 13): en barro y tierra húmeda se ve el dibujo del neumático
   fade_rodada_asf:   { fixed: [64, 63, 61], con: 0.12, a: 0.45 },
   fade_rodada_asfm:  { fixed: [38, 39, 42], con: 0.10, a: 0.55 },
@@ -1418,7 +1418,7 @@ const RODADA_VAR = {
   fade_rodada_tierra_h: { k: 0.72, sat: 1.0, con: 0.25, a: 0.62, tint: [1, 0.97, 0.95], src: 'tierra', tile: 4, tread: 0.12 }, // test306: la tierra mojada usaba la huella de ripio (franjas oliva)
   fade_rodada_barro: { k: 0.9, sat: 1.0, con: 0.3, a: 0.6, tint: [1, 0.98, 0.95], src: 'mud', tile: 4, tread: 0.15, hum: 0.15 }, /* test339: con k 0,7 + hum 0,3 la huella salía casi negra junto al agua (con el sol arriba igual: no era sombra) */ // test306: idem en el barro. hum (12/12, barro con volumen): pared HÚMEDA del surco, más oscura hacia el centro (junto al agua) y sin cambio en el borde (alfa ya va a 0)
   fade_rodada_clavos: { clavos: true }, // hielo fase 2: neumáticos con clavos sobre hielo (atlas propio: clavosCanvas)
-  fade_salida: { fixed: [58, 47, 36], k: 0.62, sat: 0.85, con: 0.3, a: 0.95, aMul: 1.6, /* test349: con src 'mud' salía rojiza y escalonada: color fijo de tierra marrón; con mezcla real (blend 1) alcanza aMul 1,6 */ /* test345: sobre el pasto casi no se veía */ tint: [1, 0.97, 0.93], src: 'mud', tile: 4 }, /* test343: con src 'tierra' (tierra colorada) salía una raya rojiza */ // 12/12 test343: salida al pasto (core.js, SALIDAS): tierra arrastrada sobre el pasto, más oscura y opaca que la huella del camino; material propio para que el pasto 3D de CSP no crezca encima (OCCLUDING_MATERIALS_ALPHA)
+  fade_salida: { fixed: [36, 28, 21], k: 0.62, sat: 0.85, con: 0.3, a: 0.95, aMul: 1.6, /* test349: con src 'mud' salía rojiza y escalonada: color fijo de tierra marrón; con mezcla real (blend 1) alcanza aMul 1,6 */ /* test345: sobre el pasto casi no se veía */ tint: [1, 0.97, 0.93], src: 'mud', tile: 4 }, /* test343: con src 'tierra' (tierra colorada) salía una raya rojiza */ // 12/12 test343: salida al pasto (core.js, SALIDAS): tierra arrastrada sobre el pasto, más oscura y opaca que la huella del camino; material propio para que el pasto 3D de CSP no crezca encima (OCCLUDING_MATERIALS_ALPHA)
   fade_rodada_tierra: { k: 0.94, sat: 0.9, con: 0.22, a: 0.5, /* test291: con 0,78 eran manchas oscuras */ tint: [1, 0.98, 0.96], src: 'tierra', tile: 4 }, // test290: sobre la tierra colorada la rodada de ripio era una franja gris
 };
 // HIELO fase 2 · CLAVOS: atlas 512×2048 con las mismas medidas que las rodadas (8 columnas de 64 px, v = metros / 6, se repite a
