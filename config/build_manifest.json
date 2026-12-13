@@ -1,0 +1,219 @@
+{
+ "_comentario": [
+  "SEG-04: recursos que build.py incrusta en index.html. Se validan TODOS antes de escribir nada.",
+  "obligatorio=true: si falta, build.py aborta (salvo --permitir-faltantes, pensado para la nube donde no están los assets fuera de git).",
+  "obligatorio=false: fallback deliberado en la app; si falta se avisa y el marcador queda null / sin la clave.",
+  "min_bytes: mínimo estructural del formato (cabecera DDS = 128 B, etc.), no el tamaño real.",
+  "sha256: solo para recursos versionados en git (git ls-files). En .json se calcula con fin de línea LF (como lo guarda git), así no rompe en Windows con autocrlf. Si cambiás el archivo a propósito, actualizá el sha256 acá."
+ ],
+ "version": 1,
+ "recursos": [
+  {
+   "marcador": "MACRO_ESTEPA",
+   "ruta": "assets_ui/estepa_lejana_macro_1k.jpg",
+   "obligatorio": true,
+   "min_bytes": 125,
+   "versionado": true,
+   "sha256": "ad77ac22af84d4dc28935a27cbc4e97f74f1addf85ce41d8da34e8714c591384",
+   "descripcion": "Macro de estepa del farland (entorno.js)."
+  },
+  {
+   "marcador": "CATALOGO_BIBLIOTECA",
+   "ruta": "assets/biblioteca/catalogo.json",
+   "obligatorio": true,
+   "min_bytes": 2,
+   "versionado": true,
+   "sha256": "d2a7b4431152586561cd923cc841b2c83a6d72c2f7f8b7651090ee8f23def848",
+   "descripcion": "Catálogo de la Biblioteca."
+  },
+  {
+   "marcador": "PHYS",
+   "ruta": "config/parametros_fisicos.json",
+   "obligatorio": true,
+   "min_bytes": 2,
+   "versionado": true,
+   "sha256": "a16f79f2be53c85d93e92fe53b52abad4cf7007a8a368eed88fdc6a94bac25f7",
+   "descripcion": "Parámetros físicos (Etapa 4)."
+  },
+  {
+   "marcador": "AO_MANIFEST",
+   "ruta": "docs/manifiesto_canales_ao_rough_h.json",
+   "obligatorio": true,
+   "min_bytes": 2,
+   "versionado": true,
+   "sha256": "d721e8716ce374538b21269b7147715be5f70e61ce0d2c8a01299aeca39af11f",
+   "descripcion": "Manifiesto de canales AO/rough/h."
+  },
+  {
+   "marcador": "RENDER_PROFILES",
+   "ruta": "config/render/ac.json",
+   "obligatorio": true,
+   "min_bytes": 2,
+   "versionado": true,
+   "sha256": "a7ed2be7ba73aa6093bdbacf53dfbb27d726509a5b8b890105215e946adeb5c4",
+   "descripcion": "Perfil de render AC."
+  },
+  {
+   "marcador": "RENDER_PROFILES",
+   "ruta": "config/render/rbr.json",
+   "obligatorio": true,
+   "min_bytes": 2,
+   "versionado": true,
+   "sha256": "28ca835a4cb24de27ccad5587e0d2d31a012ba43a5f7cfca0e5955928e9f4492",
+   "descripcion": "Perfil de render RBR."
+  },
+  {
+   "marcador": "RBR_PHOTO_DDS",
+   "ruta": "assets_fuente/texturas_rbr/det_ripio_T_tierra_8m_test33.dds",
+   "obligatorio": true,
+   "min_bytes": 128,
+   "versionado": false,
+   "nota_versionado": "no versionado: solo existe en la PC de Lucas; se valida existencia + tamaño mínimo",
+   "descripcion": "Foto de detalle del camino RBR (sin ella el export tira \"Falta la foto de detalle RBR en el bundle\"). Se puede reemplazar con la variable PISO_DDS."
+  },
+  {
+   "marcador": "TF_PHOTOS",
+   "ruta": "assets_fuente/texturas_fotos/20261123_tarea_f_cunetas/tf_cordon_ripio_1k.dds",
+   "obligatorio": true,
+   "min_bytes": 128,
+   "versionado": false,
+   "nota_versionado": "no versionado: solo existe en la PC de Lucas; se valida existencia + tamaño mínimo",
+   "descripcion": "Tile de bordes tf_cordon_ripio (sin él tfBytes() tira error al exportar)."
+  },
+  {
+   "marcador": "TF_PHOTOS",
+   "ruta": "assets_fuente/texturas_fotos/20261123_tarea_f_cunetas/tf_cuneta_fondo_1k.dds",
+   "obligatorio": true,
+   "min_bytes": 128,
+   "versionado": false,
+   "nota_versionado": "no versionado: solo existe en la PC de Lucas; se valida existencia + tamaño mínimo",
+   "descripcion": "Tile de bordes tf_cuneta_fondo (sin él tfBytes() tira error al exportar)."
+  },
+  {
+   "marcador": "TF_PHOTOS",
+   "ruta": "assets_fuente/texturas_fotos/20261123_tarea_f_cunetas/tf_cuneta_pared_1k.dds",
+   "obligatorio": true,
+   "min_bytes": 128,
+   "versionado": false,
+   "nota_versionado": "no versionado: solo existe en la PC de Lucas; se valida existencia + tamaño mínimo",
+   "descripcion": "Tile de bordes tf_cuneta_pared (sin él tfBytes() tira error al exportar)."
+  },
+  {
+   "marcador": "TF_PHOTOS",
+   "ruta": "assets_fuente/texturas_fotos/20261123_tarea_f_cunetas/tf_pasto_ralo_1k.dds",
+   "obligatorio": true,
+   "min_bytes": 128,
+   "versionado": false,
+   "nota_versionado": "no versionado: solo existe en la PC de Lucas; se valida existencia + tamaño mínimo",
+   "descripcion": "Tile de bordes tf_pasto_ralo (sin él tfBytes() tira error al exportar)."
+  },
+  {
+   "marcador": "TF_PHOTOS",
+   "ruta": "assets_fuente/texturas_fotos/20261123_tarea_f_cunetas/tf_coiron_1k.dds",
+   "obligatorio": true,
+   "min_bytes": 128,
+   "versionado": false,
+   "nota_versionado": "no versionado: solo existe en la PC de Lucas; se valida existencia + tamaño mínimo",
+   "descripcion": "Tile de bordes tf_coiron (sin él tfBytes() tira error al exportar)."
+  },
+  {
+   "marcador": "CUNETA_DDS",
+   "ruta": "assets_fuente/texturas_rbr/cuneta_tierra_p5_8m_v9.dds",
+   "obligatorio": false,
+   "min_bytes": 128,
+   "versionado": false,
+   "nota_versionado": "no versionado: solo existe en la PC de Lucas; se valida existencia + tamaño mínimo",
+   "descripcion": "Opcional por diseño (build.py usa null si falta). cunetaBytes() devuelve null: la cuneta usa la textura generada."
+  },
+  {
+   "marcador": "TALUD_DDS",
+   "ruta": "assets_fuente/texturas_rbr/talud_mix_8m_v5.dds",
+   "obligatorio": false,
+   "min_bytes": 128,
+   "versionado": false,
+   "nota_versionado": "no versionado: solo existe en la PC de Lucas; se valida existencia + tamaño mínimo",
+   "descripcion": "Opcional por diseño (build.py usa null si falta). taludBytes() devuelve null: talud sin foto."
+  },
+  {
+   "marcador": "BANQ_DDS",
+   "ruta": "assets_fuente/texturas_rbr/banquina_mix_8m_v3.dds",
+   "obligatorio": false,
+   "min_bytes": 128,
+   "versionado": false,
+   "nota_versionado": "no versionado: solo existe en la PC de Lucas; se valida existencia + tamaño mínimo",
+   "descripcion": "Opcional por diseño (build.py usa null si falta). banqBytes() devuelve null: banquina sin foto."
+  },
+  {
+   "marcador": "PASTO_JPG",
+   "ruta": "assets_fuente/vegetacion/pasto_7022_talud.jpg",
+   "obligatorio": false,
+   "min_bytes": 125,
+   "versionado": false,
+   "nota_versionado": "no versionado: solo existe en la PC de Lucas; se valida existencia + tamaño mínimo",
+   "descripcion": "Opcional por diseño (build.py usa null si falta). Franja verde lisa sin foto de pasto."
+  },
+  {
+   "marcador": "DET_CUNETA_PNG",
+   "ruta": "assets_fuente/texturas_rbr/detalle_cuneta_ripio_v1.png",
+   "obligatorio": false,
+   "min_bytes": 57,
+   "versionado": false,
+   "nota_versionado": "no versionado: solo existe en la PC de Lucas; se valida existencia + tamaño mínimo",
+   "descripcion": "Opcional por diseño (build.py usa null si falta). Cuneta sin detalle de foto."
+  },
+  {
+   "marcador": "LEAF_ATLAS_PNG",
+   "ruta": "assets_fuente/vegetacion/hojas_v3_atlas_2x2.png",
+   "obligatorio": false,
+   "min_bytes": 57,
+   "versionado": false,
+   "nota_versionado": "no versionado: solo existe en la PC de Lucas; se valida existencia + tamaño mínimo",
+   "descripcion": "Opcional por diseño (build.py usa null si falta). Árboles sin atlas de hojas v3."
+  },
+  {
+   "marcador": "PISOS_JPG",
+   "ruta": "assets_fuente/pisos/asfalto.jpg",
+   "obligatorio": false,
+   "min_bytes": 125,
+   "versionado": true,
+   "sha256": "b950876c2f3b2b8ce4ba5d3a952b7a7c20fc958cd0bbc3a88bc6968285683789",
+   "descripcion": "Piso de foto asfalto. Opcional por diseño: si falta, la clave no se incrusta y la app usa el piso procedural."
+  },
+  {
+   "marcador": "PISOS_JPG",
+   "ruta": "assets_fuente/pisos/asfalto_mojado.jpg",
+   "obligatorio": false,
+   "min_bytes": 125,
+   "versionado": true,
+   "sha256": "4151d437284194b8b3d3c6c529683558661a8bff8aa4f6973725d91ac82eb4b1",
+   "descripcion": "Piso de foto asfalto_mojado. Opcional por diseño: si falta, la clave no se incrusta y la app usa el piso procedural."
+  },
+  {
+   "marcador": "PISOS_JPG",
+   "ruta": "assets_fuente/pisos/tierra.jpg",
+   "obligatorio": false,
+   "min_bytes": 125,
+   "versionado": true,
+   "sha256": "b34d05efade4886c67260a775d6847a5386b322128478c6c8858fd1960b9f7b4",
+   "descripcion": "Piso de foto tierra. Opcional por diseño: si falta, la clave no se incrusta y la app usa el piso procedural."
+  },
+  {
+   "marcador": "PISOS_JPG",
+   "ruta": "assets_fuente/pisos/nieve.jpg",
+   "obligatorio": false,
+   "min_bytes": 125,
+   "versionado": true,
+   "sha256": "36fbcfd4374b9d7e18e9bb84d2b07aa8e1a2dcfddc0e0622ea107a544c0d7666",
+   "descripcion": "Piso de foto nieve. Opcional por diseño: si falta, la clave no se incrusta y la app usa el piso procedural."
+  },
+  {
+   "marcador": "PISOS_JPG",
+   "ruta": "assets_fuente/pisos/hielo.jpg",
+   "obligatorio": false,
+   "min_bytes": 125,
+   "versionado": true,
+   "sha256": "80c1523b56262b9434475762dfedfda473d65bf52a4a29a746b3546413b4343f",
+   "descripcion": "Piso de foto hielo. Opcional por diseño: si falta, la clave no se incrusta y la app usa el piso procedural."
+  }
+ ]
+}
