@@ -106,3 +106,12 @@ Estados: PREPARADO, ENVIADO, EN EJECUCIÓN, COMPLETADO, FALLIDO, CANCELADO, BLOQ
 - **test344** (run_20261212_194845): color tierra marrón. La salida se ve como trazos oscuros cortados sobre el borde. Es angosta porque la cuneta interna limita cuánto puede salir (`fueraMax` ≈ 0,2–0,5 m).
   - Las vistas a 1,8 m quedaron debajo del terreno o dentro del pasto (descartadas).
   - PENDIENTE: que la salida se lea como un auto que se fue al pasto. Hace falta una huella más ancha y continua en banquinas sin cuneta y aplastar las matas 3D (tufts) en su recorrido. Ver una salida hacia afuera en ripio (en esta semilla la de afuera cayó en el hielo).
+
+## test345–349 (12/12, noche)
+- **test345**: con semilla 11 (`rod_semilla`) hay una salida hacia afuera en la horquilla de ripio. Donde el auto pisó ya no hay matas, pero el calco no se veía.
+- **test346**: la cola quedó trabada en la exportación de 20:28 a 21:49. Lucas finalizó la tarea y `zprobe01` confirmó que la cola volvió a correr.
+- **test347** (run_20261212_221445): sombra sobre barro con ambiente 1,0 / difusa 0,23. La sombra de los árboles ya no sale negra, sale gris como en el ripio: CORREGIDO. La salida seguía invisible.
+- **test348**: la salida quedó 7 cm sobre el perfil y seguía invisible. Al leer el kn5 encontré la causa: el calco `fade_salida` existe, pero solo el 12 % del atlas tiene alfa > 0,5, y con alpha-to-coverage AC descarta el resto.
+- **test349** (run_20261212_231259): con alfa ×2,4 (`aMul`) **la salida se ve**: una franja de tierra oscura sobre la banquina del lado de afuera de la horquilla, de unos 40 m. Pendiente: color algo rojizo, tramos con tonos escalonados, y falta la validación de Lucas.
+- Nota: la franja azul de la horquilla de barro es el hielo del tramo siguiente (las ediciones van por d del eje y del lado de adentro empiezan antes). No es un error.
+- Posible causa de que en ripio las huellas casi no se vean: igual que en la salida, el alfa de su atlas cae bajo 0,5 y alpha-to-coverage lo corta. Sin tocar hasta que Lucas lo valide.
