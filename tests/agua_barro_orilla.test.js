@@ -15,7 +15,7 @@ test('textura del agua del barro: orilla oscura, centro claro, marrón', () => {
     const o = (y * W + W / 2) * 4; assert.ok(d[o] > d[o + 1] && d[o + 1] > d[o + 2], 'el centro sigue siendo marrón (R > G > B)'); }
   orilla /= n; centro /= n;
   const B = x => mp.data[(128 * W + x) * 4 + 2]; assert.ok(B(W / 2) > B(1) + 120, `reflejo centro ${B(W / 2)} vs orilla ${B(1)}`); // test332: txMaps
-  assert.ok(orilla < 45, `orilla ${orilla.toFixed(1)}`); assert.ok(centro > orilla + 35, `centro ${centro.toFixed(1)} vs orilla ${orilla.toFixed(1)}`);
+  assert.ok(orilla < 45, `orilla ${orilla.toFixed(1)}`); assert.ok(centro > orilla + 20 /* 13/12 test362: agua más oscura (AC ×2) */, `centro ${centro.toFixed(1)} vs orilla ${orilla.toFixed(1)}`);
 });
 
 test('malla del agua del barro: U = 0 / 1 en las orillas, V en metros a lo largo', () => {

@@ -39,10 +39,10 @@ function puddleBarroCanvas() {
   for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) { const u = x / W, v = y / W, o = (y * W + x) * 4, e = Math.min(u, 1 - u);
     const orilla = 1 - ss(0.015, 0.06 + 0.03 * vn(0.5, v, 16), e);                       // línea fina de barro empapado
     const hondo = ss(0.45, 0.75, vn(u, v, 6) * 0.7 + vn(u, v, 12) * 0.3) * ss(0.1, 0.3, e);  // zonas algo más oscuras
-    const fn = vn(u, v, 20) * 0.55 + vn(u, v, 40) * 0.3 + vn(u, v, 80) * 0.15, esp = ss(0.66, 0.72, fn) * ss(0.06, 0.16, e); // espuma
-    let r = 90, gg = 76, b = 58; r -= 16 * hondo; gg -= 14 * hondo; b -= 11 * hondo;
-    r = r * (1 - esp) + 120 * esp; gg = gg * (1 - esp) + 112 * esp; b = b * (1 - esp) + 96 * esp;
-    r = r * (1 - orilla) + 52 * orilla; gg = gg * (1 - orilla) + 40 * orilla; b = b * (1 - orilla) + 29 * orilla;
+    const fn = vn(u, v, 20) * 0.55 + vn(u, v, 40) * 0.3 + vn(u, v, 80) * 0.15, esp = 0.55 * ss(0.72, 0.78, fn) * ss(0.06, 0.16, e); // espuma (13/12 test361: se veían puntos blancos)
+    let r = 66, gg = 54, b = 41; r -= 12 * hondo; gg -= 10 * hondo; b -= 8 * hondo; /* 13/12 test361: en AC (brillo ×2) se veía gris claro */
+    r = r * (1 - esp) + 92 * esp; gg = gg * (1 - esp) + 82 * esp; b = b * (1 - esp) + 66 * esp;
+    r = r * (1 - orilla) + 36 * orilla; gg = gg * (1 - orilla) + 27 * orilla; b = b * (1 - orilla) + 19 * orilla;
     const t = 3 * (vn(u, v, 64) - 0.5); d[o] = r + t; d[o + 1] = gg + t; d[o + 2] = b + t; d[o + 3] = 255;
     const q = (1 - esp) * (1 - orilla); md[o] = 60 + 160 * q; md[o + 1] = 90 + 140 * q; md[o + 2] = 20 + 180 * q; md[o + 3] = 255; }
   g.putImageData(im, 0, 0); cv.__obj = 1; mg.putImageData(mi, 0, 0); cv.__maps = mc; return cv;
@@ -131,7 +131,7 @@ function aguaBarro(res, C, barro, rn, add, newMesh) {
   // 13/12 (Lucas: "patrón muy visible"): con agua en TODAS las pasadas (hasta 8 + 6 de curva) quedaban decenas de lentes iguales en
   // filas. Ahora solo la principal y la secundaria más marcada (ni las de curva ni las salidas), con tramos de largo muy variable.
   const pm = P => { let s = 0; for (const v of P.I) s += v; return s / P.I.length; };
-  const tracks = RD ? RD.passes.filter(P => !P.curva && !P.salida).map(P => [P, (P.principal ? 10 : 0) + pm(P)]).sort((a, b) => b[1] - a[1]).slice(0, 2).flatMap(([P]) => [-1, 1].map(w => ({ P, w }))) : [-0.8, 0.8].map(s0 => ({ s0 }));
+  const tracks = RD ? RD.passes.filter(P => !P.curva && !P.salida).map(P => [P, (P.principal ? 10 : 0) + pm(P)]).sort((a, b) => b[1] - a[1]).slice(0, 3).flatMap(([P], r) => [-1, 1].map(w => ({ P, w, r }))) /* 13/12 (Lucas: varios huellones): 3 pasadas; las secundarias con menos agua */ : [-0.8, 0.8].map(s0 => ({ s0 }));
   const at = d => { let i = Math.max(0, Math.min(n - 2, Math.floor(d / ((dist[n - 1] - dist[0]) / (n - 1) || 2)))); while (i > 0 && dist[i] > d) i--; while (i < n - 2 && dist[i + 1] <= d) i++; return { i, t: Math.max(0, Math.min(1, (d - dist[i]) / ((dist[i + 1] - dist[i]) || 1))) }; };
   const occ = new Map(); let m = null, nTr = 0; // malla nueva solo al empezar un tramo (no se corta una tira al medio)
   // ocupación lateral por muestra: dos pasadas que se cruzan no apilan dos láminas
@@ -146,11 +146,11 @@ function aguaBarro(res, C, barro, rn, add, newMesh) {
         for (const e of [-0.36, -0.3, 0.3, 0.36]) hi = Math.max(hi, res.meshH(d, fi, s + e));
         S.push(hi - lo >= 0.008 ? { d, i, t, fi, sb, lo, hi, hw } : null); }
       // 2) tramos mojados / secos alternados con la cobertura objetivo (semilla reproducible)
-      const cov = Math.max(0.25, Math.min(0.95, cfg.cov * (0.85 + 0.3 * rn()))), wet = new Uint8Array(S.length);
+      const cov = Math.max(0.2, Math.min(0.95, cfg.cov * (T0.r ? 0.6 : 1) * (0.85 + 0.3 * rn()))), fph = rn() * 100, fv = d => 0.4 + 0.75 * (0.5 + 0.5 * Math.sin(d * 0.21 + fph) * Math.cos(d * 0.083 + fph * 0.7)) /* 13/12 test361: nivel variable → la tira se angosta y ensancha (no tabla pareja) */, wet = new Uint8Array(S.length);
       for (let k = Math.floor(rn() * 8); k < S.length;) { const Lw = Math.round((0.6 + 13.4 * Math.pow(rn(), 2)) / DS), Ld = Math.max(1, Math.round(Lw * (1 - cov) / cov * (0.4 + 2.2 * rn()))); /* 13/12 test354: largos 2–14 m y huecos muy variables (con 0,8–7,8 m y 3 pasadas seguía el patrón de lentes) */
         for (let j = k; j < Math.min(S.length, k + Lw); j++) wet[j] = 1; k += Lw + Ld; }
       // 3) nivel: fondo + fracción de la profundidad, suavizado ±1 m, siempre entre fondo + 4 mm y labio − 6 mm
-      const z = S.map((q, k) => { if (!q || !wet[k]) return null; let sw = 0, w = 0; for (let j = Math.max(0, k - 4); j <= Math.min(S.length - 1, k + 4); j++) { const r = S[j]; if (!r) continue; sw += r.lo + cfg.fill * (r.hi - r.lo); w++; }
+      const z = S.map((q, k) => { if (!q || !wet[k]) return null; let sw = 0, w = 0; for (let j = Math.max(0, k - 4); j <= Math.min(S.length - 1, k + 4); j++) { const r = S[j]; if (!r) continue; sw += r.lo + Math.min(0.92, cfg.fill * fv(r.d)) * (r.hi - r.lo); w++; }
         return Math.max(q.lo + 0.004, Math.min(q.hi - 0.006, sw / w)); });
       // 4) tiras (12/12, test322: se veían láminas rectangulares con cortes en escalón). Primero se buscan los tramos continuos
       //    válidos; en cada extremo el NIVEL baja hasta el fondo y el ancho se cierra en redondo a lo largo de 0,5–1 m, así la
