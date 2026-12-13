@@ -4793,8 +4793,11 @@ const RELIEF = {
     { const dens = $('#pozos') ? +$('#pozos').value : 1, R = rngOf(4211 + Math.round((+($('#wearSeed') && $('#wearSeed').value) || 1) * 17)), P = [];
       if (dens > 0) for (let dd = 40; dd < total - 40; dd += 6) { const hk = this.humAt(dd); if (R() > 0.27 * dens * (0.6 + 0.9 * hk)) continue;
         const enHuella = R() < 0.75, s0 = enHuella ? (R() < 0.5 ? -1 : 1) * (0.78 + (R() - 0.5) * 0.3) : (R() * 2 - 1) * 2.2;
-        P.push({ d: dd + R() * 6, s: s0, r: 0.35 + R() * 0.55 + 0.25 * hk, el: 1.1 + R() * 0.6, dep: 0.05 + R() * 0.07 + 0.03 * hk, rot: (R() - 0.5) * 0.6 }); }
-      this.POZOS = P; }
+        // 13/12 (Lucas: "pozos aleatorios, diferentes largos, cortos"): tamaño y alargamiento con colas largas (muchos chicos, algunos
+        // grandes y alargados a lo largo de la huella) y a veces un grupo de 2–3 pozos seguidos.
+        const pz = (d, s) => P.push({ d, s, r: 0.22 + 1.05 * R() ** 2.2 + 0.25 * hk, el: 1 + 2.6 * R() ** 2, dep: 0.04 + R() * 0.08 + 0.03 * hk, rot: (R() - 0.5) * 0.6 });
+        const d0 = dd + R() * 6; pz(d0, s0); if (R() < 0.22) { const ng = 1 + (R() < 0.4 ? 1 : 0); for (let g = 0; g < ng; g++) pz(d0 + (g + 1) * (0.9 + R() * 2.2), s0 + (R() - 0.5) * 0.35); } }
+      P.sort((a, b) => a.d - b.d); this.POZOS = P; } // ordenados por d (búsqueda binaria en el relieve; los grupos pueden pasar al siguiente paso)
     return this;
   },
   // desgaste: intensidad general, tránsito y semilla (la misma semilla da exactamente las mismas irregularidades)

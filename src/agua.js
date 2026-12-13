@@ -99,7 +99,7 @@ function aguaMeshes(B, res) {
     for (const T0 of tracks) { const sAt = i => T0.P ? T0.P.c[i] + T0.w * (RD.sepAt ? RD.sepAt(T0.P, i) : RD.sep) / 2 : T0.s0, vis = i => T0.P ? T0.P.I[i] : 1, h = []; for (let i = 0; i < res.n; i++) h.push(MH(i, sAt(i)));
       for (let i = 3; i < res.n - 3; i++) { if (vis(i) < 0.3 || frio(i) || barro(i)) continue; /* barro: aguaBarro */ if (!(h[i] <= h[i - 2] && h[i] <= h[i + 2] && h[i] <= h[i - 3] && h[i] <= h[i + 3])) continue; if (rn() > Math.min(0.9, 0.35 * hum(i) * C.dens * (T0.P ? (T0.P.principal ? 1 : 0.25) * (0.5 + 0.5 * vis(i)) : 1) /* las secundarias juntan menos agua: misma cantidad total aprox. que con 2 huellas */)) continue;
         const s = sAt(i), [nx, ny] = nrm(i), tx = res.T[i][0], ty = res.T[i][1], along = (rn() - 0.5) * 2, ds = (rn() - 0.5) * 0.12, cx = res.C[i][0] + nx * (s + ds) + tx * along, cy = res.C[i][1] + ny * (s + ds) + ty * along;
-        const len = (0.8 + 2.2 * rn()) * C.tam * (0.7 + 0.5 * hum(i)), wid = (0.2 + 0.18 * rn()) * C.tam, nivel = h[i] + 0.004 + 0.008 * hum(i);
+        const len = (0.35 + 5 * rn() ** 2.2) * C.tam * (0.7 + 0.5 * hum(i)), wid = (0.14 + 0.32 * rn() ** 1.5) * C.tam, /* 13/12: largos y anchos aleatorios con cola larga (muchos cortos, algunos largos) */ nivel = h[i] + 0.004 + 0.008 * hum(i);
         blob(m, cx, cy, nivel, len, wid, Math.atan2(ty, tx) + (rn() - 0.5) * 0.15, 14); nHue++; } } }
   let nBar = 0; if (C.hue && res.meshH) nBar = aguaBarro(res, C, barro, rn, add, () => { const m = { name: 'OBJECTS_AGUA_BARRO', mat: 'puddle_barro', v: [], uv: [], f: [] }; out.push(m); return m; });
   if (conAgua && C.dep && typeof RELIEF !== 'undefined' && RELIEF.POZOS && res.surfH) { const m = M('9603PUDDLE');
@@ -147,7 +147,7 @@ function aguaBarro(res, C, barro, rn, add, newMesh) {
         S.push(hi - lo >= 0.008 ? { d, i, t, fi, sb, lo, hi, hw } : null); }
       // 2) tramos mojados / secos alternados con la cobertura objetivo (semilla reproducible)
       const cov = Math.max(0.25, Math.min(0.95, cfg.cov * (0.85 + 0.3 * rn()))), wet = new Uint8Array(S.length);
-      for (let k = Math.floor(rn() * 8); k < S.length;) { const Lw = Math.round((2 + 12 * Math.pow(rn(), 1.5)) / DS), Ld = Math.max(1, Math.round(Lw * (1 - cov) / cov * (0.4 + 2.2 * rn()))); /* 13/12 test354: largos 2–14 m y huecos muy variables (con 0,8–7,8 m y 3 pasadas seguía el patrón de lentes) */
+      for (let k = Math.floor(rn() * 8); k < S.length;) { const Lw = Math.round((0.6 + 13.4 * Math.pow(rn(), 2)) / DS), Ld = Math.max(1, Math.round(Lw * (1 - cov) / cov * (0.4 + 2.2 * rn()))); /* 13/12 test354: largos 2–14 m y huecos muy variables (con 0,8–7,8 m y 3 pasadas seguía el patrón de lentes) */
         for (let j = k; j < Math.min(S.length, k + Lw); j++) wet[j] = 1; k += Lw + Ld; }
       // 3) nivel: fondo + fracción de la profundidad, suavizado ±1 m, siempre entre fondo + 4 mm y labio − 6 mm
       const z = S.map((q, k) => { if (!q || !wet[k]) return null; let sw = 0, w = 0; for (let j = Math.max(0, k - 4); j <= Math.min(S.length - 1, k + 4); j++) { const r = S[j]; if (!r) continue; sw += r.lo + cfg.fill * (r.hi - r.lo); w++; }
