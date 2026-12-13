@@ -40,8 +40,8 @@ function puddleBarroCanvas() {
     const orilla = 1 - ss(0.015, 0.06 + 0.03 * vn(0.5, v, 16), e);                       // línea fina de barro empapado
     const hondo = ss(0.45, 0.75, vn(u, v, 6) * 0.7 + vn(u, v, 12) * 0.3) * ss(0.1, 0.3, e);  // zonas algo más oscuras
     const fn = vn(u, v, 20) * 0.55 + vn(u, v, 40) * 0.3 + vn(u, v, 80) * 0.15, esp = 0.55 * ss(0.72, 0.78, fn) * ss(0.06, 0.16, e); // espuma (13/12 test361: se veían puntos blancos)
-    let r = 66, gg = 54, b = 41; r -= 12 * hondo; gg -= 10 * hondo; b -= 8 * hondo; /* 13/12 test361: en AC (brillo ×2) se veía gris claro */
-    r = r * (1 - esp) + 92 * esp; gg = gg * (1 - esp) + 82 * esp; b = b * (1 - esp) + 66 * esp;
+    let r = 88, gg = 71, b = 52; r -= 14 * hondo; gg -= 12 * hondo; b -= 9 * hondo; /* 13/12: test361 gris claro, test362 (66,54,41) se confundía con el barro → café con leche más cálido */
+    r = r * (1 - esp) + 108 * esp; gg = gg * (1 - esp) + 94 * esp; b = b * (1 - esp) + 74 * esp;
     r = r * (1 - orilla) + 36 * orilla; gg = gg * (1 - orilla) + 27 * orilla; b = b * (1 - orilla) + 19 * orilla;
     const t = 3 * (vn(u, v, 64) - 0.5); d[o] = r + t; d[o + 1] = gg + t; d[o + 2] = b + t; d[o + 3] = 255;
     const q = (1 - esp) * (1 - orilla); md[o] = 60 + 160 * q; md[o + 1] = 90 + 140 * q; md[o + 2] = 20 + 180 * q; md[o + 3] = 255; }
