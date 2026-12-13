@@ -72,6 +72,14 @@
   function smoothArr(a, r, closed) { const n = a.length, o = new Float32Array(n); if (r < 1) { o.set(a); return o; }
     for (let i = 0; i < n; i++) { let s = 0, w = 0; for (let j = -r; j <= r; j++) { let k = i + j; if (closed) k = ((k % n) + n) % n; else if (k < 0 || k >= n) continue; const ww = 1 - Math.abs(j) / (r + 1); s += a[k] * ww; w += ww; } o[i] = s / w; } return o; }
 
+  // SUP-07: peso del piso NUEVO (b) en una transición con t ∈ [0,1] (smoothstep de perfilAt). Se vuelve a la coordenada lineal de
+  // la rampa (u), se le suma un corrimiento irregular según la posición lateral s (borde no recto) y se funde en ±FUNDIDO.
+  const FUNDIDO = 0.2, BORDE = 0.12;
+  function pesoTransicion(t, d, s, seed) {
+    const tc = Math.max(0, Math.min(1, t)), u = 0.5 - Math.sin(Math.asin(1 - 2 * tc) / 3); // inversa de 3u² − 2u³
+    const j = BORDE * ((vn1(s / 0.9 + d / 40, seed + 77) - 0.5) * 1.6 + (vn1(s / 0.31 + d / 13, seed + 78) - 0.5) * 0.6);
+    const x = Math.max(0, Math.min(1, (u + j - 0.5 + FUNDIDO) / (2 * FUNDIDO))); return x * x * (3 - 2 * x);
+  }
   function build(o) {
     const dist = o.dist, n = dist.length; if (!n) return null;
     const step = n > 1 ? (dist[n - 1] - dist[0]) / (n - 1) : 1, seed = (o.seed | 0) || 1, R = rng(seed * 31 + 7);
@@ -173,6 +181,18 @@
         const A = PERFIL[q.a] || PERFIL.ninguno, B = PERFIL[q.b] || PERFIL.ninguno, t = q.t || 0, a = ext(A), b = ext(B), o = { nombre: t < 0.5 ? q.a : q.b, P: t < 0.5 ? A : B };
         for (const k of Object.keys(a)) o[k] = a[k] * (1 - t) + b[k] * t; return o; },
       perfil(d) { return this.perfilMix(d).P; },
+      // SUP-07 (13/12): calco de rodada en un cambio de piso. Antes perfil(d) cambiaba de calco de golpe en t = 0,5: una línea
+      // recta a lo ancho y, como cada estación tiene UN solo dueño, el tramo entre la última estación del calco viejo y la primera
+      // del nuevo quedaba sin huella (medido: ripio hasta 298 m, barro desde 300 m). calcoPesos(d, s) da el peso (0–1) de cada
+      // calco en (d, s): los dos se superponen en un fundido de unos metros (FUNDIDO, en fracción de la rampa de perfilAt, que en
+      // core.js es de 16 m → ±3,2 m) con un borde irregular a lo ancho (BORDE, ±2 m, ruido suave por s y d con la semilla).
+      // Los pesos suman 1 si los dos pisos tienen calco (sin hueco); si uno no tiene (asfalto→«ninguno») la huella se desvanece.
+      // Pensado para recortar el ancho de cada cinta por su peso (como el recorte por cobertura del hielo en core.js).
+      calcoPesos(d, s) { const q = perfilAt(d), out = {};
+        if (typeof q === 'string') { const m = (PERFIL[q] || PERFIL.ninguno).mat; if (m) out[m] = 1; return out; }
+        const A = (PERFIL[q.a] || PERFIL.ninguno).mat, B = (PERFIL[q.b] || PERFIL.ninguno).mat, wB = pesoTransicion(q.t || 0, d, s || 0, seed);
+        if (A) out[A] = (out[A] || 0) + 1 - wB; if (B) out[B] = (out[B] || 0) + wB; return out; },
+      calcoPeso(mat, d, s) { const w = this.calcoPesos(d, s)[mat]; return w > 0 ? w : 0; },
       // vis (12/12): false/undefined = malla FÍSICA (profFis/labioFis, principal con prinFis, sin irregularidad);
       // true = malla VISIBLE (prof/labio, principal con prin, irregularidad irr). Sin profFis en el perfil las dos coinciden
       // salvo prin/irr (solo barro los trae).
@@ -253,6 +273,6 @@
           d[o] = R; d[o + 1] = G; d[o + 2] = B; d[o + 3] = Math.round(255 * Math.max(0, Math.min(0.85, a))); } } }
     return { data: d, W, H, CW };
   }
-  const API = { build, PERFIL, perfilDeClave, estadoClavos, ESTADOS_CLAVOS, nieveAtlas, current: null };
+  const API = { build, PERFIL, pesoTransicion, FUNDIDO, perfilDeClave, estadoClavos, ESTADOS_CLAVOS, nieveAtlas, current: null };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else G.RODADAS = API;
 })(typeof window !== 'undefined' ? window : globalThis);
