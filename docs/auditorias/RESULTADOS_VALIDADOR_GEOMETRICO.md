@@ -128,3 +128,39 @@ Serpentinas de 2–3 vueltas, separación entre ejes 10–40 m, radio de vuelta 
 - El solape solo mira mallas de costado con `ri` (no la malla de terreno ni las mezclas `blend`, que copian la de abajo) y `Lnc = W + 2·EX`: un pliegue dentro de la misma curva (GEO-01) se cuenta como invertida, no como solape.
 - La normal se evalúa con el orden de índices tal como lo escribe `core.js` (CCW visto desde arriba = +Z); si un exportador da vuelta el winding, el criterio se invierte con él.
 - Las cifras de GEO-02 dependen de la ladera porque el costado sigue el terreno; no se midió física en AC.
+
+## E4 · arreglo de GEO-01 / GEO-02 / GEO-03 en `src/core.js` (13/12/2026)
+
+Base: HEAD 505e5bc. Tests nuevos en `tests/geo_e4_costados.test.js`; en `escenarios.json` R5, R8, zigzag 14 y zigzag 20 con ladera 25 % pasaron de `conocido` a limpios y los techos de desvío bajaron (R5 1,6 · R8 1,35 · R12 1,25 · zigzags 1,1 m).
+
+### Qué se cambió
+
+- **GEO-01** (`pos()` → `latS()`): el límite del costado interno ya no sale solo de `K` (suavizado dos veces: R 5 m → 1/K ≈ 6,4 m). Se calcula también el pliegue **discreto real** entre estaciones seguidas: la fila a distancia `s` se invierte cuando `(C[i+1]−C[i])·t + s·(N[i+1]−N[i])·t ≤ 0`; se toma el 85 % de ese `s` y vale en ±2 estaciones. En vez de recortar en seco (todas las columnas del talud colapsaban en un punto → paredes verticales), las columnas se **comprimen** más allá de una rodilla `a = máx(0,7·L, L − 3)` con `a + (L−a)·u/(1+u)`: monótona, pendiente 1 en la rodilla, asíntota `L`. Lejos del límite la posición es idéntica a la de antes.
+- **GEO-02** (`LNB`/`HNB`, grilla de estaciones de 8 m armada en `buildRoute`; `core.js` no tenía índice espacial para el eje): por la normal de cada costado se busca la calzada de otro tramo (separación por el eje > `W + 2·EX`, igual que el validador; se saltean los puentes `o.bridge`). El costado se comprime para terminar 0,5 m antes de ese borde (rodilla `máx(W/2, L − 5)`: la calzada propia nunca se toca) y, cerca del otro tramo, su altura no puede pasar `h_calzada_vecina − 0,25 m + 0,6·distancia` (`hCapLat`): el terraplén del tramo de arriba se entierra bajo la cuneta del de abajo en vez de quedar como alero.
+- **GEO-03** (`limitaDesvio()` después de `smoothPts`): la componente **lateral** del corrimiento del eje respecto del trazado remuestreado se comprime suave entre 0,8 m (rodilla) y 1,2 m (techo); la corrección se suaviza igual que el eje (caja ±6 m, 2 pasadas) y se repite 3 veces. El corrimiento a lo largo (puntas de un recorrido abierto) no se toca. Parámetros en `Core.GEO03`.
+
+### Antes / después
+
+| escenario | antes: defectos (invertidas · solape encima) | después | desvío eje antes → después (m) | R geo antes → después (m) |
+|---|---|---|---|---|
+| horquilla_R5 | INVERTIDAS 30 (grass 22, ditchside 8) · SOLAPE 13 | limpio | 2,707 → 1,47 | 4,04 → 4,15 |
+| horquilla_R8 | INVERTIDAS 6 (grass) | limpio | 1,96 → 1,207 | 6,43 → 6,67 |
+| horquilla_R12 | limpio | limpio | 1,42 → 1,10 | 10,45 → 10,73 |
+| zigzag_14 | SOLAPE 131 (grass), dz 0,84 m | limpio | 1,088 → 0,989 | — |
+| zigzag_20 | limpio | limpio | 1,083 → 0,996 | — |
+| zigzag_20_ladera25 | SOLAPE 45 (grass), dz 0,70 m | limpio | 1,083 → 0,996 | — |
+| zigzag_24_ladera25 | limpio | limpio | 1,08 → 0,989 | — |
+| rectas (cresta, cuneta, bache, lomo, salto, pisos) | limpio | limpio (misma malla) | 0 → 0 | — |
+
+- **Calzada tapada por caras** (chequeo nuevo, más estricto que el conteo de vértices): R5 11 puntos → 0; zigzag 14: 625 (dz 0,89 m) → 0; zigzag 20 ladera 25 %: 68 (dz 0,75 m) → 0.
+- **Caras de costado casi verticales (> 80°)**: R5 32 → 0, R8 18 → 0, R12 16 → 0 (eran las columnas colapsadas por el recorte en seco). Compromiso: en zigzag 14 quedan 183 caras entre 60° y 80° (antes 0): el talud de cada tramo entra en los 7 m entre calzadas con 3,5 m de desnivel.
+- **Barrido de 50 semillas**: caras invertidas 89 en 10 semillas → **0**; solape 4900 vértices en 38 semillas → 863 en **2** (semillas 28 y 49, con separación entre ejes 10,4 / 11,05 m y ancho 11,5 / 11,8 m: las calzadas se pisan, no hay lugar para ningún costado). Desvío del eje: mejora en 46 semillas, no empeora en ninguna.
+- **Grilla extra** (horquillas R 4–14 × ancho 5/7/9 × ladera 0/25 %, zigzag 12–20 m × ancho 5/7/9 × ladera 0/15/30 %): 55 casos con defectos → 2 (R4 con ancho 9: separación 8 m < ancho).
+- **No regresión**: tres rutas normales (curvas R ≈ 140 m, R ≈ 40 m y casi recta, con ladera y pendiente) dan **el mismo hash** de malla (vértices a 1 mm, caras, nombres y materiales) que en 505e5bc; queda fijado en `tests/geo_e4_costados.test.js`. Tiempo de `buildRoute` en 6 km: 763 → 713 ms (ruido).
+
+### Compromisos y riesgos
+
+- GEO-03 no llega a 0: el techo de 1,2 m sobre el remuestreado más el suavizado de la corrección deja R5 en 1,47 m. Medido: rodilla/techo 0,3/0,6 m con 1 pasada deja R5 en 1,53 m y ya mueve las vueltas de R 16 m (zigzag 1,08 → 0,68 m); 0,8/1,2 m con 6 pasadas deja R5 en 1,23 m. Se dejó 0,8/1,2 m × 3 pasadas (solo actúa en curvas de R ≲ 15 m) (el salto máximo de curvatura entre estaciones no cambia: R5 0,0233 → 0,0230 1/m).
+- El perfil `SP` (y `xe` en `routeSegs`) no cambia: solo se comprime su ubicación en planta y se baja su altura junto a otro tramo. `buildTerrain` sigue hundiendo el terreno hasta el `xe` sin comprimir; en el hueco entre el costado recortado y el tramo vecino lo cubre el costado del otro tramo, pero no se midió con terreno real.
+- Las piedras/ramas del cordón (`cordonMesh`, excluidas del validador) usan `pos()`, así que siguen la compresión en planta, pero no el techo de altura `hCapLat`.
+- Las calzadas que se pisan (separación entre ejes < ancho) siguen con solape: es un trazado de entrada imposible y se deja visible para el validador.

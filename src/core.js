@@ -60,6 +60,27 @@ const Core = (() => {
     return xs.map((x, i) => [x, ys[i]]);
   }
 
+  // GEO-03: el suavizado del eje (caja ±6 m, 2 pasadas) mete la horquilla hacia adentro (R 5 m → 2,7 m de desvío y radio
+  // geométrico 4 m). Donde el desvío respecto del trazado remuestreado pasa la rodilla, se lo comprime suave hacia el techo
+  // (misma curva que el límite lateral) y la corrección se suaviza igual que el eje, así no aparecen quiebres. Donde el
+  // desvío está por debajo de la rodilla (todas las curvas normales) la corrección es exactamente cero.
+  const DESVIO = { rodilla: 0.8, techo: 1.2, pasadas: 3 };
+  function limitaDesvio(C0, Cs, closed) {
+    const n = Cs.length; if (C0.length !== n || !(DESVIO.techo > DESVIO.rodilla)) return Cs;
+    const a = DESVIO.rodilla, L = DESVIO.techo, T0 = tangents(C0, closed);
+    for (let it = 0; it < DESVIO.pasadas; it++) { // la corrección suavizada pierde pico: unas pasadas más la acercan al techo
+      let cx = new Array(n).fill(0), cy = new Array(n).fill(0), any = false;
+      // solo la componente LATERAL (normal del trazado remuestreado): el corrimiento a lo largo (p. ej. en las puntas de un
+      // recorrido abierto, donde la ventana del suavizado queda truncada) no aparta el eje del trazado y no se toca
+      for (let i = 0; i < n; i++) { const nx = -T0[i][1], ny = T0[i][0], dn = (Cs[i][0] - C0[i][0]) * nx + (Cs[i][1] - C0[i][1]) * ny, m = Math.abs(dn); if (m <= a) continue;
+        const u = (m - a) / (L - a), m2 = a + (L - a) * u / (1 + u), f = Math.sign(dn) * (m2 - m); cx[i] = nx * f; cy[i] = ny * f; any = true; }
+      if (!any) break;
+      for (let p = 0; p < 2; p++) { cx = smooth1D(cx, 3, closed, true); cy = smooth1D(cy, 3, closed, true); }
+      Cs = Cs.map((q, i) => [q[0] + cx[i], q[1] + cy[i]]);
+    }
+    return Cs;
+  }
+
   function tangents(C, closed) {
     const n = C.length, T = [];
     for (let i = 0; i < n; i++) {
@@ -242,7 +263,7 @@ const Core = (() => {
     if (o.cache && o.cache.geo && o.cache.geo.key === geoKey) ({ C, T, dist, total, K, raw, CS, n, SLL, SLR, OFL, OFR } = o.cache.geo);
     else {
     C = resample(o.pts, step, closed);
-    C = smoothPts(C, 3, closed, 2);
+    C = limitaDesvio(C, smoothPts(C, 3, closed, 2), closed);
     if (o.shapeAt) { // ajustes de forma hechos a mano (arrastrando en 3D)
       let d = 0;
       C = C.map((p, i) => { if (i) d += Math.hypot(p[0] - C[i - 1][0], p[1] - C[i - 1][1]); const [dx, dy] = o.shapeAt(d); return [p[0] + dx, p[1] + dy]; });
@@ -864,8 +885,69 @@ const Core = (() => {
     // solo el perfil (alturas, peralte, ancho): para la edición en vivo, sin armar las mallas
     if (o.profileOnly) return { C, T, hs, raw, dist, total, n, K, W, SL, SURF, closed, CS, DL: DLs, DR: DRs, EX, surfH, SP, CKL, CKR, CF, cuts, CROWN, crownAt, tipos: BTT, pesos: BTW, variantes: VTT, fracciones: VFR, segs: routeSegs() };
 
-    // en horquillas cerradas, el borde interno no puede pasar el centro de la curva (evita que la malla se pliegue)
-    const pos = (i, s) => { const nx = -T[i][1], ny = T[i][0], k = K[i]; if (s * k > 0) { const lim = 0.85 / Math.abs(k); if (Math.abs(s) > lim) s = Math.sign(s) * lim; } return [C[i][0] + nx * s, C[i][1] + ny * s]; };
+    // ===== GEO-01 / GEO-02 · límite lateral de cada costado (LAT[0] = izquierda, s > 0; LAT[1] = derecha, s < 0) =====
+    // GEO-01: en horquillas cerradas el costado interno no puede pasar el centro de la curva. Antes se limitaba con K, que
+    // viene suavizado dos veces (R 5 m → 1/K ≈ 6–7 m) y el talud interno se plegaba (caras invertidas en R ≤ 8 m). Ahora el
+    // límite sale TAMBIÉN de la geometría discreta real: entre dos estaciones seguidas la fila a distancia s se invierte
+    // cuando (C[i+1] − C[i])·t + s·(N[i+1] − N[i])·t ≤ 0 (t = tangente media); se toma el 85 % de ese s.
+    // GEO-02: si por la normal de un costado aparece la calzada de OTRO tramo del recorrido (zigzag, caracol, horquilla
+    // apretada), el costado termina 0,5 m antes de su borde (índice espacial de estaciones, celdas de 8 m) y, cerca de ese
+    // tramo, no puede quedar por encima de su calzada (ver hCapLat). Sin tramos cercanos ni curvas cerradas no cambia nada.
+    const LAT = [new Float64Array(n).fill(Infinity), new Float64Array(n).fill(Infinity)], LNB = [new Float64Array(n).fill(Infinity), new Float64Array(n).fill(Infinity)], HNB = [new Float64Array(n).fill(NaN), new Float64Array(n).fill(NaN)];
+    for (let i = 0; i < n; i++) { const k = K[i]; if (k) LAT[k > 0 ? 0 : 1][i] = 0.85 / Math.abs(k); }
+    for (let i = 0; i < segCount; i++) { const j = (i + 1) % n, Ni = [-T[i][1], T[i][0]], Nj = [-T[j][1], T[j][0]];
+      let tx = T[i][0] + T[j][0], ty = T[i][1] + T[j][1]; const tl = Math.hypot(tx, ty); if (tl < 1e-9) continue; tx /= tl; ty /= tl;
+      const a = (C[j][0] - C[i][0]) * tx + (C[j][1] - C[i][1]) * ty, b = (Nj[0] - Ni[0]) * tx + (Nj[1] - Ni[1]) * ty;
+      if (Math.abs(b) < 1e-9 || a <= 0) continue;
+      const L = 0.85 * a / Math.abs(b), si = b < 0 ? 0 : 1; // b < 0: la fila se cierra hacia la izquierda (s > 0)
+      if (L < LAT[si][i]) LAT[si][i] = L; if (L < LAT[si][j]) LAT[si][j] = L; }
+    { // tramos cercanos (GEO-02)
+      const CEL = 8, G = new Map(), gk = (x, y) => Math.floor(x / CEL) + ',' + Math.floor(y / CEL);
+      for (let j = 0; j < n; j++) { const q = gk(C[j][0], C[j][1]); let a = G.get(q); if (!a) G.set(q, a = []); a.push(j); }
+      const Wm = Math.max(...W), Lnc = Wm + 2 * EX, sepD = (i, j) => { let d = Math.abs(dist[i] - dist[j]); if (closed) d = Math.min(d, total - d); return d; };
+      const reach = Wm / 2 + Math.max(...SP.map(p => Math.max(p[0].xe, p[1].xe))) + 1, ht = step * 0.6, MARG = 0.5;
+      const onBr = i => !!(o.bridge && o.bridge(C[i][0], C[i][1]));
+      for (let i = 0; i < n; i++) {
+        const r = Math.ceil(reach / CEL), cx = Math.floor(C[i][0] / CEL), cy = Math.floor(C[i][1] / CEL), Nx = -T[i][1], Ny = T[i][0], hw = W[i] / 2; let brI = null;
+        for (let gx = -r; gx <= r; gx++) for (let gy = -r; gy <= r; gy++) { const A = G.get((cx + gx) + ',' + (cy + gy)); if (!A) continue;
+          for (const j of A) { if (sepD(i, j) <= Lnc) continue;
+            const dx = C[i][0] - C[j][0], dy = C[i][1] - C[j][1]; if (dx * dx + dy * dy > (reach + W[j] / 2 + ht) ** 2) continue;
+            if (brI === null) brI = onBr(i); if (brI || onBr(j)) continue; // puentes: el otro tramo pasa por arriba / abajo
+            const tj0 = dx * T[j][0] + dy * T[j][1], nj0 = dx * -T[j][1] + dy * T[j][0], hwj = W[j] / 2 + MARG;
+            for (let si = 0; si < 2; si++) { const sd = si ? -1 : 1, tv = sd * (Nx * T[j][0] + Ny * T[j][1]), nv = sd * (Nx * -T[j][1] + Ny * T[j][0]);
+              let s0 = 0, s1 = Infinity, ok = true;
+              for (const [p0, v, h] of [[tj0, tv, ht], [nj0, nv, hwj]]) { if (Math.abs(v) < 1e-9) { if (Math.abs(p0) > h) ok = false; continue; }
+                let a = (-h - p0) / v, b = (h - p0) / v; if (a > b) [a, b] = [b, a]; s0 = Math.max(s0, a); s1 = Math.min(s1, b); }
+              if (!ok || s0 > s1 || s0 >= LNB[si][i]) continue;
+              const sl = s0 + MARG; // lateral sobre la calzada j donde entra el rayo (para la altura de esa calzada)
+              const pnj = Math.max(-W[j] / 2, Math.min(W[j] / 2, nj0 + nv * sl));
+              LNB[si][i] = s0; HNB[si][i] = surfH(j, pnj); } } }
+      }
+      for (let si = 0; si < 2; si++) { const raw = LNB[si]; if (!raw.some(Number.isFinite)) continue;
+        const ER = 6, mn = new Float64Array(n), hn = new Float64Array(n).fill(NaN);
+        for (let i = 0; i < n; i++) { let m = Infinity, h = NaN; for (let d = -ER; d <= ER; d++) { let j = i + d; if (closed) j = (j + n) % n; else if (j < 0 || j >= n) continue; if (raw[j] < m) { m = raw[j]; h = HNB[si][j]; } } mn[i] = m; hn[i] = h; }
+        const CAP = reach + 5, fin = Array.from(mn, v => Math.min(CAP, v)), sm = smooth1D(fin, 3, closed); // CAP: más allá de todo costado
+        for (let i = 0; i < n; i++) { const v = Math.min(sm[i], raw[i]); LNB[si][i] = v >= CAP - 1e-6 ? Infinity : Math.max(W[i] / 2 + 0.3, v); HNB[si][i] = hn[i];
+        } }
+    }
+    { // el límite de curvatura vale en ±2 estaciones (la fila de la estación vecina usa la misma vecindad)
+      for (let si = 0; si < 2; si++) { const a = LAT[si], b = Float64Array.from(a);
+        for (let i = 0; i < n; i++) for (let d = -2; d <= 2; d++) { let j = i + d; if (closed) j = (j + n) % n; else if (j < 0 || j >= n) continue; if (b[j] < a[i]) a[i] = b[j]; } }
+    }
+    // compresión suave más allá de una rodilla a: monótona (las columnas no se cruzan ni colapsan en un punto), pendiente 1
+    // en la rodilla y asíntota L. Curvatura: a = máx(0,7·L, L − 3). Tramo vecino: a = máx(W/2, L − 5) (nunca toca la calzada
+    // propia). Con los límites lejos del costado (caso normal) la posición no cambia.
+    const cmp = (x, L, a) => { if (x <= a) return x; const u = (x - a) / (L - a); return a + (L - a) * u / (1 + u); };
+    const latS = (i, s) => { const si = s > 0 ? 0 : 1, Lc = LAT[si][i], Ln = LNB[si][i]; let x = Math.abs(s);
+      if (Lc < Infinity) x = cmp(x, Lc, Math.max(0.7 * Lc, Lc - 3));
+      if (Ln < Infinity) x = cmp(x, Ln, Math.max(W[i] / 2, Ln - 5));
+      return s < 0 ? -x : x; };
+    const pos = (i, s) => { const nx = -T[i][1], ny = T[i][0]; s = latS(i, s); return [C[i][0] + nx * s, C[i][1] + ny * s]; };
+    // GEO-02 "bajar": cerca de otro tramo, el costado no puede quedar por encima de esa calzada. Techo = altura de la calzada
+    // vecina − 0,25 m junto a su borde, subiendo 0,6 m por metro al alejarse (el costado se entierra bajo la cuneta/talud
+    // del otro tramo en vez de quedar como un alero sobre la calzada). Solo actúa donde hay tramo cercano.
+    const hCapLat = (i, s, h) => { const si = s > 0 ? 0 : 1, L = LNB[si][i]; if (!(L < Infinity)) return h; const hn = HNB[si][i]; if (!Number.isFinite(hn)) return h;
+      const sp = Math.abs(latS(i, s)), gap = Math.max(0, L + 0.5 - sp); return Math.min(h, hn - 0.25 + 0.6 * gap); };
     // huellones (o.rutAt): dos surcos con bordes de barro levantado, tallados en la malla del camino (física real)
     const rutOff = (r, s) => { const rw = r.rw || 0.23, x = Math.abs(Math.abs(s - (r.c || 0)) - r.tw);
       if (x <= rw) { const t = x / rw; return -r.D * (1 - t * t); }                    // canal del surco (fondo redondeado)
@@ -1325,7 +1407,7 @@ const Core = (() => {
           // (cuneta honda vs banquina plana): dos superficies separadas hasta 0,5 m en el mismo d
           // (medido en test01: cortes d≈880-890 con 44,8° y paredes). Con SP las dos usan la MISMA fila.
           const i = ii % n, hw = W[i] / 2, sp0 = SP[i][side > 0 ? 0 : 1], P = sp0.pts;
-          const col = ([e, h], u) => { const [x, y] = pos(i, side * (hw + e)); return { x, y, h, u, i, sc: side * hw }; }, d = dist[i] + (ii >= n ? total : 0);
+          const col = ([e, h], u) => { const [x, y] = pos(i, side * (hw + e)); return { x, y, h: hCapLat(i, side * (hw + e), h), u, i, sc: side * hw }; }, d = dist[i] + (ii >= n ? total : 0);
           const A = P.slice(0, cut + 1).map((q, k) => col(q, q[2] != null ? q[2] : U[k])), Bc = P.slice(cut).map((q, k) => { const c = col(q, q[2] != null ? q[2] : q[0] / 5);
             if (o.sideLumpAt && k > 0 && k < P.length - cut - 2) c.h += o.sideLumpAt(d, side, q[0]); return c; }); // montículos del talud (catálogo de costados)
           // tira de barranco (biblioteca): en la cuneta va en la pared de afuera (del fondo al borde); sin cuneta, en el primer tramo del talud. u = 0 abajo, 1 arriba, a escala real
@@ -2373,6 +2455,6 @@ const Core = (() => {
     return mats.map(([name, tex, kd]) => `newmtl ${name}\nKa 1 1 1\nKd ${kd}\nKs 0 0 0\nd 1\nillum 1\nmap_Kd ${tex}\n`).join('\n');
   }
 
-  return { reliefAt, MAT, profileInterp, blocksOf, buildTrees, buildRocks, roadDistFn, patchTerrain, terrainHeightFn, makeProj, resample, smooth1D, buildRoute, buildArea, buildSideRoads, buildTerrain, toOBJ, toOBJParts, toMTL, computeNormals, clodN, yieldIfOver };
+  return { reliefAt, MAT, profileInterp, blocksOf, buildTrees, buildRocks, roadDistFn, patchTerrain, terrainHeightFn, makeProj, resample, smooth1D, buildRoute, buildArea, buildSideRoads, buildTerrain, toOBJ, toOBJParts, toMTL, computeNormals, clodN, yieldIfOver, GEO03: DESVIO };
 })();
 if (typeof module !== 'undefined') module.exports = Core;
