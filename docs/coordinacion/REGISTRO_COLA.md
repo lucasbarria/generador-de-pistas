@@ -130,3 +130,8 @@ Estados: PREPARADO, ENVIADO, EN EJECUCIÓN, COMPLETADO, FALLIDO, CANCELADO, BLOQ
   - Charcos en huellas: 0,35–5,4 m de largo, con cola larga.
   - Agua del surco del barro: tramos de 0,6–14 m.
   - En la horquilla de barro ahora hay tiras cortas y largas y un pozo grande irregular con agua. Falta la validación de Lucas.
+- **test358** (run_20261213_120309): huellones como en IMG_7140 de Lucas.
+  - Visual 15 cm de hondo con labio de 9 cm; la física sigue en 7,5 cm.
+  - Dibujo de cubierta en V marcado (tread 0,42) y red de grietas de secado (Voronoi, fuerte en seco y nada con lluvia).
+  - Agua de charcos y cunetas marrón turbia con la clase agua_barro, ya no azul.
+- **test359** (run_20261213_122453): barro marrón más grisáceo, más parecido a la foto. Falta la validación de Lucas.
