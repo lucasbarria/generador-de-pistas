@@ -157,7 +157,7 @@ function aguaBarro(res, C, barro, rn, add, newMesh) {
       //    orilla sigue cortando la malla real hasta la punta (sin borde recto ni escalón). Borde lateral irregular con ruido suave.
       const edges = (q, L) => { const ed = dir => { let e = 0; while (Math.abs(e) < 0.35 && res.meshH(q.d, q.fi, q.sb + e + dir * 0.01) < L) e += dir * 0.01; return q.sb + e; }; return [ed(-1), ed(1)]; };
       const key = q => Math.round(q.d / DS), libre = (q, e0, e1) => !(occ.get(key(q)) || []).some(([u, v]) => e0 < v + 0.02 && e1 > u - 0.02);
-      const ok = S.map((q, k) => { if (!q || z[k] == null) return false; const [e0, e1] = edges(q, z[k]); return e1 - e0 >= 0.03 && libre(q, e0, e1); });
+      const ok = S.map((q, k) => { if (!q || z[k] == null) return false; const [e0, e1] = edges(q, z[k]); return e1 - e0 >= 0.07 /* 13/12 test367: en la horquilla quedaban hojitas finas de 3–6 cm */ && libre(q, e0, e1); });
       const ph = rn() * 100, ruido = (d, f) => 0.5 + 0.5 * Math.sin(d * f + ph) * Math.cos(d * f * 0.37 + ph * 1.7);
       for (let k0 = 0; k0 < S.length; k0++) { if (!ok[k0]) continue; let k1 = k0; while (k1 + 1 < S.length && ok[k1 + 1]) k1++;
         const len = (k1 - k0) * DS; if (len < 1.2) { k0 = k1; continue; } /* 13/12: sin charquitos sueltos de < 1,2 m */
