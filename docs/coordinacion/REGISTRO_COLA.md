@@ -147,3 +147,8 @@ Estados: PREPARADO, ENVIADO, EN EJECUCIÓN, COMPLETADO, FALLIDO, CANCELADO, BLOQ
 - 365: color café con leche más cálido (OK), hojas siguen.
 - 366 (superficies_barro18, run_20261213_151118_633133): tramos ≥ 2,5 m, huecos ≥ 0,6 m, puntas cortas, sin charquitos < 1,2 m → canales largos de ancho irregular. **CORREGIDO Y APROBADO (vista).** Física: IMPLEMENTADO — NO VALIDADO.
 - Pendiente menor: puntas algo rectas en vista cenital.
+
+## test367 / test368 — 13/12 — Puntas del agua y horquilla de barro
+- 367 (curvas_rodadas17, run_20261213_155101_976591): puntas 0,7–1,5 m aguzadas; horquilla de barro (vistas_curvas12 h2): canales siguiendo las rodadas curvas. APROBADO (vista).
+- 368 (curvas_rodadas18, run_20261213_162101_070810): descarta tiras < 7 cm; diferencia visual mínima (0,3 % píxeles). APROBADO.
+- Física de huellones e hielo: IMPLEMENTADO — NO VALIDADO (manejo de Lucas).
