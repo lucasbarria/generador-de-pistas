@@ -140,3 +140,10 @@ Estados: PREPARADO, ENVIADO, EN EJECUCIÓN, COMPLETADO, FALLIDO, CANCELADO, BLOQ
 - Cambio (pisos_fix54, commit afd90f8 en PC): barro profFis 0.075→0.13, labioFis 0.03→0.06, prinFis 0.5→0.8, secundarias ×1,8 (varios huellones), más cobertura de agua en surcos.
 - test360: pista.json no copiada a tarea_j → se generó la plantilla rio_grande (capturas en pasto). Sin valor; corregido en test361.
 - test361 (superficies_barro13, run_20261213_131624_011249): agua en canales largos dentro de los surcos, labios levantados, grietas. **Vista APROBADA (captura). Física IMPLEMENTADO — NO VALIDADO (falta manejo de Lucas).**
+
+## test362–366 — 13/12 — Agua de los huellones
+- 362: agua más oscura + nivel variable + 3 pasadas → se confundía con el barro y quedaban cadenas de hojas. RECHAZADO.
+- 363/364: nivel parejo / sigue el fondo → mismas hojas (la causa eran tramos mojados de 0,6–2 m con huecos chicos).
+- 365: color café con leche más cálido (OK), hojas siguen.
+- 366 (superficies_barro18, run_20261213_151118_633133): tramos ≥ 2,5 m, huecos ≥ 0,6 m, puntas cortas, sin charquitos < 1,2 m → canales largos de ancho irregular. **CORREGIDO Y APROBADO (vista).** Física: IMPLEMENTADO — NO VALIDADO.
+- Pendiente menor: puntas algo rectas en vista cenital.
