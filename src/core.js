@@ -375,24 +375,37 @@ const Core = (() => {
     // ruido suave a lo largo (determinista) para que las cunetas no sean iguales en todo el tramo
     const hsh = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
     const vn1 = (x, sd) => { const i0 = Math.floor(x), f = x - i0, t = f * f * (3 - 2 * f); return hsh(i0, sd) * (1 - t) + hsh(i0 + 1, sd) * t; };
+    // PROC-02 + PROC-04 (13/12) · PATRONES CON SEMILLA. Antes los accesos procedurales (hsh(k,7..10)), la profundidad de la cuneta
+    // automática (autoD) y los sectores con/sin cuneta (gate) no tenían semilla: caían en los MISMOS d en todas las pistas y variantes, y
+    // el tipo de borde (A/B/C/D) se sorteaba sin mirar el terreno. Con o.semillaPatrones (número) se usan: la semilla del proyecto + un
+    // hash de la pista (largo, cota del inicio, punto medio) con un hash entero portable (Math.imul, sin seno), y los pesos de cada tipo
+    // de borde se multiplican por factores del terreno (ver pesoTerreno). REPRODUCIBILIDAD: sin o.semillaPatrones (proyectos viejos,
+    // o la app sin la marca nueva) TODO queda exactamente como antes. La app debe pasar semillaPatrones solo en proyectos nuevos
+    // (p. ej. schema ≥ 3 o inputs.semillaPatrones guardado) para que un proyecto guardado no cambie de aspecto al reabrirlo.
+    const PS = (v => v == null || v === '' || !Number.isFinite(+v) ? null : (() => {
+      const ih = (...a) => { let h = 0x9e3779b9 | 0; for (const x of a) { h = Math.imul(h ^ (x | 0), 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16; } return (h >>> 0) / 4294967296; };
+      const mid = C[n >> 1] || [0, 0], seed = Math.round(+v), th = Math.floor(ih(Math.round(total * 10), Math.round((raw[0] || 0) * 100), Math.round(mid[0] * 10), Math.round(mid[1] * 10)) * 2147483647);
+      return { seed, th, u: (k, c) => ih(seed, th, k, c), off: 1 + Math.floor(ih(seed, th, 77) * 997) };
+    })())(o.semillaPatrones);
+    const hA = PS ? PS.u : hsh, sOff = PS ? PS.off : 0; // sin marca: hsh(k, c) y semillas de ruido de siempre
     // cuneta: bajo suave de ripio claro (Parque Nacional, CUNETA_ESPEC_v1): 0,05–0,30 m en bosque, 0,03–0,15 m en campo húmedo; nunca zanja profunda
-    const autoD = (sl, i, sd) => { if (sl < -0.15) return 0; const v = 0.75 + 0.5 * vn1(dist[i] / 70, sd * 3 + 1), open = (1 - FOR[i]) * Math.min(1, WETP[i] * 1.6);
-      const DP = o.ditchP || {}, deep = ((DP.bmin ?? 0.05) + (DP.bext ?? 0.25) * Math.min(1, Math.max(0, (sl + 0.02) / 0.15))) * v, shallow = (DP.cmin ?? 0.03) + (DP.cext ?? 0.12) * vn1(dist[i] / 40, sd * 5 + 2);
+    const autoD = (sl, i, sd) => { if (sl < -0.15) return 0; const v = 0.75 + 0.5 * vn1(dist[i] / 70, sd * 3 + 1 + sOff), open = (1 - FOR[i]) * Math.min(1, WETP[i] * 1.6);
+      const DP = o.ditchP || {}, deep = ((DP.bmin ?? 0.05) + (DP.bext ?? 0.25) * Math.min(1, Math.max(0, (sl + 0.02) / 0.15))) * v, shallow = (DP.cmin ?? 0.03) + (DP.cext ?? 0.12) * vn1(dist[i] / 40, sd * 5 + 2 + sOff);
       return (deep * (1 - open) + shallow * open) * (DP.k ?? 1); }; // medidas: CUNETA_ESPEC_v1 (Parque Nacional)
     // accesos y entradas (OSM + procedurales): la cuneta se corta y queda un paso de tierra a nivel
     const ACC = [];
     if (mode !== 'none') {
       for (const a of (o.accesses || [])) ACC.push({ d: a.d, sd: a.sd, w: a.w || 4, osm: true });
       if (o.procAccess !== false) { const accMinD = Math.min(400, total * 0.25); // test31: sin accesos en la zona de largada; test33 (Lucas: el acceso seguia cayendo en la cuneta de la vista): 160 -> 400, la franja de captura queda limpia
-        for (let k = 0; k * 260 < total; k++) { const d = k * 260 + hsh(k, 7) * 200 + 70, sd = hsh(k, 8) < 0.5 ? 1 : -1;
-        if (d < accMinD || d > total - 40 || hsh(k, 9) > 0.32) continue; const i = Math.min(n - 1, Math.round(d / step)), sl = sd > 0 ? SLL[i] : SLR[i];
-        if (Math.abs(sl) > 0.12 || FOR[i] > 0.85 || ACC.some(q => Math.abs(q.d - d) < 120)) continue; ACC.push({ d, sd, w: 3.4 + hsh(k, 10) * 1.2 }); } }
+        for (let k = 0; k * 260 < total; k++) { const d = k * 260 + hA(k, 7) * 200 + 70, sd = hA(k, 8) < 0.5 ? 1 : -1;
+        if (d < accMinD || d > total - 40 || hA(k, 9) > 0.32) continue; const i = Math.min(n - 1, Math.round(d / step)), sl = sd > 0 ? SLL[i] : SLR[i];
+        if (Math.abs(sl) > 0.12 || FOR[i] > 0.85 || ACC.some(q => Math.abs(q.d - d) < 120)) continue; ACC.push({ d, sd, w: 3.4 + hA(k, 10) * 1.2 }); } }
     }
     const accCut = (i, sd) => { let c = 0; for (const a of ACC) if (a.sd === sd) { const x = Math.abs(dist[i] - a.d) - a.w / 2; c = Math.max(c, x <= 0 ? 1 : Math.max(0, 1 - x / 3)); } return c; };
     let DLs = SLL.map((sl, i) => mode === 'both' ? 0.20 : mode === 'auto' ? autoD(sl, i, 1) : 0);
     let DRs = SLR.map((sl, i) => mode === 'both' ? 0.20 : mode === 'auto' ? autoD(sl, i, -1) : 0);
     // sectores casi sin cuneta y sectores con cuneta marcada, distinto a cada lado (ruido largo, transiciones suaves)
-    const gate = (i, sd) => { const v = vn1(dist[i] / 110, sd * 59 + 4) * 0.7 + vn1(dist[i] / 37, sd * 61 + 8) * 0.3, t = Math.max(0, Math.min(1, (v - 0.2) / 0.25)); return 0.12 + 0.88 * t * t * (3 - 2 * t); };
+    const gate = (i, sd) => { const v = vn1(dist[i] / 110, sd * 59 + 4 + sOff) * 0.7 + vn1(dist[i] / 37, sd * 61 + 8 + sOff) * 0.3, t = Math.max(0, Math.min(1, (v - 0.2) / 0.25)); return 0.12 + 0.88 * t * t * (3 - 2 * t); };
     DLs = DLs.map((v, i) => v * gate(i, 1)); DRs = DRs.map((v, i) => v * gate(i, -1));
     DLs = smooth1D(DLs, 5, closed); DRs = smooth1D(DRs, 5, closed);
     if (ACC.length) { DLs = DLs.map((v, i) => v * (1 - accCut(i, 1))); DRs = DRs.map((v, i) => v * (1 - accCut(i, -1))); }
@@ -491,9 +504,20 @@ const Core = (() => {
       const TRr = usarV && Array.isArray(VC.transicion_m) && VC.transicion_m.length === 2 ? VC.transicion_m : null;
       const sdB = SEMB;
       const tot = NOM.reduce((a, t) => a + (+pr[t] || 0), 0) || 1;
+      // PROC-04 (solo con o.semillaPatrones): el tipo de borde responde al lugar. Factores ESTIMADOS (sin medición; coherencia con las
+      // fotos de Río Grande: cuneta honda B en desmonte 6896, pasto casi a nivel D / banquina C en terraplén, ripio suelto A del lado de
+      // afuera de las curvas cerradas). desmonte/terraplén salen de OFL/OFR (terreno a 10 m sobre/bajo el plano) y SLL/SLR (pendiente
+      // lateral); curva cerrada = |K| de 1/150 a 1/60 1/m, lado de afuera = sd·K < 0. Se mantiene el sorteo con la semilla de bordes.
+      const pesoTerreno = (P0, NM, d, sd) => { const i = Math.max(0, Math.min(n - 1, Math.round(d / step))), of = sd > 0 ? OFL[i] : OFR[i], sl = sd > 0 ? SLL[i] : SLR[i];
+        const c01 = x => Math.max(0, Math.min(1, x)), corte = c01(Math.max(of / 0.6, sl / 0.15)), terr = c01(Math.max(-of / 0.6, -sl / 0.15));
+        const curva = c01((Math.abs(K[i]) - 1 / 150) / (1 / 60 - 1 / 150)), afuera = sd * K[i] < 0 ? 1 : 0, out = {};
+        for (const t of NM) { const b = t[0], f = b === 'A' ? 1 + 0.6 * curva * afuera + 0.3 * corte : b === 'B' ? 1 + (t === 'B_suave' ? 0.4 : 0.8) * corte - 0.6 * terr
+          : b === 'C' ? 1 + 0.4 * terr - 0.3 * corte : 1 + 0.8 * terr - 0.6 * corte; out[t] = (+P0[t] || 0) * Math.max(0.05, f); }
+        return out; };
       [1, -1].forEach((sd, si) => { let d0 = 0, k = 0; const segs = [];
         while (d0 < total + Lmax) { const r1 = hsh(k * 3.1 + sdB * 0.37, sd * 91 + 11), r2 = hsh(k * 5.7 + sdB * 0.53, sd * 97 + 13); const L = Lmin + (Lmax - Lmin) * r1;
-          let acc = 0, ty = NOM[0]; for (const t of NOM) { acc += (+pr[t] || 0) / tot; if (r2 <= acc) { ty = t; break; } }
+          const pw = PS && !forz ? pesoTerreno(pr, NOM, d0 + L / 2, sd) : pr, tw = PS && !forz ? NOM.reduce((a, t) => a + (+pw[t] || 0), 0) || 1 : tot;
+          let acc = 0, ty = NOM[0]; for (const t of NOM) { acc += (+pw[t] || 0) / tw; if (r2 <= acc) { ty = t; break; } }
           const tr = TRr ? Math.max(2, Math.min(30, +TRr[0] + (+TRr[1] - +TRr[0]) * hsh(k * 7.3 + sdB * 0.21, sd * 89 + 5))) : TRf;
           segs.push({ d0, d1: d0 + L, ty, tr }); d0 += L; k++; }
         // test56 (Claude, Lucas: "elegir la forma de la cuneta por tramo"): el editor fija la variante en [d0,d1] por lado.
@@ -1587,14 +1611,43 @@ const Core = (() => {
     // HIELO (campo, 12/12): el ruido y el umbral de la capa fade_hielo se calculan ANTES de las rodadas para que las pasadas puedan
     // consultar la cobertura local (hieloAt) y emitir las marcas de clavos encima de la capa en cualquier piso. Mismo cálculo que
     // antes (grilla de 0,5 m, fbm con semilla, umbral = cuantil (1 − cobertura) de los vértices válidos): la malla no cambia.
+    // CLI-04: propensión a hielo por estación (0..1), ver comentario en HF. Solo usa datos ya calculados del tramo.
+    const hieloSitio = HI => {
+      const latH = Number.isFinite(+o.lat0) ? +o.lat0 : Number.isFinite(+HI.lat) ? +HI.lat : -1, hem = latH > 0 ? -1 : 1; // +1: el sol viene del norte
+      const kk = Math.max(1, Math.round(16 / step)), P = new Array(n);
+      for (let i = 0; i < n; i++) {
+        const a = closed ? (i - kk + n) % n : Math.max(0, i - kk), b = closed ? (i + kk) % n : Math.min(n - 1, i + kk), L = closed ? kk * step : Math.max(1, b - a) * step / 2;
+        const cv = (hs[a] + hs[b] - 2 * hs[i]) / (L * L);                                             // > 0 = cóncavo (bajo)
+        const bajo = Math.max(HO[i], Math.max(0, Math.min(1, cv / 0.0012)));
+        const nN = T[i][0] * hem;                                                                     // componente «hacia la sombra» de la normal izquierda
+        const lat = Math.max(0, SLL[i]) * Math.max(0, nN) + Math.max(0, SLR[i]) * Math.max(0, -nN); // el costado que sube del lado del sol tapa
+        const i0 = closed ? (i - 1 + n) % n : Math.max(0, i - 1), i1 = closed ? (i + 1) % n : Math.min(n - 1, i + 1);
+        const along = (hs[i1] - hs[i0]) / ((closed ? 2 : Math.max(1, i1 - i0)) * step) * T[i][1] * hem;  // > 0: la calzada mira al lado de la sombra
+        const umb = Math.max(Math.min(1, lat / 0.2) * 0.75 + Math.min(1, Math.max(0, along) / 0.05) * 0.25, o.forestAt ? Math.max(0, FOR[i] - 0.5) * 1.6 : 0);
+        const pte = o.bridge && o.bridge(C[i][0], C[i][1]) ? 1 : 0;
+        P[i] = Math.max(0, Math.min(1, Math.max(pte, 0.55 * bajo + 0.55 * Math.min(1, umb))));
+      }
+      const Q = smooth1D(P, 4, closed);
+      return fi => { const i = Math.max(0, Math.min(n - 1, Math.floor(fi))), j = Math.min(n - 1, i + 1), t = fi - i; return Q[i] * (1 - t) + Q[j] * t; };
+    };
     const HF = (o.hielo && o.hielo.cobertura > 0) ? (() => {
       const HI = o.hielo, cob = Math.max(0, Math.min(1, +HI.cobertura)), sd = (+HI.semilla | 0) * 13 + 101, CEL = 0.5;
       const HV = ['transparente', 'blanquecino', 'negro', 'escarcha', 'compacto', 'fragmentado', 'semiderretido', 'nieve'], fixV = HV.indexOf(HI.variante);
       const fiAt = d => { let a = 0, b = n - 1; if (d <= dist[0]) return 0; if (d >= dist[n - 1]) return n - 1; while (b - a > 1) { const m = (a + b) >> 1; if (dist[m] <= d) a = m; else b = m; } return a + (d - dist[a]) / ((dist[b] - dist[a]) || 1); };
       let Hm = 0; for (let i = 0; i < n; i++) Hm = Math.max(Hm, W[i] / 2); const J = Math.min(40, Math.ceil(Hm / CEL)), NC = 2 * J + 1;
       const L = dist[n - 1] - dist[0], nr = Math.max(1, Math.ceil(L / CEL)), NR = closed ? nr : nr + 1, secs = [];
-      const fbm = (d, s) => 0.55 * pnoise(d / 7, s / 2.6, sd) + 0.3 * pnoise(d / 2.3 + 5.1, s / 1.2 - 3.3, sd + 1) + 0.15 * pnoise(d / 0.8 - 1.7, s / 0.7 + 2.9, sd + 2)
+      const fbm0 = (d, s) => 0.55 * pnoise(d / 7, s / 2.6, sd) + 0.3 * pnoise(d / 2.3 + 5.1, s / 1.2 - 3.3, sd + 1) + 0.15 * pnoise(d / 0.8 - 1.7, s / 0.7 + 2.9, sd + 2)
         + 0.08 * pnoise(d / 0.9 + 11.3, s / 0.9 - 4.1, sd + 3); // octava fina: borde irregular
+      // CLI-04 (13/12): DÓNDE se forma el hielo. Antes la cobertura era ruido puro (un tramo soleado y abierto tenía el mismo hielo que
+      // una hondonada en sombra). Ahora el ruido con semilla se SUMA a un campo de propensión 0..1 por estación (hieloSitio) antes del
+      // cuantil: la FRACCIÓN cubierta no cambia (mismo umbral por cuantil = misma cobertura pedida), pero el hielo se junta en
+      // (a) bajos: hondonada HO (camino más bajo que su entorno) o curvatura vertical cóncava (sag) en ~±16 m;
+      // (b) umbría: terreno que sube hacia el polo-opuesto-al-sol al costado (SLL/SLR proyectado al norte en el hemisferio sur, al sur en
+      //     el norte; o.lat0 o hielo.lat; sin latitud = hemisferio sur) o calzada en bajada mirando al sur (HS); bosque cerrado (o.forestAt);
+      // (c) puentes (o.bridge). Peso SITIO_K = 0,3 sobre un fbm de amplitud ~1: sigue habiendo hielo suelto fuera de esos lugares.
+      // La malla, hieloAt, las variantes y la física (ICE / fade_hielo) no cambian. hielo.sitio === false → ruido puro (lo anterior).
+      const SITIO_K = HI.sitio === false ? 0 : 0.3, HSITIO = SITIO_K ? hieloSitio(HI) : null;
+      const fbm = HSITIO ? (d, s) => fbm0(d, s) + SITIO_K * HSITIO(fiAt(d)) : fbm0;
       for (let k = 0; k < NR; k++) { const d = dist[0] + L * k / nr, fi = fiAt(d), i = Math.min(n - 2, Math.floor(fi)), t = fi - i, hw = Math.max(0, Wat(fi) / 2 - 0.04), cols = [];
         for (let j = -J; j <= J; j++) { const sc = Math.max(-hw, Math.min(hw, j * CEL)), pa = pos(i, sc), pb = pos(i + 1, sc);
           cols.push({ x: pa[0] * (1 - t) + pb[0] * t, y: pa[1] * (1 - t) + pb[1] * t, h: meshHAt(d, fi, sc) + 0.003, sc, z: fbm(d, sc) }); }
@@ -1798,7 +1851,7 @@ const Core = (() => {
           nuevo(); } } }
     const segs = routeSegs();
     for (const m of meshes) m.route = true;
-    return { rodadas: ROD, meshH: meshHAt, meshHFis, hieloAt, meshes, segs, C, T, hs, raw, dist, total, n, K, W, SL, SURF, PAT, SCR, closed, CS, DL: DLs, DR: DRs, EX, surfH, SP, CKL, CKR, CF, cuts, CROWN, crownAt, tipos: BTT, pesos: BTW, variantes: VTT, HUM, HO, FOR, accessPts, ctxAt, stones: stats, cordonDetalle: stats.cordon, sideBands: o.sideVis ? sideBands : null, SB: { W: SB_W, P: SB_P, M: SB_M } };
+    return { rodadas: ROD, meshH: meshHAt, meshHFis, hieloAt, meshes, segs, C, T, hs, raw, dist, total, n, K, W, SL, SURF, PAT, SCR, closed, CS, DL: DLs, DR: DRs, EX, surfH, SP, CKL, CKR, CF, cuts, CROWN, crownAt, tipos: BTT, pesos: BTW, variantes: VTT, patrones: PS ? { semilla: PS.seed, pista: PS.th, version: 2 } : null, HUM, HO, FOR, accessPts, ctxAt, stones: stats, cordonDetalle: stats.cordon, sideBands: o.sideVis ? sideBands : null, SB: { W: SB_W, P: SB_P, M: SB_M } };
   }
 
   // ---------- Modo ZONA (mundo abierto) ----------
