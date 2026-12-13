@@ -129,9 +129,9 @@ function aguaBarro(res, C, barro, rn, add, newMesh) {
   const mi = []; for (let i = 0; i < n; i++) if (barro(i)) mi.push(i); if (!mi.length) return 0;
   const runs = []; for (const i of mi) { const r = runs[runs.length - 1]; if (r && i === r[1] + 1) r[1] = i; else runs.push([i, i]); }
   // 13/12 (Lucas: "patrón muy visible"): con agua en TODAS las pasadas (hasta 8 + 6 de curva) quedaban decenas de lentes iguales en
-  // filas. Ahora solo la principal y las 2 secundarias más marcadas (ni las de curva ni las salidas), con tramos de largo muy variable.
+  // filas. Ahora solo la principal y la secundaria más marcada (ni las de curva ni las salidas), con tramos de largo muy variable.
   const pm = P => { let s = 0; for (const v of P.I) s += v; return s / P.I.length; };
-  const tracks = RD ? RD.passes.filter(P => !P.curva && !P.salida).map(P => [P, (P.principal ? 10 : 0) + pm(P)]).sort((a, b) => b[1] - a[1]).slice(0, 3).flatMap(([P]) => [-1, 1].map(w => ({ P, w }))) : [-0.8, 0.8].map(s0 => ({ s0 }));
+  const tracks = RD ? RD.passes.filter(P => !P.curva && !P.salida).map(P => [P, (P.principal ? 10 : 0) + pm(P)]).sort((a, b) => b[1] - a[1]).slice(0, 2).flatMap(([P]) => [-1, 1].map(w => ({ P, w }))) : [-0.8, 0.8].map(s0 => ({ s0 }));
   const at = d => { let i = Math.max(0, Math.min(n - 2, Math.floor(d / ((dist[n - 1] - dist[0]) / (n - 1) || 2)))); while (i > 0 && dist[i] > d) i--; while (i < n - 2 && dist[i + 1] <= d) i++; return { i, t: Math.max(0, Math.min(1, (d - dist[i]) / ((dist[i + 1] - dist[i]) || 1))) }; };
   const occ = new Map(); let m = null, nTr = 0; // malla nueva solo al empezar un tramo (no se corta una tira al medio)
   // ocupación lateral por muestra: dos pasadas que se cruzan no apilan dos láminas
@@ -147,7 +147,7 @@ function aguaBarro(res, C, barro, rn, add, newMesh) {
         S.push(hi - lo >= 0.008 ? { d, i, t, fi, sb, lo, hi, hw } : null); }
       // 2) tramos mojados / secos alternados con la cobertura objetivo (semilla reproducible)
       const cov = Math.max(0.25, Math.min(0.95, cfg.cov * (0.85 + 0.3 * rn()))), wet = new Uint8Array(S.length);
-      for (let k = Math.floor(rn() * 8); k < S.length;) { const Lw = Math.round((0.8 + 7 * Math.pow(rn(), 2)) / DS), Ld = Math.max(1, Math.round(Lw * (1 - cov) / cov * (0.3 + 1.6 * rn()))); /* 13/12: largos 0,8–7,8 m (antes 1,2–4 m parejos) */
+      for (let k = Math.floor(rn() * 8); k < S.length;) { const Lw = Math.round((2 + 12 * Math.pow(rn(), 1.5)) / DS), Ld = Math.max(1, Math.round(Lw * (1 - cov) / cov * (0.4 + 2.2 * rn()))); /* 13/12 test354: largos 2–14 m y huecos muy variables (con 0,8–7,8 m y 3 pasadas seguía el patrón de lentes) */
         for (let j = k; j < Math.min(S.length, k + Lw); j++) wet[j] = 1; k += Lw + Ld; }
       // 3) nivel: fondo + fracción de la profundidad, suavizado ±1 m, siempre entre fondo + 4 mm y labio − 6 mm
       const z = S.map((q, k) => { if (!q || !wet[k]) return null; let sw = 0, w = 0; for (let j = Math.max(0, k - 4); j <= Math.min(S.length - 1, k + 4); j++) { const r = S[j]; if (!r) continue; sw += r.lo + cfg.fill * (r.hi - r.lo); w++; }
