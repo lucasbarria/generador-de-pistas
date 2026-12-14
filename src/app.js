@@ -134,7 +134,7 @@ function addWp(ll) {
   S.markers.push(m); refreshRoute();
 }
 $('#undo').onclick = () => {
-  if (clearUndo && !G.path.length && !S.wps.length) { const c = clearUndo; clearUndo = null; G.path = c.path; G.steps = c.steps; G.virtual = c.virtual; S.side = c.side; buildGraph(); drawSide(); c.wps.forEach(ll => addWp(ll)); traceMode() === 'pick' ? drawTrace() : refreshRoute(); log('Recorrido recuperado.'); return; }
+  if (clearUndo && !G.path.length && !S.wps.length) { const c = clearUndo; clearUndo = null; G.path = c.path; G.steps = c.steps; G.virtual = c.virtual; S.side = c.side; S.patronesV2 = c.patronesV2; buildGraph(); drawSide(); c.wps.forEach(ll => addWp(ll)); traceMode() === 'pick' ? drawTrace() : refreshRoute(); log('Recorrido recuperado.'); return; }
   clearUndo = null;
   if (traceMode() === 'pick') {
     if (G.steps.length) G.path.length = G.steps.pop();
@@ -145,8 +145,11 @@ $('#undo').onclick = () => {
 };
 let clearUndo = null; // UX-011: «Borrar todo» se puede deshacer
 $('#clear').onclick = () => {
-  clearUndo = { path: G.path.slice(), steps: G.steps.slice(), virtual: (G.virtual || []).slice(), side: S.side.slice(), wps: S.wps.slice() };
+  clearUndo = { path: G.path.slice(), steps: G.steps.slice(), virtual: (G.virtual || []).slice(), side: S.side.slice(), wps: S.wps.slice(), patronesV2: S.patronesV2 };
   if (G.path.length || S.wps.length || S.side.length) log('Recorrido borrado. «Deshacer punto» lo vuelve a poner.');
+  // 13/12 PROC-02/04: un recorrido nuevo es una pista nueva: accesos y cunetas con la semilla del proyecto aunque antes se haya abierto
+  // un proyecto viejo (S.patronesV2 = false). «Deshacer punto» devuelve el recorrido con su marca.
+  S.patronesV2 = true;
   G.path = []; G.steps = []; G.virtual = []; buildGraph(); S.side = []; drawSide();
   S.wps = []; S.markers.forEach(m => map.removeLayer(m)); S.markers = [];
   traceMode() === 'pick' ? drawTrace() : refreshRoute();

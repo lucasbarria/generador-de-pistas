@@ -397,7 +397,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { UIV2_NIE
   var nb = document.createElement('button'); nb.type = 'button'; nb.className = 'b'; nb.id = 'v2nuevo'; nb.textContent = '🆕 Nuevo proyecto'; g1.appendChild(nb);
   nb.onclick = function () { if (!confirm('¿Empezar un proyecto nuevo? Se borra el recorrido y las ediciones de esta pantalla (se puede deshacer durante 10 s; tus archivos guardados no se tocan).')) return;
     var snap = null; try { snap = projectState(); } catch (e) { diag(e, 'nuevo proyecto: copia para deshacer'); }
-    try { byId('clear').click(); S.edits = []; S.placed = []; if (typeof editsChanged === 'function') editsChanged(); byId('tname').value = 'Mi pista'; if (typeof resetDefaults === 'function') resetDefaults(); } catch (e) { diag(e, 'nuevo proyecto'); log('Nuevo proyecto: no se pudo limpiar todo (' + e.message + ').', 'err'); }
+    try { byId('clear').click(); S.edits = []; S.placed = []; S.patronesV2 = true; /* PROC-02/04: proyecto nuevo = patrones con semilla */ if (typeof editsChanged === 'function') editsChanged(); byId('tname').value = 'Mi pista'; if (typeof resetDefaults === 'function') resetDefaults(); } catch (e) { diag(e, 'nuevo proyecto'); log('Nuevo proyecto: no se pudo limpiar todo (' + e.message + ').', 'err'); }
     toast.innerHTML = 'Proyecto nuevo. <button type="button" class="b" id="v2undoNuevo">Deshacer</button>'; toast.style.display = 'block';
     byId('v2undoNuevo').onclick = function () { if (snap) loadProject(snap); toast.style.display = 'none'; };
     clearTimeout(toast._t); toast._t = setTimeout(function () { toast.style.display = 'none'; }, 10000); };
