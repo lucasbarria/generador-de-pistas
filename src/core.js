@@ -1672,10 +1672,21 @@ const Core = (() => {
     const hieloSitio = HI => {
       const latH = Number.isFinite(+o.lat0) ? +o.lat0 : Number.isFinite(+HI.lat) ? +HI.lat : -1, hem = latH > 0 ? -1 : 1; // +1: el sol viene del norte
       const kk = Math.max(1, Math.round(16 / step)), P = new Array(n);
+      // 13/12 CLI-04: en un recorrido abierto HO (hondonada) promedia con una ventana que se corta en los extremos: en una subida
+      // o bajada constante el promedio queda por encima de la altura del extremo bajo y lo marca como hondonada (~180 m). Acá se
+      // recalcula con la misma ventana (3 pasadas de radio 30) pero SIMÉTRICA y truncada: igual a HO en el interior, sin sesgo en los extremos.
+      const HOS = closed ? HO : (() => { let a = hs; for (let p = 0; p < 3; p++) { const b = new Array(n);
+        for (let i = 0; i < n; i++) { const r = Math.min(30, i, n - 1 - i); let s = 0; for (let j = i - r; j <= i + r; j++) s += a[j]; b[i] = s / (2 * r + 1); } a = b; }
+        return hs.map((h, i) => Math.max(0, Math.min(1, (a[i] - h - 0.15) / 0.8))); })();
       for (let i = 0; i < n; i++) {
-        const a = closed ? (i - kk + n) % n : Math.max(0, i - kk), b = closed ? (i + kk) % n : Math.min(n - 1, i + kk), L = closed ? kk * step : Math.max(1, b - a) * step / 2;
-        const cv = (hs[a] + hs[b] - 2 * hs[i]) / (L * L);                                             // > 0 = cóncavo (bajo)
-        const bajo = Math.max(HO[i], Math.max(0, Math.min(1, cv / 0.0012)));
+        // 13/12 CLI-04: ventana SIEMPRE simétrica. Antes, en los primeros/últimos kk puntos de un recorrido abierto a o b caía sobre i
+        // y (hs[a] + hs[b] − 2·hs[i]) medía la pendiente, no la concavidad: un arranque en subida o un final en bajada quedaban como
+        // «bajo». Ahora en los extremos se usa la concavidad del primer/último punto con la ventana completa (una ventana achicada
+        // a 1–2 puntos divide por L² chico y amplifica cualquier quiebre de centímetros).
+        const ic = closed || n <= 2 * kk ? i : Math.min(n - 1 - kk, Math.max(kk, i)), k = closed ? kk : Math.min(kk, ic, n - 1 - ic);
+        const a = closed ? (ic - k + n) % n : ic - k, b = closed ? (ic + k) % n : ic + k, L = Math.max(1, k) * step;
+        const cv = k > 0 ? (hs[a] + hs[b] - 2 * hs[ic]) / (L * L) : 0;                                // > 0 = cóncavo (bajo)
+        const bajo = Math.max(HOS[i], Math.max(0, Math.min(1, cv / 0.0012)));
         const nN = T[i][0] * hem;                                                                     // componente «hacia la sombra» de la normal izquierda
         const lat = Math.max(0, SLL[i]) * Math.max(0, nN) + Math.max(0, SLR[i]) * Math.max(0, -nN); // el costado que sube del lado del sol tapa
         const i0 = closed ? (i - 1 + n) % n : Math.max(0, i - 1), i1 = closed ? (i + 1) % n : Math.min(n - 1, i + 1);

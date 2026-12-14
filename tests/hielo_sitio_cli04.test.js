@@ -53,3 +53,14 @@ test('la cobertura total no cambia, es reproducible con la semilla y otra semill
   // hay hielo también fuera de los lugares preferidos (no es una máscara binaria)
   assert.ok(frac(a, 100, 450) > 0.02, 'sin nada de hielo fuera del bajo');
 });
+
+test('CLI-04 extremos: un recorrido abierto que arranca en subida o termina en bajada no se marca como «bajo» en los primeros/últimos metros', () => {
+  // pendiente constante (sin concavidad): antes la ventana asimétrica y el promedio truncado de HO daban propensión máxima en ~16 m
+  const medio = r => frac(r, 300, 900);
+  const sube = s => ruta({ cobertura: 0.3, variante: 'compacto', semilla: s }, x => 100 + 0.05 * x);
+  const baja = s => ruta({ cobertura: 0.3, variante: 'compacto', semilla: s }, x => 200 - 0.05 * x);
+  const ini = sumaSemillas(s => frac(sube(s), 0, 16)), mi = sumaSemillas(s => medio(sube(s)));
+  const fin = sumaSemillas(s => frac(baja(s), 1184, 1200)), mb = sumaSemillas(s => medio(baja(s)));
+  assert.ok(ini < mi * 1.5, `arranque en subida ${ini.toFixed(2)} vs medio ${mi.toFixed(2)}`);
+  assert.ok(fin < mb * 1.5, `final en bajada ${fin.toFixed(2)} vs medio ${mb.toFixed(2)}`);
+});
