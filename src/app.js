@@ -8203,7 +8203,8 @@ if ($('#gpsRefClear')) $('#gpsRefClear').onclick = () => { S.gpsRefTrack = null;
 class BinW {
   constructor() { this.parts = []; this.blobs = []; this.pend = 0; this.buf = new DataView(new ArrayBuffer(1 << 20)); this.p = 0; this.size = 0; }
   // Tramos largos (10/12): cada ~256 MB lo escrito pasa a un Blob (el navegador lo puede llevar a disco) y se suelta de la memoria de JS
-  spill() { if (this.pend >= 256 * 1048576) { this.blobs.push(new Blob(this.parts)); this.parts = []; this.pend = 0; } }
+  // 14/12 (memoria): cada 32 MB (antes 256): el KN5 de 0,5 km (150 MB) quedaba entero en la memoria de JS hasta el final
+  spill() { if (this.pend >= 32 * 1048576) { this.blobs.push(new Blob(this.parts)); this.parts = []; this.pend = 0; } }
   need(n) { if (this.p + n > this.buf.byteLength) { this.flush(); if (n > this.buf.byteLength) this.buf = new DataView(new ArrayBuffer(n)); } }
   flush() { if (this.p) { this.parts.push(new Uint8Array(this.buf.buffer.slice(0, this.p))); this.size += this.p; this.pend += this.p; this.p = 0; this.spill(); } }
   i32(v) { this.need(4); this.buf.setInt32(this.p, v, true); this.p += 4; }

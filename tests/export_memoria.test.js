@@ -1,0 +1,35 @@
+// Memoria de la exportación (14/12/2026, docs/auditorias/OPTIMIZACION_EXPORTACION_2026_12_14.md §Memoria).
+// BinW (escritor del KN5, src/app.js) pasa lo escrito a Blobs cada 32 MB: el archivo que sale tiene que ser idéntico al de
+// juntar todo y en ningún momento debe quedar más de ~32 MB en trozos sueltos de JS. El SHA-256 del checkpoint se calcula por
+// trozos (EXPORTKIT.sha256Blob) y tiene que coincidir con el de node:crypto sobre el mismo KN5.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const src = fs.readFileSync(path.join(__dirname, '..', 'src/app.js'), 'utf8');
+function pickClass(name) {
+  const i = src.search(new RegExp('^class ' + name + ' \\{', 'm')); assert.ok(i >= 0, 'falta ' + name);
+  let d = 0; for (let k = src.indexOf('{', i); k < src.length; k++) { if (src[k] === '{') d++; else if (src[k] === '}' && --d === 0) return src.slice(i, k + 1); }
+  throw new Error('clase sin cerrar');
+}
+const BinW = new Function(pickClass('BinW') + '\nreturn BinW;')();
+const { sha256Blob } = require('../src/exportkit.js');
+
+test('BinW: con el paso a Blob cada 32 MB sale el mismo archivo y lo suelto en JS no pasa de 32 MB', async () => {
+  const w = new BinW(), ref = crypto.createHash('sha256'); let maxPend = 0, total = 0;
+  const chunk = new Uint8Array(3 * 1048576 + 11); for (let i = 0; i < chunk.length; i++) chunk[i] = (i * 31 + 7) & 255;
+  for (let k = 0; k < 30; k++) { // ~90 MB: cruza el umbral varias veces
+    w.i32(k); w.f32(k / 3); w.u16(k); w.u8(k); w.str('nodo_' + k);
+    const b = new ArrayBuffer(4 + 4 + 2 + 1); const v = new DataView(b); v.setInt32(0, k, true); v.setFloat32(4, k / 3, true); v.setUint16(8, k, true); v.setUint8(10, k);
+    const s = new TextEncoder().encode('nodo_' + k), sl = new Uint8Array(4); new DataView(sl.buffer).setInt32(0, s.length, true);
+    for (const x of [new Uint8Array(b), sl, s]) { ref.update(x); total += x.length; }
+    w.bytes(chunk); ref.update(chunk); total += chunk.length;
+    maxPend = Math.max(maxPend, w.parts.reduce((a, p) => a + p.length, 0));
+  }
+  assert.ok(w.blobs.length >= 2, 'pasó a Blob al menos dos veces');
+  assert.ok(maxPend <= 32 * 1048576 + chunk.length, 'trozos sueltos en JS: ' + maxPend);
+  const blob = w.blob(); assert.equal(blob.size, total);
+  assert.equal(await sha256Blob(blob), ref.digest('hex'));
+  w.reset(); assert.equal(w.parts.length + w.blobs.length, 0);
+});
