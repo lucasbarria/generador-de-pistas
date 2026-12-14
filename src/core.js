@@ -2577,8 +2577,10 @@ const Core = (() => {
   // toOBJParts devuelve el mismo texto que toOBJ pero en trozos de a lo sumo `lines` líneas: con
   // tramos grandes (millones de vértices) un único string supera el máximo de V8 y la exportación falla.
   // new Blob(parts) arma el archivo sin juntar los trozos en memoria como string.
-  function toOBJParts(meshes, mtlName, lines = 65536) {
-    const out = [`# Generado por Generador de Pistas\nmtllib ${mtlName}\n`];
+  // sink (opcional): recibe cada trozo en orden en vez de juntarlos en el arreglo (toOBJBlob lo usa para no tener el texto entero).
+  function toOBJParts(meshes, mtlName, lines = 65536, sink) {
+    const out = sink ? { push: sink } : [];
+    out.push(`# Generado por Generador de Pistas\nmtllib ${mtlName}\n`);
     let off = 1;
     for (const m of meshes) {
       const N = computeNormals(m); let L = [`o ${m.name}`];
@@ -2593,6 +2595,13 @@ const Core = (() => {
     return out;
   }
   function toOBJ(meshes, mtlName) { return toOBJParts(meshes, mtlName).join(''); }
+  // Mismo texto que toOBJ, como Blob armado por partes: cada ~`spill` caracteres lo acumulado pasa a un Blob y se suelta.
+  // 14/12 (memoria): antes el modelo RBR se armaba como un string entero (+ su copia UTF-8 + la del Blob).
+  function toOBJBlob(meshes, mtlName, spill = 32 * 1048576) {
+    const blobs = []; let acc = [], n = 0;
+    toOBJParts(meshes, mtlName, 65536, (str) => { acc.push(str); n += str.length; if (n >= spill) { blobs.push(new Blob(acc)); acc = []; n = 0; } });
+    return new Blob(blobs.concat(acc));
+  }
 
   function toMTL(mats) {
     return mats.map(([name, tex, kd]) => `newmtl ${name}\nKa 1 1 1\nKd ${kd}\nKs 0 0 0\nd 1\nillum 1\nmap_Kd ${tex}\n`).join('\n');
@@ -2708,6 +2717,6 @@ const Core = (() => {
       pesos: DIF_PESOS, estimado: true };
   }
 
-  return { reliefAt, MAT, profileInterp, blocksOf, buildTrees, buildRocks, roadDistFn, patchTerrain, terrainHeightFn, makeProj, resample, smooth1D, buildRoute, buildArea, buildSideRoads, buildTerrain, toOBJ, toOBJParts, toMTL, computeNormals, clodN, yieldIfOver, GEO03: DESVIO, dificultadTramo, calzadasSePisan };
+  return { reliefAt, MAT, profileInterp, blocksOf, buildTrees, buildRocks, roadDistFn, patchTerrain, terrainHeightFn, makeProj, resample, smooth1D, buildRoute, buildArea, buildSideRoads, buildTerrain, toOBJ, toOBJParts, toOBJBlob, toMTL, computeNormals, clodN, yieldIfOver, GEO03: DESVIO, dificultadTramo, calzadasSePisan };
 })();
 if (typeof module !== 'undefined') module.exports = Core;

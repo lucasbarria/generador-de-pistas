@@ -88,7 +88,15 @@ def revisar(ruta):
                 try: datos = z.read(n)
                 except (zipfile.BadZipFile, OSError, EOFError) as e:
                     out['kn5'].append({'archivo': n, 'bytes': 0, 'bloqueantes': {'ZIP ilegible': [str(e)]}, 'avisos': {}}); continue
-                out['kn5'].append(revisar_kn5(n, datos, surf))
+                k = revisar_kn5(n, datos, surf)
+                # AC-08: triángulos físicos por km con el largo de ui/ui_track.json de la pista (si está)
+                ui = [c for c in nombres if c.startswith(base + '/') and c.endswith('ui_track.json')]
+                fis = (k.get('info') or {}).get('fisica')
+                if fis and ui:
+                    try: largo = float(re.sub(r'[^0-9.]', '', json.loads(z.read(sorted(ui, key=len)[0]).decode('utf8', 'replace')).get('length', '')) or 0)
+                    except (ValueError, json.JSONDecodeError): largo = 0
+                    if largo > 0: fis['largo_m'] = largo; fis['triangulos_por_km'] = round(fis['triangulos'] / (largo / 1000))
+                out['kn5'].append(k)
             if not malo: out['layouts'] = revisar_layouts(nombres, z.read, out['kn5'])
     zbad = out.get('zip', {}) and (out['zip'].get('crc_malo') or out['zip'].get('error'))
     lay_mal = any(l['faltan_kn5'] for l in (out.get('layouts') or {}).values())
@@ -116,6 +124,8 @@ def main(argv):
         for k in r['kn5']:
             i = k.get('info', {})
             print(f"{k['archivo']}: {k['bytes']} B · {i.get('mallas', '?')} mallas · {i.get('materiales', '?')} materiales · {i.get('texturas', '?')} texturas ({i.get('texturas_en_uso', '?')} en uso)")
+            f = i.get('fisica')
+            if f: print(f"  física   {f['mallas']} mallas · {f['triangulos']} triángulos" + (f" ({f['triangulos_por_km']}/km)" if 'triangulos_por_km' in f else '') + f" · {f['caras_menores_10cm']} caras < 10 cm (arista mín. {f['arista_min_m']} m)")
             for t, v in k['bloqueantes'].items(): print(f'  BLOQUEA  {t}: {len(v)} → {v[:6]}')
             for t, v in k['avisos'].items(): print(f'  aviso    {t}: {len(v)} → {v[:4]}')
         for lay, l in (r.get('layouts') or {}).items():

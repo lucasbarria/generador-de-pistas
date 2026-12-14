@@ -30,8 +30,8 @@
     // 12/12 (volumen, foto f104cbb4 de Lucas): surcos hondos de rally muy usado con lomos de barro removido. VISUAL vs FÍSICO separados:
     // prof/labio = malla VISIBLE (piel fina OBJECTS_BARRO_SURCO de core.js); profFis/labioFis = malla FÍSICA (invisible en el MUD), más
     // moderada para que la rueda no caiga en un surco de 13 cm hasta probarlo manejando. prin/prinFis: cuánto se hunde además la pasada
-    // PRINCIPAL (visual/física) sobre la rodera de RGMASK (≤ 3 cm), que antes era todo su hundimiento. Física de la principal ≈ 3 + 0,5 ×
-    // 7,5 ≈ 6,5 cm; visible ≈ 3 + 0,8 × 13 ≈ 13 cm: la diferencia la llena en buena parte el agua del fondo (aguaBarro). irr:
+    // PRINCIPAL (visual/física) sobre la rodera de RGMASK (≤ 3 cm), que antes era todo su hundimiento. Los valores vigentes (visual y
+    // física) están en la tabla generada por tools/tabla_huellas.js (HUE-11; el cálculo viejo de 6,5/13 cm quedó superado): la diferencia la llena en buena parte el agua del fondo (aguaBarro). irr:
     // irregularidad (ancho, hondura, labio y grumos a lo largo), solo en lo visual. PROVISIONALES: a ojo de la foto, sin medición.
     barro:          { prof: 0.17, profFis: 0.09, labio: 0.1, labioFis: 0.04, /* 13/12 HUE-01: surco físico + labio ≤ 0,15 m con cualquier tránsito (×1,2 en app.js, acotado a ×1 en la física) y la rodera (≤ 3 cm) */ ancho: 0.26, prin: 0.9, prinFis: 0.8, secK: 1.8, /* 13/12 (Lucas: "deberían notarse bastante los huellones" y "varios huellones"): física 13 cm / labio 6 cm, secundarias ×1,8 */ irr: 1, mat: 'fade_rodada_barro',     sec: 1.0, fis: true },
     nieve:          { prof: 0.030, labio: 0.020, ancho: 0.22, mat: 'fade_rodada_nieve', sec: 1.4, fis: true, calco: 1.25 },   // nieve compactada y desplazada a los costados. calco (12/12): la cinta del calco es 1,25× más ancha que la banda para que entren los grumos de nieve desplazada (nieveAtlas)

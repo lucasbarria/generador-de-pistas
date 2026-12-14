@@ -97,17 +97,17 @@ Diferencias con `ESTADO_ACTUAL_ROADMAP.md`: UX-03 y AC-05 pasan de «validado au
 | HUE-08 | Salidas al pasto y agua de los huellones: solo visuales | salidas/agua solo visual | PENDIENTE | — | — | Bajo | P3 | — |
 | HUE-09 | Huellones con «Camiones»: las pasadas de curva también se multiplican  | rodadas.js secK no se aplica a curvas | CORREGIDO, SIN VALIDACIÓN COMPLETA | barro_fisica_limite.test.js | 505e5bc | Bajo | P3 | Conducción |
 | HUE-10 | Resolución de la malla física frente al surco: verificada sin defecto | — | OBSOLETO | — | — | Sin defecto | P3 | — |
-| HUE-11 | La documentación de huellas está desactualizada respecto del código | docs de huellas | PENDIENTE | — | — | Bajo | P3 | Actualizar docs |
+| HUE-11 | La documentación de huellas está desactualizada respecto del código | tools/tabla_huellas.js; 02_RODADAS_Y_MATERIALES.md | RESUELTO Y VALIDADO | hue11_tabla_huellas.test.js | 6a2e12d | Bajo | P3 | Ninguna (el test avisa si se desincroniza) |
 | AC-01 | Dedupe de texturas: la lista de texturas usadas se arma con los alias  | app.js buildKN5: TEXDEDUP.clear() antes de TEXREFS | RESUELTO Y VALIDADO | kn5_export_preflight.test.js | 4c02548 | Bajo. E2E: preflight OK, ninguna textura en uso 4×4 | P0 | — |
 | AC-02 | No hay una compuerta automática de «el KN5 carga» antes de llevarlo a  | tools/kn5_preflight.py | CORREGIDO, SIN VALIDACIÓN COMPLETA | kn5_export_preflight.test.js,test_kn5_preflight.py | 4c02548, 4c4815b | Medio: no detecta entradas duplicadas en el ZIP (E2E: 20 duplicadas, 9 MB) y no es compuerta automática de la exportación | P3 | Agregar chequeo de nombres duplicados; correrlo al final de runExportZip |
 | AC-03 | Hielo y nieve: el agarre se reduce dos veces si CSP SurfacesFX está ac | ICE/SNOW + SurfacesFX | BLOQUEADO POR VALIDACIÓN EXTERNA | — | — | Sin doble penalización hoy | P1 | Revisar si se activa SurfacesFX |
 | AC-04 | Lluvia: el agarre mojado fijo puede sumarse a RainFX, y RainFX no está | = CLI-05 | BLOQUEADO POR VALIDACIÓN EXTERNA | — | — | — | P2 | Ver CLI-05 |
 | AC-05 | El LEEME del ZIP se contradice con lo que exporta | app.js leemeTexto/readme (lista real del ZIP) | RESUELTO Y VALIDADO | export_textos.test.js | e474091 | Bajo: con layouts ida/vuelta el LEEME omite data/surfaces.ini (está en ida/ y vuelta/, la búsqueda es exacta) pero el texto sigue diciendo «lo define data/surfaces.ini»; lista «ai/fast_lane.ai» como si estuviera en la raíz | P2 | Buscar los archivos también dentro de los layouts (como ya se hace con ai/ y cameras) |
-| AC-06 | `map.png` hace caer la exportación si no hay contorno | app.js map.png sin contorno | PENDIENTE | — | — | Bajo | P3 | mpSafe |
+| AC-06 | `map.png` hace caer la exportación si no hay contorno | app.js mapIniTexto, alignmentDiag, exportación map.png/outline.png | RESUELTO Y VALIDADO | ac06_mapa_sin_contorno.test.js | e84fe96 | Bajo | P3 | Ninguna |
 | AC-07 | Costados transitables con DIRT_ADDITIVE=1 y marcados como pista válida | costados DIRT_ADDITIVE | PENDIENTE | — | — | Medio | P2 | Validar |
-| AC-08 | Colisiones: hay mucha geometría física, pero nadie midió cuántos trián | colisiones sin medir | PENDIENTE | — | — | Medio | P2 | Medir |
+| AC-08 | Colisiones: hay mucha geometría física, pero nadie midió cuántos trián | tools/kn5_auditoria.py info.fisica; kn5_preflight.py (por km) | CORREGIDO, SIN VALIDACIÓN COMPLETA | test_kn5_preflight.py::test_ac08_* | a70255f | Medio: aud3_e2e 207 527 tris físicos/km, 4 527 caras < 10 cm (GRAVEL) | P2 | Prueba humana: cordón y choque con árbol |
 | AC-09 | Biblioteca fusionada: una malla por material para todo el tramo, sin c | biblioteca una malla por material | PENDIENTE | — | — | Alto en tramos largos | P1 | Celdas + LOD |
-| AC-10 | ext_config y materiales: código muerto y tests rotos sin resolver | ext_config código muerto | PENDIENTE | — | — | Bajo | P3 | — |
+| AC-10 | ext_config y materiales: código muerto y tests rotos sin resolver | entorno.js (reflejoCsp borrado) | RESUELTO Y VALIDADO | v10_horizonte_estepa.test.js (AC-10) | 5b14f24 | Bajo: ext_config idéntico byte a byte | P3 | Ninguna |
 | AC-11 | Tramos largos en AC: KN5 de varios GB y 20 km nunca llegó a cargarse | KN5 de varios GB | PENDIENTE | — | — | Alto (E2E: 0,53 km → KN5 155 MB, ZIP 171 MB) | P1 | Investigar |
 | AC-12 | Texturas con alfa y normales del KN5 en BGRA32 sin comprimir | BGRA32 sin comprimir | PENDIENTE | — | — | Medio | P2 | — |
 | REN-01 | Vista 3D en blanco en el tramo de 10 km: cada material con detalle sub | app.js pvSharedTex/pvDetail/pvDefaultMask | CORREGIDO, SIN VALIDACIÓN COMPLETA | visor_ren.test.js | 4134ee3, c7eab8a | Bajo; 10 km sin medir | P1 | Medir 10 km en la PC |
@@ -125,7 +125,7 @@ Diferencias con `ESTADO_ACTUAL_ROADMAP.md`: UX-03 y AC-05 pasan de «validado au
 | UX-05 | Autoguardado de una sola ranura: puede pisar el trabajo que se ofrecía | app.js AUTOGUARDADO/AG (4 ranuras + BroadcastChannel) | RESUELTO Y VALIDADO | diag_autoguardado.test.js | b5816d4 | Bajo. E2E: ranura 0, recuperar tras cerrar el navegador deja el proyecto idéntico (salvo envCordBase "1.10"→"1.1") | P2 | — |
 | UX-06 | Si el autoguardado falla, la interfaz clásica no avisa | app.js autoFallo/avisoAutoguardado | CORREGIDO, SIN VALIDACIÓN COMPLETA | diag_autoguardado.test.js | b5816d4 | Bajo: el fallo por cuota solo se probó con almacén simulado | P2 | — |
 | UX-07 | El deshacer está partido en dos sistemas que no se hablan | app.js #undo (recorrido) y editor3d.js edUndo (ediciones): siguen separados | PENDIENTE | — | — | Medio | P2 | Una sola pila |
-| UX-08 | De los controles, 0 están desconectados pero 191 están «conectados sin | 191 controles sin validar | PENDIENTE | — | — | Medio | P2 | — |
+| UX-08 | De los controles, 0 están desconectados pero 191 están «conectados sin | app.js PHYSG/RELIEF.at/microAt | PENDIENTE (avance) | ux08_geo_interruptores.test.js | fc458bb | Medio: 18/19 geo_* comprobados; geo_serrucho_zonas sin efecto (bug `zs > 0`, arreglo cambia el KN5) | P2 | Decisión de Lucas (serrucho_zonas, envP*); test de los demás controles |
 | UX-09 | Diagnóstico de errores: 53 `catch` vacíos y ningún manejador global | app.js DIAG + #diagCopy; quedan catch {} vacíos en app.js | CORREGIDO, SIN VALIDACIÓN COMPLETA | diag_autoguardado.test.js | b5816d4 | Bajo: el chequeo de calidad («sprites con alfa mal») se registra como error en DIAG (ruido); siguen catch (e) { } vacíos fuera de lo tocado | P1 | Bajar avisos de calidad a «warn»; seguir quitando catch vacíos |
 | UX-10 | Accesibilidad resuelta «por detrás», sin prueba humana | accesibilidad | PENDIENTE | — | — | Bajo | P3 | Prueba humana |
 | SEG-01 | XSS almacenado: un `.pista.json` puede ejecutar código a través de los | app.js editTxtPlano/editTxt/editsHtml | RESUELTO Y VALIDADO | seg_proyecto.test.js | 5a43795 | Bajo | P1 | — |
@@ -175,6 +175,32 @@ Además se corrigieron errores que no estaban entre los 108: CDET (regresión), 
 | PENDIENTE | 54 |
 | CORREGIDO, SIN VALIDACIÓN COMPLETA | 27 |
 | RESUELTO Y VALIDADO | 14 |
+| BLOQUEADO POR VALIDACIÓN EXTERNA | 7 |
+| OBSOLETO | 6 |
+| REPRODUCIDO | 0 |
+
+
+## Actualización 14/12/2026 (tarde) — cierre de los «solucionables sin el usuario» (`/tmp/wt_c`, desde `1389a27`)
+
+| ID | Antes | Ahora | Evidencia |
+|---|---|---|---|
+| AC-06 | PENDIENTE | RESUELTO Y VALIDADO | e84fe96, `ac06_mapa_sin_contorno.test.js` |
+| AC-10 | PENDIENTE | RESUELTO Y VALIDADO | 5b14f24, ext_config idéntico byte a byte, test AC-10 |
+| HUE-11 | PENDIENTE | RESUELTO Y VALIDADO | 6a2e12d, `hue11_tabla_huellas.test.js` |
+| AC-08 | PENDIENTE | CORREGIDO, SIN VALIDACIÓN COMPLETA | a70255f, medición en el preflight + pytest; falta prueba humana |
+| UX-08 | PENDIENTE | PENDIENTE (avance) | fc458bb, 19 interruptores geo_* probados; hallazgo `serrucho_zonas` |
+
+Tests: node 461 pass / 0 fail / 5 skip / 7 todo; pytest 96 pass / 2 skip.
+
+Hallazgo nuevo: las zonas de serrucho al azar nunca se aplicaron (`RELIEF.at`: `if (zs > 0)` con `zs` objeto). No se corrigió porque cambia el KN5 (decisión de Lucas). Detalle y motivos de los 19 no cerrados en `CIERRE_108_HALLAZGOS_2026_12_14.md`.
+
+**Conteo actualizado:**
+
+| Estado | Cantidad |
+|---|---|
+| PENDIENTE | 50 |
+| CORREGIDO, SIN VALIDACIÓN COMPLETA | 28 |
+| RESUELTO Y VALIDADO | 17 |
 | BLOQUEADO POR VALIDACIÓN EXTERNA | 7 |
 | OBSOLETO | 6 |
 | REPRODUCIDO | 0 |

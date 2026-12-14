@@ -236,3 +236,9 @@ Conteo: node 410 pass / 0 fail / 5 skip / 6 todo; pytest 95 pass / 2 skip.
 | zverif01 | PC con el código igual a origin (commit «Mision F4»), build completo, export `superficies_barro24` con la exportación optimizada (REN-05), preflight, install, captura | Export **8,0 min** (antes 13,4 min la misma pista en test374), ZIP **175 MB** (antes ~320 MB), PREFLIGHT OK, install OK, captura de huellones igual a test372/374. VALIDADO VISUALMENTE |
 | pub2 | Publicación autorizada por Lucas (01:23 «publica a main y web las correcciones») | Push de la rama + merge en `main`; ver versión en version.json |
 | apagado | Apagado normal de la PC pedido por Lucas al terminar | Por la cola (`shutdown /s /t 60`, no forzado) |
+
+## MISIÓN 2 (14/12) — optimización final
+| ID | Qué | Resultado |
+|---|---|---|
+| — | PC apagada toda la misión (bridge desconectado a las 08:40 y 12:55) | Sin scripts encolados. Sin verificación en la PC → **no se publicó** en `main`/Pages |
+| zverif02 (preparado, no corrido) | Sincronizar a origin, build, export `superficies_barro25` (nombre nuevo), preflight, install, captura, tiempos por etapa | Pendiente de que la PC esté encendida con la app de Claude abierta |

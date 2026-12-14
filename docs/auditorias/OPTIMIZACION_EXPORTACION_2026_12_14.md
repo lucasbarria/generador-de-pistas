@@ -83,4 +83,123 @@ La caché de bandas (`SBKN5`) no tiene test en Node (necesita una generación re
 - **Memoria:** la caché guarda solo los bytes DXT1 de cada banda (≈2,8 MB por banda de 512 × 8192) en Blobs, entre el paquete RBR y el KN5; el KN5 los iba a tener igual. El `.kn5` con DEFLATE retiene la salida comprimida (~48 % del KN5) hasta escribirla: por eso arriba de 384 MB queda en STORE.
 - **No se tocó** `paintSideBands` (lo que queda, 85 %): está compartido con la vista previa y fuera del alcance. Es la próxima etapa: ~25 s por banda = ~6 µs por píxel; candidatos sin cambiar el resultado: sacar los `.map` y arreglos por píxel de `sample()`, y repartir las bandas en Web Workers.
 - No se bajó ninguna resolución, geometría, vegetación ni calidad. El dedupe y las texturas sin uso (4×4) siguen igual.
-- Hallazgo lateral (sin cambiar): si una textura **sin uso** es idéntica byte a byte a una usada y se escribe antes, el dedupe hace que la usada apunte a la sin uso, que sale como 4×4. Es por lectura de código, no lo reproduje ni verifiqué si pasa en `ux01`; arreglarlo cambiaría el KN5 en ese caso, así que queda anotado para otra tarea.
+- Hallazgo lateral: si una textura **sin uso** es idéntica byte a byte a una usada y se escribe antes, el dedupe hace que la usada apunte a la sin uso, que sale como 4×4. Es por lectura de código, no lo reproduje ni verifiqué si pasa en `ux01`; arreglarlo cambiaría el KN5 en ese caso, así que queda anotado para otra tarea. → **corregido, ver §8.**
+
+## 7. `paintSideBands` (bandas sb_ de los costados) — misma imagen byte a byte, 4,8–5,8× más rápida
+
+Lo que quedaba (85 % de la exportación) era pintar las bandas. Se optimizó `paintSideBands` (la usan la vista previa, el editor, el paquete RBR y el KN5) sin cambiar ninguna fórmula ni el orden de las operaciones de punto flotante. La versión anterior queda entera como `paintSideBandsRef`; `EXPORT_PERF.original = true` la vuelve a usar.
+
+**Perfil (antes), banda 512 × 8192 de `ux01`, `performance.now` por bloque:** color 21,5 s, máscara 1,05 s, `putImageData` + `roadSanitize` + máscara al lienzo 0,06 s. Contando llamadas: **~95 `hashU` (un `Math.sin` cada uno) por píxel** (400 M por banda), 5 `RGLIB.stoch` por píxel (21,7 M) y 0,7 `Core.clodN` por píxel. En la vista previa (128 × 1024) la máscara pesa más que el color (64 × 1024 × 3 muestras).
+
+**Cambios (todos en `src/app.js`, dentro de `paintSideBands`):**
+- Ruido `vn2` con memoria de la última celda por semilla (mismos `hashU`, misma fórmula); el ruido que depende solo de `d` (ancho del borde con la calzada, ruido 907), los umbrales del tipo de borde A–D y la cuneta a mano (`PISO_AT`) se calculan una vez por fila.
+- `RGLIB.stoch` en línea con los `hashU` de cada celda (giro, espejo, desplazamientos) guardados por (celda, semilla) y salida en un `Float64Array` (sin arreglos por píxel); `((x % W) + W) % W` → `x % W` y suma de `W` si es negativo (x entero: mismo índice).
+- Colores base de cada material (pasto × GK, mezcla del yuyo, banquina × 1,05, cuneta, pared y cordón × tono) precalculados con las mismas operaciones; `rgFranjaWeights` en línea sin arreglos; `Core.clodN` solo donde se usa (cordón/pared).
+- La pasada de la máscara no calcula el color y la del color no arma la máscara (`col`/`msk` siguen en `Float32Array`: su redondeo es parte del resultado).
+- Resultado: `hashU` por banda 400 M → 1,8 M. Ya no domina el ruido sino el muestreo de las fotos (~75 % de lo que queda).
+
+**Medición (nube, Chrome headless SwiftShader, de a una corrida; la referencia y la nueva en la MISMA página y la misma generación):**
+
+| Caso | Bandas | Vista previa (todas) | Resolución completa (todas) | `buildKN5` (pinta las bandas) | KN5 (bytes, SHA-256) |
+|---|---|---|---|---|---|
+| A: `ux01` 0,47 km, foto, ripio, seco | 10 | 16,2 → **1,7 s** | 202,5 → **35,9 s** (20,2 → 3,6 s/banda) | 232,7 → **54,2 s** | 140 133 078 B, `1daa03b0…3e960e0f98` **igual** |
+| B: `ux01` + cunetas barro/piedras/pasto, camino barro/nieve/hielo, **lluvia**, modo `full`, tipos de borde A–D y cordón viejo/nuevo alternados | 10 | 10,4 → **1,3 s** | 140,9 → **24,2 s** | 146,7 → **30,5 s** | 158 633 500 B, `85a6f2a3…be28ecc1` **igual** |
+| C: `ux01` acortado (0,30 km), invierno, **lluvia**, camino nieve/hielo, cunetas igual/tierra, foto, tipos A–D | 8 | 11,3 → **1,3 s** | 139,6 → **29,2 s** | 155,7 → **37,7 s** | 120 410 832 B, `417130f0…4c4fcca4` **igual** |
+
+- **Equivalencia:** en los tres casos, SHA-256 del `ImageData` RGBA de **todas** las bandas (vista previa y resolución completa), de `mk_*.__raw` y del lienzo de la máscara: 0 diferencias de 56 bandas comparadas (28 a resolución completa + 28 de vista previa). KN5 entero con la ruta original (`EXPORT_PERF.original = true`) y la nueva: mismo SHA-256. En la exportación real con paquete RBR (sección 4, 294 s), la parte de las bandas pasaría de ~250 s a ~45 s (estimado con la proporción medida, no medido con un ZIP entero).
+- **Test:** `tests/side_bands_perf.test.js` (Chrome headless; se saltea sin Playwright/Chrome o sin `index.html` compilado): tramo sintético de 100 m por lado, modos `photo` y `full`, con y sin cunetas a mano (barro, piedras, pasto, igual, tierra), tipos A–D y cordón viejo/nuevo → imagen y máscara de `paintSideBands` = `paintSideBandsRef` (SHA-256), y `EXPORT_PERF.original` pasa por la referencia. Probado a mano: un cambio de 0,1 % en el grano fino lo hace fallar. Un reordenamiento a nivel de último bit (p. ej. `/ 3` → `* (1/3)` en la máscara) no cambió ningún byte en ese caso; igual no se aplicó ninguno.
+- **Límites:** headless sin GPU; en la PC los tiempos absolutos serán otros (el pintado es CPU, la proporción debería parecerse). No se tocaron `RGLIB.stoch` ni `vn2` globales (los usa la calzada), ni `Core.clodN` (`src/core.js`). Lo que queda para otra etapa: repartir las bandas en Web Workers.
+
+
+## 8. Deduplicador: textura usada que quedaba alias de una sin uso (corregido)
+- **Reproducido** ejecutando el código real (`texDedupe`/`texDedupeIn`/`texAlias`/`texOptApply` y el `texUsed` de `buildKN5`, extraídos del fuente) en `tests/texdedupe_sin_uso.test.js`.
+- **Causa:** `TEXREFS` (ensayo en seco de `writeMats`) se calcula bien, pero el bucle de texturas aplica el dedupe ANTES que `texUsed`. Si una textura sin uso (≥ 4 KB) se escribe primero, queda como representante en `TEXDEDUP.seen` y después `texUsed` la reemplaza por un 4×4. La usada idéntica que viene después pasa a alias de ella (también 4×4), y `writeMats` escribe en el material el nombre de la sin uso: el material termina apuntando a un DDS 4×4 negro.
+- **Arreglo mínimo:** `TEXDEDUP.used = TEXREFS` en `buildKN5`, y `texDedupeIn` no deduplica ni registra texturas fuera de ese conjunto (las deja a `texUsed`, que igual las vuelve 4×4). Si el ensayo en seco falla (`TEXREFS = null`) el dedupe se comporta como antes.
+- **Casos probados:** dos idénticas igual tamaño (alias correcto), distinto tamaño con prefijo común (no alias), chica sin uso + grande usada, colisión FNV con contenido distinto (no alias), varias referencias a la misma y a sus duplicadas, sin referencias (`TEXREFS` null), orden invertido, `dedupe=false`. Antes del arreglo fallaban 2 (los que tienen una sin uso idéntica antes de una usada).
+- **Equivalencia:** 3000 casos al azar comparando código viejo vs. nuevo con el mismo arnés: en los 2272 sin el defecto, todas las texturas escritas y las referencias de materiales son byte a byte iguales; los otros 728 tienen el defecto y se excluyeron de la comparación (ahí el cambio es el buscado). No se corrió `buildKN5` completo en Chrome; no se verificó si el caso ocurre en `ux01`. Solo cambia el registro `S.texOptLog` (una sin uso duplicada figura como «sin uso» en vez de «dedupe»).
+
+## 9. Medición completa y dedupe en pistas reales
+Exportación COMPLETA (ZIP en memoria con paquete RBR, como en §3–4) con el código de `1389a27` (paintSideBands de §7 + dedupe de §8). Nube, Chrome headless SwiftShader, una corrida por vez; `python3 build.py` con `PISO_DDS=assets_fuente/texturas_rbr/det_ripio_T_tierra_8m_test33.dds` (el mismo que el valor por defecto). Misma página y misma generación: primero `EXPORT_PERF.original = true` (bandas con `paintSideBandsRef` dos veces, DXT de referencia) y después la ruta nueva.
+
+| Pista | Ruta | Exportación | RBR: pintar bandas | KN5: pintar bandas | KN5 (armar) | ZIP | SHA-256 del `.kn5` |
+|---|---|---|---|---|---|---|---|
+| `ux01` (0,47 km, 169 mallas) | original | 521,1 s | 239,9 s | 231,9 s | 247,8 s | 106 620 908 B | `1ec09886…2c0cf` (145 895 253 B) |
+| | nueva (después de la original) | **96,4 s** (−81,5 %) | 42,6 s | 0 s | 16,3 s | 106 639 606 B | idéntico |
+| | nueva (primera de la página, otra carga) | **70,9 s** | 34,5 s | 0 s | 8,7 s | 106 620 854 B | idéntico |
+| `rio_grande_ux103` (0,47 km, 11 objetos puestos, 194 mallas) | original | 480,4 s | 230,9 s | 204,7 s | 218,3 s | 105 879 662 B | `40b5148f…415694` (166 609 962 B) |
+| | nueva | **69,9 s** (−85,5 %) | 34,7 s | 0 s | 8,9 s | 105 898 221 B | idéntico |
+
+- Desde §4 (293,9 s): `ux01` 521 → 70–96 s. Lo que queda: pintar bandas en el paquete RBR (~35–43 s), DDS del RBR (7–16 s), DEFLATE del ZIP (~9–10 s), OBJ (~4–5 s). Generación aparte: 74–85 s.
+- El `.kn5` de `ux01` es el mismo que en §4 (`1ec09886…`): el arreglo del dedupe no lo cambió. CRC32 de todas las entradas del ZIP bien (113/113 y 114/114).
+- **Hallazgo lateral (no es de la ruta):** entre dos exportaciones seguidas en la misma página cambian `rbr_*/texturas/rs_0..5.dds` y `track_01.obj` (154 B menos), con el `.kn5` idéntico. Pasa igual con nueva→nueva que con original→nueva (mismas entradas, mismo +18,7 KB de ZIP), así que no lo causa la optimización: el paquete RBR depende de algo que la exportación anterior deja cambiado. Además `rs_*.dds` difiere entre cargas de página aun en la primera exportación. `rbr_datos.json` cambia siempre (`generado` = hora). Queda para otra tarea.
+- La segunda exportación de la página es más lenta en `rgbaToDDS/bleedRGB` (~12 s contra ~4,5 s), en las dos rutas.
+
+**Dedupe (caso de §8) en pistas reales:** se envolvió `texDedupeIn` en la página para correr EN PARALELO la lógica anterior a `a54f14a` (la de `bc7629b`: sin filtro por `TEXDEDUP.used`, con su propio mapa), sin tocar la salida, y marcar toda textura usada que con esa lógica quedaría alias de una sin uso. Mismo ensayo en las 5 exportaciones (las dos rutas):
+- `ux01`: **no**. 67 texturas al dedupe, 58 usadas. Con la lógica vieja: `ml_t_G/B/A → ml_t_R` (las cuatro sin uso), `ditchwall → ditchbot`, `rs_0..5 → loose` (todas usadas): ninguna usada apunta a una sin uso.
+- `rio_grande_ux103`: **no**. 68 al dedupe, 59 usadas; mismos alias.
+- Lo único que cambia es `S.texOptLog`: `ml_t_G/B/A` figuran como «sin uso» (antes «dedupe, alias de ml_t_R»). En estas pistas el defecto de §8 no ocurría; el arreglo queda como prevención.
+- Límite: se comparó la lógica vieja simulada en la misma página (mismas texturas, mismo orden), no un `index.html` armado con `bc7629b`, porque la generación cambia entre cargas de página (§2).
+
+## 10. Memoria (REN-05, pestaña «Out of Memory»)
+
+Lucas vio en Chrome «¡Oh, no! Código de error: Out of Memory» con la web publicada (`b954210`). Una pestaña tiene un tope de ~4 GB. Objetivo: medir la memoria del renderer por etapa y bajar el pico de la exportación **sin cambiar el resultado** (mismo SHA-256 del `.kn5`, mismas entradas del ZIP).
+
+### Método
+- Nube, Chrome headless con SwiftShader (**sin GPU**: lienzos y WebGL viven en el proceso renderer; con GPU real parte de eso va al proceso de la GPU). Un solo Chrome por vez. Scripts fuera del repo (`/tmp/oom_e`): `ab.py` (A/B en la misma página), `dump2.py` (memory-infra por asignador), `objprobe.py` (OBJ aislado).
+- **RSS del renderer** (`ps`, cada 0,25 s), JS heap (`Performance.getMetrics`) y volcados memory-infra (`canvas`, `partition_alloc`, `v8`, `malloc`…).
+- **A/B en la misma página y con la misma generación** (la generación cambia entre cargas de página, §2; también con la red grabada en HAR): se generó una vez y se exportó B (nuevo) → A (ruta anterior inyectada: `EXPORT.sha256` con `crypto.subtle`, `BinW` a 256 MB, writer sin pasar a Blob y reteniendo `parts`, `addRBRPackage` y `texDedupeIn` de `8520597`) → B. Se fuerza GC (`HeapProfiler.collectGarbage`) antes de cada exportación y, en las corridas «GC por etapa», también en cada etapa de `EXPORT_PERF` (sin eso la basura sin juntar mete ±150 MB de ruido entre corridas).
+- **Resultado:** SHA-256 del `.kn5` con `crypto.subtle` independiente + el de `kn5Meta`; nombre, CRC32 y tamaño de **cada** entrada del ZIP.
+
+### Qué ocupa la memoria (0,47 km, `ux01`, después de generar: 1,7 GB de RSS)
+| Asignador | Cargada | Generada | Comentario |
+|---|---|---|---|
+| `canvas` | 202–231 MB | 621–647 MB | Solo 190 MB son `TEX`/`NMAP`; el resto son cachés de lienzos (fotos, detalle, superficies). Crece con el largo (`tc_`, `fade_`, `sb_`, `mk_`). |
+| `partition_alloc` (ArrayBuffers) | 127–163 MB | 305–344 MB | |
+| `v8` (JS) | 49 MB | 150–155 MB | Geometría como arreglos de JS; a 5 km la FASE 3 midió 2,5 GB de heap. |
+| `parkable_strings` | 95 MB | 95 MB | El código de `index.html` (44 MB, base64 incluidos). Chrome lo comprime en reposo: no es una palanca. |
+| `discardable` / `cc` / `shared_memory` | 143 / 156 / 160 MB | 234 / 172 / 307 MB | Imágenes decodificadas y compositor (descartables). |
+
+Lo que **retenía la exportación** y ahora no:
+1. `EXPORT.sha256`: `blob.arrayBuffer()` + `crypto.subtle` = **otra copia entera del KN5**. Ahora SHA-256 incremental en trozos de 8 MB (`EXPORTKIT.sha256Blob`).
+2. `BinW` pasaba a Blob cada 256 MB: un KN5 de 140–222 MB quedaba entero en trozos de JS y se copiaba al Blob. Ahora cada 32 MB.
+3. ZIP sin guardado a disco: el ZIP entero en `writer.parts` (JS) y **seguía vivo después de exportar** en `EXPORT.last.writer` (92–108 MB a 0,47 km; ~1 GB a 5 km) hasta la exportación siguiente. Ahora pasa a Blobs cada 32 MB y `finalizeResult` suelta los trozos.
+4. Salida DEFLATE de un Blob (el KN5 ≤ 384 MB): quedaba en trozos sueltos hasta saber su tamaño; ahora también en Blobs de 32 MB.
+5. OBJ del paquete RBR: string entero + copia UTF-8 + copia del Blob. Ahora `Core.toOBJBlob` (mismo texto, Blob por partes). También el OBJ fuente.
+6. `TEXDEDUP.seen` guardaba los bytes de **todas** las texturas del KN5 (112 MB a 0,47 km) durante el armado y hasta la exportación siguiente. Ahora guarda solo la clave (largo + SHA-256).
+
+No se tocaron resoluciones, calidad ni el umbral `KN5_DEFLATE_MAX`.
+
+### Picos por etapa (RSS del renderer, MB)
+| Etapa | `ux01` 0,47 km, ZIP en memoria — antes | después | 1 km (`perf3_1km`), ZIP a disco simulado — antes | después |
+|---|---|---|---|---|
+| Página cargada | 882–887 | igual | 882 | igual |
+| Generar (pico) | 2 045–2 163 | igual | 2 595–2 712 | igual |
+| Generada (tras GC) | 1 719 | igual | 1 994 | igual |
+| Vista 3D (pico) | 1 714 | igual | 1 999 | igual |
+| Exportar: pico sobre lo generado (GC por etapa) | **+689** | **+493 / +526** | **+1 149** | **+539 / +973** |
+| · KN5 armar → Blob | — | — | +577 | < +150 |
+| · SHA-256 del checkpoint | +263 | +141 / +296 | +696 | +202 |
+| · copiar el KN5 al ZIP | +191 | +223 / +336 | +601 | +200 / +362 |
+| · OBJ del paquete RBR (etapa más alta) | +689 | +493 / +526 | +1 149 | +539 / +973 |
+| Exportar: pico absoluto | 2 449 | 2 106 / 2 230 | 2 904 | 2 518 / 2 879 |
+| Retenido tras exportar (ZIP en `EXPORT.last.writer`) | 92–108 | **0** | — (a disco) | — |
+
+- Las dos cifras de «después» son las dos corridas B de la misma página (antes y después de la A). Dentro de una etapa la basura que V8 todavía no juntó mete ±100–150 MB de diferencia entre corridas.
+- **OBJ aislado** (`objprobe.py`, una parte de 600 000 vértices, 76 MB de texto, `ux01`): string + DEFLATE **+440 MB** → `toOBJBlob` + DEFLATE **+226 MB**; string solo +215, string + `TextEncoder` +473, `toOBJBlob` solo +149.
+- Sin GC forzado (como en el navegador), corridas del mismo estilo dieron +830–960 antes y +755–970 después en `ux01`: ese ruido tapa la diferencia; por eso la tabla usa GC por etapa.
+- **Resultado idéntico:** en las 6 exportaciones A/B (`ux01` y 1 km) el `.kn5` tiene el mismo SHA-256 (`1ec09886…2c0cf`, 145 895 253 B en `ux01`; `65dba241…45772`, 221 899 228 B en 1 km), el de `kn5Meta` coincide con el de `crypto.subtle`, y las 113/134 entradas del ZIP tienen el mismo nombre, CRC32 y tamaño salvo `rbr_datos.json` (fecha `generado`). La primera exportación de la página difiere de las siguientes en `rbr_*/track_NN.obj` y `rs_N.dds` en las dos rutas (hallazgo lateral de §9); se comparó A contra la B posterior. Probable causa del OBJ: `buildKN5` deja en `R.meshes` las normales promediadas de las uniones (`m.n`) y el OBJ de la exportación siguiente las usa.
+- Tests: `tests/exportkit.test.js` (SHA-256 contra `node:crypto` con cortes raros; ZIP byte a byte igual con y sin paso a Blob; sin trozos vivos al cerrar; cerrar dos veces), `tests/export_memoria.test.js` (`BinW`: mismo archivo y nunca más de 32 MB sueltos; `toOBJBlob` = `toOBJ`; dedupe sin bytes retenidos y sin alias con contenido distinto).
+
+### Extrapolación a 3 y 5 km (**estimación**, no medido)
+Supuestos: lo generado crece lineal entre 0,47 y 1 km (~520 MB/km; son pistas distintas), KN5 475/732 MB y ZIP 655/1 004 MB (FASE 3), texturas del KN5 ~150/225 MB, la parte OBJ más grande acotada a 600 000 vértices (no crece con el largo). SwiftShader: con GPU real los números absolutos cambian.
+
+| | 3 km antes | 3 km después | 5 km antes | 5 km después |
+|---|---|---|---|---|
+| Generada (base) | ~3,0 GB | igual | ~4,1 GB | igual |
+| Generar (pico) | ~3,7 GB | igual | ~4,8 GB | igual |
+| Exportar, ZIP a disco: KN5 + SHA + dedupe en el pico | +KN5 (475) + texturas (150) + BinW (≤ 256) ≈ +0,9–1,1 GB → **~4,0 GB** | +0,5–1,0 GB (OBJ) → **~3,5–4,0 GB** | +732 + 225 + 256 ≈ +1,2 GB → **~5,3 GB** | +0,5–1,0 GB → **~4,6–5,1 GB** |
+| Exportar, ZIP en memoria: además el ZIP en JS | +655 MB → **~4,7 GB** | 0 (Blobs fuera de JS) | +1 004 MB → **~6,3 GB** | 0 |
+
+- A 3 km la exportación pasa de superar el tope a quedar en el límite (sobre todo sin guardado a disco).
+- **A 5 km el tope ya se pasa al generar** (base ~4,1 GB): lo que falta no está en la exportación sino en lo que queda vivo después de generar: geometría como arreglos de JS (`v8`), lienzos por tramo (`tc_`, `fade_`, `sb_`, `mk_`) y cachés de lienzos (~430 MB que no son `TEX`/`NMAP`). Próximo paso: medir esas cachés por nombre y pasar `R.meshes` a arreglos tipados (cambio grande, fuera de esta tarea).
+- La etapa más alta que queda en la exportación es el **OBJ del paquete RBR** (+0,5–1,0 GB, mayormente basura de strings por línea dentro de la etapa).

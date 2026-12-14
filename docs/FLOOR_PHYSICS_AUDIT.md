@@ -13,7 +13,7 @@ Tabla `SURF` (src/app.js) → `surfaces.ini` del export. Orden de agarre (FRICTI
 | Charco / pozo de agua | 0,66 / 0,60 | 0,03 / 0,12 | |
 
 El orden coincide con las referencias (huella compactada > centro > bordes sueltos > acumulaciones > barro).
-Las franjas físicas siguen la misma máscara que las huellas visuales (`bandClass`), así que lo que se ve compactado es lo que agarra más.
+Las franjas físicas siguen la misma máscara que las huellas visuales (`bandClass`), así que lo que se ve compactado es lo que agarra más. (Nota HUE-11, 14/12: el agarre sigue a la pasada principal; la compactación de las secundarias cambia la malla pero no el agarre, ver HUE-04. Profundidades vigentes de las huellas: `node tools/tabla_huellas.js`.)
 
 ## Validación
 - PENDIENTE: prueba de manejo con auto de referencia (aceleración, frenado y curva en huella vs ripio suelto). No se puede medir sin telemetría dentro de AC; no se declara validada.

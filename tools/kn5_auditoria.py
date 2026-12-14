@@ -23,6 +23,20 @@ class _Lector:
         v = self.d[self.p:self.p + n].decode('utf8', 'replace'); self.p += n; return v
 
 
+FISICA_RE = re.compile(r'^\d+[A-Z]')  # convención de AC: <número><CLAVE de surfaces.ini> = malla con colisión
+
+
+def _caras_chicas(vb, idx, lim=0.10):
+    """(caras cuya arista mayor es < lim m, arista mayor más chica de la malla). vb: 11 floats por vértice (pos primero)."""
+    n = 0; mn = math.inf
+    for t in range(0, len(idx) - 2, 3):
+        a, b, c = idx[t] * 11, idx[t + 1] * 11, idx[t + 2] * 11
+        e = max(math.dist(vb[a:a + 3], vb[b:b + 3]), math.dist(vb[b:b + 3], vb[c:c + 3]), math.dist(vb[c:c + 3], vb[a:a + 3]))
+        if e < lim: n += 1
+        if e < mn: mn = e
+    return n, mn
+
+
 def auditar(d, surf_ini_txt=None):
     """Lee un KN5 completo (bytes). Devuelve (info, probs); probs = {tipo: [detalles]}. Lanza ValueError si no se puede leer."""
     if d[:6] != b'sc6969': raise ValueError('no es un KN5 (falta la firma sc6969)')
@@ -61,7 +75,7 @@ def auditar(d, surf_ini_txt=None):
         if any(k in name for k in ('tree', 'lenga', 'tuft', 'people')) and not at and blend == 0: probs['follaje sin alpha test'].append(name)
     for n, c in mat_names.items():
         if c > 1: probs['material duplicado'].append(f'{n} ×{c}')
-    meshes = []; nodes = []
+    meshes = []; nodes = []; fis_caras = {}
 
     def node(depth=0):
         cls = rd('i'); name = s(); nch = rd('i'); act = rd('?')
@@ -83,6 +97,8 @@ def auditar(d, surf_ini_txt=None):
                 u, v = vb[i * 11 + 6:i * 11 + 8]
                 if math.isfinite(u + v) and (abs(u) > UV_MAX or abs(v) > UV_MAX): uvbad += 1
             meshes.append(dict(name=name, nv=nv, nt=ni // 3, mat=mats[mid]['name'] if mid < len(mats) else None, r=r, vis=vis, cast=cast, lod=(lodin, lodout)))
+            if FISICA_RE.match(name) and ni >= 3 and not bad and max(idx) < nv:  # AC-08: tamaño de las caras físicas
+                fis_caras[name] = _caras_chicas(vb, idx)
             if nv > 65535: probs['malla > 65535 vértices'].append(f'{name} {nv}')
             if ni and max(idx) >= nv: probs['índice fuera de rango'].append(name)
             if ni % 3: probs['índices no múltiplo de 3'].append(name)
@@ -134,6 +150,13 @@ def auditar(d, surf_ini_txt=None):
                 texturas_en_uso=len(usadas & set(tex)), materiales=len(mats), mallas_radio_mayor_1500m=len(big), mallas_menos_20_tris=len(tiny),
                 max_vert_por_malla=max((m['nv'] for m in meshes), default=0),
                 superficies_fisicas={k: v for k, v in phys.most_common()}, shaders=dict(collections.Counter(m['sh'] for m in mats)))
+    # AC-08 (14/12): geometría de colisión. Solo informa (no hay umbral aprobado): mallas y triángulos físicos, y caras físicas
+    # chicas (arista mayor < 10 cm: piedras/terrones que pueden dar golpes en el force feedback). Por km lo agrega el preflight.
+    fm = [m for m in meshes if FISICA_RE.match(m['name'])]
+    info['fisica'] = dict(mallas=len(fm), triangulos=sum(m['nt'] for m in fm), invisibles=sum(1 for m in fm if not m['vis']),
+                          caras_menores_10cm=sum(c[0] for c in fis_caras.values()),
+                          arista_min_m=round(min((c[1] for c in fis_caras.values()), default=0), 4),
+                          mallas_con_caras_chicas=sorted((n for n, c in fis_caras.items() if c[0]), key=lambda n: -fis_caras[n][0])[:8])
     if len(vis) > 3000: probs['demasiadas mallas (draw calls)'].append(str(len(vis)))
     if tris > 6_000_000: probs['demasiados triángulos'].append(str(tris))
     if len(tiny) > 200: probs['muchas mallas chicas (draw calls desperdiciadas)'].append(f'{len(tiny)} con <20 triángulos')

@@ -294,13 +294,6 @@ const CHEQ = {
 // GrassFX: pasto con volumen sobre el terreno y el pasto de los costados (no sobre el camino ni las bandas de ripio/cordón).
 // Material_DistantGeometry: el campo lejano se dibuja aunque esté a 15 km. La bruma y el cielo en AC los pone el clima de CSP
 // (WeatherFX: Sol / Pure): la pista no puede imponerlos; se recomienda clima nublado ("heavy clouds"/"overcast").
-function reflejoCsp(has) {
-  const blk = (tag, mats, col, f0, fmax, exp) => mats.length ? [`[SHADER_REPLACEMENT_${tag}]`, `MATERIALS = ${mats.join(', ')}`, `SHADER = ksPerPixelMultiMap`, `FILL_MISSING_TEXTURES = 1`,
-    `RESOURCE_0 = txMaps`, `RESOURCE_COLOR_0 = ${col}`, `PROP_0 = fresnelC, ${f0}`, `PROP_1 = fresnelEXP, 4`, `PROP_2 = fresnelMaxLevel, ${fmax}`, `PROP_3 = isAdditive, 0`, `PROP_4 = ksSpecularEXP, ${exp}`, ``] : [];
-  const lluvia = typeof tierraHum === 'function' && tierraHum() >= 0.7;
-  return [...blk('HIELO_REFLEJO', has(/^ice$/) /* la huella es alfa (ksPerPixelAT): no se reemplaza */, '0.8, 0.6, 0.7', 0.06, 0.6, 120),
-    ...blk('MOJADO_REFLEJO', has(lluvia ? /^(mud|clay)$/ : /^mud$/), '0.5, 0.35, 0.4', 0.03, 0.3, 40)];
-}
 function cspExtConfig(R) {
   const mats = [...new Set(R.meshes.filter(m => !m.physOnly && !m.pvHide).map(m => m.mat))], has = re => mats.filter(k => re.test(k));
   const grass = [...new Set([...has(/^tc_/).length ? ['tc_?'] : [], ...has(/^(grass|side_[a-d])$/)])];
@@ -317,7 +310,7 @@ function cspExtConfig(R) {
     `[LIGHTING]`, `LIT_MULT = 1`, `SPECULAR_MULT = 0.6`, ``,
     // 11/12 (Lucas: el hielo de sus fotos refleja el cielo; el barro y la tierra con lluvia brillan): reflejo del cubemap de CSP.
     // Solo en CSP; el kn5 sigue igual (sin CSP no cambia). Valores iniciales a calibrar en AC (ver docs/coordinacion).
-    // test307: el SHADER_REPLACEMENT no tuvo efecto en AC; el reflejo ahora va en el kn5 (app.js, REFL). reflejoCsp queda sin uso.
+    // test307: el SHADER_REPLACEMENT no tuvo efecto en AC; el reflejo ahora va en el kn5 (app.js, REFL). AC-10: se borró reflejoCsp (sin uso).
     // noche 07/12 (tarea 9): RainFX de CSP = humedad DINÁMICA con el clima del juego (no hace falta otra pista).
     // Charcos procedurales de CSP sobre el camino y bancos/cunetas; el suelo y el pasto se oscurecen con la lluvia.
     `[RAIN_FX]`, `PUDDLES_MATERIALS = ${[...new Set([...has(/^rs_/).length ? ['rs_?'] : [], ...has(/^sb_/).length ? ['sb_?'] : [], ...has(/^(loose|verge|ditch|ditchbot|ditchmud|puddle|mud|puddle_barro)$/)])].join(', ')}`, // test337: charcos de CSP (RainFX) también sobre el barro y el agua del surco

@@ -169,3 +169,14 @@ test('preview grass tufts are ochre with a low-frequency edge fade', () => {
   assert.match(block, /vn2\(x \/ 55, y \/ 55, 909\)/);
   assert.match(block, /coiron = u > 0\.82 && dry > 0\.5/);
 });
+
+// AC-10 (14/12): reflejoCsp (SHADER_REPLACEMENT de hielo/barro) se borró: test307 mostró que no tenía efecto en AC y el
+// reflejo va en el kn5. El ext_config no debe volver a escribir reemplazos de shader, ni con hielo/barro ni con lluvia.
+test('AC-10: ext_config sin SHADER_REPLACEMENT con hielo, barro y lluvia', () => {
+  for (const hum of [0, 0.9]) {
+    const cspExtConfig = new Function('tierraHum', 'return ' + grabFn('cspExtConfig'))(() => hum);
+    const ini = cspExtConfig({ meshes: ['ice', 'mud', 'clay', 'rs_1', 'grass'].map(mat => ({ mat })) });
+    assert.doesNotMatch(ini, /SHADER_REPLACEMENT/);
+    assert.match(ini, /^\[RAIN_FX\]\r?$/m);
+  }
+});
