@@ -8605,6 +8605,14 @@ function sincronizarControlesCargados(IN) { if (typeof document === 'undefined')
   if ('rpDestino' in IN) disp('rpDestino', 'change'); // RenderProfiles escucha en captura: setActive + refresco del panel
   // números visibles de los deslizadores (los del panel de luz los redibuja RenderProfiles; no se les manda «input» para no crear ajustes)
   document.querySelectorAll('aside input[type=range]').forEach(r => { if (!(r.id in IN) || r.closest('#renderProfilesPanel')) return; r.dispatchEvent(new Event('input')); }); }
+// ERR-E2E-04 (13/12): ENTORNO_UI.restaurar vuelve a escribir los env* desde st.entorno (números): «1.10» quedaba «1.1» y el proyecto
+// recién abierto ya no era igual al archivo (el autoguardado lo veía como cambio). Si el control quedó con el MISMO número que el
+// proyecto pero escrito distinto, se vuelve al texto guardado. Un valor realmente distinto no se toca.
+function conservarTextoNumerico(IN, byId) {
+  for (const [id, v] of Object.entries(IN || {})) { if (typeof v !== 'string' || v.trim() === '') continue; const el = byId(id);
+    if (!el || el.type === 'checkbox' || el.type === 'radio' || el.value === v) continue;
+    if (String(el.value).trim() !== '' && isFinite(+el.value) && isFinite(+v) && +el.value === +v) el.value = v; }
+}
 async function loadProject(st) {
   // Tarea J (24/11/2026): cede el hilo una vez para que el bundle termine de
   // evaluarse (las declaraciones let/const de app.js/core.js/objetos.js/editor3d.js
@@ -8619,6 +8627,7 @@ async function loadProject(st) {
   if (typeof RenderProfiles !== 'undefined') RenderProfiles.setOverrides(st.renderOverrides || {});
   for (const [id, v] of Object.entries(st.inputs || {})) { const el = document.getElementById(id); if (!el) continue; if (SECRET_INPUT(id, el)) continue; delete el.dataset.manual; const og = st.origenes && st.origenes[id]; if (og) el.dataset.origen = og; if (og === 'usuario') el.dataset.manual = '1'; if (el.type === 'checkbox') el.checked = v; else el.value = v; }
   if (st.entorno && typeof ENTORNO_UI !== 'undefined') ENTORNO_UI.restaurar(st); // tarea D: panel de entorno
+  conservarTextoNumerico(st.inputs || {}, id => document.getElementById(id)); // ERR-E2E-04: «1.10» no pasa a «1.1»
   sincronizarControlesCargados(st.inputs || {}); // FASE3: estado interno y números visibles de lo que se acaba de cargar
   // Tarea J (24/11/2026): si el proyecto trae una densidad explícita (inputs o entorno),
   // se respeta como elección manual: PRESETS.apply() pone density='0' cuando el preset
