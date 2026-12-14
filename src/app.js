@@ -7148,10 +7148,11 @@ function rcNotesText(R) {
 // diagnóstico de alineación: compara el trazado original, el generado, la línea de IA, el minimapa y la malla del camino
 function alignmentDiag(R, mp, margin) {
   const r = R.res, B = S.base, out = [];
+  if (!mp) out.push('Minimapa: sin contorno del trazado, no se exportó map.png.'); else {
   // 1) minimapa: píxel según map.ini (como lo calcula AC) contra píxel donde se dibujó el camino en map.png
   const sf = mp.sc, xo = -mp.mnx + margin * sf, zo = mp.mxy + margin * sf; let eMap = 0;
   for (let i = 0; i < r.n; i += 5) { const X = r.C[i][0], Z = -r.C[i][1], px = (X + xo) / sf, pz = (Z + zo) / sf, dx = margin + (r.C[i][0] - mp.mnx) / sf, dz = margin + (mp.mxy - r.C[i][1]) / sf; eMap = Math.max(eMap, Math.hypot(px - dx, pz - dz)); }
-  out.push(`Minimapa (map.png + map.ini): error máximo ${eMap.toFixed(2)} px (${(eMap * sf).toFixed(2)} m). Escala ${sf.toFixed(3)} m/px, origen X ${xo.toFixed(1)}, Z ${zo.toFixed(1)}.`);
+  out.push(`Minimapa (map.png + map.ini): error máximo ${eMap.toFixed(2)} px (${(eMap * sf).toFixed(2)} m). Escala ${sf.toFixed(3)} m/px, origen X ${xo.toFixed(1)}, Z ${zo.toFixed(1)}.`); }
   // 2) línea de IA contra la malla del camino del .kn5 (vértices del centro)
   let eAI = 0, cnt = 0; const grid = new Map(); for (let i = 0; i < r.n; i++) { const k = Math.floor(r.C[i][0] / 10) + ',' + Math.floor(r.C[i][1] / 10); (grid.get(k) || grid.set(k, []).get(k)).push(i); }
   for (const m of R.meshes) { if (!m.road || !m.ds) continue; for (let v = 0; v < m.v.length; v += 7) { if (Math.abs(m.ds[v][1]) > 0.05) continue; const x = m.v[v][0], y = m.v[v][1]; let best = Infinity;
@@ -7166,6 +7167,11 @@ function alignmentDiag(R, mp, margin) {
   return out.join('\n');
 }
 
+// AC-06: map.ini sale de acá también cuando no hay contorno (mp null: mundo abierto o trazado vacío) con valores neutros.
+function mapIniTexto(mp) {
+  const m = mp || { W: 100, H: 100, sc: 1, mnx: 0, mxy: 0 };
+  return `[PARAMETERS]\nWIDTH=${m.W + 40}\nHEIGHT=${m.H + 40}\nMARGIN=20\nSCALE_FACTOR=${m.sc.toFixed(4)}\nX_OFFSET=${(-m.mnx + 20 * m.sc).toFixed(2)}\nZ_OFFSET=${(m.mxy + 20 * m.sc).toFixed(2)}\nDRAWING_SIZE=10\nMAX_SIZE=1600\n`;
+}
 function drawOutline(R, maxSize, margin, line) {
   if (!R || !R.outline || !R.outline.length) return null;
   let mnx = Infinity, mny = Infinity, mxx = -Infinity, mxy = -Infinity;
@@ -7309,9 +7315,9 @@ async function buildZip(R, opts) {
     }
   } catch (e) { console.warn('ext_config', e); }
   const mp = (typeof drawOutline === 'function') ? drawOutline(R, 1600, 20, 6) : null;
-  const mpSafe = mp || { W: 100, H: 100, sc: 1, mnx: 0, mxy: 0, c: null };
-  await add(trPrefix + 'map.png', await canvasBlob(mp.c), { compression: 'STORE' });
-  await add(trPrefix + 'data/map.ini', `[PARAMETERS]\nWIDTH=${mpSafe.W + 40}\nHEIGHT=${mpSafe.H + 40}\nMARGIN=20\nSCALE_FACTOR=${mpSafe.sc.toFixed(4)}\nX_OFFSET=${(-mpSafe.mnx + 20 * mpSafe.sc).toFixed(2)}\nZ_OFFSET=${(mpSafe.mxy + 20 * mp.sc).toFixed(2)}\nDRAWING_SIZE=10\nMAX_SIZE=1600\n`, { compression: 'DEFLATE' });
+  if (mp && mp.c) await add(trPrefix + 'map.png', await canvasBlob(mp.c), { compression: 'STORE' });
+  else log('Sin contorno del trazado: el ZIP sale sin map.png ni ui/outline.png (map.ini con valores neutros).', 'warn');
+  await add(trPrefix + 'data/map.ini', mapIniTexto(mp), { compression: 'DEFLATE' });
   if (R.mode === 'route' && R.res) {
     R.racing = null; await add(trPrefix + 'ai/fast_lane.ai', aiLaneFile(R), { compression: 'DEFLATE' });
     try { await add(trPrefix + 'data/cameras_1.ini', camerasIni(R), { compression: 'DEFLATE' }); } catch (e) { console.warn('cámaras', e); }
@@ -7319,7 +7325,7 @@ async function buildZip(R, opts) {
     await add(trPrefix + 'data/generador_pacenotes.rc-notes', rcNotesText(R), { compression: 'DEFLATE' });
     const diag = alignmentDiag(R, mp, 20); await add(refPrefix + 'diagnostico_alineacion.txt', diag + '\n', { compression: 'DEFLATE' }); log('Alineación: ' + diag.split('\n').slice(0, 3).join(' · '));
   }
-  await add(trPrefix + 'ui/outline.png', await canvasBlob(drawOutline(R, 512, 16, 8).c), { compression: 'STORE' });
+  { const ol = drawOutline(R, 512, 16, 8); if (ol) await add(trPrefix + 'ui/outline.png', await canvasBlob(ol.c), { compression: 'STORE' }); }
   if (PV.renderer) { PV.render(); const b = await new Promise(r => PV.renderer.domElement.toBlob(r, 'image/png')); if (b) await add(trPrefix + 'ui/preview.png', b, { compression: 'STORE' }); }
   const tags = R.mode === 'route' ? (R.closed ? ['circuit', 'real world'] : ['point to point', 'rally', 'real world']) : ['open world', 'real world'];
   if (o.snow) tags.push('snow');
@@ -7333,8 +7339,8 @@ async function buildZip(R, opts) {
     // trae AC_START/AC_PIT/AC_HOTLAP/AC_AB_*; cada layout tiene su carpeta (data/, ai/, map.png) y su ui/<layout>/.
     $('#prog').textContent = 'Armando layouts (ida y vuelta)…'; await tick();
     const RV = reversedRoute(R), LAY = [{ id: 'ida', R, nom: 'ida', emp: R.spawnList }, { id: 'vuelta', R: RV, nom: 'vuelta', emp: routeEmpties(RV.res, o, false) }];
-    const mapIni = `[PARAMETERS]\nWIDTH=${mpSafe.W + 40}\nHEIGHT=${mpSafe.H + 40}\nMARGIN=20\nSCALE_FACTOR=${mpSafe.sc.toFixed(4)}\nX_OFFSET=${(-mpSafe.mnx + 20 * mpSafe.sc).toFixed(2)}\nZ_OFFSET=${(mpSafe.mxy + 20 * mpSafe.sc).toFixed(2)}\nDRAWING_SIZE=10\nMAX_SIZE=1600\n`;
-    const mapPng = mp && mp.c ? await canvasBlob(mp.c) : null, outPng = await canvasBlob(drawOutline(R, 512, 16, 8).c);
+    const mapIni = mapIniTexto(mp);
+    const mapPng = mp && mp.c ? await canvasBlob(mp.c) : null, olL = drawOutline(R, 512, 16, 8), outPng = olL ? await canvasBlob(olL.c) : null;
     let prevPng = null; if (PV.renderer) { PV.render(); prevPng = await new Promise(r => PV.renderer.domElement.toBlob(r, 'image/png')); }
     for (const L of LAY) {
       const lp = trPrefix + L.id + '/', up = trPrefix + 'ui/' + L.id + '/';
@@ -7346,7 +7352,7 @@ async function buildZip(R, opts) {
       L.R.racing = null; await add(lp + 'ai/fast_lane.ai', aiLaneFile(L.R), { compression: 'DEFLATE' });
       try { await add(lp + 'data/cameras_1.ini', camerasIni(L.R), { compression: 'DEFLATE' }); } catch (e) { console.warn('cámaras', e); }
       if (L.id === 'ida') try { await add(lp + 'data/generador_pacenotes.rc-notes', rcNotesText(R), { compression: 'DEFLATE' }); } catch (e) { }
-      await add(up + 'outline.png', outPng, { compression: 'STORE' }); if (prevPng) await add(up + 'preview.png', prevPng, { compression: 'STORE' });
+      if (outPng) await add(up + 'outline.png', outPng, { compression: 'STORE' }); if (prevPng) await add(up + 'preview.png', prevPng, { compression: 'STORE' });
       await add(up + 'ui_track.json', JSON.stringify({ name: `${o.name} (${L.nom})`, description: `${L.nom === 'ida' ? 'Sentido original' : 'Sentido contrario'}. Generada desde datos reales (OpenStreetMap + elevación). ${(R.length / 1000).toFixed(2)} km.`, tags, geotags: [R.lat0.toFixed(5), R.lon0.toFixed(5)], country: '', city: '', length: Math.round(R.length) + 'm', width: o.width + 'm', pitboxes: String(o.pits), run: '' }, null, 2), { compression: 'DEFLATE' });
     }
     log('Layouts: «ida» y «vuelta» en la misma pista (un solo .kn5 compartido; cada sentido con su largada, llegada, IA y cámaras). En Content Manager aparecen como dos variantes del tramo.', 'ok');
