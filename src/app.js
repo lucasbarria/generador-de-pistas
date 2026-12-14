@@ -6876,7 +6876,7 @@ async function addRBRPackage(R, target, slug) {
   let tRb = EXPORT_PERF.t(); const rl = k => { if (!EXPORT_PERF.clock) return; const t = EXPORT_PERF.t(); EXPORT_PERF.clock.add('paquete RBR (OBJ + DDS)/' + k, t - tRb); tRb = t; }; // solo medición
   $('#prog').textContent = 'RBR: escribiendo el modelo…'; await tick();
   // el modelo en varias partes: un .obj de un tramo largo pasa el límite de texto del navegador (~500 millones de caracteres)
-  const modelo = []; { let part = [], nv = 0; const flush = async () => { if (!part.length) return; const nm = `track_${String(modelo.length + 1).padStart(2, '0')}.obj`; await f.file(nm, Core.toOBJ(part, 'track.mtl'), { compression: 'DEFLATE' }); modelo.push(nm); part = []; nv = 0; await tick(); };
+  const modelo = []; { let part = [], nv = 0; const flush = async () => { if (!part.length) return; const nm = `track_${String(modelo.length + 1).padStart(2, '0')}.obj`; await f.file(nm, Core.toOBJBlob(part, 'track.mtl'), { compression: 'DEFLATE' }); /* 14/12 (memoria): Blob por partes, mismo texto que toOBJ; antes el string entero + su copia UTF-8 + la del Blob */ modelo.push(nm); part = []; nv = 0; await tick(); };
     for (const m of keep) { part.push(m); nv += m.v.length; if (nv > 600000) await flush(); } await flush(); }
   rl('modelo OBJ (texto + deflate)');
   const texturas = {};
@@ -7253,7 +7253,7 @@ async function buildZip(R, opts) {
   EXPORT.mark('zip_aux_start');
   $('#prog').textContent = 'Escribiendo modelo 3D…'; await tick();
   if (srcPrefix) {
-    await add(srcPrefix + 'track.obj', new Blob(Core.toOBJParts(R.meshes, 'track.mtl')), { compression: 'DEFLATE' }); await tick();
+    await add(srcPrefix + 'track.obj', Core.toOBJBlob(R.meshes, 'track.mtl'), { compression: 'DEFLATE' }); await tick();
     await add(srcPrefix + 'track.mtl', Core.toMTL(usedMats.map(m => [m, m + '.png', kd(m)])).replace('map_Kd tree.png', 'map_Kd tree.png\nmap_d tree.png'), { compression: 'DEFLATE' });
     for (const m of usedMats) { if (EXPORT.isAborted()) throw new Error(EXPORT.active?.abortReason || 'Exportación cancelada'); await add(srcPrefix + m + '.png', await canvasBlob(TEX[m]), { compression: 'STORE' }); }
     await add(srcPrefix + 'blender_a_fbx.py', blenderScript(R), { compression: 'DEFLATE' });

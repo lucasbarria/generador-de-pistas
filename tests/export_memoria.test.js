@@ -33,3 +33,17 @@ test('BinW: con el paso a Blob cada 32 MB sale el mismo archivo y lo suelto en J
   assert.equal(await sha256Blob(blob), ref.digest('hex'));
   w.reset(); assert.equal(w.parts.length + w.blobs.length, 0);
 });
+
+test('toOBJBlob: el mismo texto que toOBJ aunque se pase a Blob cada pocos caracteres', async () => {
+  const Core = require('../src/core.js');
+  const n = 5000, meshes = [
+    { name: '1ROAD', mat: 'gravel', v: Array.from({ length: n }, (_, i) => [i * 0.37, Math.sin(i) * 3, -i * 0.11]), uv: Array.from({ length: n }, (_, i) => [i / n, (i % 7) / 7]), f: Array.from({ length: n - 2 }, (_, i) => [i, i + 1, i + 2]) },
+    { name: 'TREES_1', mat: 'tree', v: [[0, 0, 0], [1, 0, 0], [0, 1, 1]], uv: [[0, 0], [1, 0], [0, 1]], f: [[0, 1, 2]] },
+  ];
+  const txt = Core.toOBJ(meshes, 'track.mtl');
+  for (const spill of [1000, 1 << 30]) {
+    const b = Core.toOBJBlob(meshes, 'track.mtl', spill);
+    assert.equal(await b.text(), txt, 'spill=' + spill);
+    assert.equal(b.size, Buffer.byteLength(txt));
+  }
+});
