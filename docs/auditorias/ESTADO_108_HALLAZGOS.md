@@ -57,7 +57,7 @@ Diferencias con `ESTADO_ACTUAL_ROADMAP.md`: UX-03 y AC-05 pasan de «validado au
 | PROC-11 | Generación procedural del trazado (sin mapa) | — | OBSOLETO | — | — | — | — | No conviene (decisión) |
 | TER-01 | El horizonte (15 km) es siempre estepa ocre, aunque el tramo sea bosqu | entorno.js horizonte por bioma (cota/bosque/mar) | CORREGIDO, SIN VALIDACIÓN COMPLETA | horizonte_bioma_ter01_ter10.test.js | 0a5ce6e | Bajo; sin validar en AC con bosque | P1 | Captura AC en tramo de bosque |
 | TER-02 | No se detectan mallines ni turberas que OSM no tenga mapeados | app.js humedad/mallines solo OSM | PENDIENTE | — | — | Medio | P1 | Detección por satélite/DEM |
-| TER-03 | Los árboles ignoran el límite altitudinal del bosque (que sí existe pa | objetos.js/app.js spacingAt sin treeline | PENDIENTE | — | — | Medio | P1 | Usar SIDECAT.tl en árboles |
+| TER-03 | Los árboles ignoran el límite altitudinal del bosque (que sí existe pa | objetos.js/app.js spacingAt sin treeline | CORREGIDO, SIN VALIDACIÓN COMPLETA | — | — | Medio | P1 | Usar SIDECAT.tl en árboles |
 | TER-04 | La línea de nieve del terreno es una curva de nivel exacta, sin exposi | core.js snowAlt curva de nivel exacta | PENDIENTE | — | — | Bajo | P2 | Ruido + exposición |
 | TER-05 | Exposición solar (solana/umbría) no existe en ninguna regla del ecosis | — | PENDIENTE | — | — | Bajo | P2 | Exposición solar |
 | TER-06 | Regla "más alto = más seco" del terreno es dudosa en relieve de montañ | regla altura→seco | PENDIENTE | — | — | Bajo | P3 | Investigar |
@@ -102,7 +102,7 @@ Diferencias con `ESTADO_ACTUAL_ROADMAP.md`: UX-03 y AC-05 pasan de «validado au
 | AC-02 | No hay una compuerta automática de «el KN5 carga» antes de llevarlo a  | tools/kn5_preflight.py | CORREGIDO, SIN VALIDACIÓN COMPLETA | kn5_export_preflight.test.js,test_kn5_preflight.py | 4c02548, 4c4815b | Medio: no detecta entradas duplicadas en el ZIP (E2E: 20 duplicadas, 9 MB) y no es compuerta automática de la exportación | P3 | Agregar chequeo de nombres duplicados; correrlo al final de runExportZip |
 | AC-03 | Hielo y nieve: el agarre se reduce dos veces si CSP SurfacesFX está ac | ICE/SNOW + SurfacesFX | BLOQUEADO POR VALIDACIÓN EXTERNA | — | — | Sin doble penalización hoy | P1 | Revisar si se activa SurfacesFX |
 | AC-04 | Lluvia: el agarre mojado fijo puede sumarse a RainFX, y RainFX no está | = CLI-05 | BLOQUEADO POR VALIDACIÓN EXTERNA | — | — | — | P2 | Ver CLI-05 |
-| AC-05 | El LEEME del ZIP se contradice con lo que exporta | app.js leemeTexto/readme (lista real del ZIP) | REPRODUCIDO | export_textos.test.js | e474091 | Bajo: con layouts ida/vuelta el LEEME omite data/surfaces.ini (está en ida/ y vuelta/, la búsqueda es exacta) pero el texto sigue diciendo «lo define data/surfaces.ini»; lista «ai/fast_lane.ai» como si estuviera en la raíz | P2 | Buscar los archivos también dentro de los layouts (como ya se hace con ai/ y cameras) |
+| AC-05 | El LEEME del ZIP se contradice con lo que exporta | app.js leemeTexto/readme (lista real del ZIP) | RESUELTO Y VALIDADO | export_textos.test.js | e474091 | Bajo: con layouts ida/vuelta el LEEME omite data/surfaces.ini (está en ida/ y vuelta/, la búsqueda es exacta) pero el texto sigue diciendo «lo define data/surfaces.ini»; lista «ai/fast_lane.ai» como si estuviera en la raíz | P2 | Buscar los archivos también dentro de los layouts (como ya se hace con ai/ y cameras) |
 | AC-06 | `map.png` hace caer la exportación si no hay contorno | app.js map.png sin contorno | PENDIENTE | — | — | Bajo | P3 | mpSafe |
 | AC-07 | Costados transitables con DIRT_ADDITIVE=1 y marcados como pista válida | costados DIRT_ADDITIVE | PENDIENTE | — | — | Medio | P2 | Validar |
 | AC-08 | Colisiones: hay mucha geometría física, pero nadie midió cuántos trián | colisiones sin medir | PENDIENTE | — | — | Medio | P2 | Medir |
@@ -120,7 +120,7 @@ Diferencias con `ESTADO_ACTUAL_ROADMAP.md`: UX-03 y AC-05 pasan de «validado au
 | REN-08 | Un objeto por cada 100 m y por material: muchas mallas en AC y en el v | un objeto por 100 m | PENDIENTE | — | — | Medio | P2 | Instancing |
 | UX-01 | Las fases 1 y 2 de la auditoría UX están hechas pero sin cerrar: los d | docs (auditoría maestra) | RESUELTO Y VALIDADO | — | 5282c7d | Documental | P2 | — |
 | UX-02 | Hay dos interfaces vivas: la clásica (por defecto) y la V2 (`?ui=v2`), | dos interfaces (clásica y ?ui=v2) | PENDIENTE | — | — | Medio | P1 | Unificar |
-| UX-03 | La V2 dice «listo» aunque el resultado esté desactualizado: su huella  | ui_v2.js UIV2_HUELLA + huellas()/huellaGeo() | REPRODUCIDO | ui_v2_estado.test.js | b5816d4 | Medio: la huella no incluye el GPX de referencia (S.gpsRefTrack) ni el DEM propio (DEM.custom; #demFile está en FUERA) ni las notas del usuario: cambiar el GPX de referencia cambia las alturas de la pista y la V2 sigue diciendo «listo» (reproducido) | P1 | Agregar gpsRefTrack (hash), DEM.custom (nombre/tamaño) y userNotes (a exp) a la huella |
+| UX-03 | La V2 dice «listo» aunque el resultado esté desactualizado: su huella  | ui_v2.js UIV2_HUELLA + huellas()/huellaGeo() | CORREGIDO, SIN VALIDACIÓN COMPLETA | ui_v2_estado.test.js | b5816d4 | Medio: la huella no incluye el GPX de referencia (S.gpsRefTrack) ni el DEM propio (DEM.custom; #demFile está en FUERA) ni las notas del usuario: cambiar el GPX de referencia cambia las alturas de la pista y la V2 sigue diciendo «listo» (reproducido) | P1 | Agregar gpsRefTrack (hash), DEM.custom (nombre/tamaño) y userNotes (a exp) a la huella |
 | UX-04 | En la V2, la exportación por streaming (Chrome/Edge) nunca queda en «l | ui_v2.js estadoZip + app.js S.lastZip | CORREGIDO, SIN VALIDACIÓN COMPLETA | ui_v2_estado.test.js | b5816d4 | Bajo: streaming solo simulado en test; fallback en memoria verificado E2E (S.lastZip con tamaño) | P1 | Probar streaming real en Chrome de la PC |
 | UX-05 | Autoguardado de una sola ranura: puede pisar el trabajo que se ofrecía | app.js AUTOGUARDADO/AG (4 ranuras + BroadcastChannel) | RESUELTO Y VALIDADO | diag_autoguardado.test.js | b5816d4 | Bajo. E2E: ranura 0, recuperar tras cerrar el navegador deja el proyecto idéntico (salvo envCordBase "1.10"→"1.1") | P2 | — |
 | UX-06 | Si el autoguardado falla, la interfaz clásica no avisa | app.js autoFallo/avisoAutoguardado | CORREGIDO, SIN VALIDACIÓN COMPLETA | diag_autoguardado.test.js | b5816d4 | Bajo: el fallo por cuota solo se probó con almacén simulado | P2 | — |
@@ -155,3 +155,26 @@ Sin regresiones de comportamiento en lo probado (tests verdes, E2E determinista:
 8. **UX-09 (bajo)** — el «Chequeo automático» (calidad de sprites) se escribe con clase `err` y queda como error en `DIAG` en toda generación normal: ruido en «Copiar diagnóstico».
 
 Código muerto nuevo: no encontré (el `bankAt` de `routeArgs` pisado por `editFns` es anterior: GEO-05).
+
+
+## Actualización del coordinador (14/12/2026, 01:10) — después de las correcciones de la Fase 3
+Cambios de estado verificados contra el código y los tests de `5c2c885` (node 410 pass / 0 fail / 5 skip / 6 todo; pytest 95 pass / 2 skip):
+
+| ID | Antes | Ahora | Evidencia |
+|---|---|---|---|
+| AC-05 | REPRODUCIDO | RESUELTO Y VALIDADO | ERR-E2E-02 corregido (`c4406b2`), `export_textos.test.js` |
+| UX-03 | REPRODUCIDO | CORREGIDO, SIN VALIDACIÓN COMPLETA | ERR-E2E-01 corregido (`f61af17`), `ui_v2_estado.test.js`; falta probarlo en la V2 con un GPX real |
+| TER-03 | PENDIENTE | CORREGIDO, SIN VALIDACIÓN COMPLETA | VEG-01: límite del bosque en los árboles, solo proyectos nuevos (`be61835`), `veg05_veg01_arboles.test.js`; falta captura en AC |
+
+Además se corrigieron errores que no estaban entre los 108: CDET (regresión), SIDEVIS duplicados, `hCapLat` (rajas), XSS al importar bibliotecas (SEG3-01) y XML de GPX/KML (SEG3-04). Ver `ERRORES_REPRODUCIDOS.md`.
+
+**Conteo actualizado:**
+
+| Estado | Cantidad |
+|---|---|
+| PENDIENTE | 54 |
+| CORREGIDO, SIN VALIDACIÓN COMPLETA | 27 |
+| RESUELTO Y VALIDADO | 14 |
+| BLOQUEADO POR VALIDACIÓN EXTERNA | 7 |
+| OBSOLETO | 6 |
+| REPRODUCIDO | 0 |
