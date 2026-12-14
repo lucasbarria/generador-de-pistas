@@ -47,3 +47,13 @@ test('toOBJBlob: el mismo texto que toOBJ aunque se pase a Blob cada pocos carac
     assert.equal(b.size, Buffer.byteLength(txt));
   }
 });
+
+test('dedupe de texturas: alias solo con contenido idéntico y sin guardar los bytes de cada textura', () => {
+  const pick = name => { const i = src.indexOf('function ' + name + '('); assert.ok(i >= 0, name); let d = 0; for (let k = src.indexOf('{', i); k < src.length; k++) { if (src[k] === '{') d++; else if (src[k] === '}' && --d === 0) return src.slice(i, k + 1); } };
+  const PH = new Uint8Array([1, 2, 3]), S = {};
+  const T = new Function('S', 'canvasToDDS', 'EXPORTKIT', 'const TEXDEDUP = { seen: new Map(), alias: new Map(), used: null };\n' + ['texAlias', 'texDedupe', 'texDedupeIn'].map(pick).join('\n') + '\nreturn { texDedupe, texAlias, TEXDEDUP };')(S, () => PH, require('../src/exportkit.js'));
+  const a = new Uint8Array(1 << 20).map((_, i) => (i * 13) & 255), b = a.slice(), c = a.slice(); c[c.length - 1] ^= 1;
+  assert.equal(T.texDedupe('a.dds', a), a); assert.equal(T.texDedupe('b.dds', b), PH); assert.equal(T.texDedupe('c.dds', c), c);
+  assert.equal(T.texAlias('b.dds'), 'a.dds'); assert.equal(T.texAlias('c.dds'), 'c.dds');
+  for (const v of T.TEXDEDUP.seen.values()) assert.ok(!Object.values(v).some(x => ArrayBuffer.isView(x)), 'TEXDEDUP.seen no retiene bytes');
+});

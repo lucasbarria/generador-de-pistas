@@ -12,10 +12,10 @@ const PH = new Uint8Array(64).fill(7); // marcador 4×4 (canvasToDDS simulado)
 // Simula buildKN5: texturas en orden `order` ([nombre, bytes]); `refs` = nombres que writeMats referencia (TEXREFS).
 function exportar(order, refs, texOpt) {
   const S = { texOpt: texOpt || null };
-  const H = new Function('S', 'canvasToDDS', 'TEXREFS', 'const TEXDEDUP = { seen: new Map(), alias: new Map() };\n' +
+  const H = new Function('S', 'canvasToDDS', 'TEXREFS', 'EXPORTKIT', 'const TEXDEDUP = { seen: new Map(), alias: new Map() };\n' +
     [pick('texAlias'), pick('texDedupe'), pick('texDedupeIn'), pick('texOptApply')].join('\n') +
     '\nTEXDEDUP.seen.clear(); TEXDEDUP.alias.clear();\n' + TEXREFS_SET + '\n' + TEXUSED +
-    '\nreturn { texAlias, texOptApply, texUsed };')(S, () => PH, refs ? new Set(refs) : null);
+    '\nreturn { texAlias, texOptApply, texUsed };')(S, () => PH, refs ? new Set(refs) : null, require('../src/exportkit.js'));
   const kn5 = new Map(); for (const [n, b] of order) kn5.set(n, H.texUsed(n, H.texOptApply(n, b)));
   const mats = (refs || []).map(n => H.texAlias(n)); // lo que writeMats escribe en cada slot
   return { kn5, mats, log: S.texOptLog || [] };

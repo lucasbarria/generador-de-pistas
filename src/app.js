@@ -8668,11 +8668,13 @@ function texDedupe(name, b) { const cfg = typeof S !== 'undefined' && S.texOpt; 
   const tP = typeof EXPORT_PERF !== 'undefined' ? EXPORT_PERF.t() : 0; try { return texDedupeIn(name, b); } finally { if (tP) EXPORT_PERF.add('[func] texDedupe', tP); } }
 function texDedupeIn(name, b) {
   if (TEXDEDUP.used && !TEXDEDUP.used.has(name)) return b; // sin uso: no entra al dedupe (texUsed la vuelve 4×4); null = sin ensayo en seco → como antes
-  let h = 0x811c9dc5; for (let i = 0; i < b.length; i += 1) { h ^= b[i]; h = Math.imul(h, 16777619); } const key = b.length + ':' + (h >>> 0);
-  const prev = TEXDEDUP.seen.get(key); if (prev && prev.b.length === b.length && prev.b.every((v, i) => v === b[i])) { TEXDEDUP.alias.set(name, prev.name);
+  // 14/12 (memoria): clave = largo + SHA-256 del contenido. Antes FNV-1a + comparación byte a byte, que obligaba a guardar los bytes
+  // de cada textura en TEXDEDUP.seen: toda la sección de texturas del KN5 quedaba otra vez en JS hasta la exportación siguiente.
+  const key = b.length + ':' + EXPORTKIT.createSha256().update(b).hex();
+  const prev = TEXDEDUP.seen.get(key); if (prev) { TEXDEDUP.alias.set(name, prev.name);
     (S.texOptLog = S.texOptLog || []).push({ name, op: 'dedupe', antes: b.length + 'B', despues: 'alias de ' + prev.name });
     return canvasToDDS({ width: 4, height: 4, __raw: new Uint8ClampedArray(64) }, null, true); }
-  TEXDEDUP.seen.set(key, { name, b }); return b; }
+  TEXDEDUP.seen.set(key, { name }); return b; }
 function canvasToDDS(cv, grade, dxt, soilContrast) {
   const tP = typeof EXPORT_PERF !== 'undefined' ? EXPORT_PERF.t() : 0;
   let w = cv.width, h = cv.height;
