@@ -7995,6 +7995,22 @@ function kn5MatProps(mat, cfg) {
 }
 // SEG-11: corta la exportación si una malla tiene posiciones, normales o UV no finitos (NaN/Infinity), nombrando la malla.
 // N = normales ya calculadas (opcional). checkUv: solo si la malla escribe m.uv (en modo foto varias usan UV de mundo = v / tile).
+// Fase 3 (preflight test373/374: «nodo duplicado SIDEVIS_L_3 ×2…»): core.js numera las bandas SIDEVIS_<lado>_<pieza> por
+// distancia (pieza = d/100 m) dentro de cada tramo de costado (cambia con piso, humedad o cuneta/banquina): si dos tramos
+// comparten una pieza, el nombre se repite. AC carga igual, pero un nombre
+// repetido es ambiguo para todo lo que busca un nodo por nombre (ext_config de CSP, editores, la auditoría). Se le agrega
+// __2, __3… a la 2ª, 3ª… aparición. Las mallas físicas (<número><CLAVE>) y los puntos AC_* no se tocan: su nombre es la
+// clave de superficie o el nombre que AC exige, y ya salen únicos de los contadores de core.js.
+function kn5NodeNames(meshes, reservados) {
+  const usados = new Set(reservados || []), visto = new Set(), out = [];
+  for (const m of meshes) usados.add(m.name);
+  for (const m of meshes) {
+    let nom = m.name;
+    if (visto.has(nom) && !/^\d/.test(nom) && !/^AC_/.test(nom)) { let k = 2; while (usados.has(`${m.name}__${k}`)) k++; nom = `${m.name}__${k}`; usados.add(nom); }
+    visto.add(nom); out.push(nom);
+  }
+  return out;
+}
 function kn5MeshFinite(m, N, checkUv) {
   const nom = (m && m.name) || '(sin nombre)', fin = Number.isFinite;
   const v = m && m.v; if (!Array.isArray(v)) throw new Error(`Malla «${nom}»: sin vértices`);
@@ -8146,10 +8162,11 @@ async function buildKN5(R, slug, invert, opts) {
   const empties = opts && opts.noEmpties ? [] : R.spawnList; // con layouts los puntos de salida van en un .kn5 chico por layout
   w.i32(1); w.str(slug); w.i32(meshes.length + empties.length); w.u8(1);
   for (const v of [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]) w.f32(v);
+  const nodeNames = kn5NodeNames(meshes, empties.map(e => e[0])); let nodeIx = 0; // Fase 3: nombres de nodo únicos (SIDEVIS repetidos)
   for (const m of meshes) {
     if (EXPORT.isAborted()) throw new Error(EXPORT.active?.abortReason || 'Exportación cancelada');
     const N = Core.computeNormals(m);
-    w.i32(2); w.str(m.name); w.i32(0); w.u8(1);
+    w.i32(2); w.str(nodeNames[nodeIx++]); w.i32(0); w.u8(1);
     const photoUv = EXPORT_MATERIAL_MODE === 'photo' && (m.mat.startsWith('rs_') /* test191: sb_* con su UV de banda */ || ((m.mat === 'grass' || m.mat === 'side_c') && TALUD_DDS) || (TF_SOIL_EXPORT.has(m.mat) && !(m.mat === 'mud' && m.ds && m.ds.length === m.v.length) /* chunk/splitMesh conservan ds (no road) */)); // 12/12: el barro del camino usa su UV de 4 m (surfGenUV), no la del ripio (8 m)
     // test43 (Lucas: 'un tono más oscuro a la izquierda y otro a la derecha'): el bombeo de la calzada inclina las normales ±2–3°
     // y con el sol bajo de AC una mitad salía ~25 % más clara. Normales de sombreado casi verticales (la física no cambia).

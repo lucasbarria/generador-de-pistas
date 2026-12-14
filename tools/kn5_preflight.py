@@ -4,7 +4,7 @@
 # Controla: ZIP íntegro (CRC de cada entrada), cada .kn5 parseable de punta a punta, texturas referenciadas existentes
 # y no de relleno 4×4, materiales/nodos duplicados, NaN/Infinity en vértices, normales, UV, centro/radio/LOD, UV fuera
 # de rango, índices, tamaño. La lectura del KN5 es la de tools/kn5_auditoria.py (una sola implementación).
-import json, os, posixpath, struct, sys, zipfile
+import collections, json, os, posixpath, re, struct, sys, zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kn5_auditoria import auditar  # noqa: E402
@@ -15,6 +15,35 @@ BLOQUEANTES = {
     'material inválido', 'malla > 65535 vértices', 'textura no DDS', 'tamaño',
 }
 KN5_MAX = 2**31 - 1  # el formato guarda longitudes en enteros de 32 bits con signo
+NODOS_SALIDA = ['AC_START_0', 'AC_PIT_0', 'AC_HOTLAP_START_0']
+TRAMO = ['AC_AB_START_L', 'AC_AB_START_R', 'AC_AB_FINISH_L', 'AC_AB_FINISH_R']
+CIRCUITO = ['AC_TIME_0_L', 'AC_TIME_0_R']
+
+
+def revisar_layouts(nombres, leer, kn5s):
+    """Fase 3 (test373/374): con layouts, el generador deja el .kn5 grande SIN puntos de salida y pone AC_START/PIT/
+    HOTLAP/AB_* en un .kn5 chico por layout (<pista>_ida.kn5, <pista>_vuelta.kn5), que AC carga junto al grande según
+    models_<layout>.ini. Los nodos se juntan por layout: el aviso «falta nodo de AC» del .kn5 grande no aplica si cada
+    layout que lo usa los trae. Un FILE= que no está en el ZIP es bloqueante (AC no puede cargar ese layout); un
+    layout sin nodos de salida o de cronometraje queda como aviso del layout."""
+    por = {k['archivo']: k for k in kn5s}
+    lays, usa = {}, collections.defaultdict(list)
+    for n in sorted(c for c in nombres if re.search(r'(^|/)models_[^/]+\.ini$', c)):
+        base, lay = posixpath.dirname(n), posixpath.basename(n)[len('models_'):-len('.ini')]
+        files = re.findall(r'^\s*FILE\s*=\s*(.+?)\s*$', leer(n).decode('utf8', 'replace'), re.M)
+        rutas = [posixpath.join(base, f.replace('\\', '/')) for f in files]
+        nodos = set()
+        for r in rutas: nodos.update((por.get(r, {}).get('info') or {}).get('nodos_ac', []))
+        faltan = [x for x in NODOS_SALIDA if x not in nodos]
+        if not (all(x in nodos for x in TRAMO) or all(x in nodos for x in CIRCUITO)): faltan.append('cronometraje (AC_AB_START/FINISH_L/R o AC_TIME_0_L/R)')
+        lays[lay] = {'ini': n, 'kn5': rutas, 'faltan_kn5': [r for r in rutas if r not in por], 'faltan_nodos': faltan}
+        for r in rutas: usa[r].append(lay)
+    for r, ls in usa.items():
+        k = por.get(r)
+        if not k or any(lays[l]['faltan_nodos'] for l in ls): continue
+        for t in ('falta nodo de AC', 'falta cronometraje'):
+            if k['avisos'].pop(t, None) is not None: k.setdefault('info', {})['nodos_de_AC'] = 'en los .kn5 de los layouts: ' + ', '.join(ls)
+    return lays
 
 
 def revisar_kn5(nombre, datos, surf_txt=None):
@@ -54,8 +83,10 @@ def revisar(ruta):
                 except (zipfile.BadZipFile, OSError, EOFError) as e:
                     out['kn5'].append({'archivo': n, 'bytes': 0, 'bloqueantes': {'ZIP ilegible': [str(e)]}, 'avisos': {}}); continue
                 out['kn5'].append(revisar_kn5(n, datos, surf))
+            if not malo: out['layouts'] = revisar_layouts(nombres, z.read, out['kn5'])
     zbad = out.get('zip', {}) and (out['zip'].get('crc_malo') or out['zip'].get('error'))
-    out['ok'] = not zbad and bool(out['kn5']) and all(not k['bloqueantes'] for k in out['kn5'])
+    lay_mal = any(l['faltan_kn5'] for l in (out.get('layouts') or {}).values())
+    out['ok'] = not zbad and not lay_mal and bool(out['kn5']) and all(not k['bloqueantes'] for k in out['kn5'])
     return out
 
 
@@ -76,6 +107,10 @@ def main(argv):
             print(f"{k['archivo']}: {k['bytes']} B · {i.get('mallas', '?')} mallas · {i.get('materiales', '?')} materiales · {i.get('texturas', '?')} texturas ({i.get('texturas_en_uso', '?')} en uso)")
             for t, v in k['bloqueantes'].items(): print(f'  BLOQUEA  {t}: {len(v)} → {v[:6]}')
             for t, v in k['avisos'].items(): print(f'  aviso    {t}: {len(v)} → {v[:4]}')
+        for lay, l in (r.get('layouts') or {}).items():
+            print(f"layout {lay}: {', '.join(posixpath.basename(x) for x in l['kn5'])}")
+            if l['faltan_kn5']: print(f"  BLOQUEA  .kn5 del layout que no está en el ZIP: {l['faltan_kn5']}")
+            if l['faltan_nodos']: print(f"  aviso    falta nodo de AC en el layout: {l['faltan_nodos']}")
         print('PREFLIGHT: OK' if r['ok'] else 'PREFLIGHT: FALLA (no llevar a AC)')
     return 0 if r['ok'] else 1
 

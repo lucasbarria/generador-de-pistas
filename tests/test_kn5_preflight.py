@@ -17,7 +17,7 @@ def dds(w, h, relleno=0x55):
     return bytes(hdr) + bytes([relleno]) * (max(1, w // 4) * max(1, h // 4) * 8)
 
 
-def kn5(textures=None, mats=None, meshes=None, cortar=0):
+def kn5(textures=None, mats=None, meshes=None, cortar=0, empties=()):
     """textures: [(nombre, bytes)]; mats: [(nombre, [texturas])]; meshes: [(nombre, vertices[(x,y,z,nx,ny,nz,u,v)], material)]"""
     out = bytearray(b'sc6969'); i32 = lambda v: out.extend(struct.pack('<i', v)); f32 = lambda v: out.extend(struct.pack('<f', v))
     def st(s): b = s.encode(); i32(len(b)); out.extend(b)
@@ -32,12 +32,14 @@ def kn5(textures=None, mats=None, meshes=None, cortar=0):
         st(n); st('ksPerPixel'); out.append(0); out.append(0); i32(0); i32(1); st('ksDiffuse'); f32(0.4); [f32(0) for _ in range(9)]
         i32(len(maps))
         for k, t in enumerate(maps): st('txDiffuse'); i32(k); st(t)
-    i32(1); st('zz'); i32(len(meshes)); out.append(1); [f32(v) for v in (1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)]
+    i32(1); st('zz'); i32(len(meshes) + len(empties)); out.append(1); [f32(v) for v in (1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)]
     for n, vs, mid in meshes:
         i32(2); st(n); i32(0); out.append(1); out.extend(b'\x01\x01\x00'); out.extend(struct.pack('<I', len(vs)))
         for x, y, z, nx, ny, nz, u, v in vs: [f32(a) for a in (x, y, z, nx, ny, nz, u, v, 1, 0, 0)]
         idx = [0, 1, 2, 0, 2, 3]; out.extend(struct.pack('<I', len(idx))); out.extend(struct.pack('<%dH' % len(idx), *idx))
         out.extend(struct.pack('<2I', mid, 0)); [f32(a) for a in (0, 0, 0.5, 0, 0.5, 1)]; out.append(1)
+    for n in empties:  # puntos de AC (AC_START_0…): nodo vacío con matriz
+        i32(1); st(n); i32(0); out.append(1); [f32(v) for v in (1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)]
     return bytes(out[:len(out) - cortar] if cortar else out)
 
 
@@ -114,3 +116,50 @@ def test_salida_no_se_corta_con_consola_cp1252():
             "s.loader.exec_module(m)\ntry:\n m.main(['kn5_preflight.py'])\nexcept SystemExit: pass\nprint('\u2192 ok')")
     r = subprocess.run([sys.executable, '-c', code], env=dict(os.environ, PYTHONIOENCODING='cp1252'), capture_output=True)
     assert r.returncode == 0, r.stderr.decode('utf-8', 'replace')
+
+
+# Fase 3 (preflight de test373/374 avisaba «falta nodo de AC: AC_START_0, AC_PIT_0, AC_HOTLAP_START_0» en el .kn5 grande):
+# con layouts, src/app.js escribe el .kn5 grande con noEmpties y pone los puntos en <pista>_<layout>.kn5, que AC carga
+# junto al grande por models_<layout>.ini. El preflight junta los nodos por layout.
+SALIDA = ['AC_START_0', 'AC_PIT_0', 'AC_HOTLAP_START_0', 'AC_AB_START_L', 'AC_AB_START_R', 'AC_AB_FINISH_L', 'AC_AB_FINISH_R']
+MODELS = '[MODEL_0]\r\nFILE=zz.kn5\r\nPOSITION=0,0,0\r\nROTATION=0,0,0\r\n\r\n[MODEL_1]\r\nFILE=zz_{0}.kn5\r\nPOSITION=0,0,0\r\nROTATION=0,0,0\r\n'
+
+
+def zip_layouts(path, chicos):
+    with zipfile.ZipFile(path, 'w', zipfile.ZIP_DEFLATED) as z:
+        z.writestr('zz/zz.kn5', kn5()); z.writestr('zz/data/surfaces.ini', '[SURFACE_0]\nKEY=ROAD\n')
+        for lay, nodos in chicos.items():
+            z.writestr(f'zz/models_{lay}.ini', MODELS.format(lay))
+            if nodos is not None: z.writestr(f'zz/zz_{lay}.kn5', kn5(textures=[], mats=[], meshes=[], empties=nodos))
+
+
+def test_kn5_suelto_sin_puntos_avisa(tmp_path):
+    k = tmp_path / 'zz.kn5'; k.write_bytes(kn5())
+    r = kn5_preflight.revisar(str(k))
+    assert r['ok'] and r['kn5'][0]['avisos']['falta nodo de AC'] == ['AC_START_0', 'AC_PIT_0', 'AC_HOTLAP_START_0']
+
+
+def test_layouts_traen_los_puntos_de_salida(tmp_path):
+    z = tmp_path / 'zz.zip'; zip_layouts(z, {'ida': SALIDA, 'vuelta': SALIDA})
+    r = kn5_preflight.revisar(str(z))
+    assert r['ok'], r
+    grande = next(k for k in r['kn5'] if k['archivo'] == 'zz/zz.kn5')
+    assert 'falta nodo de AC' not in grande['avisos'] and 'falta cronometraje' not in grande['avisos'], grande['avisos']
+    assert grande['info']['nodos_de_AC'] == 'en los .kn5 de los layouts: ida, vuelta'
+    assert r['layouts']['ida'] == {'ini': 'zz/models_ida.ini', 'kn5': ['zz/zz.kn5', 'zz/zz_ida.kn5'], 'faltan_kn5': [], 'faltan_nodos': []}
+    assert 'layout ida: zz.kn5, zz_ida.kn5' in correr(z).stdout
+
+
+def test_layout_sin_pit_conserva_el_aviso(tmp_path):
+    z = tmp_path / 'zz.zip'; zip_layouts(z, {'ida': SALIDA, 'vuelta': [n for n in SALIDA if n != 'AC_PIT_0']})
+    r = kn5_preflight.revisar(str(z))
+    assert r['ok'] and r['layouts']['vuelta']['faltan_nodos'] == ['AC_PIT_0']
+    grande = next(k for k in r['kn5'] if k['archivo'] == 'zz/zz.kn5')
+    assert 'falta nodo de AC' in grande['avisos'], 'un layout incompleto no puede tapar el aviso'
+
+
+def test_layout_con_kn5_faltante_bloquea(tmp_path):
+    z = tmp_path / 'zz.zip'; zip_layouts(z, {'ida': SALIDA, 'vuelta': None})
+    r = kn5_preflight.revisar(str(z))
+    assert not r['ok'] and r['layouts']['vuelta']['faltan_kn5'] == ['zz/zz_vuelta.kn5']
+    out = correr(z); assert out.returncode == 1 and 'BLOQUEA  .kn5 del layout' in out.stdout

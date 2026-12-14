@@ -112,6 +112,7 @@ def auditar(d, surf_ini_txt=None):
             if m['mat'] and any(f in m['mat'] for f in ('tree', 'lenga', 'tuft')): foliage_phys.append(m['name'])
     if phys_unknown: probs['superficie sin KEY en surfaces.ini'].extend(sorted(phys_unknown))
     if foliage_phys: probs['follaje con física'].extend(foliage_phys[:5])
+    info['nodos_ac'] = sorted(n for n in set(nodes) if n.startswith('AC_'))  # Fase 3: el preflight los junta por layout (models_*.ini)
     for n in ['AC_START_0', 'AC_PIT_0', 'AC_HOTLAP_START_0']:
         if n not in nodes: probs['falta nodo de AC'].append(n)
     p2p = all(n in nodes for n in ['AC_AB_START_L', 'AC_AB_START_R', 'AC_AB_FINISH_L', 'AC_AB_FINISH_R']); circ = all(n in nodes for n in ['AC_TIME_0_L', 'AC_TIME_0_R'])
