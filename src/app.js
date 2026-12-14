@@ -72,6 +72,8 @@ const DIAG = (function () {
 })();
 DIAG.instalar(typeof window !== 'undefined' ? window : null, m => logLinea(m, 'err'));
 const tick = () => new Promise(r => setTimeout(r, 0));
+// progreso de generar en la barra de estado (#prog), si existe
+const genProg = t => { const e = typeof document !== 'undefined' && document.getElementById('prog'); if (e) e.textContent = t; };
 const D2R = Math.PI / 180;
 
 // ---------- Mapa ----------
@@ -4304,6 +4306,18 @@ function sbFullEnd(st) { if (!st) return; const full = TEX[st.m]; if (full && fu
 // col/msk siguen siendo Float32Array (su redondeo forma parte del resultado).
 function paintSideBands(res, only, opt = {}) {
   if (typeof EXPORT_PERF !== 'undefined' && EXPORT_PERF.original) return paintSideBandsRef(res, only, opt);
+  const g = paintSideBandsG(res, only, opt); let r; while (!(r = g.next()).done); return r.value;
+}
+// 14/12 (generar 5 km sin congelar la pestaña): la misma pintura, cediendo al navegador cada ~40 ms (100 bandas a 5 km eran
+// ~30 s seguidos sin soltar el hilo). Mismo resultado byte a byte que paintSideBands.
+async function paintSideBandsAsync(res, only, opt = {}) {
+  if (typeof EXPORT_PERF !== 'undefined' && EXPORT_PERF.original) return paintSideBandsRef(res, only, opt);
+  if (res && res.sideBands) { sbMeans(); await tick(); } // medias de las fotos (~1,5 s la primera vez, queda en caché): aparte
+  const g = paintSideBandsG(res, only, opt); let r, t0 = performance.now(), pr;
+  while (!(r = g.next()).done) if ((pr = Core.yieldIfOver(t0, 40)) != null) { await pr; t0 = performance.now(); if (r.value) genProg(r.value); }
+  return r.value;
+}
+function* paintSideBandsG(res, only, opt = {}) {
   const SB = res.sideBands; if (!SB) return 0; const lo = SB_PREVIEW.on && !opt.full; const FULL = LARGO.on ? LARGO.SB : SBP; const S0 = sbMeans(), Wb = res.SB.W, PL = res.SB.P, MG = res.SB.M || 0, NU = lo ? SB_PREVIEW.NU : FULL.NU, NV = lo ? SB_PREVIEW.NV : FULL.NV, MU = SBP.MU, MV = SBP.MV; let np = 0;
   const PH = EXPORT_MATERIAL_MODE === 'photo';
   const MAT = { A: ['loose', 'loose', 'canal', 'canal', 'cordon'], B: ['loose', 'loose', 'canal', 'canal', 'wall'], C: ['weed', 'shoulder', 'shoulder', 'shoulder', 'cordon'], D: PH ? ['loose', 'loose', 'canal', 'wall', 'grass'] : ['stones', 'stones', 'grass', 'grass', 'grass'] };
@@ -4410,13 +4424,15 @@ function paintSideBands(res, only, opt = {}) {
         for (const k of ['A', 'B', 'C', 'D']) W[k] = (A.w[k] || 0) * (1 - t) + (B.w[k] || 0) * t; return { ak: A.arcK.map((v, k) => v + ((B.arcK[k] ?? v) - v) * t), W, old: t < 0.5 ? A.old : B.old }; };
       for (let py = 0; py < NV; py++) { const d = p * PL - MG + (NV - 1 - py + 0.5) / NV * (PL + 2 * MG); setRow(d, at(d)); let q = py * NU * 4;
         for (let px = 0; px < NU; px++, q += 4) { sample((px + 0.5) / NU * Wb, true);
-          o[q] = Math.min(255, col[0]); o[q + 1] = Math.min(255, col[1]); o[q + 2] = Math.min(255, col[2]); o[q + 3] = 255; } }
+          o[q] = Math.min(255, col[0]); o[q + 1] = Math.min(255, col[1]); o[q + 2] = Math.min(255, col[2]); o[q + 3] = 255; }
+        if ((py & 63) === 63) yield `Costados: banda ${np + 1}`; }
       for (let py = 0; py < MV; py++) { const d = p * PL - MG + (MV - 1 - py + 0.5) / MV * (PL + 2 * MG); ri = 0; setRow(d, at(d));
         for (let px = 0; px < MU; px++) { const arc = (px + 0.5) / MU * Wb, q = (py * MU + px) * 4; let a0 = 0, a1 = 0, a2 = 0, a3 = 0;
           sample(arc + -0.05, false); a0 += msk[0] / 3; a1 += msk[1] / 3; a2 += msk[2] / 3; a3 += msk[3] / 3;
           sample(arc + 0, false); a0 += msk[0] / 3; a1 += msk[1] / 3; a2 += msk[2] / 3; a3 += msk[3] / 3;
           sample(arc + 0.05, false); a0 += msk[0] / 3; a1 += msk[1] / 3; a2 += msk[2] / 3; a3 += msk[3] / 3;
-          mraw[q] = Math.round(a0 * 255); mraw[q + 1] = Math.round(a1 * 255); mraw[q + 2] = Math.round(a2 * 255); mraw[q + 3] = Math.round(a3 * 255); } }
+          mraw[q] = Math.round(a0 * 255); mraw[q + 1] = Math.round(a1 * 255); mraw[q + 2] = Math.round(a2 * 255); mraw[q + 3] = Math.round(a3 * 255); }
+        if ((py & 31) === 31) yield `Costados: banda ${np + 1}`; }
       cx.putImageData(im, 0, 0); roadSanitize(cv, 16); cv.__dxt = true; cv.__sb = true; cv.__lowres = lo; TEX[name] = cv;
       mk.__raw = mraw; mk.__rgA = true; { const mi = mk.getContext('2d').createImageData(MU, MV); mi.data.set(mraw); for (let i = 3; i < mi.data.length; i += 4) mi.data[i] = 255; mk.getContext('2d').putImageData(mi, 0, 0); } TEX['mk_' + name] = mk; np++;
       if (!opt.noPreview && PV.mats && PV.mats[name]) { pvDispose(PV.mats[name]); delete PV.mats[name]; if (PV.byMesh) for (const [m, mesh] of PV.byMesh) if (m.mat === name) mesh.material = pvMat(name); } } }
@@ -5653,7 +5669,9 @@ async function buildRoadStrips(B, res, o = {}, opt = {}) {
   const HAS_TRACK = true;
   const fallback = (SURF.GRAVEL && SURF.GRAVEL.col) || [128, 128, 120];
   const vn = (x, y, s) => { const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy), a = hashU(i, j, s), b = hashU(i + 1, j, s), c = hashU(i, j + 1, s), e = hashU(i + 1, j + 1, s); return a + (b - a) * sx + (c - a) * sy + (a - b - c + e) * sx * sy; };
-  const paint = (k, cv) => {
+  // 14/12 (Lucas: «más de 5 km se queda freezado»): cada tramo tardaba ~5 s sin soltar el hilo. paintG es la MISMA pintura
+  // cortada en pasos (cede cada 32 filas); paint(k, cv) la corre entera de una (editor y repintados: igual que antes).
+  const paintG = function* (k, cv) {
     const d0 = k * STRIP_LEN, HW = strips[k].HW, MG = RGMASK.grid(d0, STRIP_LEN, HW, dd => at(Math.min(total, Math.max(0, dd))).hw, 0.1);
     const cx = cv.getContext('2d'), img = cx.createImageData(STRIP_W, STRIP_H), od = img.data;
     let east = 0, nEast = 0;
@@ -5670,6 +5688,7 @@ async function buildRoadStrips(B, res, o = {}, opt = {}) {
         const k2 = tono * (1 - 0.05 * tr) * ROAD_MACRO_GAIN;
         od[q] = Math.max(ROAD_TILE_FLOOR, c[0] * k2); od[q + 1] = Math.max(ROAD_TILE_FLOOR, c[1] * k2); od[q + 2] = Math.max(ROAD_TILE_FLOOR, c[2] * k2); od[q + 3] = 255;
       }
+      if ((py & 31) === 31) yield;
     }
     cx.putImageData(img, 0, 0);
     { const soft = scaleCanvas(cv, 16, 128); cx.clearRect(0, 0, STRIP_W, STRIP_H); cx.drawImage(soft, 0, 0, STRIP_W, STRIP_H); } // nada de grano horneado
@@ -5728,9 +5747,11 @@ async function buildRoadStrips(B, res, o = {}, opt = {}) {
         mraw[q] = Math.round(m0 * 255); mraw[q + 1] = Math.round(m1 * 255); mraw[q + 2] = Math.round(m2 * 255); mraw[q + 3] = Math.round(a * 255);
         md[q] = mraw[q]; md[q + 1] = mraw[q + 1]; md[q + 2] = mraw[q + 2]; md[q + 3] = 255;
       }
+      if ((my & 31) === 31) yield;
     }
     mcx.putImageData(mi, 0, 0); mk.__raw = mraw; mk.__rgA = true; TEX['mk_' + strips[k].name] = mk;
   };
+  const paint = (k, cv) => { const g = paintG(k, cv); while (!g.next().done); };
   let t0s = performance.now(), optPr = null;
   for (let k = 0; k < nSeg; k++) {
     if (!opt.reuse && (optPr = Core.yieldIfOver(t0s, 30)) != null) { await optPr; t0s = performance.now(); if (typeof $ !== 'undefined' && $('#prog')) $('#prog').textContent = `Máscara del camino ${k + 1}/${nSeg}`; }
@@ -5739,7 +5760,10 @@ async function buildRoadStrips(B, res, o = {}, opt = {}) {
     const name = 'rs_' + k, old = opt.prev && opt.prev[k];
     if (opt.reuse && old && TEX[name] && hwMax + 0.15 <= old.HW + 1e-6) { strips.push({ name, d0, HW: old.HW }); continue; }
     const HW = hwMax + 0.15, cv = TEX[name] && opt.reuse ? TEX[name] : document.createElement('canvas'); cv.width = STRIP_W; cv.height = STRIP_H;
-    strips.push({ name, d0, HW }); paint(k, cv); TEX[name] = cv; TEX[name].__dxt = true; TEX[name].__normal = false; if (opt.painted) opt.painted.push(name);
+    strips.push({ name, d0, HW });
+    if (opt.reuse) paint(k, cv);
+    else for (const _ of paintG(k, cv)) if ((optPr = Core.yieldIfOver(t0s, 40)) != null) { await optPr; t0s = performance.now(); genProg(`Textura del camino: tramo ${k + 1} de ${nSeg}`); }
+    TEX[name] = cv; TEX[name].__dxt = true; TEX[name].__normal = false; if (opt.painted) opt.painted.push(name);
   }
   S.stripCtx = { paint, strips, total, B, res: r };
   const out = []; let nn = 0;
@@ -5889,11 +5913,11 @@ async function rebuild(keepCam) {
     const routeArgs = { lat0: B.lat0, ...(S.patronesV2 !== false ? { semillaPatrones: (bordeSeed() >>> 0) || 1 } : {}), /* 13/12 CLI-04 (hemisferio) y PROC-02/04 (solo proyectos nuevos) */ semillaBordes: bordeSeed(), rodadas: rodadasCfg(), parches: parchesCfg(), hielo: hieloCfg(), ditchTypeAt: (d, sd) => { const e = SEGC_AT(d, sd, 'forma'); return e ? e.forma : null; }, ditchFloorAt: (d, sd) => PISO_AT(d, sd), bankAt: (d, s, hw) => { const m = RGMASK.at(d, s, hw); return m.bank || 0; }, ditchBotMat: 'ditchbot', ditchWallMat: 'ditchwall', onCurv: (K, dist, step, closed, total) => CURVAS.build(K, dist, step, closed, total), bandClass: (d, s, hw) => CURVAS.bandClass(d, s, hw), cun5: PHYSG.on('cunetas_v5') ? PHYSG.ent('cunetas_v5') : null, sbExactV: EXPORT_MATERIAL_MODE === 'photo', suavizado: ($('#suavizado') && $('#suavizado').value !== '' ? Math.max(0, Math.min(100, +$('#suavizado').value)) : 60) / 100 /* test187: suavizado general de las cunetas y taludes (0 = aristas, 100 = muy redondeado) */, sideVis: PHYSG.on('bordes_rio_grande') /* test183: banda pintada única (sin franjas con corte) también fuera del preset */, bordes: PHYSG.on('bordes_rio_grande') && (typeof PRESETS === 'undefined' || PRESETS.cur === 'ripio_rio_grande') ? { ...PHYSG.ent('bordes_rio_grande'), seed: (typeof RELIEF !== 'undefined' && RELIEF.SD) || 1, forzar: (typeof $ !== 'undefined' && $('#cunVar') && $('#cunVar').value !== 'auto') ? $('#cunVar').value : null } : null, tal: PHYSG.on('taludes') ? { ...PHYSG.ent('taludes'), k: PHYSG.k('taludes'), fp: d => RGMASK.FL.pBase(d).w } : null, bareAt: S.autoW ? S.autoW.bare : null, clearAt: S.autoW ? S.autoW.clear : null, roadH, raise, bridge: BRs.length ? (x, y) => BRs.some(b => Math.hypot(x - b.p[0], y - b.p[1]) < b.half) : null, pts: rPts, closed: B.closed, width: o.width, hSmooth: o.hSmooth, height: B.height, lines: o.lines, ditch: o.ditch, terrRes: o.res, shoulder: Math.min(3.5, o.res * 1.5 + 1),
       humAt: RELIEF.humAt, forestAt: RELIEF.forestAt, bankMat: TEX.bank && PACK.on ? 'bank' : null, bankLen: 5, sideMatAt: SIDECAT.on ? (d, sd) => SIDECAT.typeAt(d, sd) : null, sideLumpAt: SIDECAT.on ? (d, sd, e) => SIDECAT.lumpAt(d, sd, e) : null, reliefAt: RELIEF.A ? (d, s, hw, c) => RELIEF.at(d, s, hw, c) : null, roadCols: PHYSG.cols(), ditchP: { k: PHYSG.k('cunetas'), bmin: PHYSG.v('cunetas', 'profundidad_bosque_min_m', 0.38), bext: PHYSG.v('cunetas', 'profundidad_bosque_extra_m', 0.22), cmin: PHYSG.v('cunetas', 'profundidad_campo_min_m', 0.16), cext: PHYSG.v('cunetas', 'profundidad_campo_extra_m', 0.12) }, stones: RELIEF.A && $('#stones') ? +$('#stones').value : (RELIEF.A ? 1 : 0), stonesVis: LARGO.stones /* tramo largo: solo gravilla visual */, accesses: ACCS, procAccess: !$('#access') || $('#access').checked };
     S.live = { routeArgs, cache: { keyFn: () => JSON.stringify(S.edits.filter(e => e.kind === 'shape' || e.kind === 'segc' || e.kind === 'piso')) }, sideArgs: null, sideSegs: [] };
-    { const ra = { ...routeArgs, ...editFns(o, S.lastTotal, B.closed), cache: S.live.cache }; res = Core.buildRoute(ra);
+    { const ra = { ...routeArgs, ...editFns(o, S.lastTotal, B.closed), cache: S.live.cache }; res = await Core.buildRouteAsync(ra, () => genProg('Construyendo el camino…'));
       // v10: refuerzo desde la app (sin tocar core.js): piedras 3D que quedaron en el borde de la huella o
       // dentro de ella en curva se recortan con el mismo RGMASK que pinta y hunde el camino.
       V10.pruneStones(res);
-      if (res.sideBands) { const t0 = performance.now(); let npSide = 0; if (!DEFER.active) npSide = paintSideBands(res); else DEFER.side = res; log(`Costados: ${DEFER.active ? 'pintado diferido al export' : npSide + ''} bandas de 100 m con las texturas de las fotos a escala real (ripio suelto, canal, cordón con terrones, banquina de tierra con piedras, pasto), límites irregulares en ${((performance.now() - t0) / 1000).toFixed(1)} s.`); }
+      if (res.sideBands) { const t0 = performance.now(); let npSide = 0; if (!DEFER.active) npSide = await paintSideBandsAsync(res); else DEFER.side = res; log(`Costados: ${DEFER.active ? 'pintado diferido al export' : npSide + ''} bandas de 100 m con las texturas de las fotos a escala real (ripio suelto, canal, cordón con terrones, banquina de tierra con piedras, pasto), límites irregulares en ${((performance.now() - t0) / 1000).toFixed(1)} s.`); }
       // Etapa 6: tipo de borde (A/B/C/D) de cada lado cada 2 m, para el mapa del tramo y las capturas
       if (ra.__bordesTipos) { res.bordes = { izq: ra.__bordesTipos[0], der: ra.__bordesTipos[1], dist: res.dist.slice(), seed: (typeof bordeSeed === 'function' ? bordeSeed() : 1), semilla_bordes: (typeof bordeSeed === 'function' ? bordeSeed() : 1) }; const cnt = { izq: {}, der: {} };
         for (const sd of ['izq', 'der']) for (const t of res.bordes[sd]) cnt[sd][t] = (cnt[sd][t] || 0) + 1;

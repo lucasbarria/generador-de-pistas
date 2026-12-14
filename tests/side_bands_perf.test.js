@@ -15,7 +15,7 @@ const { execFileSync } = require('child_process');
 const ROOT = path.join(__dirname, '..');
 const src = fs.readFileSync(path.join(ROOT, 'src/app.js'), 'utf8');
 const pick = name => // desde la llave del cuerpo (el parámetro opt = {} también tiene llaves)
-   { const i = src.search(new RegExp('^function ' + name + '\\(', 'm')); assert.ok(i >= 0, 'falta ' + name); let d = 0; for (let k = src.indexOf(') {', i) + 2; k < src.length; k++) { if (src[k] === '{') d++; else if (src[k] === '}') { d--; if (!d) return src.slice(i, k + 1); } } };
+   { const i = src.search(new RegExp('^function\\*? ' + name + '\\(', 'm')); assert.ok(i >= 0, 'falta ' + name); let d = 0; for (let k = src.indexOf(') {', i) + 2; k < src.length; k++) { if (src[k] === '{') d++; else if (src[k] === '}') { d--; if (!d) return src.slice(i, k + 1); } } };
 
 let chromium = null;
 try { chromium = require('playwright').chromium; } catch (e) {
@@ -40,7 +40,7 @@ test('paintSideBands optimizada = paintSideBandsRef byte a byte (bandas y másca
   try {
     const page = await browser.newPage(); const errores = []; page.on('pageerror', e => errores.push(e.message));
     await page.goto(`http://127.0.0.1:${srv.address().port}/index.html`, { waitUntil: 'load', timeout: 180000 });
-    await page.evaluate(code => { (0, eval)(code); }, ['paintSideBands', 'paintSideBandsRef'].map(pick).join('\n'));
+    await page.evaluate(code => { (0, eval)(code); }, ['paintSideBands', 'paintSideBandsG', 'paintSideBandsRef'].map(pick).join('\n'));
     const r = await page.evaluate(async () => {
       const hex = async u8 => [...new Uint8Array(await crypto.subtle.digest('SHA-256', u8))].map(x => x.toString(16).padStart(2, '0')).join('');
       // tramo sintético: filas cada 2 m, perfiles de franjas que cambian con d, tipos de borde por tramos y mezclados

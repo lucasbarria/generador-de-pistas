@@ -255,7 +255,16 @@ const Core = (() => {
   // ---------- Modo RUTA (tramo / circuito) ----------
   // o: pts, closed, width, hSmooth, height(x,y), lines,
   //    widthAt(d), bankAt(d,k)->grados (con signo de la curva aplicado afuera), offsetAt(d), smoothSecs[{d0,d1}], surfaceAt(d,hLocal)->KEY
-  function buildRoute(o) {
+  // 14/12 (Lucas: «más de 5 km se queda freezado»): buildRoute es la misma cuenta, cortada en pasos (buildRouteG cede en los
+  // lazos largos). buildRoute la corre entera de una (editor, tests: igual que antes); buildRouteAsync suelta el hilo cada ~ms
+  // para que la pestaña no se congele (a 5 km eran ~10–15 s seguidos). El resultado es el mismo objeto con los mismos valores.
+  function buildRoute(o) { const g = buildRouteG(o); let r; while (!(r = g.next()).done); return r.value; }
+  async function buildRouteAsync(o, onYield, ms = 40) {
+    const g = buildRouteG(o); let r, t0 = performance.now();
+    while (!(r = g.next()).done) if (performance.now() - t0 > ms) { if (onYield) onYield(r.value); await new Promise(res => setTimeout(res, 0)); t0 = performance.now(); }
+    return r.value;
+  }
+  function* buildRouteG(o) {
     const step = 2, closed = !!o.closed;
     // geometría en planta (no cambia al editar alturas, peralte o ancho): se puede reutilizar entre ediciones en vivo
     const geoKey = o.cache ? o.cache.keyFn() : null;
@@ -1113,6 +1122,7 @@ const Core = (() => {
     const FAM = { GRAVEL: 'R', LOOSE: 'R', STONY: 'P' }, BKEY = { R: { T: 'GRAVEL', N: 'GRAVELN', L: 'LOOSE', B: 'BANK' }, P: { T: 'STONY', N: 'STONYN', L: 'STONYL', B: 'STONYB' } };
     const PAT = null;
     // tramos consecutivos con la misma superficie (y el mismo patrón de franjas)
+    yield 'eje';
     const runs = [];
     for (let i = 0; i < segCount; i++) {
       const key = SURF[i], last = runs[runs.length - 1];
@@ -1234,14 +1244,15 @@ const Core = (() => {
       for (const m of ribbonMeshes(F, false, 'BARRO_SURCO', MAT[run.key], 7, pc, 300)) { m.road = true; m.pielBarro = true; meshes.push(m); }
       return { qa, qb }; };
     for (const run of runs) {
+      yield 'tramos';
       const secs = [];
       const rutMode = !!run.rt;
       let prev = null;
       for (let i = run.j0 != null ? run.j0 : run.i0; i <= (run.j1 != null ? run.j1 : run.i1) + 1; i++) { const cur = sec(i % n, 0, i >= n ? total : 0, rutMode);
         // GEO-06: sin relieve, las filas de 0,5 m se agregan solo entre las estaciones donde cae una edición puntual
         if (prev && (o.reliefAt || edRes)) { const sub = subSecs(prev, cur, edRows(prev.d, cur.d)).map(q => addEd(q, prev, cur)); if (o.reliefAt || sub.some(q => q.edR)) for (const q of sub) secs.push(addRelief(q)); }
-        secs.push(prev = cur); }
-      if (o.reliefAt) for (const q of secs) if (q.step === step) addRelief(q);
+        secs.push(prev = cur); if ((i & 63) === 63) yield 'secciones'; }
+      if (o.reliefAt) { let nq = 0; for (const q of secs) { if (q.step === step) addRelief(q); if ((++nq & 255) === 0) yield 'relieve'; } }
       // Etapa 5: cada celda de la malla (0,5 m × 1/20 del ancho) toma la superficie de su franja: huella, normal, lomo/bordes
       // o banco. Una malla por superficie con sólo sus celdas (vértices de borde repetidos en la misma posición: sin rajas).
       // celdas enteras del tramo (las 4 esquinas adentro); las que corta el límite se recortan EXACTO por la línea (test300: con celdas
@@ -1272,7 +1283,7 @@ const Core = (() => {
       const cellOK = o.bandClass && FAM[run.key] && !rutMode && secs.length && secs[0].cols.length === SCR.length;
       if (cellOK) { const CL = [];
         for (let q = 0; q + 1 < secs.length; q++) { const A = secs[q], B2 = secs[q + 1], dm = (A.d + B2.d) / 2, hw = W[A.cols[0].i | 0] / 2, row = '';
-          let r2 = ''; for (let k = 0; k + 1 < A.cols.length; k++) r2 += o.bandClass(dm, (A.cols[k].s + A.cols[k + 1].s) / 2, hw); CL.push(r2); }
+          let r2 = ''; for (let k = 0; k + 1 < A.cols.length; k++) r2 += o.bandClass(dm, (A.cols[k].s + A.cols[k + 1].s) / 2, hw); CL.push(r2); if ((q & 63) === 63) yield 'franjas'; }
         for (const X of ['T', 'N', 'L', 'B']) { const key = BKEY[FAM[run.key]][X]; if (!CL.some(r2 => r2.includes(X))) continue;
           for (const m of ribbonMeshes(secs, false, key, MAT[run.key], 7, { next: () => cnt(key) }, 1500, (i, k) => CL[i] && CL[i][k] === X && (!OWN || OWN(i, k)))) { m.road = true; meshes.push(m); } }
         CLIP((q, k) => CL[q] && CL[q][k] ? BKEY[FAM[run.key]][CL[q][k]] : null, MAT[run.key]);
@@ -1390,6 +1401,7 @@ const Core = (() => {
     const debris = new Map();
     const debrisMesh = (side, pz) => { const tag = side > 0 ? 'L' : 'R', k = tag + '|' + pz;
       let m = debris.get(k); if (!m) { m = newMesh(`SIDEVIS_CORDON_${tag}_${pz}`, 'grass'); m.sideVis = true; m.lod = [0, 30]; m.cordonDetail = true; debris.set(k, m); } return m; };
+    yield 'cordón';
     for (let i = 0; i < n; i++) for (const side of [1, -1]) {
       const si = side > 0 ? 0 : 1, sp = SP[i][si], P = sp.pts, w = BTW[si][i] || {};
       // El detalle nuevo usa k4/k6/k9 del perfil F. Las ramas heredadas (sin cuneta, o con un
@@ -1762,6 +1774,7 @@ const Core = (() => {
     // u juntas: las rayas del atlas no se comprimen, las de afuera terminan primero) → se desvanece con el borde curvo del hielo y
     // sigue continua cuando cambia el piso de abajo. KN5 no tiene color por vértice: el «alfa» es este recorte.
     // ALTURAS: piso +0 · capa fade_hielo +3 mm · huellas del piso +8 mm · clavos +10 mm (encima de las dos, también sobre ICE).
+    yield 'huellas';
     if (o.huellas !== false && ROD) {
       const meshH = meshHAt;
       const rc = counterFrom(0), mats = new Set(), CLV = 'fade_rodada_clavos', capaOn = CLAVOS && !!HF && HF.vals.length > 0, PCLV = RODA.PERFIL.hielo_clavos;
@@ -1923,6 +1936,7 @@ const Core = (() => {
               const ids = out.map(([p, key]) => vid(p, key));
               for (let j = 1; j + 1 < ids.length; j++) m.f.push([ids[0], ids[j], ids[j + 1]]); } }
           nuevo(); } } }
+    yield 'cierre';
     const segs = routeSegs();
     for (const m of meshes) m.route = true;
     const RES = { rodadas: ROD, meshH: meshHAt, meshHFis, hieloAt, meshes, segs, C, T, hs, raw, dist, total, n, K, W, SL, SURF, PAT, SCR, closed, CS, DL: DLs, DR: DRs, EX, surfH, SP, CKL, CKR, CF, cuts, CROWN, crownAt, tipos: BTT, pesos: BTW, variantes: VTT, patrones: PS ? { semilla: PS.seed, pista: PS.th, version: 2 } : null, HUM, HO, FOR, accessPts, ctxAt, stones: stats, cordonDetalle: stats.cordon, sideBands: o.sideVis ? sideBands : null, SB: { W: SB_W, P: SB_P, M: SB_M } };
@@ -2717,6 +2731,6 @@ const Core = (() => {
       pesos: DIF_PESOS, estimado: true };
   }
 
-  return { reliefAt, MAT, profileInterp, blocksOf, buildTrees, buildRocks, roadDistFn, patchTerrain, terrainHeightFn, makeProj, resample, smooth1D, buildRoute, buildArea, buildSideRoads, buildTerrain, toOBJ, toOBJParts, toOBJBlob, toMTL, computeNormals, clodN, yieldIfOver, GEO03: DESVIO, dificultadTramo, calzadasSePisan };
+  return { reliefAt, MAT, profileInterp, blocksOf, buildTrees, buildRocks, roadDistFn, patchTerrain, terrainHeightFn, makeProj, resample, smooth1D, buildRoute, buildRouteAsync, buildArea, buildSideRoads, buildTerrain, toOBJ, toOBJParts, toOBJBlob, toMTL, computeNormals, clodN, yieldIfOver, GEO03: DESVIO, dificultadTramo, calzadasSePisan };
 })();
 if (typeof module !== 'undefined') module.exports = Core;
