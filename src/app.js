@@ -7122,7 +7122,7 @@ function exportFuentesUsadas(R, usedMats) {
   if (photo && typeof RBR_PHOTO_DDS === 'string' && RBR_PHOTO_DDS && (usa(['road', 'loose', 'ditch', 'ditchbot', 'ditchwall', 'ditchside', 'ditchmud', 'ditchrock', 'verge', 'mud']) || [...mats].some(m => /^rs_/.test(m)))) U.push({ id: 'ripio_det' });
   const pisos = Object.keys(PISO_FOTO).filter(m => mats.has(m) && PISOS_CV[PISO_FOTO[m][0]]);
   if (pisos.some(m => m !== 'snow')) U.push({ id: 'pisos_polyhaven' });
-  if (pisos.includes('snow') || pisos.includes('ice')) U.push({ id: 'nieve_propia' });
+  if (pisos.includes('snow')) U.push({ id: 'nieve_propia' }); // SEG-08: el hielo (PISO_FOTO.ice) es la foto Poly Haven «hielo», no la foto propia de nieve
   if (photo && ((typeof CUNETA_DDS === 'string' && CUNETA_DDS && usa(['ditchwall', 'ditchbot'])) || (typeof TALUD_DDS === 'string' && TALUD_DDS && usa(['grass', 'side_c'])))) U.push({ id: 'fotos_lucas' });
   if (TF_PHOTOS && Object.keys(TF_PHOTOS).length && usa(Object.keys(TF_MAT))) U.push({ id: 'tf_claude_v1' });
   if (Object.keys(PHOTO_CANVAS).length && usa(['gravel', 'loose', 'wet', 'mud', 'forest', 'ditch', 'tree', 'snow', 'grass'])) U.push({ id: 'fotos_tdf_app' });
@@ -7139,17 +7139,21 @@ function exportFuentesUsadas(R, usedMats) {
 // está en `archivos`, el LEEME no lo promete.
 function leemeTexto(I) {
   const A = I.archivos || [], tr = `content/tracks/${I.slug}/`, has = n => A.includes(n), pre = p => A.some(n => n.startsWith(p));
-  const kn5 = has(tr + I.slug + '.kn5'), ai = A.some(n => n.startsWith(tr) && /(^|\/)ai\/fast_lane\.ai$/.test(n)), notas = A.some(n => n.startsWith(tr) && /generador_pacenotes\.rc-notes$/.test(n));
+  // ERR-E2E-02 (AC-05): con layouts los archivos de cada sentido están en <pista>/ida/… y <pista>/vuelta/…, no en la raíz.
+  // donde(rel) da la ruta real (relativa a la carpeta de la pista) de cada copia: ['data/surfaces.ini'] o ['ida/data/…', 'vuelta/data/…'].
+  const donde = rel => { const o = []; if (has(tr + rel)) o.push(rel); for (const l of ['ida', 'vuelta']) if (has(tr + l + '/' + rel)) o.push(l + '/' + rel); return o; };
+  const rutas = (rel) => donde(rel).join(' y '), surf = donde('data/surfaces.ini').length > 0, aiR = rutas('ai/fast_lane.ai');
+  const kn5 = has(tr + I.slug + '.kn5'), ai = !!aiR, notas = A.some(n => n.startsWith(tr) && /generador_pacenotes\.rc-notes$/.test(n));
   const fuente = pre(`fuente_${I.slug}/`), rbr = pre(`rbr_${I.slug}/`), ref = pre('referencia_rbr_btb/'), lay = ['ida', 'vuelta'].filter(l => has(tr + `models_${l}.ini`));
-  const cam = A.some(n => n.startsWith(tr) && /data\/cameras_1\.ini$/.test(n)), csp = has(tr + 'extension/ext_config.ini'), mapa = A.some(n => n.startsWith(tr) && /map\.png$/.test(n));
+  const cam = donde('data/cameras_1.ini').length > 0, csp = has(tr + 'extension/ext_config.ini'), mapa = A.some(n => n.startsWith(tr) && /map\.png$/.test(n));
   const pct = x => (Math.round(x * 1000) / 10).toString().replace('.', ',');
   const L = [];
   L.push(`PISTA: ${I.nombre}`, `Longitud: ${I.km.toFixed(2)} km · Tipo: ${I.tipo}${I.nieve ? ' · ' + I.nieve : ''}`, `Ediciones aplicadas: ${I.ediciones}`,
     'Datos y licencias de lo que se usó: ver LICENCIAS_DATOS.txt' + (has(tr + 'LICENCIAS_DATOS.txt') ? ` (en ${tr}).` : ' (no se incluyó en este ZIP).'), '', 'CONTENIDO DE ESTE ZIP');
   L.push(` ${tr}   -> carpeta de la pista para Assetto Corsa` + (kn5 ? ` (trae el modelo ${I.slug}.kn5)` : ` (SIN el modelo ${I.slug}.kn5: la exportación no lo generó)`));
-  if (has(tr + 'data/surfaces.ini')) L.push('     data/surfaces.ini    -> agarre de cada superficie (editable)');
-  if (ai) L.push('     ai/fast_lane.ai      -> línea de IA (rivales de la computadora y copiloto)');
-  if (cam) L.push('     data/cameras_1.ini   -> cámaras de repetición');
+  if (surf) L.push(`     ${rutas('data/surfaces.ini')} -> agarre de cada superficie (editable)`);
+  if (ai) L.push(`     ${aiR} -> línea de IA (rivales de la computadora y copiloto)`);
+  if (cam) L.push(`     ${rutas('data/cameras_1.ini')} -> cámaras de repetición`);
   if (csp) L.push('     extension/ext_config.ini -> ajustes para Custom Shaders Patch');
   if (lay.length) L.push(`     layouts: ${lay.join(' y ')} (cada sentido con su carpeta, su largada y su línea de IA)`);
   if (fuente) L.push(` fuente_${I.slug}/            -> modelo 3D (track.obj + texturas) y script de Blender`);
@@ -7164,9 +7168,9 @@ function leemeTexto(I) {
   if (kn5) L.push(`LISTO PARA USAR: la carpeta ${tr} ya trae el modelo ${I.slug}.kn5.`, ' - Con Content Manager: arrastrá este ZIP (o la carpeta) a la ventana de Content Manager y confirmá la instalación.', ` - Sin Content Manager: copiá la carpeta content/tracks/${I.slug} dentro de …/steamapps/common/assettocorsa/content/tracks/.`, `Entrá en modo Práctica con la pista "${I.nombre}".`, '', 'Si los autos aparecen mirando para atrás: en el generador marcá "Invertir dirección de salida" y exportá de nuevo.');
   else L.push(`ATENCIÓN: este ZIP no trae ${I.slug}.kn5, así que Assetto Corsa no puede cargar la pista. Volvé a exportar.`);
   if (!fuente) L.push('', `Opcional (para retocar el modelo a mano): marcá "Incluir archivos fuente" al exportar y vas a tener fuente_${I.slug} con track.obj, sus texturas y blender_a_fbx.py.`);
-  L.push('', 'Agarre: lo define data/surfaces.ini (FRICTION 1.0 = asfalto seco; los valores de esta pista están arriba). Si una superficie te parece muy o poco resbaladiza, cambiá ese número: no hace falta volver a exportar. Con Custom Shaders Patch (CSP) el clima y la lluvia del juego se suman a estos valores.');
-  L.push('', 'Notas: ' + (ai ? 'trae línea de IA (ai/fast_lane.ai): hay rivales de la computadora y el copiloto puede cantar.' : 'no trae línea de IA (sin rivales de la computadora; el copiloto de CSP no canta).') + ' Los túneles no se generan y los puentes siguen el terreno. Más allá del margen de terreno no hay suelo.' + (mapa ? ' El minimapa (map.png / map.ini) usa el mismo origen que el modelo' + (has('referencia_rbr_btb/diagnostico_alineacion.txt') ? ' (ver referencia_rbr_btb/diagnostico_alineacion.txt).' : '.') : ''));
-  if (ai) L.push('', 'COPILOTO (Rally Copilot de CSP, también la versión de eRally): usa ai/fast_lane.ai para saber dónde está el auto. Activá la app, empezá desde la salida (modo Hotlap o Rally Stage) y elegí "Generated pacenotes".' + (notas ? ' También va data/generador_pacenotes.rc-notes con las notas del generador (mismo largo y mismos puntos que la línea de IA): si no aparece en la lista de la app, copialo a la carpeta de notas de Rally Copilot (Documents\\Assetto Corsa\\cfg\\…, la que abre el botón de notas de la app).' : '') + ' Codriver (Patrick Brunner) usa otro formato: no se genera.');
+  if (surf) L.push('', `Agarre: lo define ${rutas('data/surfaces.ini')} (FRICTION 1.0 = asfalto seco; los valores de esta pista están arriba). Si una superficie te parece muy o poco resbaladiza, cambiá ese número: no hace falta volver a exportar${donde('data/surfaces.ini').length > 1 ? ' (cada sentido tiene su copia: cambiá las dos)' : ''}. Con Custom Shaders Patch (CSP) el clima y la lluvia del juego se suman a estos valores.`);
+  L.push('', 'Notas: ' + (ai ? `trae línea de IA (${aiR}): hay rivales de la computadora y el copiloto puede cantar.` : 'no trae línea de IA (sin rivales de la computadora; el copiloto de CSP no canta).') + ' Los túneles no se generan y los puentes siguen el terreno. Más allá del margen de terreno no hay suelo.' + (mapa ? ' El minimapa (map.png / map.ini) usa el mismo origen que el modelo' + (has('referencia_rbr_btb/diagnostico_alineacion.txt') ? ' (ver referencia_rbr_btb/diagnostico_alineacion.txt).' : '.') : ''));
+  if (ai) L.push('', `COPILOTO (Rally Copilot de CSP, también la versión de eRally): usa ${aiR} para saber dónde está el auto. Activá la app, empezá desde la salida (modo Hotlap o Rally Stage) y elegí "Generated pacenotes".` + (notas ? ` También va ${rutas('data/generador_pacenotes.rc-notes') || 'data/generador_pacenotes.rc-notes'} con las notas del generador (mismo largo y mismos puntos que la línea de IA): si no aparece en la lista de la app, copialo a la carpeta de notas de Rally Copilot (Documents\\Assetto Corsa\\cfg\\…, la que abre el botón de notas de la app).` : '') + ' Codriver (Patrick Brunner) usa otro formato: no se genera.');
   if (ref) L.push('La "velocidad segura" y los puntos críticos son una estimación física simple (agarre, radio de curva, peralte y pendiente de entrada), no datos medidos del lugar.');
   if (ref || rbr) { L.push('', '======================== RICHARD BURNS RALLY ========================');
     if (rbr) L.push(`rbr_${I.slug}/: paquete experimental (no validado en el juego).`);

@@ -76,3 +76,28 @@ test('LICENCIAS_DATOS: una fuente desconocida o sin licencia nunca sale como ver
   assert.ok(!/no_existe/.test(t));
   assert.match(t, /Foto X\.\n  Licencia: licencia no verificada — no redistribuir sin revisar \[LICENCIA NO VERIFICADA\]/);
 });
+
+test('ERR-E2E-02 (AC-05): con layouts ida/vuelta el LEEME lista surfaces.ini y la línea de IA con su ruta real', () => {
+  const lay = l => [TR + `models_${l}.ini`, TR + `${SLUG}_${l}.kn5`, TR + `${l}/data/surfaces.ini`, TR + `${l}/data/map.ini`, TR + `${l}/map.png`, TR + `${l}/ai/fast_lane.ai`, TR + `${l}/data/cameras_1.ini`];
+  const ZIP = [TR + SLUG + '.kn5', TR + 'LICENCIAS_DATOS.txt', ...lay('ida'), ...lay('vuelta'), TR + 'ida/data/generador_pacenotes.rc-notes'];
+  const t = cargar(base()).readme(R, SLUG, ['GRAVEL'], ZIP);
+  assert.match(t, /ida\/data\/surfaces\.ini y vuelta\/data\/surfaces\.ini -> agarre/);
+  assert.match(t, /ida\/ai\/fast_lane\.ai y vuelta\/ai\/fast_lane\.ai -> línea de IA/);
+  assert.ok(!/^ +ai\/fast_lane\.ai/m.test(t), 'no ubica ai/fast_lane.ai en la raíz de la pista');
+  assert.match(t, /Agarre: lo define ida\/data\/surfaces\.ini y vuelta\/data\/surfaces\.ini/);
+  assert.match(t, /ida\/data\/generador_pacenotes\.rc-notes/);
+  // toda ruta «data/…» o «ai/…» que nombra el LEEME existe en el ZIP (relativa a la carpeta de la pista)
+  for (const m of t.matchAll(/(?:^|[\s(])((?:ida\/|vuelta\/)?(?:data|ai)\/[\w.]+\.(?:ini|ai|rc-notes))/gm)) assert.ok(ZIP.includes(TR + m[1]), 'nombra ' + m[1] + ' y no está en el ZIP');
+  // sin layouts sigue igual que antes
+  const t2 = cargar(base()).readme(R, SLUG, ['GRAVEL'], ZIP_COMPLETO);
+  assert.match(t2, /^ +data\/surfaces\.ini -> agarre/m); assert.match(t2, /^ +ai\/fast_lane\.ai -> línea de IA/m);
+});
+
+test('SEG-08: con piso de hielo (sin nieve) no se atribuye la foto propia de nieve; con nieve sí', () => {
+  const g = base(); g.PISOS_CV = { hielo: {}, nieve: {} };
+  const A = cargar(g);
+  const hielo = A.licenciasDatosTexto(A.exportFuentesUsadas({}, ['road', 'ice']));
+  assert.ok(!/IMG_1445/.test(hielo), 'hielo no es la foto de nieve');
+  assert.ok(/Poly Haven/.test(hielo), 'el hielo sigue atribuido a Poly Haven');
+  assert.ok(/IMG_1445/.test(A.licenciasDatosTexto(A.exportFuentesUsadas({}, ['road', 'snow']))));
+});
