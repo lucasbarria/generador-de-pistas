@@ -3,7 +3,7 @@
 ## Resumen
 - **paintSideBands:** 4,8–5,8× más rápida, **misma imagen byte a byte** (commit a771de2).
 - **Deduplicador:** defecto **reproducido y corregido** (commit a54f14a).
-- **Tests:** node 435 pass / 0 fail / 5 skip / 6 todo (base 424; +1 `side_bands_perf`, +10 `texdedupe_sin_uso`). pytest 95 pass / 2 skip (igual).
+- **Tests (final):** node 461 pass / 0 fail / 5 skip / 7 todo (base 424; nuevos: `side_bands_perf`, `texdedupe_sin_uso`, AC-06, AC-10, HUE-11, UX-08; el todo nuevo es `geo_serrucho_zonas`). pytest 96 pass / 2 skip (+1 de AC-08).
 - **PC:** apagada durante toda la misión → sin verificación en la PC → **no se publicó** en `main` ni en Pages. `main` sigue en a9fba94 (`2026.12.14+b954210`).
 - **PC no apagada por nosotros** (ya estaba apagada).
 
@@ -35,8 +35,19 @@ Detalle en `OPTIMIZACION_EXPORTACION_2026_12_14.md` §8.
 - 3000 casos al azar viejo vs nuevo: en los 2272 sin el defecto, salida byte a byte igual.
 - No verificado: si el caso ocurre en pistas reales (ux01 u otras).
 
-## 4. Pendientes «resolubles sin Lucas»
-No se cerró ninguno nuevo en esta misión: el tiempo se usó en las dos tareas principales. Siguen los 24 de `CIERRE_108_HALLAZGOS_2026_12_14.md`.
+## 4. Pendientes «resolubles sin Lucas» (segunda tanda, PC apagada)
+- Cerrados: **AC-06** (exportar sin contorno ya no cae), **AC-10** (código muerto `reflejoCsp`; ext_config igual byte a byte), **HUE-11** (tabla de huellas generada desde `RODADAS.PERFIL`).
+- Corregido sin validar: **AC-08** (el preflight informa triángulos de colisión/km y caras chicas; falta manejar en AC).
+- Avance: **UX-08** (test de efecto de 18 de 19 interruptores `geo_*`). Hallado: `geo_serrucho_zonas` nunca tuvo efecto (`RELIEF.at` compara un objeto con `> 0`); arreglarlo cambia el KN5 → **decisión de Lucas** (queda como todo).
+- No cerrados (cambiarían el KN5 o el aspecto aprobado, o necesitan AC o la PC): 19; motivo de cada uno en `CIERRE_108_HALLAZGOS_2026_12_14.md`.
+
+## 4b. Medición completa con paquete RBR (headless, §9 del doc de optimización)
+| Pista | Ruta original | Ruta nueva | KN5 |
+|---|---|---|---|
+| ux01 0,47 km | 521,1 s | 96,4 s (−81,5 %) | mismo SHA-256 |
+| rio_grande_ux103 0,47 km | 480,4 s | 69,9 s (−85,5 %) | mismo SHA-256 |
+- El defecto del dedupe no ocurría en estas dos pistas (solo cambia el registro `S.texOptLog`).
+- Hallazgo aparte (no lo causa la optimización): `rbr_*/texturas/rs_0..5.dds` y `track_01.obj` cambian entre dos exportaciones de la misma página aunque el KN5 sale igual. Pendiente.
 
 ## 5. Bloqueo de publicación y cómo seguir
 Condición incumplida: verificación en la PC. Para publicar:
