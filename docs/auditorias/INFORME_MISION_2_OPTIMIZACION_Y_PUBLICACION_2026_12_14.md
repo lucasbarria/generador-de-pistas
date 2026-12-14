@@ -4,8 +4,10 @@
 - **paintSideBands:** 4,8–5,8× más rápida, **misma imagen byte a byte** (commit a771de2).
 - **Deduplicador:** defecto **reproducido y corregido** (commit a54f14a).
 - **Tests (final):** node 461 pass / 0 fail / 5 skip / 7 todo (base 424; nuevos: `side_bands_perf`, `texdedupe_sin_uso`, AC-06, AC-10, HUE-11, UX-08; el todo nuevo es `geo_serrucho_zonas`). pytest 96 pass / 2 skip (+1 de AC-08).
-- **PC:** apagada durante toda la misión → sin verificación en la PC → **no se publicó** en `main` ni en Pages. `main` sigue en a9fba94 (`2026.12.14+b954210`).
-- **PC no apagada por nosotros** (ya estaba apagada).
+- **PC (17:58):** verificado con `zverif03` (mismo proyecto que barro24): export 4,7 min (antes 8,0; originalmente 13,4), KN5 igual, preflight/install OK, captura igual.
+- **Publicado:** `main` 67fcd94, Pages `2026.12.14+13b7bf7`.
+- **Memoria al exportar:** reducida (§10 del doc de optimización) tras el «Out of Memory» que vio Lucas; generar pistas de ~5 km todavía puede pasar el tope de una pestaña.
+- **PC no apagada:** Lucas la está usando.
 
 ## 1. Estado reconciliado
 - Rama `integration/phase-2-final`: bc7629b = origin al empezar. `main` a9fba94. Árbol limpio, sin otras sesiones ni worktrees activos.
@@ -49,7 +51,10 @@ Detalle en `OPTIMIZACION_EXPORTACION_2026_12_14.md` §8.
 - El defecto del dedupe no ocurría en estas dos pistas (solo cambia el registro `S.texOptLog`).
 - Hallazgo aparte (no lo causa la optimización): `rbr_*/texturas/rs_0..5.dds` y `track_01.obj` cambian entre dos exportaciones de la misma página aunque el KN5 sale igual. Pendiente.
 
-## 5. Bloqueo de publicación y cómo seguir
+## 5. Publicación (resuelto a las 18:21)
+El bloqueo se levantó cuando Lucas encendió la PC. `zverif02` sirvió para tiempos pero su captura no vale (pista armada desde otra base); `zverif03` es la verificación válida.
+
+### Pasos originales
 Condición incumplida: verificación en la PC. Para publicar:
 1. Encender la PC con la app de Claude abierta.
 2. `zverif02`: sincronizar a origin, build completo, exportar `superficies_barro25`, preflight, install, captura y comparar tiempos por etapa con `zverif01`.
