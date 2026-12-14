@@ -6939,7 +6939,8 @@ async function buildZip(R, opts) {
   const keys = [...new Set(R.meshes.filter(m => !/^(LINES|TREES|ROCKS|STONES|BANNERS|OBJECTS|SIDEVIS|BIB|far)_/.test(m.name) && !m.far && !m.sideVis).map(m => m.name.replace(/^\d+/, '')))]; // Etapa 7: las bandas pintadas y el horizonte no son superficies físicas
   const kd = m => (m === 'line' || m === 'tree' || m === 'tuft' || m === 'lenga' || m === 'leaves' || m === 'leavesb' || m === 'leavesc' || m === 'usnea' || m === 'bark' || m.startsWith('side_') || m === 'people' || m.startsWith('tc_') || m.startsWith('rs_')) ? '1 1 1' : (TEXDEF[m] || SURF[MAT2KEY[m]] || { col: [128, 128, 128] }).col.map(v => (v / 255).toFixed(2)).join(' ');
   let rootSkip = null; // con layouts, los archivos de un solo layout no van en la raíz (AC armaría un layout extra roto)
-  const add = async (name, data, eopts) => { if (rootSkip && rootSkip(name)) return; await writer.writeEntry(name, data, eopts); };
+  const ZN = filtroNombresZip(); // ERR-E2E-03: un nombre se escribe una sola vez (la Biblioteca pide la misma textura por cada tipo que la usa)
+  const add = async (name, data, eopts) => { if (rootSkip && rootSkip(name)) return; if (!ZN.nuevo(name, data)) return; await writer.writeEntry(name, data, eopts); };
   EXPORT.mark('zip_aux_start');
   $('#prog').textContent = 'Escribiendo modelo 3D…'; await tick();
   if (srcPrefix) {
@@ -7061,6 +7062,7 @@ async function buildZip(R, opts) {
   for (let k = 0; k < nx * ny; k++) { const gg = Math.round((grid[k] - gmin) / Math.max(1e-6, gmax - gmin) * 255); im.data[k * 4] = im.data[k * 4 + 1] = im.data[k * 4 + 2] = gg; im.data[k * 4 + 3] = 255; }
   hctx.putImageData(im, 0, 0); await add(refPrefix + 'relieve_gris.png', await canvasBlob(hc), { compression: 'STORE' });
   await add(refPrefix + 'relieve_info.txt', `Relieve natural del terreno (sin aplanar el camino).\nAncho: ${nx} px, alto: ${ny} px, ${hr} m por pixel => ${((nx - 1) * hr).toFixed(0)} x ${((ny - 1) * hr).toFixed(0)} m\nAltura mínima: ${gmin.toFixed(1)} m, máxima: ${gmax.toFixed(1)} m (negro = mínima, blanco = máxima)\nCentro geográfico: ${R.lat0.toFixed(6)}, ${R.lon0.toFixed(6)}\nOrigen local (0,0) = ese centro. Altura base restada en el OBJ: ${R.h0} m\n`, { compression: 'DEFLATE' });
+  if (ZN.repetidos.length) { const dif = ZN.repetidos.filter(x => !x.igual); log(`ZIP: ${ZN.repetidos.length} archivo(s) pedidos más de una vez se escribieron una sola vez` + (dif.length ? ` — ${dif.length} con OTRO contenido (quedó el primero): ${dif.slice(0, 5).map(x => x.nombre).join(', ')}` : '.'), dif.length ? 'err' : ''); }
   { const td = new TextDecoder(); await add('LEEME.txt', readme(R, slug, keys, writer.entries.map(en => td.decode(en.nameBytes))), { compression: 'DEFLATE' }); } // AC-05: el LEEME describe lo que de verdad quedó en el ZIP
   EXPORT.mark('zip_files_ready', { entries: writer.entries.length, bytes: writer.offset });
   $('#prog').textContent = writer.streamed ? 'Cerrando ZIP en disco…' : 'Comprimiendo ZIP…';
@@ -7070,6 +7072,13 @@ async function buildZip(R, opts) {
   return res;
 }
 
+// ERR-E2E-03 (13/12): filtro de nombres del ZIP. nuevo(nombre, datos) → true la primera vez; las siguientes devuelve false y anota
+// { nombre, igual } (igual = mismo tamaño que el primero: la Biblioteca repite la misma textura; distinto tamaño = otro archivo).
+function filtroNombresZip() {
+  const tam = d => d == null ? 0 : typeof d === 'string' ? d.length : typeof d.size === 'number' ? d.size : typeof d.byteLength === 'number' ? d.byteLength : -1;
+  const vistos = new Map(), repetidos = [];
+  return { repetidos, nuevo(nombre, datos) { if (!vistos.has(nombre)) { vistos.set(nombre, tam(datos)); return true; } repetidos.push({ nombre, igual: vistos.get(nombre) === tam(datos) }); return false; } };
+}
 // ---------- AC-05 / SEG-08: LEEME.txt y LICENCIAS_DATOS.txt salen de lo que REALMENTE lleva esta exportación ----------
 // Antes eran texto fijo y se contradecían con el ZIP («falta el kn5», «sin línea de IA», «cuneta −3–4 %» cuando es −15 %).
 // LIC_FUENTES: catálogo de fuentes posibles con la licencia DOCUMENTADA en el repo (docs/LICENCIAS_ASSETS.md,

@@ -172,3 +172,32 @@ def test_horizonte_far_no_es_aviso_pero_otra_malla_gigante_si(tmp_path):
     r = kn5_preflight.revisar(str(k))['kn5'][0]
     assert r['info']['horizonte'] == ['far_terreno r=21000m']
     assert r['avisos']['mallas visibles muy extendidas (no se descartan fuera de cámara)'] == ['ZZ_GRANDE r=3000m']
+
+
+def _zip_con_repetido(path, segundo):
+    import warnings
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')  # zipfile avisa «Duplicate name»: es justo lo que se prueba
+        with zipfile.ZipFile(path, 'w', zipfile.ZIP_DEFLATED) as z:
+            z.writestr('zz/zz.kn5', kn5()); z.writestr('zz/data/surfaces.ini', '[SURFACE_0]\nKEY=ROAD\n')
+            z.writestr('biblioteca/roca_albedo.png', b'PNG-uno'); z.writestr('biblioteca/roca_albedo.png', segundo)
+
+
+def test_err_e2e_03_nombre_repetido_mismo_contenido_avisa(tmp_path):
+    z = tmp_path / 'dup.zip'; _zip_con_repetido(z, b'PNG-uno')
+    r = kn5_preflight.revisar(str(z))
+    assert r['ok'], r
+    assert r['zip']['duplicados'] == [{'nombre': 'biblioteca/roca_albedo.png', 'veces': 2, 'distinto': False}]
+    s = correr(z); assert s.returncode == 0 and 'nombres repetidos (mismo contenido)' in s.stdout, s.stdout
+
+
+def test_err_e2e_03_nombre_repetido_con_otro_contenido_bloquea(tmp_path):
+    z = tmp_path / 'dup2.zip'; _zip_con_repetido(z, b'PNG-otro-distinto')
+    r = kn5_preflight.revisar(str(z))
+    assert not r['ok'] and r['zip']['duplicados'][0]['distinto']
+    s = correr(z); assert s.returncode == 1 and 'BLOQUEA  nombres repetidos con OTRO contenido' in s.stdout, s.stdout
+
+
+def test_zip_sin_repetidos_no_informa(tmp_path):
+    z = tmp_path / 'zz.zip'; escribir_zip(z, kn5())
+    assert 'duplicados' not in kn5_preflight.revisar(str(z))['zip']

@@ -72,6 +72,12 @@ def revisar(ruta):
             malo = z.testzip()  # lee y valida el CRC de cada entrada
             nombres = z.namelist()
             out['zip'] = {'entradas': len(nombres), 'crc_malo': malo}
+            # ERR-E2E-03: nombres repetidos en el ZIP. Mismo contenido (CRC y tamaño) = aviso (al descomprimir pide reemplazar);
+            # contenido distinto = bloquea (según el programa que descomprima queda uno u otro).
+            por = collections.defaultdict(list)
+            for zi in z.infolist(): por[zi.filename].append((zi.CRC, zi.file_size))
+            dup = [{'nombre': n, 'veces': len(v), 'distinto': len(set(v)) > 1} for n, v in por.items() if len(v) > 1]
+            if dup: out['zip']['duplicados'] = dup
             kn5s = [n for n in nombres if n.lower().endswith('.kn5')]
             if not kn5s: out['zip']['error'] = 'el ZIP no trae ningún .kn5'
             for n in ([] if malo else kn5s):  # con un CRC roto no se sigue: lo que se lea no es lo que se escribió
@@ -86,7 +92,8 @@ def revisar(ruta):
             if not malo: out['layouts'] = revisar_layouts(nombres, z.read, out['kn5'])
     zbad = out.get('zip', {}) and (out['zip'].get('crc_malo') or out['zip'].get('error'))
     lay_mal = any(l['faltan_kn5'] for l in (out.get('layouts') or {}).values())
-    out['ok'] = not zbad and not lay_mal and bool(out['kn5']) and all(not k['bloqueantes'] for k in out['kn5'])
+    dup_mal = any(d['distinto'] for d in (out.get('zip') or {}).get('duplicados', []))
+    out['ok'] = not zbad and not lay_mal and not dup_mal and bool(out['kn5']) and all(not k['bloqueantes'] for k in out['kn5'])
     return out
 
 
@@ -102,6 +109,10 @@ def main(argv):
     else:
         z = r.get('zip')
         if z: print(f"ZIP: {z.get('entradas', '?')} entradas · CRC {'MAL en ' + z['crc_malo'] if z.get('crc_malo') else 'ok'}" + (f" · {z['error']}" if z.get('error') else ''))
+        dup = (z or {}).get('duplicados') or []
+        dd, di = [d for d in dup if d['distinto']], [d for d in dup if not d['distinto']]
+        if dd: print(f"  BLOQUEA  nombres repetidos con OTRO contenido: {len(dd)} → {[d['nombre'] for d in dd[:6]]}")
+        if di: print(f"  aviso    nombres repetidos (mismo contenido): {len(di)} → {[d['nombre'] for d in di[:4]]}")
         for k in r['kn5']:
             i = k.get('info', {})
             print(f"{k['archivo']}: {k['bytes']} B · {i.get('mallas', '?')} mallas · {i.get('materiales', '?')} materiales · {i.get('texturas', '?')} texturas ({i.get('texturas_en_uso', '?')} en uso)")
