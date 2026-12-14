@@ -229,3 +229,10 @@ Conteo: node 410 pass / 0 fail / 5 skip / 6 todo; pytest 95 pass / 2 skip.
 - **Error propio:** el commit `5282c7d` («Registro: E1, E3…») hizo `git add docs` y versionó `docs/audits/UX_INTEGRAL_2026/` (37 archivos), `docs/PRUEBA_PRODUCCION.md` y `docs/evidence/prueba_produccion/` (4 PNG), que no debían subirse. Se sacaron del árbol (`git rm --cached`, quedan locales, agregados a `.git/info/exclude`) y se volvió a publicar; **siguen en el historial de GitHub**. Borrarlos del historial requiere reescribirlo y forzar el push: pendiente de decisión de Lucas.
 - Pendiente de publicar: correcciones del agente SEG3/VEG (en curso).
 - **Historial reescrito (14/12 00:45, autorizado por Lucas):** `git filter-branch --index-filter` sobre los 49 commits desde `5282c7d^` para quitar `docs/audits/UX_INTEGRAL_2026/`, `docs/PRUEBA_PRODUCCION.md` y `docs/evidence/prueba_produccion/`. Árbol final idéntico. Push forzado con `--force-with-lease`: rama c8ec600 → 40c65d9, main 825c44c → a929560 (nuevo merge sobre eb0a996). Ningún commit alcanzable desde las ramas contiene esos archivos. Respaldo local de las refs viejas en `refs/respaldo/antes_reescritura_*`. GitHub puede conservar los objetos viejos sin referencia por un tiempo (solo accesibles con el hash exacto).
+
+## MISIÓN 14/12 (cierre de pendientes) — verificación y publicación
+| ID | Qué | Resultado |
+|---|---|---|
+| zverif01 | PC con el código igual a origin (commit «Mision F4»), build completo, export `superficies_barro24` con la exportación optimizada (REN-05), preflight, install, captura | Export **8,0 min** (antes 13,4 min la misma pista en test374), ZIP **175 MB** (antes ~320 MB), PREFLIGHT OK, install OK, captura de huellones igual a test372/374. VALIDADO VISUALMENTE |
+| pub2 | Publicación autorizada por Lucas (01:23 «publica a main y web las correcciones») | Push de la rama + merge en `main`; ver versión en version.json |
+| apagado | Apagado normal de la PC pedido por Lucas al terminar | Por la cola (`shutdown /s /t 60`, no forzado) |
