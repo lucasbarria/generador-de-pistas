@@ -4296,7 +4296,134 @@ function sbDetails() { const S0 = sbMeans(); if (SBP.det && SBP.det.stamp === S0
 function sbFullBegin(m) { const low = TEX[m]; if (!/^sb_[LR]_\d+$/.test(m) || !low || !low.__lowres || !S.result || !S.result.res) return null;
   const st = { m, low, lowMk: TEX['mk_' + m] }; TEX[m] = null; TEX['mk_' + m] = null; paintSideBands(S.result.res, new Set([m]), { full: true, noPreview: true }); return st; }
 function sbFullEnd(st) { if (!st) return; const full = TEX[st.m]; if (full && full !== st.low) full.width = full.height = 1; TEX[st.m] = st.low; if (st.lowMk) TEX['mk_' + st.m] = st.lowMk; }
+// Optimización 14/12 (misma imagen byte a byte que paintSideBandsRef, que queda abajo como referencia; EXPORT_PERF.original = true la usa):
+// - ruido con memoria de la última celda (vn2 da el mismo valor: mismos hashU, misma cuenta) y el ruido que depende solo de d, por fila;
+// - RGLIB.stoch con los hashU de cada celda guardados (por semilla) y sin arreglos por píxel;
+// - colores base de cada material y umbrales del tipo de borde (A–D) calculados una vez, con las mismas operaciones en el mismo orden;
+// - la pasada de la máscara no calcula el color (no lo usa) y la del color no arma la máscara.
+// col/msk siguen siendo Float32Array (su redondeo forma parte del resultado).
 function paintSideBands(res, only, opt = {}) {
+  if (typeof EXPORT_PERF !== 'undefined' && EXPORT_PERF.original) return paintSideBandsRef(res, only, opt);
+  const SB = res.sideBands; if (!SB) return 0; const lo = SB_PREVIEW.on && !opt.full; const FULL = LARGO.on ? LARGO.SB : SBP; const S0 = sbMeans(), Wb = res.SB.W, PL = res.SB.P, MG = res.SB.M || 0, NU = lo ? SB_PREVIEW.NU : FULL.NU, NV = lo ? SB_PREVIEW.NV : FULL.NV, MU = SBP.MU, MV = SBP.MV; let np = 0;
+  const PH = EXPORT_MATERIAL_MODE === 'photo';
+  const MAT = { A: ['loose', 'loose', 'canal', 'canal', 'cordon'], B: ['loose', 'loose', 'canal', 'canal', 'wall'], C: ['weed', 'shoulder', 'shoulder', 'shoulder', 'cordon'], D: PH ? ['loose', 'loose', 'canal', 'wall', 'grass'] : ['stones', 'stones', 'grass', 'grass', 'grass'] };
+  const CHN = { loose: [1, 0, 0, 0], stones: [1, 0, 0, 0], canal: [0, 1, 0, 0], cordon: [0.12, 0.88, 0, 0], wall: [0, 1, 0, 0], shoulder: [0.15, 0, 0, 0.85], weed: [0.45, 0, 0.55, 0], grass: [0, 0, 1, 0] };
+  const col = new Float32Array(4), msk = new Float32Array(4);
+  const PF = (S.edits || []).some(e => e.kind === 'piso' && e.cuneta && e.cuneta !== 'auto') ? PISO_AT : null;
+  const dat = (cv, seed) => { try { return cv ? { D: RGLIB.dat({ name: 'sb_src_' + seed, cv }, PH ? 80 : 40), seed } : null; } catch (e) { return null; } };
+  const SBT = SBP.tex && SBP.tex.stamp === S0.stamp ? SBP.tex : (SBP.tex = { stamp: S0.stamp, loose: dat(S0.src.loose, 601), stones: dat(S0.src.stones, 603), shoulder: dat(S0.src.shoulder, 607), dirt: dat(S0.src.dirt, 611), grass: dat(S0.src.grass, 613) });
+  const LS = S0.loose[0] + S0.loose[1] + S0.loose[2], DK = PH ? 1.1 * LS / Math.max(1, S0.dirt[0] + S0.dirt[1] + S0.dirt[2]) : 1, GK = PH ? [0.74, 0.84, 0.6].map((f, i) => f * S0.loose[i] / Math.max(1, S0.grass[i])) : [1, 1, 1];
+  const ROAD_TONE = PH && S0.loose ? S0.loose.slice() : [164, 159, 148];
+  // colores base constantes de cada material (las mismas cuentas que paintSideBandsRef, en el mismo orden)
+  const E = S0.dirt.map(v => v * DK), yE = (E[0] + E[1] + E[2]) / 3, CANF = [1.0, 0.88, 0.74];
+  const BASE = { grassK: S0.grass.map((v, i) => v * GK[i]), weed: S0.grass.map((v, i) => v * 0.55 + S0.loose[i] * (1 - 0.55)), loose: S0.loose, stones: S0.stones, shoulder: S0.shoulder.map(v => v * 1.05),
+    canal: [0, 1, 2].map(i => yE + (E[i] - yE) * 0.35), wall: [0, 1, 2].map(i => E[i] * (PH ? [1.2, 1.17, 1.12] : [0.93, 0.91, 0.88])[i]), cordon: [0, 1, 2].map(i => E[i] * [0.96, 0.94, 0.92][i]) };
+  // por material: textura (clave de SBT), celda del muestreo y ganancia del grano
+  const TKEY = mt => mt === 'weed' ? 'grass' : mt === 'canal' || mt === 'cordon' || mt === 'wall' ? (PH && SBT.loose ? 'loose' : 'dirt') : mt;
+  const CELDA = mt => PH ? 3.2 : (mt === 'grass' || mt === 'weed' ? 1.3 : 0.9);
+  const G0 = mt => PH ? (mt === 'grass' || mt === 'weed' ? 0.9 : mt === 'canal' || mt === 'wall' || mt === 'cordon' ? 0.8 : 1.6) : mt === 'loose' || mt === 'stones' || mt === 'shoulder' ? 1.9 : 1.2;
+  // vn2 con memoria de la última celda: mismos hashU y misma fórmula que vn2
+  const mkVn = sd => { let li = NaN, lj = NaN, ha = 0, hb = 0, hc = 0, he = 0;
+    return (x, y) => { const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+      if (i !== li || j !== lj) { li = i; lj = j; ha = hashU(i, j, sd); hb = hashU(i + 1, j, sd); hc = hashU(i, j + 1, sd); he = hashU(i + 1, j + 1, sd); }
+      return ha + (hb - ha) * sx + (hc - ha) * sy + (ha - hb - hc + he) * sx * sy; }; };
+  // RGLIB.stoch(D, s, d, cell, seed, true) escribiendo en `out`: los hashU de cada celda (giro, espejo, desplazamientos) se guardan por (ci, cj)
+  const mkSt = seed => { const N = 4096, TAG = new Float64Array(N + 1).fill(NaN), KK = new Int8Array(N + 1), FL = new Uint8Array(N + 1), H3 = new Float64Array(N + 1), H4 = new Float64Array(N + 1);
+    const slot = (ci, cj) => { let sl = (ci + 64) * 2 + (cj & 1); if (sl < 0 || sl >= N) sl = N; else if (TAG[sl] === cj) return sl;
+      KK[sl] = Math.floor(hashU(ci, cj, seed + 1) * 4); FL[sl] = hashU(ci, cj, seed + 2) < 0.5 ? 1 : 0; H3[sl] = hashU(ci, cj, seed + 3) * 7; H4[sl] = hashU(ci, cj, seed + 4) * 7; if (sl < N) TAG[sl] = cj; return sl; };
+    return (D, s, d, cell, out) => {
+      const fu = s / cell, fv = d / cell, i0 = Math.floor(fu), j0 = Math.floor(fv), ax = Math.min(1, Math.max(0, (fu - i0 - 0.2) / 0.6)), ay = Math.min(1, Math.max(0, (fv - j0 - 0.2) / 0.6)), wx = ax * ax * (3 - 2 * ax), wy = ay * ay * (3 - 2 * ay), M = D.mean, Dd = D.d, Dw = D.w, Dh = D.h, tile = D.tile;
+      const w00 = (1 - wx) * (1 - wy), w10 = wx * (1 - wy), w01 = (1 - wx) * wy, w11 = wx * wy;
+      let r = 0, g = 0, b = 0, w2 = 0;
+      for (let n = 0; n < 4; n++) { const w = n === 0 ? w00 : n === 1 ? w10 : n === 2 ? w01 : w11; if (w < 1e-3) continue;
+        const sl = slot(i0 + (n & 1), j0 + (n >> 1)), k = KK[sl];
+        let a = FL[sl] ? -s : s, c = d; if (k & 1) { const t = a; a = c; c = -t; } if (k & 2) { a = -a; c = -c; }
+        const u = a / tile + H3[sl], v = c / tile + H4[sl], tx0 = Math.floor(u * Dw) % Dw, ty0 = Math.floor(v * Dh) % Dh, q = ((ty0 < 0 ? ty0 + Dh : ty0) * Dw + (tx0 < 0 ? tx0 + Dw : tx0)) * 4; // = ((x % W) + W) % W con x entero
+        r += (Dd[q] - M[0]) * w; g += (Dd[q + 1] - M[1]) * w; b += (Dd[q + 2] - M[2]) * w; w2 += w * w; }
+      const k = 1 / Math.sqrt(Math.max(0.25, w2)); out[0] = M[0] + r * k; out[1] = M[1] + g * k; out[2] = M[2] + b * k; }; };
+  const T2 = Math.max(0.05, 2.2), T2h = T2 / 2; // rgFranjaWeights(a2, ak, 2.2)
+  const LO = new Float64Array(6), TH = new Float64Array(4), FW = new Float64Array(6), Q0 = new Float64Array(3), Q1 = new Float64Array(3), QF = new Float64Array(3), G2 = new Float64Array(3), C = new Float64Array(3);
+  for (const tag of ['L', 'R']) { const rows = SB[tag], side = tag === 'L' ? 1 : -1; if (!rows || rows.length < 2) continue;
+    const V501 = mkVn(501 + side), V503 = mkVn(503 + side), V509 = mkVn(509 + side), V511 = mkVn(511 + side), V513 = mkVn(513), V521 = mkVn(521);
+    const ST = {}; for (const key of ['loose', 'stones', 'shoulder', 'dirt', 'grass']) { const TD = SBT[key]; if (TD) ST[key] = { TD, q0: mkSt(TD.seed + side), q1: mkSt(TD.seed + side + 317), qf: mkSt(TD.seed + side + 911) }; }
+    const G2S = mkSt(77);
+    const MINFO = {}; for (const mt of Object.keys(CHN)) { const key = TKEY(mt), TD = SBT[key]; MINFO[mt] = { st: TD ? ST[key] : null, celda: CELDA(mt), g0: G0(mt), ch: CHN[mt] }; }
+    // fila: lo que depende solo de d (y de los perfiles interpolados en d)
+    let rAncho = 0, rE907 = 0, rAk = null, rOld = false, rOv = null, rD = 0;
+    const setRow = (d, R) => { rD = d; rAncho = 0.95 + 0.5 * (0.7 * vn2(d / 1.3, 4.7, 909) + 0.3 * vn2(d / 0.35, 1.9, 911)); rE907 = 0.18 * (vn2(d / 0.8, 2.3, 907) - 0.5);
+      const ak = R.ak, W = R.W; rAk = ak; rOld = R.old; for (let k = 1; k < 5; k++) LO[k] = ak[k] - T2h;
+      let acc = 0; const tot = W.A + W.B + W.C + W.D || 1; acc += W.A / tot; TH[0] = acc + 1e-6; acc += W.B / tot; TH[1] = acc + 1e-6; acc += W.C / tot; TH[2] = acc + 1e-6; acc += W.D / tot; TH[3] = acc + 1e-6;
+      rOv = PF ? PF(d, side) : null; };
+    // el mismo cálculo que sample() de paintSideBandsRef; wantCol: color (col) o máscara (msk)
+    const sample = (arc, wantCol) => { const d = rD, ak = rAk;
+      const a2 = arc + 0.22 * (V501(d / 1.7, arc / 0.9) - 0.5) + 0.1 * (V503(d / 0.45, arc / 0.35) - 0.5);
+      const edge = Math.max(0, Math.min(1, 1 - (arc + rE907) / rAncho));
+      let o0 = 0, o1 = 0, o2 = 0, o3 = 0, o4 = 0;
+      { const rout0 = 1 - rgSmooth01((a2 - LO[1]) / T2); o0 = Math.min(1, rout0);
+        o1 = Math.min(rgSmooth01((a2 - LO[1]) / T2), 1 - rgSmooth01((a2 - LO[2]) / T2));
+        o2 = Math.min(rgSmooth01((a2 - LO[2]) / T2), 1 - rgSmooth01((a2 - LO[3]) / T2));
+        o3 = Math.min(rgSmooth01((a2 - LO[3]) / T2), 1 - rgSmooth01((a2 - LO[4]) / T2));
+        o4 = Math.min(rgSmooth01((a2 - LO[4]) / T2), 1); }
+      const sum = 0 + o0 + o1 + o2 + o3 + o4 || 1, gB = rgSmooth01((a2 - ak[5] + 0.6) / 0.9);
+      FW[0] = o0 / sum; FW[1] = o1 / sum; FW[2] = o2 / sum; FW[3] = o3 / sum; FW[4] = o4 / sum; for (let k = 0; k < 5; k++) FW[k] *= 1 - gB; FW[5] = gB;
+      const nt = V509(d / 6, arc / 2.5), ty = nt <= TH[0] ? 'A' : nt <= TH[1] ? 'B' : nt <= TH[2] ? 'C' : nt <= TH[3] ? 'D' : 'B', MT = MAT[ty];
+      const macro = wantCol ? 0.93 + 0.14 * V511(d / 9, arc / 3) : 0;
+      let cr = 0, cg = 0, cb = 0, m0 = 0, m1 = 0, m2 = 0, m3 = 0, wsum = 0, cl = NaN;
+      for (let k = 0; k < 6; k++) {
+        const wk = FW[k]; if (wk < 1e-3) continue;
+        let mt = k === 5 ? 'grass' : MT[k]; if (mt === 'cordon' && rOld) mt = 'grass';
+        let barro = false; if (k >= 1 && rOv) { const ov = rOv; mt = ov === 'igual' ? 'loose' : ov === 'piedras' ? 'stones' : ov === 'pasto' ? 'grass' : k === 4 ? 'wall' : 'canal'; barro = ov === 'barro'; }
+        const mi = MINFO[mt];
+        if (!wantCol) { const ch = mi.ch; m0 += ch[0] * wk; m1 += ch[1] * wk; m2 += ch[2] * wk; m3 += ch[3] * wk; wsum += wk; continue; }
+        if (mt === 'grass') { const gv = 0.96 + 0.1 * V513(d / 3.3, arc / 1.7), B = BASE.grassK; C[0] = B[0] * gv; C[1] = B[1] * gv; C[2] = B[2] * gv; }
+        else if (mt === 'weed' || mt === 'loose' || mt === 'stones' || mt === 'shoulder') { const B = BASE[mt]; C[0] = B[0]; C[1] = B[1]; C[2] = B[2]; }
+        else if (mt === 'canal') { const wet = (barro ? 0.66 : 0.95) + 0.08 * V521(d / 3, arc), B = BASE.canal; C[0] = B[0] * wet * CANF[0]; C[1] = B[1] * wet * CANF[1]; C[2] = B[2] * wet * CANF[2]; }
+        else { if (cl !== cl) cl = Core.clodN(d, arc, side); const z = k + Math.max(0, Math.min(1, (a2 - ak[k]) / Math.max(0.05, ak[k + 1] - ak[k])));
+          const zf = Math.sin(Math.min(1, Math.max(0, z - 4) / 0.95) * Math.PI * 0.92), sh = 0.84 + 0.6 * (cl - 0.45) * (0.35 + zf), B = BASE[mt];
+          C[0] = B[0] * sh; C[1] = B[1] * sh; C[2] = B[2] * sh; }
+        const st = mi.st; if (st) { const TD = st.TD, D = TD.D, M = D.mean;
+          st.q0(D, arc, d, mi.celda, Q0); if (edge > 0) st.q1(D, arc * 2.7, d * 2.7, 0.26, Q1); else { Q1[0] = Q0[0]; Q1[1] = Q0[1]; Q1[2] = Q0[2]; }
+          const q0 = Q0[0] * (1 - edge) + Q1[0] * edge, q1 = Q0[1] * (1 - edge) + Q1[1] * edge, q2 = Q0[2] * (1 - edge) + Q1[2] * edge;
+          if (mt === 'weed') { G2S(SBT.loose.D, arc + 7, d, 0.9, G2); const M2 = SBT.loose.D.mean;
+            C[0] = C[0] * 0.5 * (q0 / Math.max(1, M[0]) + G2[0] / Math.max(1, M2[0])); C[1] = C[1] * 0.5 * (q1 / Math.max(1, M[1]) + G2[1] / Math.max(1, M2[1])); C[2] = C[2] * 0.5 * (q2 / Math.max(1, M[2]) + G2[2] / Math.max(1, M2[2])); }
+          else { const gain = mi.g0 * (1 - 0.78 * edge);
+            if (PH) { const yq = q0 + q1 + q2, yM = Math.max(3, M[0] + M[1] + M[2]), f = Math.max(0.3, 1 + gain * (yq - yM) / yM);
+              C[0] = C[0] * (0.92 * f + 0.08 * q0 / Math.max(1, M[0])); C[1] = C[1] * (0.92 * f + 0.08 * q1 / Math.max(1, M[1])); C[2] = C[2] * (0.92 * f + 0.08 * q2 / Math.max(1, M[2])); }
+            else { C[0] = C[0] * Math.max(0.3, 1 + gain * (q0 - M[0]) / Math.max(1, M[0])); C[1] = C[1] * Math.max(0.3, 1 + gain * (q1 - M[1]) / Math.max(1, M[1])); C[2] = C[2] * Math.max(0.3, 1 + gain * (q2 - M[2]) / Math.max(1, M[2])); }
+            if (PH) { st.qf(D, arc + 17, d + 11, 0.28, QF); const fg = (mt === 'grass' ? 0.22 : 0.32) * (1 - 0.7 * edge); const lf = ((QF[0] + QF[1] + QF[2]) - (M[0] + M[1] + M[2])) / Math.max(1, M[0] + M[1] + M[2]); const kf = Math.max(0.55, 1 + fg * lf); C[0] *= kf; C[1] *= kf; C[2] *= kf; }
+          } }
+        cr += C[0] * macro * wk; cg += C[1] * macro * wk; cb += C[2] * macro * wk; wsum += wk;
+      }
+      const inv = 1 / (wsum || 1);
+      if (wantCol) { col[0] = cr * inv; col[1] = cg * inv; col[2] = cb * inv;
+        if (PH) { const wk = 1 - Math.min(1, FW[5] || 0); col[0] *= 1 + 0.03 * wk; col[2] *= 1 - 0.05 * wk; }
+        if (edge > 0) { const k = 0.85 * edge; for (let c = 0; c < 3; c++) col[c] = col[c] * (1 - k) + ROAD_TONE[c] * k; }
+        return; }
+      const e0 = m0 * inv, e1 = m1 * inv * (1 - edge), e2 = m2 * inv * (1 - edge), e3 = m3 * inv * (1 - edge);
+      msk[0] = e0 * (1 - edge) + edge; msk[1] = e1; msk[2] = e2; msk[3] = e3; };
+    const pieces = new Set(); for (const r of rows) pieces.add(Math.floor(r.d / PL));
+    for (const p of pieces) { const name = `sb_${tag}_${p}`; if (only && !only.has(name)) continue;
+      const cv = TEX[name] && TEX[name].width === NU ? TEX[name] : document.createElement('canvas'); cv.width = NU; cv.height = NV; const cx = cv.getContext('2d'), im = cx.createImageData(NU, NV), o = im.data;
+      const mk = TEX['mk_' + name] && TEX['mk_' + name].width === MU ? TEX['mk_' + name] : document.createElement('canvas'); mk.width = MU; mk.height = MV; const mraw = new Uint8ClampedArray(MU * MV * 4);
+      let ri = 0; const at = d => { while (ri < rows.length - 2 && rows[ri + 1].d < d) ri++; while (ri > 0 && rows[ri].d > d) ri--;
+        const A = rows[ri], B = rows[Math.min(rows.length - 1, ri + 1)], t = Math.max(0, Math.min(1, (d - A.d) / ((B.d - A.d) || 1))), W = {};
+        for (const k of ['A', 'B', 'C', 'D']) W[k] = (A.w[k] || 0) * (1 - t) + (B.w[k] || 0) * t; return { ak: A.arcK.map((v, k) => v + ((B.arcK[k] ?? v) - v) * t), W, old: t < 0.5 ? A.old : B.old }; };
+      for (let py = 0; py < NV; py++) { const d = p * PL - MG + (NV - 1 - py + 0.5) / NV * (PL + 2 * MG); setRow(d, at(d)); let q = py * NU * 4;
+        for (let px = 0; px < NU; px++, q += 4) { sample((px + 0.5) / NU * Wb, true);
+          o[q] = Math.min(255, col[0]); o[q + 1] = Math.min(255, col[1]); o[q + 2] = Math.min(255, col[2]); o[q + 3] = 255; } }
+      for (let py = 0; py < MV; py++) { const d = p * PL - MG + (MV - 1 - py + 0.5) / MV * (PL + 2 * MG); ri = 0; setRow(d, at(d));
+        for (let px = 0; px < MU; px++) { const arc = (px + 0.5) / MU * Wb, q = (py * MU + px) * 4; let a0 = 0, a1 = 0, a2 = 0, a3 = 0;
+          sample(arc + -0.05, false); a0 += msk[0] / 3; a1 += msk[1] / 3; a2 += msk[2] / 3; a3 += msk[3] / 3;
+          sample(arc + 0, false); a0 += msk[0] / 3; a1 += msk[1] / 3; a2 += msk[2] / 3; a3 += msk[3] / 3;
+          sample(arc + 0.05, false); a0 += msk[0] / 3; a1 += msk[1] / 3; a2 += msk[2] / 3; a3 += msk[3] / 3;
+          mraw[q] = Math.round(a0 * 255); mraw[q + 1] = Math.round(a1 * 255); mraw[q + 2] = Math.round(a2 * 255); mraw[q + 3] = Math.round(a3 * 255); } }
+      cx.putImageData(im, 0, 0); roadSanitize(cv, 16); cv.__dxt = true; cv.__sb = true; cv.__lowres = lo; TEX[name] = cv;
+      mk.__raw = mraw; mk.__rgA = true; { const mi = mk.getContext('2d').createImageData(MU, MV); mi.data.set(mraw); for (let i = 3; i < mi.data.length; i += 4) mi.data[i] = 255; mk.getContext('2d').putImageData(mi, 0, 0); } TEX['mk_' + name] = mk; np++;
+      if (!opt.noPreview && PV.mats && PV.mats[name]) { pvDispose(PV.mats[name]); delete PV.mats[name]; if (PV.byMesh) for (const [m, mesh] of PV.byMesh) if (m.mat === name) mesh.material = pvMat(name); } } }
+  return np;
+}
+// Referencia (versión anterior a la optimización del 14/12, sin cambios): la usan EXPORT_PERF.original y los tests de equivalencia.
+function paintSideBandsRef(res, only, opt = {}) {
   const SB = res.sideBands; if (!SB) return 0; const lo = SB_PREVIEW.on && !opt.full; const FULL = LARGO.on ? LARGO.SB : SBP; const S0 = sbMeans(), Wb = res.SB.W, PL = res.SB.P, MG = res.SB.M || 0, NU = lo ? SB_PREVIEW.NU : FULL.NU, NV = lo ? SB_PREVIEW.NV : FULL.NV, MU = SBP.MU, MV = SBP.MV; let np = 0;
   const vn = (x, y, s) => vn2(x, y, s), sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   const MAT = { A: ['loose', 'loose', 'canal', 'canal', 'cordon'], B: ['loose', 'loose', 'canal', 'canal', 'wall'], C: ['weed', 'shoulder', 'shoulder', 'shoulder', 'cordon'], D: EXPORT_MATERIAL_MODE === 'photo' ? ['loose', 'loose', 'canal', 'wall', 'grass'] /* test195: tierra antes del pasto, como la foto modelo */ : ['stones', 'stones', 'grass', 'grass', 'grass'] };

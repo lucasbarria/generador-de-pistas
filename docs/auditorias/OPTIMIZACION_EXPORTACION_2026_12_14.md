@@ -84,3 +84,28 @@ La caché de bandas (`SBKN5`) no tiene test en Node (necesita una generación re
 - **No se tocó** `paintSideBands` (lo que queda, 85 %): está compartido con la vista previa y fuera del alcance. Es la próxima etapa: ~25 s por banda = ~6 µs por píxel; candidatos sin cambiar el resultado: sacar los `.map` y arreglos por píxel de `sample()`, y repartir las bandas en Web Workers.
 - No se bajó ninguna resolución, geometría, vegetación ni calidad. El dedupe y las texturas sin uso (4×4) siguen igual.
 - Hallazgo lateral (sin cambiar): si una textura **sin uso** es idéntica byte a byte a una usada y se escribe antes, el dedupe hace que la usada apunte a la sin uso, que sale como 4×4. Es por lectura de código, no lo reproduje ni verifiqué si pasa en `ux01`; arreglarlo cambiaría el KN5 en ese caso, así que queda anotado para otra tarea.
+
+## 7. `paintSideBands` (bandas sb_ de los costados) — misma imagen byte a byte, 4,8–5,8× más rápida
+
+Lo que quedaba (85 % de la exportación) era pintar las bandas. Se optimizó `paintSideBands` (la usan la vista previa, el editor, el paquete RBR y el KN5) sin cambiar ninguna fórmula ni el orden de las operaciones de punto flotante. La versión anterior queda entera como `paintSideBandsRef`; `EXPORT_PERF.original = true` la vuelve a usar.
+
+**Perfil (antes), banda 512 × 8192 de `ux01`, `performance.now` por bloque:** color 21,5 s, máscara 1,05 s, `putImageData` + `roadSanitize` + máscara al lienzo 0,06 s. Contando llamadas: **~95 `hashU` (un `Math.sin` cada uno) por píxel** (400 M por banda), 5 `RGLIB.stoch` por píxel (21,7 M) y 0,7 `Core.clodN` por píxel. En la vista previa (128 × 1024) la máscara pesa más que el color (64 × 1024 × 3 muestras).
+
+**Cambios (todos en `src/app.js`, dentro de `paintSideBands`):**
+- Ruido `vn2` con memoria de la última celda por semilla (mismos `hashU`, misma fórmula); el ruido que depende solo de `d` (ancho del borde con la calzada, ruido 907), los umbrales del tipo de borde A–D y la cuneta a mano (`PISO_AT`) se calculan una vez por fila.
+- `RGLIB.stoch` en línea con los `hashU` de cada celda (giro, espejo, desplazamientos) guardados por (celda, semilla) y salida en un `Float64Array` (sin arreglos por píxel); `((x % W) + W) % W` → `x % W` y suma de `W` si es negativo (x entero: mismo índice).
+- Colores base de cada material (pasto × GK, mezcla del yuyo, banquina × 1,05, cuneta, pared y cordón × tono) precalculados con las mismas operaciones; `rgFranjaWeights` en línea sin arreglos; `Core.clodN` solo donde se usa (cordón/pared).
+- La pasada de la máscara no calcula el color y la del color no arma la máscara (`col`/`msk` siguen en `Float32Array`: su redondeo es parte del resultado).
+- Resultado: `hashU` por banda 400 M → 1,8 M. Ya no domina el ruido sino el muestreo de las fotos (~75 % de lo que queda).
+
+**Medición (nube, Chrome headless SwiftShader, de a una corrida; la referencia y la nueva en la MISMA página y la misma generación):**
+
+| Caso | Bandas | Vista previa (todas) | Resolución completa (todas) | `buildKN5` (pinta las bandas) | KN5 (bytes, SHA-256) |
+|---|---|---|---|---|---|
+| A: `ux01` 0,47 km, foto, ripio, seco | 10 | 16,2 → **1,7 s** | 202,5 → **35,9 s** (20,2 → 3,6 s/banda) | 232,7 → **54,2 s** | 140 133 078 B, `1daa03b0…3e960e0f98` **igual** |
+| B: `ux01` + cunetas barro/piedras/pasto, camino barro/nieve/hielo, **lluvia**, modo `full`, tipos de borde A–D y cordón viejo/nuevo alternados | 10 | 10,4 → **1,3 s** | 140,9 → **24,2 s** | 146,7 → **30,5 s** | 158 633 500 B, `85a6f2a3…be28ecc1` **igual** |
+| C: `ux01` acortado (0,30 km), invierno, **lluvia**, camino nieve/hielo, cunetas igual/tierra, foto, tipos A–D | 8 | 11,3 → **1,3 s** | 139,6 → **29,2 s** | 155,7 → **37,7 s** | 120 410 832 B, `417130f0…4c4fcca4` **igual** |
+
+- **Equivalencia:** en los tres casos, SHA-256 del `ImageData` RGBA de **todas** las bandas (vista previa y resolución completa), de `mk_*.__raw` y del lienzo de la máscara: 0 diferencias de 56 bandas comparadas (28 a resolución completa + 28 de vista previa). KN5 entero con la ruta original (`EXPORT_PERF.original = true`) y la nueva: mismo SHA-256. En la exportación real con paquete RBR (sección 4, 294 s), la parte de las bandas pasaría de ~250 s a ~45 s (estimado con la proporción medida, no medido con un ZIP entero).
+- **Test:** `tests/side_bands_perf.test.js` (Chrome headless; se saltea sin Playwright/Chrome o sin `index.html` compilado): tramo sintético de 100 m por lado, modos `photo` y `full`, con y sin cunetas a mano (barro, piedras, pasto, igual, tierra), tipos A–D y cordón viejo/nuevo → imagen y máscara de `paintSideBands` = `paintSideBandsRef` (SHA-256), y `EXPORT_PERF.original` pasa por la referencia. Probado a mano: un cambio de 0,1 % en el grano fino lo hace fallar. Un reordenamiento a nivel de último bit (p. ej. `/ 3` → `* (1/3)` en la máscara) no cambió ningún byte en ese caso; igual no se aplicó ninguno.
+- **Límites:** headless sin GPU; en la PC los tiempos absolutos serán otros (el pintado es CPU, la proporción debería parecerse). No se tocaron `RGLIB.stoch` ni `vn2` globales (los usa la calzada), ni `Core.clodN` (`src/core.js`). Lo que queda para otra etapa: repartir las bandas en Web Workers.
