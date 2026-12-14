@@ -240,5 +240,8 @@ Conteo: node 410 pass / 0 fail / 5 skip / 6 todo; pytest 95 pass / 2 skip.
 ## MISIÓN 2 (14/12) — optimización final
 | ID | Qué | Resultado |
 |---|---|---|
-| — | PC apagada toda la misión (bridge desconectado a las 08:40 y 12:55) | Sin scripts encolados. Sin verificación en la PC → **no se publicó** en `main`/Pages |
-| zverif02 (preparado, no corrido) | Sincronizar a origin, build, export `superficies_barro25` (nombre nuevo), preflight, install, captura, tiempos por etapa | Pendiente de que la PC esté encendida con la app de Claude abierta |
+| — | PC apagada hasta las 17:58 | Hasta entonces, sin publicar |
+| zverif02 (18:02) | Sync a origin 80d8259, build, export `superficies_barro25` | Export 3,1 min, preflight OK, install OK. **Captura no válida**: el pista.json se armó desde `rio_grande_cuneta_test26` (otro recorrido, sin ediciones) y las vistas de `vistas_huellon.json` son del recorrido de barro24 → cámaras sobre el campo. Error de armado del script, no del código |
+| zverif03 (18:11) | Mismo proyecto que barro24 (solo cambia el nombre) → `superficies_barro26` | Export **4,7 min** (zverif01: 8,0; test374: 13,4). KN5 236 335 167 B, 625 mallas, 91 texturas: igual a barro24. ZIP 175 MB, PREFLIGHT OK, install OK, captura `huellon_bajo` igual a zverif01. VALIDADO |
+| pub3 (18:21) | Publicación (condiciones de la Misión 2 cumplidas) | Build `2026.12.14+13b7bf7`, merge `--no-ff` en `main` (a9fba94 → 67fcd94), Pages sirve `2026.12.14+13b7bf7` (verificado) |
+| apagado | — | No se apagó: Lucas está usando la PC |
