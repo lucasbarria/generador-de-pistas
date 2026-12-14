@@ -133,7 +133,7 @@ const BIBLIOTECA = (() => {
     const reg = V && V.reglas;
     return {
       ...ARBOLES.L_REN,
-      secas_pct: reg && reg.secas_pct != null ? reg.secas_pct : 12,
+      secas_pct: 0, // 08/12 (Lucas otra vez: árboles pelados feos) 4 % -> 0; // 03/12 (Lucas: no le gustan los árboles pelados): 12 % -> 4 %
       ramas: reg && reg.ramas_hacia_camino ? reg.ramas_hacia_camino : [0, 3],
       ramas_largo_m: reg && reg.ramas_largo_m ? reg.ramas_largo_m : [1.5, 3.2],
       ramas_altura_m: reg && reg.ramas_altura_m ? reg.ramas_altura_m : [1, 3],
@@ -182,14 +182,16 @@ const BIBLIOTECA = (() => {
   //           'NIRE' (bordes/laderas) | 'ARB' (estepa) | 'L_CAI' (caídos)
   //   escala = multiplicador del OBJ (0,8–1,2); altura_m = altura objetivo dentro del rango del catálogo
   //   giro  = 0–360°; matas_troncos = troncos de esa variante (L_REN); seca = bool (L_REN)
-  function sortearArbol(tipo, rng) {
+  // 09/12 (test242/243): 2000 y 2004 tienen todas las hojas arriba de 5,6–6,9 m sobre un palo pelado (paraguas): fuera del sorteo.
+  const L_REN_PARAGUAS = new Set([2000, 2004, '2000', '2004']);
+  function sortearArbol(tipo, rng, op) {
     const R = rng || R0;
     const A = ARBOLES[tipo];
     if (!A) throw new Error('BIBLIOTECA.sortearArbol: tipo desconocido ' + tipo + ' (usá ' + Object.keys(ARBOLES).join(', ') + ')');
     if (tipo === 'L_REN') {
       const C = catL_REN();
-      const seca = R() < C.secas_pct / 100;                       // 12 % de secas (regla del catálogo)
-      const pool = seca ? C.secas : C.vivas;
+      const seca = op && op.seca != null ? !!op.seca && C.secas.length > 0 : R() < C.secas_pct / 100; // op.seca: castores
+      const vivas = C.vivas.filter(v => !L_REN_PARAGUAS.has(v)), pool = seca ? C.secas : vivas.length ? vivas : C.vivas;
       const variante = pool[Math.floor(R() * pool.length)];
       return { tipo, variante, obj: 'L_REN_' + variante, escala: +(0.8 + R() * 0.4).toFixed(3), giro: +(R() * 360).toFixed(1),
         matas_troncos: C.matas[variante] || 1 + Math.floor(R() * 5), seca, altura_m: +(lerp(C.altura_m[0], C.altura_m[1], R())).toFixed(2) };
@@ -268,8 +270,8 @@ const BIBLIOTECA = (() => {
   // =====================================================================
   function rutaObj(tipo) { const A = ARBOLES[tipo] || (ROCAS[tipo] ? { archivo: ROCAS[tipo].archivo } : null); return A ? BASE_ORIGEN + A.archivo : null; }
   function rutaMtl(tipo) { const A = ARBOLES[tipo] || (ROCAS[tipo] ? { mtl: ROCAS[tipo].mtl } : null); return A && A.mtl ? BASE_ORIGEN + A.mtl : null; }
-  function rutaTextura(nombre) { return BASE_ORIGEN + nombre; }
-  function impostor() { return BASE_ORIGEN + 'L_REN_impostor_LOD2_atlas.png'; } // lámina lejana del renoval (LOD2)
+  function rutaTextura(nombre) { return BASE_ASSETS + nombre; } // UX F (10/12): versionado primero; canvasDe cae al origen local si falta
+  function impostor() { return BASE_ASSETS + 'L_REN_impostor_LOD2_atlas.png'; } // lámina lejana del renoval (LOD2)
   // Sub-objetos de una variante dentro del OBJ (el visor puede cargar solo esos):
   function objetosVariante(tipo, variante) {
     const A = ARBOLES[tipo];
@@ -297,7 +299,7 @@ const BIBLIOTECA = (() => {
     return new Promise((res, rej) => {
       const im = new Image();
       im.onload = () => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; c.getContext('2d').drawImage(im, 0, 0); res(c); };
-      im.onerror = () => rej(new Error('BIBLIOTECA: no se pudo cargar ' + url));
+      im.onerror = () => { if (url.indexOf(BASE_ASSETS) === 0) { canvasDe(BASE_ORIGEN + url.slice(BASE_ASSETS.length)).then(res, rej); return; } rej(new Error('BIBLIOTECA: no se pudo cargar ' + url)); };
       im.src = url;
     });
   }
@@ -342,7 +344,7 @@ const BIBLIOTECA = (() => {
       const nor = await canvasDe(rutaTextura('lenga_corteza_normal.png')).catch(() => null);
       if (nor) TEX.bark.__normal = nor; }
     const hojas = await canvasDe(rutaTextura(T.hojas)).catch(() => null);
-    if (hojas) { TEX.leaves = TEX_DEFAULT.leaves = hojas; out.hojas = true; } // atlas 2×2 del script hojas2.py
+    if (hojas && !(TEX.leaves && TEX.leaves.__v3)) { TEX.leaves = TEX_DEFAULT.leaves = hojas; out.hojas = true; } // 03/12: el atlas v3 (copas llenas) manda // atlas 2×2 del script hojas2.py
     const seca = await canvasDe(rutaTextura(T.corteza_seca)).catch(() => null);
     if (seca) { TEX.bark_seca = TEX_DEFAULT.bark_seca = seca; out.corteza_seca = true; } // 12 % secas
     return out;
@@ -377,7 +379,7 @@ const BIBLIOTECA = (() => {
     // solo las caras con índices globales. La fusión arma el mapa local por objeto.
     const out = { objetos: {}, orden: [], V: [], N: [], UV: [] };
     let cur = null;
-    const mk = () => ({ mat: '', f: [], fn: [] });
+    const mk = () => ({ mat: '', f: [], fn: [], ft: [] });
     for (const lineaRaw of texto.split(/\r?\n/)) {
       const linea = lineaRaw.trim();
       if (!linea || linea[0] === '#') continue;
@@ -389,15 +391,16 @@ const BIBLIOTECA = (() => {
       if (k === 'vn') { const p = r.split(/\s+/).map(Number); out.N.push([p[0], p[1], p[2]]); continue; }
       if (k === 'vt') { const p = r.split(/\s+/).map(Number); out.UV.push([p[0], p[1]]); continue; }
       if (k === 'f' && cur) {
-        const t = r.split(/\s+/), f = [], fn = [];
+        const t = r.split(/\s+/), f = [], fn = [], ft = [];
         for (const tok of t) {
           const parts = tok.split('/');
           const vi = parseInt(parts[0], 10); f.push(vi < 0 ? out.V.length + vi : vi - 1);
+          if (parts[1]) { const ti = parseInt(parts[1], 10); ft.push(ti < 0 ? out.UV.length + ti : ti - 1); }
           if (parts[2]) { const ni = parseInt(parts[2], 10); fn.push(ni < 0 ? out.N.length + ni : ni - 1); }
         }
         // abanico (los OBJ de Blender salen triangulados; por si vienen quads/poligonos)
         const obj = out.objetos[cur];
-        for (let q = 1; q + 1 < f.length; q++) { obj.f.push([f[0], f[q], f[q + 1]]); if (fn.length === f.length) obj.fn.push([fn[0], fn[q], fn[q + 1]]); }
+        for (let q = 1; q + 1 < f.length; q++) { obj.f.push([f[0], f[q], f[q + 1]]); if (fn.length === f.length) obj.fn.push([fn[0], fn[q], fn[q + 1]]); if (ft.length === f.length) obj.ft.push([ft[0], ft[q], ft[q + 1]]); }
         continue;
       }
     }
@@ -417,12 +420,30 @@ const BIBLIOTECA = (() => {
     if (/roca|rock|piedra|stone/.test(s)) return 'rock';
     return 'bark'; // tronco, tallos, ramas, corteza
   }
+  const LEAF_SCALE = 2.3;
+  // VEG-05 (13/12/2026): el tope de 400 era UNO para todo (rocas, troncos caídos y árboles) y las rocas del cordón
+  // (dr 5–8 m) entraban primero; buildTrees, en cambio, deja de dibujar su versión procedural en los 400 árboles más
+  // cercanos ⇒ los árboles que quedaban afuera de la fusión no tenían geometría (hueco junto al camino).
+  // Ahora: árboles con su propio tope y, si buildTrees los marcó (full: 1), se fusionan EXACTAMENTE esos (los que no
+  // dibujó); rocas y troncos caídos (L_CAI) van aparte, con su tope (otrosMax, por defecto el mismo número).
+  // Prueba: tests/veg05_veg01_arboles.test.js.
+  function seleccionCercana(inst, fullDist, fullMax, otrosMax) {
+    const esArbol = i => !!ARBOLES[i.tipo] && i.tipo !== 'L_CAI', porDr = (a, b) => a.dr - b.dr;
+    const cerca = inst.filter(i => i && i.dr != null && i.dr <= fullDist);
+    const arb = cerca.filter(esArbol), otros = cerca.filter(i => !esArbol(i));
+    const marcados = inst.some(i => i && esArbol(i) && i.full != null);
+    const arbSel = marcados ? arb.filter(i => i.full === 1) : arb.sort(porDr).slice(0, fullMax);
+    return arbSel.concat(otros.sort(porDr).slice(0, otrosMax != null ? otrosMax : fullMax));
+  }
   async function instanciasAMallas(tramo, opts) {
     const o = opts || {}, fullDist = o.fullDist != null ? o.fullDist : 40, fullMax = o.fullMax != null ? o.fullMax : 400;
+    // 09/12 (Lucas): árboles inclinados por el viento dominante del oeste y barba de viejo (Usnea) colgando de las ramas.
+    const LEAN = Math.max(0, Math.min(1.5, +o.lean || 0)), WAZ = o.windAz != null ? +o.windAz : 0, WX = Math.cos(WAZ), WY = Math.sin(WAZ);
+    const USN = Math.max(0, Math.min(2, +o.usnea || 0)), USN_DENS = { L_ADU: 1, L_SEC: 1.3, L_REN: 0.55, NIRE: 0.7, L_CAI: 0 };
     const inst = (tramo && tramo.bibInstancias) || [];
     if (!inst.length) return { meshes: [], fusionadas: 0, lejos: 0, faltantes: [] };
     // cerca del camino, las más cercanas primero (mismo criterio LOD que buildTrees)
-    const cerca = inst.filter(i => i.dr != null && i.dr <= fullDist).sort((a, b) => a.dr - b.dr).slice(0, fullMax);
+    const cerca = seleccionCercana(inst, fullDist, fullMax, o.otrosMax);
     const porTipo = new Map(), faltantes = [];
     for (const i of cerca) {
       const A = ARBOLES[i.tipo], rc = ROCAS[i.tipo];
@@ -441,6 +462,10 @@ const BIBLIOTECA = (() => {
       // variantes: sub-objetos terminan en _vN/_200X/_400/etc; cada instancia usa los suyos
       for (const i of lista) {
         const esc = +i.escala || 1, g = (+i.giro || 0) * Math.PI / 180, cg = Math.cos(g), sg = Math.sin(g);
+        const hi = (k) => { const v = Math.sin((+i.x) * 12.9898 + (+i.y) * 78.233 + k * 37.719) * 43758.5453; return v - Math.floor(v); };
+        const lk = ARBOLES[i.tipo] && i.tipo !== 'L_CAI' ? LEAN * (0.55 + 0.9 * hi(1)) : 0, la = WAZ + (hi(2) - 0.5) * 0.5, lx = Math.cos(la), ly = Math.sin(la);
+        const inclina = (z) => z > 0 ? 0.18 * lk * z * z / (z + 6) : 0; // copa corrida hacia el este, base firme
+        const usnPts = [];
         const sufijos = [String(i.variante).padStart(4, '0'), String(i.variante), 'v' + i.variante];
         let objs = [];
         if (ROCAS[i.tipo]) {
@@ -461,31 +486,68 @@ const BIBLIOTECA = (() => {
           objs = pref ? Object.entries(obj.objetos).filter(([n]) => n === pref || n.startsWith(pref + '_')) : Object.entries(obj.objetos);
         }
         if (!objs.length) objs = Object.entries(obj.objetos);
+        objs = objs.filter(([n]) => !/_ramas_secas$/.test(n)); // 06/12 (Lucas): sin ramas peladas largas
+        // 10/12: centro del pie de la variante (vértices de corteza a menos de 30 cm del suelo). En el OBJ del ñire las 4 variantes
+        // están puestas una al lado de la otra (x de -11 a +11 m): sin restar el pie, cada ñire aparecía hasta 9 m corrido de su lugar.
+        let px0 = 0, pz0 = 0; { let sx = 0, sz = 0, c = 0; for (const [nm, O2] of objs) { if (matDe(nm, O2.mat) !== 'bark') continue; for (const f of O2.f) for (const ix of f) { const v = obj.V[ix]; if (v && v[1] < 0.3) { sx += v[0]; sz += v[2]; c++; } } }
+          if (c) { px0 = sx / c; pz0 = sz / c; } }
         for (const [nombre, O] of objs) {
-          const m = grp(matDe(nombre, O.mat)), b0 = m.v.length;
+          const md = matDe(nombre, O.mat), m = grp(md === 'leaves' && o.leafVar ? ['leaves', 'leavesb', 'leavesc'][Math.floor(hi(5) * 3)] : md), b0 = m.v.length; // 09/12: color de hoja por árbol
           // mapa local por objeto: índice global del OBJ → índice local en la malla fusionada
-          const loc = new Map();
-          const vert = (ix) => {
-            if (loc.has(ix)) return loc.get(ix);
-            const vi = obj.V[ix], ui = obj.UV[ix], ni = obj.N[ix];
+          const loc = new Map(), sc = new Set();
+          // 10/12: la UV sale del índice de textura de la cara (v/vt/vn). Antes se usaba UV[índice del vértice]: andaba en la
+          // lenga (mismo orden) pero en el ñire todas las hojas quedaban en UV (0,0) = píxel transparente → ñire SIN hojas en AC.
+          const vert = (ix, ti) => {
+            const key = ti == null ? ix : ix + '/' + ti;
+            if (loc.has(key)) return loc.get(key);
+            const vi = obj.V[ix], ui = ti != null ? obj.UV[ti] : obj.UV[ix], ni = obj.N[ix];
             // v17 (Claude 30/11): los OBJ salen de Blender con Y ARRIBA (L_REN: y 0..12 m). El tramo es [este, norte, arriba]:
             // antes se tomaba vi[1] como norte y vi[2] como altura → los árboles de la biblioteca quedaban ACOSTADOS.
-            const x = vi[0] * esc, y = -vi[2] * esc, z = vi[1] * esc;
+            const x = (vi[0] - px0) * esc, y = -(vi[2] - pz0) * esc, z = vi[1] * esc;
             const li = m.v.length;
-            m.v.push([i.x + x * cg - y * sg, i.y + x * sg + y * cg, i.z + z - 0.15]); // -0.15: anclaje al piso
+            const dl = inclina(z);
+            m.v.push([i.x + x * cg - y * sg + dl * lx, i.y + x * sg + y * cg + dl * ly, i.z + z - 0.15]); // -0.15: anclaje al piso
+            if (USN && m.mat === 'bark' && z > 1.6 && ARBOLES[i.tipo]) usnPts.push(m.v[m.v.length - 1]);
             m.uv.push(ui ? [ui[0], ui[1]] : [0, 0]);
             if (ni) { const nx = ni[0], ny = -ni[2], nz = ni[1]; m.n.push([nx * cg - ny * sg, nx * sg + ny * cg, nz]); }
             else m.n.push([0, 0, 1]);
-            loc.set(ix, li);
+            loc.set(key, li);
             return li;
           };
           for (let fi = 0; fi < O.f.length; fi++) {
-            const f = O.f[fi], fn = O.fn && O.fn.length === O.f.length ? O.fn[fi] : null;
-            if (fn) { for (let q = 0; q < f.length; q++) { const li = vert(f[q]); if (m.n[li] && fn[q]) { m.n[li] = obj.N[fn[q]] ? [obj.N[fn[q]][0] * cg + obj.N[fn[q]][2] * sg, obj.N[fn[q]][0] * sg - obj.N[fn[q]][2] * cg, obj.N[fn[q]][1]] : m.n[li]; } } }
-            else for (const ix of f) vert(ix);
-            m.f.push(f.map(ix => vert(ix)));
+            const f = O.f[fi], fn = O.fn && O.fn.length === O.f.length ? O.fn[fi] : null, ft = O.ft && O.ft.length === O.f.length ? O.ft[fi] : null;
+            if (fn) { for (let q = 0; q < f.length; q++) { const li = vert(f[q], ft ? ft[q] : null); if (m.n[li] && fn[q]) { m.n[li] = obj.N[fn[q]] ? [obj.N[fn[q]][0] * cg + obj.N[fn[q]][2] * sg, obj.N[fn[q]][0] * sg - obj.N[fn[q]][2] * cg, obj.N[fn[q]][1]] : m.n[li]; } } }
+            else f.forEach((ix, q) => vert(ix, ft ? ft[q] : null));
+            const fl = f.map((ix, q) => vert(ix, ft ? ft[q] : null)); m.f.push(fl);
+            // 06/12: hojas de la biblioteca de UNA sola cara -> de un lado AC no las dibuja y el árbol se ve pelado.
+            // Cara trasera con vértices propios (normal invertida; compartirlos deja la cara negra).
+            if (/^leaves/.test(m.mat)) { const bk = fl.slice().reverse().map(li => { const nn = m.n[li]; m.v.push(m.v[li]); m.uv.push(m.uv[li]); m.n.push(nn ? [-nn[0], -nn[1], -nn[2]] : nn); return m.v.length - 1; }); m.f.push(bk); fl.__bk = bk; }
+            // 03/12 (Lucas: "no me gustan los árboles"): los abanicos de hojas se agrandan alrededor de su centro
+            // para que la copa se vea llena (antes eran abanicos chicos solo en las puntas, árbol pelado con pompones).
+            if (/^leaves/.test(m.mat) && LEAF_SCALE !== 1 && !fl.some(li => sc.has(li))) { let cx = 0, cy = 0, cz = 0; for (const li of fl) { cx += m.v[li][0]; cy += m.v[li][1]; cz += m.v[li][2]; } cx /= fl.length; cy /= fl.length; cz /= fl.length;
+              for (const li of fl.concat(fl.__bk || [])) { const v = m.v[li]; m.v[li] = [cx + (v[0] - cx) * LEAF_SCALE, cy + (v[1] - cy) * LEAF_SCALE, cz + (v[2] - cz) * LEAF_SCALE]; sc.add(li); } }
           }
           if (m.blocks) m.blocks.push(b0); // límite de instancia (blocksOf lo usa)
+        }
+        // barba de viejo: mechones colgantes (dos láminas cruzadas) sobre puntos de la corteza de las ramas
+        if (usnPts.length && USN) {
+          const n = Math.min(usnPts.length, Math.round(USN * (USN_DENS[i.tipo] != null ? USN_DENS[i.tipo] : 0.6) * (10 + 14 * hi(3)) * Math.min(1.6, esc)));
+          const U = grp('usnea');
+          for (let k = 0; k < n; k++) {
+            const p = usnPts[Math.floor(hi(10 + k) * usnPts.length)], L = 0.22 + 0.38 * hi(40 + k), W = L * (0.45 + 0.25 * hi(70 + k)), a0 = hi(100 + k) * Math.PI, col = Math.floor(hi(130 + k) * 4);
+            const u0 = col / 4 + 0.004, u1 = (col + 1) / 4 - 0.004, sw = 0.04 * L; // leve caída a favor del viento
+            if (U.blocks) U.blocks.push(U.v.length);
+            for (const a of [a0, a0 + Math.PI / 2]) {
+              const dx = Math.cos(a) * W / 2, dy = Math.sin(a) * W / 2, nx = Math.cos(a + Math.PI / 2), ny = Math.sin(a + Math.PI / 2);
+              for (const back of [0, 1]) {
+                const c = U.v.length, t = p[2] + 0.04, bz = p[2] - L;
+                U.v.push([p[0] - dx, p[1] - dy, t], [p[0] + dx, p[1] + dy, t], [p[0] + dx + sw * WX, p[1] + dy + sw * WY, bz], [p[0] - dx + sw * WX, p[1] - dy + sw * WY, bz]);
+                U.uv.push([u0, 0.996], [u1, 0.996], [u1, 0.004], [u0, 0.004]);
+                const s2 = back ? -1 : 1; for (let q = 0; q < 4; q++) U.n.push([nx * s2 * 0.5, ny * s2 * 0.5, 0.7]);
+                if (back) U.f.push([c, c + 2, c + 1], [c, c + 3, c + 2]); else U.f.push([c, c + 1, c + 2], [c, c + 2, c + 3]);
+              }
+            }
+          }
         }
         fusionadas++;
       }

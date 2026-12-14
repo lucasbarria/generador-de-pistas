@@ -1,0 +1,87 @@
+{
+ "ok": {
+  "inicio_botones_sin_resultado_deshabilitados": true,
+  "inicio_mensaje_neutro": true,
+  "gpx_solo_referencia": true,
+  "gpx_zoom_limitado": true,
+  "token_en_projectState_null": true,
+  "token_fuera_del_autoguardado": true,
+  "token_guardado_aparte": true,
+  "borrar_todo_y_deshacer": true,
+  "manual_sobrevive_al_bioma": true,
+  "bioma_marca_origen": true,
+  "origenes_en_proyecto": true,
+  "volver_al_automatico": true,
+  "cunVar_deshabilitado_fuera_de_RG": true,
+  "cunVar_habilitado_en_RG": true,
+  "alambrados_deshabilitados_sin_autoObj": true,
+  "alambrados_habilitados_con_autoObj": true,
+  "apagados_tras_reset_iguales_al_config": true,
+  "reset_no_toca_nombre_ni_token": true,
+  "reset_no_toca_recorrido": true,
+  "migracion_bank_gbank": true,
+  "recuperar_visible": true,
+  "recuperar_restaura_recorrido": true,
+  "recuperar_no_pisa_token": true,
+  "recover_visible_tras_descartar_false": true,
+  "leaflet_oculto_en_3d": true,
+  "cargas_de_archivo_con_teclado": true,
+  "botones_icono_con_nombre": true,
+  "log_aria_live": true,
+  "axe_sin_violaciones_criticas": true,
+  "sin_errores_de_pagina": true
+ },
+ "datos": {
+  "inicio_botones_sin_resultado_deshabilitados": null,
+  "inicio_mensaje_neutro": "Buscá un lugar o subí un GPX para empezar. Acercá el mapa para ver las calles.",
+  "gpx_solo_referencia": null,
+  "gpx_zoom_limitado": 16,
+  "token_en_projectState_null": null,
+  "token_fuera_del_autoguardado": null,
+  "token_guardado_aparte": null,
+  "borrar_todo_y_deshacer": [
+   50,
+   0,
+   50
+  ],
+  "manual_sobrevive_al_bioma": [
+   "0",
+   "usuario"
+  ],
+  "bioma_marca_origen": "bioma",
+  "origenes_en_proyecto": "usuario",
+  "volver_al_automatico": null,
+  "cunVar_deshabilitado_fuera_de_RG": null,
+  "cunVar_habilitado_en_RG": "ripio_rio_grande",
+  "alambrados_deshabilitados_sin_autoObj": null,
+  "alambrados_habilitados_con_autoObj": null,
+  "apagados_tras_reset_iguales_al_config": {
+   "config": [
+    "geo_cunetas_v5",
+    "geo_lomo_central"
+   ],
+   "tras_reset": [
+    "geo_cunetas_v5",
+    "geo_lomo_central"
+   ]
+  },
+  "reset_no_toca_nombre_ni_token": null,
+  "reset_no_toca_recorrido": null,
+  "migracion_bank_gbank": [
+   "gbank",
+   "bank"
+  ],
+  "recuperar_visible": null,
+  "recuperar_restaura_recorrido": 50,
+  "recuperar_no_pisa_token": null,
+  "recover_visible_tras_descartar_false": null,
+  "leaflet_oculto_en_3d": null,
+  "cargas_de_archivo_con_teclado": null,
+  "botones_icono_con_nombre": [],
+  "log_aria_live": null,
+  "axe_wcag2a_aside": [],
+  "errores_pagina": []
+ },
+ "aprobadas": 30,
+ "total": 30
+}

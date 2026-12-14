@@ -5,7 +5,7 @@
 // únicamente alrededor de la zona editada. El perfil del panel y el de la vista 3D muestran lo mismo.
 
 var ED = { prec: 0.01, cpSel: null, cpSpacing: 10, cpInterp: 'pchip', rasType: 'cresta', tool: 'height', active: null, undo: [], redo: [], drag: null, pending: false, gz: [], hover: null, anchor: null, keys: new Set(), commitT: null };
-const ED_KIND = { place: 'place', profile: 'profile', rasante: 'rasante', height: 'raise', bank: 'bank', jump: 'jump', bump: 'bump', pothole: 'pothole', cattle: 'cattle', width: 'width', curve: 'shape', smooth: 'smooth', ruts: 'ruts' };
+const ED_KIND = { floor: 'piso', barrier: 'barr', struct: 'estr', place: 'place', profile: 'profile', rasante: 'rasante', height: 'raise', bank: 'bank', jump: 'jump', bump: 'bump', pothole: 'pothole', cattle: 'cattle', width: 'width', curve: 'shape', smooth: 'smooth', ruts: 'ruts' };
 const ED_TOOLS = [
   ['place', '🏠 Objetos y árboles', 'Poné árboles (de a uno o con pincel), casas, personas, piedras, puentes y lagos donde quieras. La goma borra.'],
   ['profile', '📈 Puntos de control', 'Altimetría por puntos: cada punto se edita solo (altura al centímetro, pendiente de entrada y salida, bloqueo). Entre dos extremos fijos: recta, suavizar, cresta o valle.'],
@@ -19,13 +19,19 @@ const ED_TOOLS = [
   ['width', '↔ Ancho', 'Arrastrá los bordes verdes para ensanchar o angostar el tramo.'],
   ['curve', '✋ Curva', 'Arrastrá los puntos amarillos para mover el trazado; el alcance define cuánto camino se mueve.'],
   ['smooth', '≈ Suavizar', 'Suaviza las alturas del tramo elegido (quita escalones y saltos falsos).'],
+  ['floor', '🟫 Piso y cuneta', 'Elegí el tramo (clic al inicio y Shift+clic al final). Elegí el piso del camino y el de la cuneta: igual al camino o distinto (tierra, pasto, piedras, barro), y apretá Aplicar.'],
+  ['barrier', '🚧 Barrera', 'Guardarraíl, muro o alambrado pegado al borde del camino, con choque en Assetto Corsa. Elegí el tramo (clic y Shift+clic), el tipo y el lado, y apretá Crear.'],
+  ['struct', '🌉 Puente / túnel', 'Puente: tablero recto entre las dos puntas del tramo y terreno cavado abajo (se termina al Generar). Túnel: tubo de hormigón con portales y tierra arriba.'],
   ['ruts', '〰 Huellones', 'Huellas hundidas de las ruedas (ripio blando o barro): elegí el tramo con las manijas de inicio y final; profundidad, ancho de cada huella, separación, irregularidad y transición en las puntas. Siguen la trayectoria de las ruedas (en curva se abren hacia afuera).'],
 ];
 // parámetros editables con número (clave, nombre, unidad, paso, mín, máx)
 const ED_PARAMS = {
   raise: e => e.d1 - e.d0 < 1 ? [['h', 'Altura', 'm', 0.1, -60, 60], ['r', 'Transición', 'm', 1, 3, 400]]
     : [['h', 'Altura al inicio', 'm', 0.1, -60, 60], ['h1', 'Altura al final (igual al inicio = horizontal)', 'm', 0.1, -60, 60], ['f0', 'Transición antes', 'm', 1, 0, 400], ['f1', 'Transición después', 'm', 1, 0, 400], ['d0', 'Desde', 'm', 1], ['d1', 'Hasta', 'm', 1]],
-  jump: () => [['h', 'Altura', 'm', 0.1, 0.1, 8], ['len', 'Rampa de entrada', 'm', 1, 3, 200], ['land', 'Recepción', 'm', 0.5, 1, 120], ['d', 'Cresta en', 'm', 1]],
+  // GEO-07: la loma (sin forma) es la forma por defecto; con rampa / meseta / progresiva se agregan labio y recepción
+  jump: e => ([['h', 'Altura', 'm', 0.1, 0.1, 8], ['len', 'Rampa de entrada', 'm', 1, 3, 200], ['land', 'Recepción (se alarga sola si hace falta)', 'm', 0.5, 1, 120],
+    ...(e && SALTO_FORMA_UI.some(f => f[0] && f[0] === e.forma) ? [['lip', 'Pendiente del labio', '%', 0.5, 0, 100], ['rec', 'Pendiente al empezar la recepción', '%', 0.5, 0, 100]] : []),
+    ...(e && e.forma === 'meseta' ? [['top', 'Meseta (plano arriba)', 'm', 0.5, 0, 60]] : []), ['d', 'Cresta en', 'm', 1]]),
   bump: () => [['h', 'Altura', 'm', 0.05, 0.02, 4], ['len', 'Largo', 'm', 0.5, 2, 120], ['d', 'Centro en', 'm', 1]],
   pothole: () => [['h', 'Profundidad', 'm', 0.05, 0.02, 4], ['len', 'Largo', 'm', 0.5, 1, 120], ['d', 'Centro en', 'm', 1]],
   cattle: () => [['h', 'Desnivel del foso', 'm', 0.01, 0, 0.4], ['len', 'Largo', 'm', 0.1, 1.5, 6], ['d', 'Centro en', 'm', 1]],
@@ -33,11 +39,17 @@ const ED_PARAMS = {
   width: () => [['w', 'Ancho', 'm', 0.1, 3, 25], ['d0', 'Desde', 'm', 1], ['d1', 'Hasta', 'm', 1]],
   shape: () => [['dx', 'Mover al este', 'm', 0.5], ['dy', 'Mover al norte', 'm', 0.5], ['r', 'Alcance', 'm', 5, 8, 500]],
   smooth: () => [['d0', 'Desde', 'm', 1], ['d1', 'Hasta', 'm', 1]],
+  piso: () => [['d0', 'Desde', 'm', 1], ['d1', 'Hasta', 'm', 1]],
+  barr: () => [['d0', 'Desde', 'm', 1], ['d1', 'Hasta', 'm', 1], ['off', 'Distancia al borde', 'm', 0.1, 0, 4]],
+  estr: e => e.tipo === 'puente' ? [['d0', 'Desde', 'm', 1], ['d1', 'Hasta', 'm', 1], ['prof', 'Profundidad del cauce', 'm', 0.5, 1, 30]] : [['d0', 'Desde', 'm', 1], ['d1', 'Hasta', 'm', 1]],
   ruts: () => [['D', 'Profundidad', 'm', 0.01, 0.02, 0.4], ['rw', 'Ancho de cada huella', 'm', 0.01, 0.12, 0.45], ['sep', 'Separación entre huellas (centro a centro)', 'm', 0.02, 1.1, 2.0], ['irr', 'Irregularidad (0 pareja · 1 muy despareja)', '', 0.05, 0, 1], ['ramp', 'Transición en las puntas', 'm', 1, 1, 60], ['d0', 'Desde', 'm', 1], ['d1', 'Hasta', 'm', 1]],
   rasante: e => e.type === 'ondulacion' ? [['h', 'Amplitud', 'm', 0.01, -3, 3], ['n', 'Cantidad de ondas', '', 1, 1, 60], ['wl', 'Largo de cada onda', 'm', 0.5, 2, 200], ['d', 'Centro en', 'm', 1]]
     : [['h', e.h >= 0 ? 'Altura' : 'Profundidad (−)', 'm', 0.01, -20, 20], ['lenIn', 'Aproximación', 'm', 1, 1, 400], ['top', 'Zona superior', 'm', 0.5, 0, 300], ['lenOut', 'Salida', 'm', 1, 1, 400],
       ['pIn', 'Forma de entrada (0,5 temprana · 3 tardía)', '', 0.1, 0.5, 3], ['pOut', 'Forma de salida', '', 0.1, 0.5, 3], ['round', 'Zona superior: 0 plana · 1 redonda', '', 0.05, 0, 1], ['d', 'Centro en', 'm', 1]],
 };
+
+// GEO-07 (Fase 3): formas de salto que se pueden elegir. '' = loma suavizada: la forma por defecto (no se cambia acá).
+const SALTO_FORMA_UI = [['', 'Loma suavizada (por defecto)'], ['rampa', 'Rampa con labio'], ['meseta', 'Meseta (rampa, plano y recepción)'], ['progresiva', 'Rampa con recepción progresiva']];
 
 // ---------- utilidades de la ruta ----------
 const edR = () => S.result && S.result.mode === 'route' ? S.result.res : null;
@@ -65,7 +77,7 @@ function edExtent(e) {
   if (e.kind === 'profile') { const b = e.blend != null ? e.blend : 15; return [e.pts[0].d - b, e.pts[e.pts.length - 1].d + b]; }
   if (e.kind === 'rasante') return rasanteExtent(e);
   if (e.d !== undefined) {
-    if (e.kind === 'jump') return [e.d - e.len, e.d + (e.land != null ? e.land : e.len * 0.3)];
+    if (e.kind === 'jump') { const ef = typeof saltoEf === 'function' ? saltoEf(e) : null; if (ef) return [e.d - ef.len, e.d + ef.top + ef.land]; return [e.d - e.len, e.d + (e.land != null ? e.land : e.len * 0.3)]; }
     if (e.kind === 'shape') return [e.d - e.r, e.d + e.r];
     const h = (e.len || 2.6) / 2 + 1; return [e.d - h, e.d + h];
   }
@@ -99,6 +111,7 @@ function edTarget() {
   if (ED.active && ED.active.kind === kind && S.edits.includes(ED.active)) return ED.active;
   const s = S.sel, pt = s.d1 - s.d0 < 1;
   if (kind === 'raise') return S.edits.find(e => e.kind === 'raise' && (pt ? e.d1 - e.d0 < 1 && Math.abs(e.d0 - s.d0) < 1.5 : Math.abs(e.d0 - s.d0) < 1.5 && Math.abs(e.d1 - s.d1) < 1.5)) || null;
+  if (kind === 'barr' || kind === 'estr' || kind === 'piso') { const q = edSecSel(); return S.edits.find(e => e.kind === kind && Math.abs(e.d0 - q.d0) < 1.5 && Math.abs(e.d1 - q.d1) < 1.5) || null; }
   if (kind === 'bank' || kind === 'width' || kind === 'smooth' || kind === 'ruts') { const q = edSecSel(); return S.edits.find(e => e.kind === kind && Math.abs(e.d0 - q.d0) < 1.5 && Math.abs(e.d1 - q.d1) < 1.5) || null; }
   if (kind === 'shape') return null;
   const c = (s.d0 + s.d1) / 2;
@@ -110,8 +123,13 @@ function edMake(kind) {
   if (kind === 'bank') { const q = edSecSel(), p = edAt((q.d0 + q.d1) / 2); return { kind, ...q, abs: true, deg: +(Math.atan(p.SL) / D2R).toFixed(2) }; }
   if (kind === 'width') { const q = edSecSel(); return { kind, ...q, w: +(edAt((q.d0 + q.d1) / 2).hw * 2).toFixed(2) }; }
   if (kind === 'smooth') return { kind, ...edSecSel() };
+  if (kind === 'piso') return { kind, ...edSecSel(), side: ED.pisoSide || 'both', road: ED.pisoRoad || 'keep', cuneta: ED.pisoCun || 'igual' };
+  if (kind === 'barr') return { kind, ...edSecSel(), tipo: ED.barrTipo || 'guard', side: ED.barrSide || 'both', off: 0.7 };
+  if (kind === 'estr') { const q = edSecSel(), tipo = ED.estrTipo || 'puente', e = { kind, ...q, tipo, prof: 5 };
+    if (tipo === 'puente') { const h = d => edAt(d).hs; S.edits.push({ kind: 'raise', d0: q.d0, d1: q.d1, h: 0, h1: +(h(q.d1) - h(q.d0)).toFixed(3), lv: 2, f0: 0, f1: 0, puente: true }); }
+    return e; }
   if (kind === 'ruts') { const q = edSecSel(); return { kind, ...q, D: 0.14, rw: 0.23, sep: 1.56, irr: 0.4, ramp: Math.min(15, (q.d1 - q.d0) / 3) }; }
-  if (kind === 'jump') return { kind, d: c, h: 1.2, len: 24, land: 8 };
+  if (kind === 'jump') return { kind, d: c, h: 1.2, len: 24, land: 8, ...(ED.saltoForma ? { forma: ED.saltoForma } : {}) }; // sin forma elegida: loma (por defecto)
   if (kind === 'bump') return { kind, d: c, h: 0.5, len: 10 };
   if (kind === 'pothole') return { kind, d: c, h: 0.3, len: 6 };
   if (kind === 'cattle') return { kind, d: c, h: 0.08, len: 2.6 };
@@ -201,7 +219,7 @@ function edCancel() {
 }
 // descripción de cada operación del historial (comparando el estado antes y después)
 function edOpLabel(a, b) {
-  const A = JSON.parse(a), B = JSON.parse(b), ea = A.e || [], eb = B.e || [], txt = e => (EDIT_TXT[e.kind] ? EDIT_TXT[e.kind](e) : e.kind);
+  const A = JSON.parse(a), B = JSON.parse(b), ea = A.e || [], eb = B.e || [], txt = e => editTxtPlano(e);
   if (eb.length > ea.length) return 'Nuevo: ' + txt(eb[eb.length - 1]);
   if (eb.length < ea.length) { const gone = ea.find(x => !eb.some(y => JSON.stringify(y) === JSON.stringify(x))); return 'Borrado: ' + (gone ? txt(gone) : 'cambio'); }
   for (let k = 0; k < eb.length; k++) if (JSON.stringify(ea[k]) !== JSON.stringify(eb[k])) return 'Ajuste: ' + txt(eb[k]);
@@ -219,7 +237,7 @@ function edBar() {
   if ($('#edBar2')) { $('#edUndo2').disabled = $('#edUndoB').disabled; $('#edRedo2').disabled = $('#edRedoB').disabled; $('#edOk2').disabled = $('#edOk').disabled; $('#edCancel2').disabled = $('#edCancel').disabled;
     $('#edState2').textContent = $('#edState').textContent; $('#edState2').style.color = dirty ? '#ffd200' : ''; }
   const h = $('#edHist'); if (h) { const L = []; for (let k = 0; k < ED.undo.length; k++) L.push(edOpLabel(ED.undo[k], ED.undo[k + 1] || edSnap()));
-    h.innerHTML = L.length ? L.map((t, k) => `<div>${k + 1}. ${t}</div>`).join('') + ED.redo.slice().reverse().map(() => '').join('') : '<div class="mut">Sin operaciones en esta sesión.</div>'; }
+    h.innerHTML = L.length ? L.map((t, k) => `<div>${k + 1}. ${escHtml(t)}</div>`).join('') + ED.redo.slice().reverse().map(() => '').join('') : '<div class="mut">Sin operaciones en esta sesión.</div>'; }
 }
 
 // ---------- actualización en vivo ----------
@@ -231,7 +249,7 @@ function liveRoute() {
   const args = { ...L.routeArgs, ...editFns(o, S.lastTotal, B.closed), cache: L.cache };
   const prof = Core.buildRoute({ ...args, profileOnly: true });
   const same = (a, b, eps) => { if (a.length !== b.length) return false; for (let i = 0; i < a.length; i++) if (Math.abs(a[i] - b[i]) > eps) return false; return true; };
-  const secSig = JSON.stringify(S.edits.filter(e => e.kind === 'section' || e.kind === 'floor' || e.kind === 'bank')); // la sección cambia cunetas y taludes: hay que rehacer los costados
+  const secSig = JSON.stringify(S.edits.filter(e => e.kind === 'section' || e.kind === 'floor' || e.kind === 'bank' || e.kind === 'piso')); // la sección cambia cunetas y taludes: hay que rehacer los costados
   const fast = prof.C === old.C && same(prof.W, old.W, 1e-6) && prof.SURF.every((k, i) => k === old.SURF[i]) && secSig === (L.secSig || '[]');
   L.secSig = secSig;
   let i0 = Infinity, i1 = -1;
@@ -284,7 +302,7 @@ function liveRoute() {
   if (i1 >= 0) edDirty(r, i0, i1);
   // barras de los guardaganados
   const cm = R.meshes.filter(m => m.cattle); cm.forEach(pvRemove);
-  R.meshes = R.meshes.filter(m => !m.cattle); const nc = cattleMeshes(r); R.meshes.push(...nc); nc.forEach(pvAdd);
+  R.meshes = R.meshes.filter(m => !m.cattle); const nc = [...cattleMeshes(r), ...barrierMeshes(r), ...tunnelMeshes(r)]; R.meshes.push(...nc); nc.forEach(pvAdd);
   return i1 >= 0;
 }
 // zona a recalcular al soltar (en metros del modelo)
@@ -374,7 +392,7 @@ function liveCommit() {
   }
   if (L.stripRange) { try { repaintStrips(L.stripRange); } catch (e) { console.warn('tiras del camino', e); } L.stripRange = null; }
   // análisis y paneles
-  R.info.grip = gripAnalysis(r); r.bridges = r.bridges || []; R.info.notes = paceNotes(r, R.info.grip);
+  R.info.grip = gripAnalysis(r); r.bridges = r.bridges || []; R.info.notes = (typeof notesWithUser === 'function' ? notesWithUser(r, paceNotes(r, R.info.grip)) : paceNotes(r, R.info.grip));
   R.spawnList = routeEmpties(r, R.o, r.closed);
   drawProfile(); drawHeat(); renderCrit(); renderEdits(); drawSel(); renderNotes(); edRefresh();
 }
@@ -424,6 +442,77 @@ function cattleMeshes(r) {
     }
   }
   return [bars, posts];
+}
+
+// ---------- barreras a lo largo del camino (03/12, "como TreCorsa"): guardarraíl, muro o alambrado pegados al borde ----------
+// Se marcan por tramo en el editor (kind 'barr'). Siguen el borde del camino (ancho + 0,7 m) y la altura del borde;
+// las partes que se chocan van en mallas nWALL (con colisión en AC). Lado: L = izquierda, R = derecha, both.
+function barrierMeshes(r) {
+  const list = S.edits.filter(e => e.kind === 'barr' && e.tipo); if (!list.length) return [];
+  let nw = 0; const out = [], M = {}, mk = (key, name, mat) => M[key] || (M[key] = (out.push({ name, mat, v: [], uv: [], f: [], cattle: true, barrier: true }), out[out.length - 1]));
+  const wall = mat => mk('w' + mat, `${99000 + (++nw)}WALL`, mat), obj = mat => mk('o' + mat, `OBJECTS_BARR_${mat}`, mat);
+  const quad = (m, A, B, C, D, uL, vL, two) => { const b = m.v.length; m.v.push(A, B, C, D); m.uv.push([0, 0], [uL, 0], [uL, vL], [0, vL]); m.f.push([b, b + 1, b + 2], [b, b + 2, b + 3]);
+    if (two) { const c = m.v.length; m.v.push(A, B, C, D); m.uv.push([0, 0], [uL, 0], [uL, vL], [0, vL]); m.f.push([c, c + 2, c + 1], [c, c + 3, c + 2]); } }; // cara de atrás con vértices propios: si comparte vértices las normales se anulan y AC la pinta negra (test100)
+  const P = (i, s, dz) => { const nx = -r.T[i][1], ny = r.T[i][0]; return [r.C[i][0] + nx * s, r.C[i][1] + ny * s, r.hs[i] + (r.SL ? r.SL[i] * s : 0) + dz]; };
+  const idx = d => { let i = Math.max(0, Math.min(r.n - 1, Math.round(d / Math.max(0.5, r.total / Math.max(1, r.n - 1))))); while (i > 0 && r.dist[i] > d) i--; while (i < r.n - 1 && r.dist[i + 1] <= d) i++; return i; };
+  // la última edición manda en cada punto y lado ("Quitar" borra lo de antes)
+  const TIPO = { 1: new Array(r.n).fill(null), [-1]: new Array(r.n).fill(null) };
+  for (const e of list) { const i0 = idx(Math.max(0, e.d0)), i1 = idx(Math.min(r.total, e.d1)); for (const sg of e.side === 'L' ? [1] : e.side === 'R' ? [-1] : [1, -1]) for (let i = i0; i < i1; i++) TIPO[sg][i] = e.tipo === 'none' ? null : e; }
+  for (const sg of [1, -1]) {
+    let lastPost = -1e9;
+    for (let i = 0; i < r.n - 1; i++) {
+      const e = TIPO[sg][i]; if (!e) { lastPost = -1e9; continue; }
+      const sAt = j => sg * ((r.W ? r.W[j] : 6) / 2 + (e.off != null ? e.off : 0.7));
+      {
+        const L = r.dist[i + 1] - r.dist[i], s0 = sAt(i), s1 = sAt(i + 1);
+        if (e.tipo === 'guard') { // guardarraíl de chapa: viga de 0,45 a 0,80 m con choque y postes cada 4 m
+          quad(wall('brail'), P(i, s0, 0.45), P(i + 1, s1, 0.45), P(i + 1, s1, 0.8), P(i, s0, 0.8), L / 4, 1, true);
+          if (r.dist[i] - lastPost >= 4) { lastPost = r.dist[i]; const tx = r.T[i][0] * 0.07, ty = r.T[i][1] * 0.07, a = P(i, s0 + sg * 0.12, -0.5), b2 = P(i, s0 + sg * 0.12, 0.75);
+            quad(obj('brail'), [a[0] - tx, a[1] - ty, a[2]], [a[0] + tx, a[1] + ty, a[2]], [b2[0] + tx, b2[1] + ty, b2[2]], [b2[0] - tx, b2[1] - ty, b2[2]], 0.2, 1, true); }
+        } else if (e.tipo === 'muro') { // muro de hormigón de 0,9 m (cara al camino, cara de atrás y tapa), todo con choque
+          const w = sg * 0.35, m = wall('bconc');
+          quad(m, P(i, s0, -0.3), P(i + 1, s1, -0.3), P(i + 1, s1, 0.9), P(i, s0, 0.9), L / 2, 0.6, false);
+          quad(m, P(i + 1, s1 + w, -0.3), P(i, s0 + w, -0.3), P(i, s0 + w, 0.9), P(i + 1, s1 + w, 0.9), L / 2, 0.6, false);
+          quad(m, P(i, s0, 0.9), P(i + 1, s1, 0.9), P(i + 1, s1 + w, 0.9), P(i, s0 + w, 0.9), L / 2, 0.2, true);
+        } else if (e.tipo === 'alambre') { // alambrado rural: postes de madera cada 3 m y 5 hilos (con choque)
+          quad(wall('fwire'), P(i, s0, 0.1), P(i + 1, s1, 0.1), P(i + 1, s1, 1.25), P(i, s0, 1.25), L / 3, 1, true);
+          if (r.dist[i] - lastPost >= 3) { lastPost = r.dist[i]; const tx = r.T[i][0] * 0.06, ty = r.T[i][1] * 0.06, nx = -r.T[i][1] * 0.06, ny = r.T[i][0] * 0.06, a = P(i, s0, -0.4), b2 = P(i, s0, 1.35);
+            for (const [ux, uy] of [[tx, ty], [nx, ny]]) quad(obj('fpost'), [a[0] - ux, a[1] - uy, a[2]], [a[0] + ux, a[1] + uy, a[2]], [b2[0] + ux, b2[1] + uy, b2[2]], [b2[0] - ux, b2[1] - uy, b2[2]], 0.15, 1, true); }
+        }
+      }
+    }
+  }
+  return out.filter(m => m.f.length);
+}
+
+// ---------- túnel del editor (03/12): tubo de hormigón (paredes con choque + techo) a lo largo del tramo, portales en las
+// dos bocas y una capa de tierra arriba. El terreno ya está cortado a la altura del camino, así que queda como un túnel
+// "a cielo abierto tapado" (cut-and-cover), que es como se hacen los túneles cortos de ruta.
+function tunnelMeshes(r) {
+  const list = S.edits.filter(e => e.kind === 'estr' && e.tipo === 'tunel'); if (!list.length) return [];
+  const wall = { name: '98990WALL', mat: 'bconc', v: [], uv: [], f: [], cattle: true }, roof = { name: 'OBJECTS_TUNNEL_ROOF', mat: 'bconc', v: [], uv: [], f: [], cattle: true },
+    earth = { name: 'OBJECTS_TUNNEL_EARTH', mat: 'fpost', v: [], uv: [], f: [], cattle: true };
+  const quad = (m, A, B, C, D, uL, vL, two) => { const b = m.v.length; m.v.push(A, B, C, D); m.uv.push([0, 0], [uL, 0], [uL, vL], [0, vL]); m.f.push([b, b + 1, b + 2], [b, b + 2, b + 3]);
+    if (two) { const c = m.v.length; m.v.push(A, B, C, D); m.uv.push([0, 0], [uL, 0], [uL, vL], [0, vL]); m.f.push([c, c + 2, c + 1], [c, c + 3, c + 2]); } }; // cara de atrás con vértices propios: si comparte vértices las normales se anulan y AC la pinta negra (test100)
+  const P = (i, s, dz) => { const nx = -r.T[i][1], ny = r.T[i][0]; return [r.C[i][0] + nx * s, r.C[i][1] + ny * s, r.hs[i] + dz]; };
+  const idx = d => { let i = 0; while (i < r.n - 1 && r.dist[i + 1] <= d) i++; return i; }, H = 5.4, TOP = 6.6;
+  for (const e of list) {
+    const i0 = idx(Math.max(0, e.d0)), i1 = idx(Math.min(r.total, e.d1)); if (i1 <= i0) continue;
+    const hwAt = i => (r.W ? r.W[i] : 6) / 2 + 1.2;
+    for (let i = i0; i < i1; i++) {
+      const L = r.dist[i + 1] - r.dist[i], a = hwAt(i), b = hwAt(i + 1);
+      for (const sg of [1, -1]) {
+        quad(wall, P(i, sg * a, -0.4), P(i + 1, sg * b, -0.4), P(i + 1, sg * b, H), P(i, sg * a, H), L / 3, 1.8, true); // pared
+        quad(earth, P(i, sg * (a + 0.5), TOP), P(i + 1, sg * (b + 0.5), TOP), P(i + 1, sg * (b + 6), -0.6), P(i, sg * (a + 6), -0.6), L / 3, 2, true); // talud de tierra a los costados
+      }
+      quad(roof, P(i, -a, H), P(i + 1, -b, H), P(i + 1, b, H), P(i, a, H), L / 3, 2 * a / 3, true); // techo
+      quad(earth, P(i, -(a + 0.5), TOP), P(i + 1, -(b + 0.5), TOP), P(i + 1, b + 0.5, TOP), P(i, a + 0.5, TOP), L / 3, 2 * a / 3, true); // tapada de tierra
+    }
+    for (const i of [i0, i1]) { const a = hwAt(i); // portales: marco de hormigón alrededor de la boca
+      quad(roof, P(i, -(a + 2.5), H), P(i, a + 2.5, H), P(i, a + 2.5, TOP + 0.4), P(i, -(a + 2.5), TOP + 0.4), 2, 0.5, true);
+      for (const sg of [1, -1]) quad(wall, P(i, sg * a, -0.4), P(i, sg * (a + 2.5), -0.4), P(i, sg * (a + 2.5), H), P(i, sg * a, H), 1, 2, true); }
+  }
+  return [wall, roof, earth].filter(m => m.f.length);
 }
 
 // ---------- manipuladores (gizmos) ----------
@@ -592,7 +681,11 @@ function camStep() {
     if (c.target.distanceTo(cam.position) < 1) { const dir = c.target.clone().sub(cam.position).normalize(); c.target.copy(cam.position).addScaledVector(dir, 1.5); }
   } else ED.zoom = null;
   // --- nunca debajo del terreno, y nunca demasiado lejos
-  const gc = camH(cam.position.x, cam.position.z); if (gc != null && cam.position.y < gc + 1.2) { const up = gc + 1.2 - cam.position.y; cam.position.y += up; }
+  // 09/12: si no hay función de altura (proyecto sin terreno cargado) se mide el piso con un rayo hacia abajo;
+  // antes la cámara podía quedar debajo del terreno y se veía el cielo con las piedras flotando (video de Lucas).
+  let gc = camH(cam.position.x, cam.position.z);
+  if (gc == null && PV.byMesh) { const q = ED.gcRay; if (q && Math.abs(q.x - cam.position.x) < 0.5 && Math.abs(q.z - cam.position.z) < 0.5) gc = q.h; else { ED.rcDown = ED.rcDown || new THREE.Raycaster(); ED.rcDown.set(new THREE.Vector3(cam.position.x, cam.position.y + 3000, cam.position.z), new THREE.Vector3(0, -1, 0)); const hp = camGroundHit(ED.rcDown, 6000); gc = hp ? hp.y : null; ED.gcRay = { x: cam.position.x, z: cam.position.z, h: gc }; } }
+  if (gc != null && cam.position.y < gc + 1.2) { const up = gc + 1.2 - cam.position.y; cam.position.y += up; if (c.target.y < gc) c.target.y += up; }
   if (cam.position.distanceTo(c.target) > 12000) { const off = cam.position.clone().sub(c.target).setLength(12000); cam.position.copy(c.target).add(off); }
 }
 // franja celeste sobre la selección
@@ -669,7 +762,7 @@ function edEndDrag() {
 }
 function edLiveReadout() {
   const D = ED.drag; if (!D) return;
-  const txt = EDIT_TXT[D.e.kind] ? EDIT_TXT[D.e.kind](D.e) : '';
+  const txt = editTxtPlano(D.e);
   const p = edAt(D.g.d); edHint(`${txt} · ${(D.g.d / 1000).toFixed(3)} km · camino a ${(p.hs + S.result.h0).toFixed(2)} m · ${D.g.tip}  (Shift = fino)`);
   edPanel(true);
 }
@@ -753,7 +846,7 @@ function edPanel(light) {
   rows.push(['Desde el inicio', `${(d / 1000).toFixed(3)} km de ${(r.total / 1000).toFixed(2)}`]);
   { const sf = rows.find(q => q[0] === 'Superficie'), pe = rows.find(q => /^Pendiente/.test(q[0])); $('#vpSum').innerHTML = `<b>${rows[0][1]}</b>${pe ? ' · ' + String(pe[1]).split(' (')[0] : ''}${sf ? ' · ' + sf[1] : ''}`; }
   $('#vpData').innerHTML = rows.map(([k, v]) => `<div class="vr"><span>${k}</span><span>${v}</span></div>`).join('') +
-    `<label class="vp-p" style="margin-top:6px">Precisión de altura <select id="vpPrec">${[0.01, 0.02, 0.05, 0.1, 0.25, 0.5].map(v => `<option value="${v}"${v === ED.prec ? ' selected' : ''}>${String(v).replace('.', ',')} m</option>`).join('')}</select></label>`;
+    `<label class="vp-p adv" style="margin-top:6px">Precisión de altura <select id="vpPrec">${[0.01, 0.02, 0.05, 0.1, 0.25, 0.5].map(v => `<option value="${v}"${v === ED.prec ? ' selected' : ''}>${String(v).replace('.', ',')} m</option>`).join('')}</select></label>`;
   $('#vpPrec').onchange = ev => { ED.prec = +ev.target.value; edPanel(); };
   // parámetros de la edición elegida (se pueden escribir: precisión)
   const e = edTarget(), kind = ED_KIND[ED.tool];
@@ -762,20 +855,34 @@ function edPanel(light) {
   else if (!light || !ED.drag) {
     const ps = e && ED_PARAMS[e.kind] ? ED_PARAMS[e.kind](e) : [];
     let html = `<div class="vp-t">${ED_TOOLS.find(t => t[0] === ED.tool)[2]}</div>`;
+    if (kind === 'barr') html += `<label class="vp-p">Tipo <select id="vpBarrT">${[['guard', 'Guardarraíl'], ['muro', 'Muro de hormigón'], ['alambre', 'Alambrado'], ['none', 'Quitar barrera']].map(([v, t]) => `<option value="${v}"${(e ? e.tipo : ED.barrTipo || 'guard') === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label><label class="vp-p">Lado <select id="vpBarrS">${[['both', 'Los dos'], ['L', 'Izquierda'], ['R', 'Derecha']].map(([v, t]) => `<option value="${v}"${(e ? e.side : ED.barrSide || 'both') === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>`;
+    if (kind === 'piso') { const v = k => e ? e[k] : ED['piso' + { road: 'Road', cuneta: 'Cun', side: 'Side' }[k]];
+      html += `<label class="vp-p">Piso del camino <select id="vpPisoR"><option value="keep">Sin cambiar</option>${$('#surfKey').innerHTML}</select></label>`
+        + `<label class="vp-p">Piso de la cuneta <select id="vpPisoC">${Object.entries(PISO_CUN).map(([k, n]) => `<option value="${k}"${(v('cuneta') || 'igual') === k ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`
+        + `<label class="vp-p">Lado <select id="vpPisoS">${[['both', 'Los dos'], ['L', 'Izquierda'], ['R', 'Derecha']].map(([k, n]) => `<option value="${k}"${(v('side') || 'both') === k ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`; }
+    if (kind === 'estr') html += `<label class="vp-p">Tipo <select id="vpEstrT">${[['puente', 'Puente'], ['tunel', 'Túnel']].map(([v, t]) => `<option value="${v}"${(e ? e.tipo : ED.estrTipo || 'puente') === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>`;
+    if (kind === 'jump') html += `<label class="vp-p" title="Loma: sube y baja redondeada (la de siempre). Rampa: despega con el labio. Meseta: rampa, plano arriba y recepción. Progresiva: la recepción termina sin golpe de compresión.">Forma <select id="vpJumpF">${SALTO_FORMA_UI.map(([v, t]) => `<option value="${v}"${((e ? e.forma : ED.saltoForma) || '') === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>`;
     if (kind === 'rasante') html += `<label class="vp-p">Tipo <select id="vpRas">${Object.keys(RAS_DEF).map(k => `<option value="${k}"${(e ? e.type : ED.rasType) === k ? ' selected' : ''}>${RAS_NAME[k]}</option>`).join('')}</select></label>`;
     if (e) {
-      html += `<div class="vp-e"><b>${EDIT_TXT[e.kind](e)}</b> <button class="b sm" id="vpDel" title="Eliminar este cambio (Supr)">🗑 Eliminar</button></div>`;
-      html += ps.map(([key, name, unit, step, mn, mx]) => { const val = e[key] != null ? e[key] : (key === 'h1' ? e.h : key === 'f0' || key === 'f1' ? 25 : key === 'r' ? 30 : key === 'land' ? e.len * 0.3 : 0);
+      html += `<div class="vp-e"><b>${editTxt(e)}</b> <button class="b sm" id="vpDel" title="Eliminar este cambio (Supr)">🗑 Eliminar</button></div>`;
+      html += ps.map(([key, name, unit, step, mn, mx]) => { const val = e[key] != null ? e[key] : (key === 'h1' ? e.h : key === 'f0' || key === 'f1' ? 25 : key === 'r' ? 30 : key === 'land' ? e.len * 0.3 : e.kind === 'jump' && typeof saltoEf === 'function' && saltoEf(e) && saltoEf(e)[key] != null ? saltoEf(e)[key] /* labio, recepción, meseta: lo que calcula la app (GEO-07: caché aparte, no en la edición) */ : 0);
         return `<label class="vp-p">${name} <span><input type="number" data-k="${key}" value="${+(+val).toFixed(3)}" step="${step}"${mn != null ? ` min="${mn}"` : ''}${mx != null ? ` max="${mx}"` : ''}> ${unit}</span></label>`; }).join('');
-      const tr = edTransInfo(e); if (tr) html += `<div class="mut">${tr}</div>`;
+      const tr = edTransInfo(e); if (tr) html += `<div class="mut">${escHtml(tr)}</div>`;
     } else if (['jump', 'bump', 'pothole', 'cattle', 'rasante'].includes(kind)) html += `<button class="b wide" id="vpMake">Crear ${ED_TOOLS.find(t => t[0] === ED.tool)[1].slice(2)} acá</button>`;
+    else if (kind === 'piso') html += `<button class="b wide" id="vpMake">Aplicar ${s.d1 - s.d0 < 10 ? 'alrededor del punto (±25 m)' : 'al tramo elegido'}</button>`;
+    else if (kind === 'barr') html += `<button class="b wide" id="vpMake">Crear barrera ${s.d1 - s.d0 < 10 ? 'alrededor del punto (±25 m)' : 'en el tramo elegido'}</button>`;
+    else if (kind === 'estr') html += s.d1 - s.d0 < 10 ? '<div class="mut">Marcá un tramo: clic al inicio y Shift+clic al final.</div>' : `<button class="b wide" id="vpMake">Crear ${(ED.estrTipo || 'puente') === 'tunel' ? 'túnel' : 'puente'} en el tramo elegido</button>`;
     else if (kind === 'smooth') html += `<button class="b wide" id="vpMake">Suavizar ${s.d1 - s.d0 < 10 ? 'alrededor del punto (±25 m)' : 'el tramo elegido'}</button>`;
     else if (kind === 'ruts') html += `<button class="b wide" id="vpMake">Crear huellones ${s.d1 - s.d0 < 10 ? 'alrededor del punto (±25 m)' : 'en el tramo elegido'}</button>`;
     else if (kind === 'shape') html += '<div class="mut">Arrastrá un punto amarillo.</div>';
     else html += '<div class="mut">Arrastrá una manija para crear el cambio.</div>';
-    html += `<div class="vp-surf"><select id="vpSurf">${$('#surfKey').innerHTML}</select><button class="b sm" id="vpSurfGo">Superficie al tramo</button></div>`;
+    html += `<div class="vp-surf adv"><select id="vpSurf">${$('#surfKey').innerHTML}</select><button class="b sm" id="vpSurfGo">Superficie al tramo</button></div>`;
     $('#vpParams').innerHTML = html;
     $('#vpSurf').value = $('#surfKey').value;
+    { const pr = $('#vpPisoR'), pc = $('#vpPisoC'), ps2 = $('#vpPisoS');
+      if (pr) { pr.value = (e ? e.road : ED.pisoRoad) || 'keep'; pr.onchange = () => { ED.pisoRoad = pr.value; if (e) { edPushUndo(); e.road = pr.value; editsChanged(); } }; }
+      if (pc) pc.onchange = () => { ED.pisoCun = pc.value; if (e) { edPushUndo(); e.cuneta = pc.value; editsChanged(); } };
+      if (ps2) ps2.onchange = () => { ED.pisoSide = ps2.value; if (e) { edPushUndo(); e.side = ps2.value; editsChanged(); } }; }
     $('#vpParams').querySelectorAll('input[data-k]').forEach(inp => {
       inp.onfocus = () => { inp._undo = false; };
       inp.oninput = () => { const v = parseFloat(inp.value); if (!isFinite(v)) return; if (!inp._undo) { edPushUndo(); inp._undo = true; } e[inp.dataset.k] = v;
@@ -785,13 +892,18 @@ function edPanel(light) {
         if (e.d1 !== undefined && e.d1 < e.d0) [e.d0, e.d1] = [e.d1, e.d0]; edSchedule(); clearTimeout(ED.commitT); ED.commitT = setTimeout(() => { liveCommit(); }, 350); };
     });
     const del = $('#vpDel'); if (del) del.onclick = () => edDelete(e);
+    const bt = $('#vpBarrT'), bs = $('#vpBarrS'), et = $('#vpEstrT');
+    if (bt) bt.onchange = () => { ED.barrTipo = bt.value; if (e) { edPushUndo(); e.tipo = bt.value; editsChanged(); } };
+    if (bs) bs.onchange = () => { ED.barrSide = bs.value; if (e) { edPushUndo(); e.side = bs.value; editsChanged(); } };
+    if (et) et.onchange = () => { ED.estrTipo = et.value; if (e) { edPushUndo(); e.tipo = et.value; editsChanged(); } else edPanel(); };
+    const jf = $('#vpJumpF'); if (jf) jf.onchange = () => { ED.saltoForma = jf.value || undefined; if (e) { edPushUndo(); if (jf.value) e.forma = jf.value; else delete e.forma; editsChanged(); } edPanel(); };
     const ras = $('#vpRas'); if (ras) ras.onchange = () => { ED.rasType = ras.value; if (e) { edPushUndo(); const d = e.d; for (const k of ['h', 'lenIn', 'top', 'lenOut', 'pIn', 'pOut', 'round', 'n', 'wl']) delete e[k]; Object.assign(e, RAS_DEF[ras.value], { type: ras.value, d }); editsChanged(); } else edPanel(); };
     const mk = $('#vpMake'); if (mk) mk.onclick = () => { edPushUndo(); const ne = edMake(kind); S.edits.push(ne); ED.active = ne; editsChanged(); };
     $('#vpSurfGo').onclick = () => { edPushUndo(); const ne = { kind: 'surface', ...edSecSel(), key: $('#vpSurf').value }; S.edits.push(ne); editsChanged(); };
   }
   // ediciones cercanas y sus transiciones
   const near = S.edits.filter(x => { const [a, b] = edExtent(x); return b >= d - 200 && a <= d + 200; });
-  $('#vpNear').innerHTML = near.length ? '<div class="vp-t">Cambios cercanos</div>' + near.map(x => `<div class="vp-n${x === ED.active ? ' on' : ''}" data-k="${S.edits.indexOf(x)}">${EDIT_TXT[x.kind](x)} <span class="mut">· ${where(x)}${edTransInfo(x) ? ' · ' + edTransInfo(x) : ''}</span></div>`).join('') : '';
+  $('#vpNear').innerHTML = edNearHtml(near, ED.active, S.edits);
   $('#vpNear').querySelectorAll('.vp-n').forEach(div => div.onclick = () => edFocusEdit(S.edits[+div.dataset.k], true));
 }
 function edProfilePanel(e) {
@@ -852,12 +964,20 @@ function edProfilePanel(e) {
 }
 function edFocusCp(e) { const pt = e.pts[ED.cpSel]; S.sel = { d0: pt.d, d1: pt.d }; ED.anchor = pt.d; selInfo(); drawSel(); edRefresh(); drawProfile(); }
 document.addEventListener('click', ev => { const b = ev.target.closest && ev.target.closest('#vpParams [data-op]'); if (b) edProfOp(b.dataset.op, parseFloat($('#cpAmp').value) || 1); });
+// HTML de "Cambios cercanos" (puro, SEG-01): textos del proyecto siempre escapados
+function edNearHtml(near, activo, todos) {
+  return near.length ? '<div class="vp-t">Cambios cercanos</div>' + near.map(x => { const tr = edTransInfo(x);
+    return `<div class="vp-n${x === activo ? ' on' : ''}" data-k="${todos.indexOf(x)}">${editTxt(x)} <span class="mut">· ${escHtml(where(x))}${tr ? ' · ' + escHtml(tr) : ''}</span></div>`; }).join('') : '';
+}
 function edTransInfo(e) {
   if (e.kind === 'raise') { if (!(e.d1 - e.d0 >= 1)) return `transición ±${(+e.r || 30).toFixed(0)} m`;
     const f0 = e._fa != null ? e._fa : e.f0 != null ? e.f0 : 25, f1 = e._fz != null ? e._fz : e.f1 != null ? e.f1 : 25, p0 = e._pct != null ? e._pct : ((e.h1 != null ? e.h1 : e.h) - e.h) / (e.d1 - e.d0) * 100, p = isFinite(p0) ? p0 : 0;
       return `${Math.abs(p) < 0.05 ? 'tramo horizontal (0 %)' : `pendiente ${p > 0 ? '+' : ''}${p.toFixed(1)} %`} · transiciones ${f0.toFixed(0)} / ${f1.toFixed(0)} m${(e._fa > (e.f0 ?? 25) + 0.5 || e._fz > (e.f1 ?? 25) + 0.5) ? ' (alargadas para que no queden picos)' : ''}`; }
   if (e.kind === 'surface') return `${(Math.max(0, e.d1 - e.d0)).toFixed(0)} m`;
   if (e.kind === 'ruts') return `${(Math.max(0, e.d1 - e.d0)).toFixed(0)} m · huellas de ${Math.round((e.rw ?? 0.23) * 100)} cm a ${(+(e.sep ?? 1.56)).toFixed(2)} m · transición ${(+(e.ramp ?? 15)).toFixed(0)} m · irregularidad ${(+(e.irr ?? 0.4)).toFixed(2)}`;
+  const sef = e.kind === 'jump' && typeof saltoEf === 'function' ? saltoEf(e) : null;
+  if (sef) { const fm = { rampa: 'rampa', meseta: 'meseta', progresiva: 'recepción progresiva' }[e.forma] || e.forma;
+    return `${fm}: labio ${(+sef.lip).toFixed(0)}% al final de ${(+sef.len).toFixed(0)} m${sef.top ? ` · meseta ${(+sef.top).toFixed(1)} m` : ''} · recepción ${(+sef.rec).toFixed(0)}% en ${(+sef.land).toFixed(1)} m${e.land != null && sef.land > e.land + 0.05 ? ' (alargada: sin quiebres de más de 7 % cada 2 m)' : ''}`; }
   if (e.kind === 'jump') { const land = e.land != null ? e.land : e.len * 0.3; return `entrada ${(e.h / e.len * 100).toFixed(0)}% en ${e.len.toFixed(0)} m · recepción ${(e.h / land * 100).toFixed(0)}% en ${land.toFixed(1)} m`; }
   if (e.kind === 'bump' || e.kind === 'pothole') return `largo ${(+e.len).toFixed(1)} m`;
   if (e.kind === 'rasante') return e.type === 'ondulacion' ? `${e.n} ondas de ${(+e.wl).toFixed(1)} m` : `aprox. ${(+e.lenIn).toFixed(0)} m (${fmtG(e.h / e.lenIn * 1.5)}) · arriba ${(+(e.top || 0)).toFixed(0)} m · salida ${(+e.lenOut).toFixed(0)} m`;
@@ -1034,7 +1154,9 @@ window.addEventListener('resize', () => drawProfile());
 // ---------- eventos de la vista 3D ----------
 ED.panelOn = true;
 $('#editCurves').onclick = () => { ED.panelOn = !ED.panelOn; edRefresh(); edBuildSelMesh(); drawProfile(); };
-$('#vpTools').innerHTML = ED_TOOLS.map(([k, name, tip]) => `<button class="b" data-tool="${k}" title="${tip}">${name}</button>`).join('');
+// modo simple (03/12, Lucas: "UI fácil, sin tantas cosas técnicas"): las herramientas finas quedan solo en modo avanzado
+const ED_ADV = new Set(['profile', 'rasante', 'bank', 'cattle', 'smooth', 'ruts']);
+$('#vpTools').innerHTML = ED_TOOLS.map(([k, name, tip]) => `<button class="b${ED_ADV.has(k) ? ' adv' : ''}" data-tool="${k}" title="${tip}">${name}</button>`).join('');
 $('#vpTools').querySelectorAll('button').forEach(b => b.onclick = () => {
   const t = b.dataset.tool; ED.tool = t; if (ED.active && ED.active.kind !== ED_KIND[t]) ED.active = null;
   // salto, lomada, bache, guardaganado: se crean al tocar la herramienta (en el punto elegido)

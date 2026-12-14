@@ -16,7 +16,7 @@ Política vigente (`docs/ROADMAP_REALISMO.md:34`, `docs/DIRECTIVA_REALISMO_VISUA
 
 - Los **293 DDS embebidos en el KN5** tienen licencia concreta **NO DOCUMENTADA / NO VERIFICADA** (`textures_inventory_detailed.md:172,180`; `textures_inventory.md:11`). El inventario previo se hizo sobre v2; v3 conserva los mismos 293 nombres y 143 materiales, pero **114 texturas cambiaron en payload por H1/H2** (`run_20261122_195319_export_visual_v3/notes.md`). El apéndice A está generado desde el KN5 de v3 e indica cuáles cambiaron.
 - El pack local de 132 DDS tiene un permiso **verbal declarado** por Lucas el 18/11/2026, **sin permiso por escrito** (`assets/MANIFIESTO.csv:2-133`). No hay crosswalk por SHA entre esos archivos y los 293 payloads del KN5.
-- Las licencias de dependencias cargadas por CDN (Leaflet, three.js, OrbitControls, JSZip, Google Fonts) y de herramientas externas **no están declaradas en el repo**.
+- Actualización 13/12/2026 (SEG-09): Leaflet, three.js r128, OrbitControls y JSZip **ya no se cargan por CDN**: están copiadas en `assets_ui/` (y geotiff/proj4 en `src/vendor/`). Versiones y licencias verificadas leyendo los archivos en §2.5. Solo Google Fonts sigue por CDN. Falta copiar al repo el texto de licencia de Leaflet, three.js y JSZip (solo geotiff y proj4 lo tienen).
 - La imagen satelital de Esri se usó solo para analizar y **no está incluida en la pista** (`src/app.js:5316`).
 
 ---
@@ -68,7 +68,7 @@ Suma: 293. El inventario resumido `textures_inventory.md:19-23` menciona familia
 ### 1.3 Por qué no se puede asignar una licencia a los 293 DDS
 
 1. No hay manifiesto por textura dentro del KN5 con autor, fuente y licencia (`detailed:172,180`).
-2. `LICENCIAS_DATOS.txt` (generado en `src/app.js:5316`, presente en el ZIP de v3) dice textualmente: *"Texturas: todas generadas por la app (materiales internos); detalle fino de tu pack DDS local (verificá su licencia antes de publicar la pista)"*. Es una advertencia, **no** una licencia.
+2. `LICENCIAS_DATOS.txt` de v3 decía textualmente: *"Texturas: todas generadas por la app (materiales internos); detalle fino de tu pack DDS local (verificá su licencia antes de publicar la pista)"*. Era una advertencia, **no** una licencia. Desde el 13/12/2026 (SEG-08) se genera con las fuentes reales de cada exportación; ver §2.7.
 3. Poly Haven aparece como **CC0** en el catálogo `MATLIB` (`app.js:1484-1521`), pero `active:false` (`:1510`) y `DETAIL.prepare()` hace **sin descargas** (`:1934-1935`). No está probado que esos CC0 estén en el KN5.
 4. Sentinel-2 cloudless 2016 se declara **CC BY 4.0** y el de 2024 **CC BY-NC-SA 4.0** (`app.js:3101-3105`). Podría intervenir en el color de `tc_*`, pero no está verificado píxel a píxel (`detailed:96`); además CC BY-NC-SA no figura entre las licencias permitidas por `ROADMAP_REALISMO.md:34`.
 5. El pack de Drive (`MANIFIESTO.csv:2-133`) tiene permiso verbal sin constancia escrita y sus nombres (`Blank.dds`, `Ground_01_diff.dds`, ...) **no coinciden** con las familias del KN5. No hay SHA de esos originales para vincularlos.
@@ -125,19 +125,21 @@ Total del manifiesto: **193 filas**. El nombre y licencia de cada una están en 
 
 ### 2.5 Dependencias de software
 
-| Ítem | Origen / URL | Licencia | Evidencia | Estado |
-|---|---|---|---|---|
-| `geotiff.js` 2.1.3 | `src/vendor/geotiff.js` | MIT, Copyright (c) 2015 EOX IT Services GmbH | `src/vendor/LICENSE.geotiff.txt:1-21` | VERIFICADO (texto incluido); versión no verificable en el bundle |
-| `proj4.js` 2.15.0 | `src/vendor/proj4.js` | MIT, Copyright (c) 2014 Mike Adair y otros | `src/vendor/LICENSE.proj4.txt:1-29` | VERIFICADO |
-| Leaflet 1.9.4 | `unpkg.com/leaflet@1.9.4/...` | No declarada en el repo | `template.html:7,372` | NO VERIFICADO |
-| three.js r128 | `cdnjs.cloudflare.com/.../three.min.js` | No declarada; riesgo "CDN Three.js sin vendorizar" señalado | `template.html:373`, `REALISM_CAPABILITY_INVENTORY.md:205` | NO VERIFICADO |
-| OrbitControls 0.128.0 | `cdn.jsdelivr.net/npm/three@0.128.0/...` | No declarada | `template.html:374` | NO VERIFICADO |
-| JSZip 3.10.1 | `cdnjs.cloudflare.com/.../jszip.min.js` | No declarada | `template.html:375` | NO VERIFICADO |
-| Google Fonts (Barlow Condensed, Inter) | `fonts.googleapis.com` | No declarada | `template.html:8` | NO VERIFICADO |
-| Íconos | Caracteres Unicode del sistema (`←`, `▶`, `✓`, …) | No aplica; no hay Font Awesome ni archivos `.woff/.ttf/.svg` | búsqueda negativa en `src/` | VERIFICADO (sin dependencia externa) |
-| NumPy y librerías de `tools/*.py` | Entorno Python del usuario | No declarada en el repo | `tools/ac_superficie_ruedas.py` | NO VERIFICADO |
+Actualizado el 13/12/2026 (SEG-09) leyendo los archivos del repo (encabezados y textos de licencia). Ninguna se carga ya por CDN salvo Google Fonts. No se actualizó ninguna versión (three.js queda en r128).
 
-No hay `package.json`, `node_modules` ni licencia raíz en el checkout permitido. No hay cabecera/meta de Content Security Policy en el repo; los `tipo_csp` de `config/parametros_fisicos.json` son clasificaciones de superficie, no Content Security Policy.
+| Ítem | Archivo en el repo | Versión (cómo se verificó) | Licencia (cómo se verificó) | Estado |
+|---|---|---|---|---|
+| `geotiff.js` | `src/vendor/geotiff.js` (incrustado por `build.py`) | 2.1.3 declarada en `docs/REAL_STAGE_RECONSTRUCTION_PHASE_2.md`; el bundle minificado no trae número de versión | MIT, Copyright (c) 2015 EOX IT Services GmbH (`src/vendor/LICENSE.geotiff.txt`) | Licencia VERIFICADA; versión NO VERIFICABLE en el archivo |
+| `proj4.js` | `src/vendor/proj4.js` (incrustado por `build.py`) | 2.15.0 (cadena de versión dentro del bundle) | MIT, Mike Adair y otros (`src/vendor/LICENSE.proj4.txt`) | VERIFICADO |
+| Leaflet | `assets_ui/leaflet-1.9.4.min.js` + `leaflet-1.9.4.css` + `assets_ui/images/` | 1.9.4 (encabezado `@preserve` y `version="1.9.4"` en el archivo) | El encabezado solo trae «(c) 2010-2023 Vladimir Agafonkin, (c) 2010-2011 CloudMade», sin nombre de licencia; el texto de licencia **no está en el repo** | Versión VERIFICADA; licencia NO VERIFICADA en el repo (falta copiar el LICENSE del proyecto) |
+| three.js | `assets_ui/three-r128.min.js` | r128 (constante de revisión `"128"` en el archivo) | MIT: encabezado `@license Copyright 2010-2021 Three.js Authors / SPDX-License-Identifier: MIT` | VERIFICADO (encabezado SPDX); falta el texto completo de MIT junto al archivo |
+| OrbitControls | `assets_ui/OrbitControls-r128.js` | r128 (por el nombre del archivo y por cargarse con three r128); el archivo no trae versión | El archivo **no trae encabezado de licencia**; se usa como parte de los ejemplos de three.js (MIT), sin texto en el repo | Versión DECLARADA; licencia NO VERIFICADA en el archivo |
+| JSZip | `assets_ui/jszip-3.10.1.min.js` | 3.10.1 (encabezado `JSZip v3.10.1`) | Encabezado: «Dual licenced under the MIT license or GPLv3»; incluye pako (MIT, según el mismo encabezado) | VERIFICADO (encabezado); falta el texto de licencia junto al archivo |
+| Google Fonts (Barlow Condensed, Inter) | `fonts.googleapis.com` (sigue por CDN, `src/template.html:8`) | — | No declarada en el repo | NO VERIFICADO |
+| Íconos | Caracteres Unicode del sistema (`←`, `▶`, `✓`, …) | — | No aplica; no hay Font Awesome ni archivos `.woff/.ttf/.svg` | VERIFICADO (sin dependencia externa) |
+| NumPy y librerías de `tools/*.py` | Entorno Python del usuario | — | No declarada en el repo | NO VERIFICADO |
+
+`src/template.html:512-519` carga Leaflet, three.js, OrbitControls y JSZip desde `assets_ui/` con rutas relativas (comentario test32: antes venían de unpkg/cdnjs/jsdelivr). No hay `node_modules` ni licencia raíz del proyecto. No hay cabecera/meta de Content Security Policy en el repo; los `tipo_csp` de `config/parametros_fisicos.json` son clasificaciones de superficie, no Content Security Policy.
 
 ### 2.6 Plugins / AC / herramientas externas
 
@@ -151,16 +153,26 @@ No hay `package.json`, `node_modules` ni licencia raíz en el checkout permitido
 | Formato `.kn5`, Kn5Writer, mallas y ZIP del exportador | Implementación propia del repo (`app.js:5695-5769`, `src/exportkit.js`) | Código del proyecto | VERIFICADO como código propio; sin licencia raíz declarada |
 | Archivos generados en la pista (`LICENCIAS_DATOS.txt`, `LEEME.txt`, `MATERIALES.txt`, `VALIDACION.txt`, `VEGETACION.txt`, `map.ini`, `surfaces.ini`, `fast_lane.ai`, `ui/*`, `map.png`) | Generados por la app desde datos declarados en este documento | Propios del generador | DECLARADO; `LICENCIAS_DATOS.txt` conservado en el ZIP y en la instalación |
 
+### 2.7 `LICENCIAS_DATOS.txt` de cada exportación (SEG-08, 13/12/2026)
+
+`src/app.js` (`LIC_FUENTES`, `exportFuentesUsadas`, `licenciasDatosTexto`) arma el archivo con las fuentes que **esa** exportación usó: OSM (ODbL, atribución obligatoria), la elevación realmente usada (Copernicus GLO-30 con su atribución textual, Terrarium o el archivo propio del usuario), texturas generadas por la app, pisos de foto de Poly Haven (CC0, `assets_fuente/pisos/LICENCIAS.md`), la nieve propia de Lucas, las texturas de fotos propias (cuneta/talud, tiles claude_v1, Biblioteca), el pack DDS (permiso verbal, no verificado por escrito) y la satelital de Esri como «solo análisis, no incluida». Lo que no tiene licencia documentada sale como **«licencia no verificada — no redistribuir sin revisar»**:
+
+- `det_ripio_T_tierra_8m_test33.dds` (detalle del ripio en modo foto): derivado de `det_ripio_T.dds` del paquete RBR 7006 (`docs/PASO_A_BIS_V8B.md`); el origen y la licencia del original no están documentados.
+- `assets_ui/foto_*.webp` (fotos de suelos y árboles de Tierra del Fuego) y `assets_ui/ripio_aguas_blancas.jpg`: `assets_ui/manifiesto.json` solo dice que salieron de constantes base64 de `app.js`; autor y licencia no documentados.
+- Materiales de Aguas Blancas (`PHOTOMAT`): derivados de fotos de referencia que incluyen Street View y fotos de rally de terceros.
+- `assets_fuente/texturas_fotos/` (tiles `tf_*`): no está en el checkout; `build.py` dice que salen de las texturas claude_v1, que `assets/biblioteca/README.md` declara hechas con fotos propias de Lucas.
+
 ---
 
 ## 3. Bloqueos para publicación y acciones pendientes
 
 1. **D8/P7 — bloqueante:** obtener permiso **por escrito** del autor del pack de 132 DDS o reemplazarlos por assets con licencia verificada.
 2. Generar el manifiesto de los **293 DDS** por nombre + SHA-256 completo, con autor, fuente y licencia por escrito. El apéndice A entrega nombres, familia, SHA (12 caracteres) y la diferencia v2→v3, pero **no** sustituye ese manifiesto.
-3. Declarar e incluir las licencias de Leaflet, three.js, OrbitControls, JSZip, Google Fonts y NumPy si el proyecto se distribuye.
+3. Copiar junto a `assets_ui/` el texto de licencia de Leaflet, three.js (incluye OrbitControls) y JSZip, y declarar Google Fonts y NumPy si el proyecto se distribuye (versiones ya verificadas en §2.5).
 4. Verificar la titularidad/licencia del GPX de Strava y de las 15 JPG de Drive antes de cualquier reproducción.
 5. Confirmar que no se usó Sentinel-2 2024 (CC BY-NC-SA 4.0) en `tc_*`, o tratarlo como no comercial y compatible con compartir igual.
 6. Mantener `LICENCIAS_DATOS.txt` en toda exportación. No borrar ni editar la atribución de OSM/Copernicus.
+7. Documentar autor y licencia de `det_ripio_T.dds`, `assets_ui/foto_*.webp` y `ripio_aguas_blancas.jpg` (hoy salen como «licencia no verificada» en `LICENCIAS_DATOS.txt`).
 
 **Hasta completar estos puntos, la pista es de uso interno.** No se declara PASS visual ni de licencias.
 

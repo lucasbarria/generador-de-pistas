@@ -73,6 +73,11 @@ const RGMASK = (() => {
     //  soil banquina de tierra (fuera de la calzada) · veg pasto y matas · inroad dentro de la calzada · tc centro de la huella (m)
     // geo = true: versión para la MALLA (detalle fino suavizado: la malla tiene una columna cada ~0,35 m y una sección cada 0,5 m;
     // los bordes de manchas de pocos cm, que en la pintura están bien, en la malla serían escalones)
+    // centros laterales de las dos huellas principales en d (los mismos que usa at(): curva + corrimiento, sin el jitter fino).
+    // 10/12: las RODADAS alinean su pasada principal (calco y charcos) con esta huella hundida y pintada.
+    centros(d, hw) {
+      const P = this.P, sd = (P.semilla | 0) * 1000, sep = Math.min(P.separacion_huellas, Math.max(0.6, hw * 2 - 1.2)), cv = cvAt(d), sh = cv ? cv.cut * CV.shift * cv.cs : 0;
+      return [[1, 1], [2, -1]].map(([side, sg]) => sh + sg * (sep / 2 + vY(d, 11, sd + 10 + side) * 0.5 * P.corrimiento_huella)); },
     at(d, s, hw, geo) {
       const P = this.P, sd = (P.semilla | 0) * 1000, X = s, Y = d, vnoise2 = geo ? (x, y, sc, oct, r, w, se) => vnoiseG(x, y, Math.max(sc, 1.2), Math.min(oct, 2), r, w * 0.3, se) : vnoiseG;
       // el ancho de la huella y su separación no pueden pasar el ancho del camino (caminos angostos)

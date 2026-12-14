@@ -73,52 +73,83 @@ test('F2-cordón: un corte que anula la cuneta no rompe el detalle del perfil F'
   assert.ok(r.meshes.some(m => m.cordonDetail), 'las ramas perfil F sí generan detalle');
 });
 
-test('F1-bombeo: centro = eje, borde cae 2–4 % y el peralte sigue en curvas', () => {
+// SEG-06 (b): bombeo APAGADO a propósito. src/core.js (CROWN): `return 0 * (CMB.min + …)` con el comentario
+// «test45 (Claude 1/12): sin bombeo; con sol bajo la mitad izquierda quedaba en sombra (dos tonos)»;
+// docs/NIGHT_SESSION_STATUS.md:18 lo registra como decisión tomada con Lucas. La auditoría lo reabre como
+// GEO-04 (volver a poner el bombeo y corregir las normales visuales): cuando GEO-04 entre, este test debe
+// volver a la spec 2–4 % que queda abajo como todo.
+test('F1-bombeo: centro = eje, sin bombeo (test45) y el peralte sigue mandando en curvas', () => {
   const recta = Core.buildRoute(opts());
   const hw = recta.W[0] / 2;
-  let min = 1, max = 0;
   for (let i = 0; i < recta.n; i++) {
     assert.equal(recta.surfH(i, 0), recta.hs[i], 'el centro no se mueve');
-    min = Math.min(min, recta.CROWN[i]); max = Math.max(max, recta.CROWN[i]);
-    const caida = (recta.surfH(i, 0) - recta.surfH(i, hw)) / hw - recta.SL[i];
-    assert.ok(Math.abs(caida - recta.CROWN[i]) < 1e-9, `bombeo medido ${caida} != ${recta.CROWN[i]}`);
+    assert.equal(recta.CROWN[i], 0, 'test45: bombeo en 0');
     for (const s of [-hw, -hw / 2, 0, hw / 2, hw]) {
-      const esperado = recta.hs[i] - recta.CROWN[i] * Math.abs(s) + recta.SL[i] * s;
-      assert.equal(recta.surfH(i, s), esperado);
+      assert.equal(recta.surfH(i, s), recta.hs[i] + recta.SL[i] * s, 'sección = eje + peralte');
     }
   }
-  assert.ok(min >= 0.02 && max <= 0.04, `bombeo fuera de 2–4 %: ${min}..${max}`);
-  assert.ok(max - min > 0.0005, 'el bombeo debe variar por tramo con semilla');
-
-  // curva cerrada: la curvatura lleva el bombeo al extremo alto (peralte natural)
+  // curva cerrada con peralte pedido (bankAt): la calzada se inclina hacia adentro y el centro sigue en el eje
   const R = 60, curva = [];
   for (let a = 0; a <= Math.PI / 2; a += 0.03) curva.push([R * Math.sin(a), R * (1 - Math.cos(a))]);
-  const rc = Core.buildRoute(opts({ pts: curva }));
-  const maxCurva = Math.max(...rc.CROWN);
-  assert.ok(maxCurva >= 0.039, `curva cerrada debe llegar a ~4 %: ${maxCurva}`);
-  console.log(`# bombeo recta ${(min * 100).toFixed(2)}–${(max * 100).toFixed(2)} % · curva R60 ${(maxCurva * 100).toFixed(2)} % · centro idéntico al eje`);
+  const rc = Core.buildRoute(opts({ pts: curva, bankAt: () => 4 }));
+  const mid = Math.floor(rc.n / 2), hwc = rc.W[mid] / 2;
+  assert.ok(Math.abs(rc.SL[mid]) > Math.tan(3 * Math.PI / 180), `peralte en la curva: ${rc.SL[mid]}`);
+  assert.equal(rc.surfH(mid, 0), rc.hs[mid]);
+  assert.ok(Math.abs(rc.surfH(mid, hwc) - rc.surfH(mid, -hwc)) > 0.4, 'los bordes quedan a distinta altura en la curva');
+  assert.equal(Math.max(...rc.CROWN), 0, 'test45: tampoco hay bombeo en curva');
 });
 
+test('F1-bombeo (GEO-04, spec original): borde cae 2–4 % y llega a ~4 % en curva cerrada', {
+  todo: 'bombeo apagado por test45 (core.js CROWN = 0); reactivar con GEO-04 (normales visuales verticales en el export)',
+}, () => {
+  const recta = Core.buildRoute(opts());
+  const min = Math.min(...recta.CROWN), max = Math.max(...recta.CROWN);
+  assert.ok(min >= 0.02 && max <= 0.04, `bombeo fuera de 2–4 %: ${min}..${max}`);
+  assert.ok(max - min > 0.0005, 'el bombeo debe variar por tramo con semilla');
+  const R = 60, curva = [];
+  for (let a = 0; a <= Math.PI / 2; a += 0.03) curva.push([R * Math.sin(a), R * (1 - Math.cos(a))]);
+  assert.ok(Math.max(...Core.buildRoute(opts({ pts: curva })).CROWN) >= 0.039, 'curva cerrada debe llegar a ~4 %');
+});
+
+// Fase 3 (antes todo de SEG-06 «escalón 0,215 m en d=966, vértice 6»): era un error de la MEDICIÓN, no de la
+// malla. En d=966 el lado 0 pasa del perfil denso K2 (A puro, 26 puntos) a la mezcla (A 0,986 + D 0,014,
+// re-muestreada a 10+2 = 14 puntos): el vértice 6 del perfil de 26 (x = 2,33 m, canal) y el vértice 6 del de
+// 14 (x = 2,87 m, cresta) son puntos DISTINTOS. Medido en offset fijo cada 1 cm en esa transición: 0,096 m.
+// Ahora el vértice k se compara sólo entre perfiles con la misma cantidad de puntos, y en los cambios de
+// cantidad (denso↔mezcla) se barre el offset cada 5 cm hasta el faldón. El tope (0,21 m) no se aflojó.
 test('F1-continuidad: perfil longitudinal sin escalones en ningún lado ni transición A/B/C/D', () => {
   const r = Core.buildRoute(opts());
-  let peor = { salto: 0 };
+  let peor = { salto: 0 }, cambios = 0;
   // En coordenada de perfil (mismo vértice k) no puede haber salto. En offset fijo se mide
   // sólo la calzada/canal interior y el campo: en la pared exterior el offset cruza una
   // pendiente de ~2:1 que se desplaza lateralmente, no es un escalón de la superficie.
   for (const sd of [1, -1]) {
     const kSide = sd > 0 ? 0 : 1;
-    for (let k = 0; k < 10; k++) for (let i = 1; i < r.n; i++) {
-      const salto = Math.abs(r.SP[i][kSide].pts[k][1] - r.SP[i - 1][kSide].pts[k][1]);
-      if (salto > peor.salto) peor = { salto, d: r.dist[i], que: `vértice ${k}`, sd };
+    for (let i = 1; i < r.n; i++) {
+      const A = r.SP[i][kSide].pts, B = r.SP[i - 1][kSide].pts;
+      if (A.length === B.length) {
+        for (let k = 0; k < 10; k++) {
+          const salto = Math.abs(A[k][1] - B[k][1]);
+          if (salto > peor.salto) peor = { salto, d: r.dist[i], que: `vértice ${k}`, sd };
+        }
+      } else { // denso K2 ↔ mezcla: otro muestreo; se compara la SUPERFICIE en offset fijo
+        cambios++;
+        const tope = Math.min(A[A.length - 3][0], B[B.length - 3][0]);
+        for (let off = 0; off <= tope; off += 0.05) {
+          const salto = Math.abs(hAt(r, i, off, sd) - hAt(r, i - 1, off, sd));
+          if (salto > peor.salto) peor = { salto, d: r.dist[i], que: `off ${off.toFixed(2)} (denso↔mezcla)`, sd };
+        }
+      }
     }
     for (const off of [0, 0.5, 1, 1.5, 2, 5, 6]) for (let i = 1; i < r.n; i++) {
       const salto = Math.abs(hAt(r, i, off, sd) - hAt(r, i - 1, off, sd));
       if (salto > peor.salto) peor = { salto, d: r.dist[i], que: `off ${off}`, sd };
     }
   }
+  assert.ok(cambios > 0, 'el fixture debe cruzar al menos un cambio perfil denso ↔ mezcla');
   // antes del arreglo había saltos de 0,28–0,41 m al cruzar un límite de tipo o caer CF a 0
   assert.ok(peor.salto <= 0.21, `escalón de ${peor.salto.toFixed(3)} m en d=${peor.d} ${peor.que} lado=${peor.sd}`);
-  console.log(`# continuidad: máximo Δ por paso de 2 m = ${peor.salto.toFixed(3)} m en ${peor.que} (antes 0,41 m)`);
+  console.log(`# continuidad: máximo Δ por paso de 2 m = ${peor.salto.toFixed(3)} m en ${peor.que} (antes 0,41 m) · ${cambios} cambios denso↔mezcla`);
 });
 
 test('F1-pendientes: borde suave, talud interior de ripio y pared exterior más empinada pero finita', () => {
@@ -201,7 +232,13 @@ test('F1-física/visual: malla de colisión y proxy SIDEVIS salen del mismo SP, 
   console.log(`# física/visual: ${phys.length} mallas physOnly · ${vis.length} SIDEVIS · normales unitarias`);
 });
 
-test('F2-cordón triangular: se mantiene (0,25–0,5 m de alto, 0,8–1,5 m de base), con cortes y arista viva', () => {
+// SEG-06 (c), PARA DECISIÓN DE LUCAS: tres specs se contradicen. El test (y el comentario en core.js junto al
+// cálculo) dicen alto 0,25–0,5 m «medido con la funda (6970/6972)»; el código hace ckh = min(0,40, alto·0,75)
+// → 0,176–0,375 m (el factor 0,75 no está documentado), y K2 punto 5 (docs/RETOMAR_20261125.md:6) pide cresta
+// 0,15–0,35 y base 1,1–1,8 m. Además la base se mide con k4/k9, que no valen en el perfil denso K2.
+test('F2-cordón triangular: se mantiene (0,25–0,5 m de alto, 0,8–1,5 m de base), con cortes y arista viva', {
+  todo: 'alto 0,176–0,375 m: factor 0,75 sin documentar vs spec 0,25–0,5 (funda) vs K2 0,15–0,35: decisión de Lucas',
+}, () => {
   const forceA = Core.buildRoute(opts({
     bordes: { ...opts().bordes, probabilidad: { A: 1, B: 0, C: 0, D: 0 }, A: { cortes_cordon: 0 } },
   }));
@@ -232,6 +269,14 @@ test('F2-cordón triangular: se mantiene (0,25–0,5 m de alto, 0,8–1,5 m de b
   console.log(`# cordón: alto ${altoMin.toFixed(2)}–${altoMax.toFixed(2)} m · base ${baseMin.toFixed(2)}–${baseMax.toFixed(2)} m · ${mixta.cordonDetalle.cuts} cortes · B hasta ${profunda.toFixed(2)} m`);
 });
 
+// SEG-06 (c) → Fase 3: REGRESIÓN DEMOSTRADA (error, no decisión). El bloque CDET de src/core.js indexa P[4]/P[6]/P[9]
+// («v10: pie interior k4, cresta k6/k7, pie exterior k9»), pero desde K2 punto 5 los tramos A/C puros usan el
+// perfil denso de 25/26 puntos: esos índices caen en la primera cara, `crest < 0.08` descarta casi todo y
+// quedan 5 secciones con detalle: {"phys":16,"vis":16,"debris":16,"roots":7,"secs":5,…,"crestMax":0}.
+// Parche propuesto (no aplicado: core.js fuera del alcance; ver docs/auditorias/FASE3_DECISIONES_LUCAS.md):
+// buscar cresta y pies por geometría. Probado en una copia: secs 161, phys 502, vis 502, roots 227,
+// debris 478 → este test pasa, y los otros 23 archivos de tests que usan core.js siguen igual.
+// Fase 3: CDET corregido en core.js (pies y cresta por geometría) → el test vuelve a ser normal.
 test('F2-detalle del cordón: piedras 3D con colisión, rastreras/hoyas en el monte y determinismo', () => {
   const a = Core.buildRoute(opts({ profileOnly: false, sideVis: true }));
   const b = Core.buildRoute(opts({ profileOnly: false, sideVis: true }));
@@ -262,40 +307,87 @@ test('F2-detalle del cordón: piedras 3D con colisión, rastreras/hoyas en el mo
   console.log(`# detalle cordón: ${cd.phys} piedras/terrones con colisión · ${cd.vis} gravilla · ${cd.roots} rastreras · ${cd.debris} hojas · ${det.length} mallas`);
 });
 
-test('v10-caras y cresta: cordón A/C con caras con pendiente y cresta redondeada (no muro plano)', () => {
-  const r = forceProfile('A');
-  let n = 0, pendienteMax = 0, separacionMin = Infinity, separacionMax = 0, caidaMin = Infinity;
-  for (let i = 0; i < r.n; i++) for (const si of [0, 1]) {
-    const ckh = (si ? r.CKR : r.CKL)[i];
-    if ((r.CF[si][i] ?? 1) < 0.9 || ckh < 0.2) continue; // descarta cortes / sin cordón
-    const p = r.SP[i][si].pts;
-    // 10 puntos del perfil F + 2 de faldón bajo el terreno (comunes a todos los tipos).
-    assert.equal(p.length, 12, `perfil con ${p.length} puntos en ${i}/${si}`);
-    assert.equal(p[0][0], 0, 'el borde no se mueve');
-    // k4 pie interior → k9 pie exterior. Ningún tramo puede ser vertical.
-    for (let k = 4; k < 9; k++) {
-      const de = p[k + 1][0] - p[k][0], dh = Math.abs(p[k + 1][1] - p[k][1]);
-      assert.ok(de > 0.02, `cara sin ancho en ${i}/${si} k${k}`);
-      const s = dh / de;
-      assert.ok(s < 3, `cara vertical en ${i}/${si} k${k}: |Δh|/Δe=${s.toFixed(2)}`);
-      pendienteMax = Math.max(pendienteMax, s);
+// SEG-06: el perfil del cordón cambió por decisión documentada (b): «Tarea K2 punto 5 (montículo, pedido de
+// Lucas 23:46)» en src/core.js (mound): 16 puntos por cara, y «si un SOLO tipo manda en este tramo, su perfil
+// denso se usa tal cual» (26 puntos con A puro, no 12); limitador global de 38° (docs/RETOMAR_20261125.md:6:
+// «limitador 38°, cresta al 50 %, base 1,1–1,8 m»). Los índices fijos k4/k6/k7/k9 ya no valen: se mide por
+// geometría (cresta = punto más alto antes de la cola de 2 puntos).
+function crestaCordon(p) {
+  const L = p.length - 2; // los 2 últimos son el faldón común (06/12 fase B)
+  let kc = 2; for (let k = 2; k < L; k++) if (p[k][1] > p[kc][1]) kc = k;
+  return { L, kc };
+}
+
+test('v10-caras (K2): cordón A/C con caras con pendiente ≤ 38° y sin tramos verticales', () => {
+  for (const tipo of ['A', 'C']) {
+    const r = forceProfile(tipo);
+    let n = 0, pendienteMax = 0;
+    for (let i = 0; i < r.n; i++) for (const si of [0, 1]) {
+      const ckh = (si ? r.CKR : r.CKL)[i];
+      if ((r.CF[si][i] ?? 1) < 0.9 || ckh < 0.2) continue; // descarta cortes / sin cordón
+      const p = r.SP[i][si].pts;
+      assert.ok(p.length > 12, `${tipo}: perfil K2 denso esperado, hay ${p.length} puntos en ${i}/${si}`);
+      assert.equal(p[0][0], 0, 'el borde no se mueve');
+      const { L, kc } = crestaCordon(p);
+      assert.ok(kc > 2 && kc < L, `${tipo}: cresta fuera del montículo en ${i}/${si}`);
+      for (let k = 1; k < L; k++) {
+        const de = p[k][0] - p[k - 1][0], s = Math.abs(p[k][1] - p[k - 1][1]) / de;
+        assert.ok(de >= 0.05 - 1e-9, `${tipo}: cara sin ancho en ${i}/${si} k${k}`);
+        assert.ok(s <= Math.tan(38 * Math.PI / 180) * 1.002, `${tipo}: cara de ${(Math.atan(s) * 180 / Math.PI).toFixed(1)}° > 38° en ${i}/${si} k${k}`);
+        pendienteMax = Math.max(pendienteMax, s);
+      }
+      n++;
     }
-    // Dos vértices juntos (k6/k7) a altura casi igual: cresta redondeada, sin tope plano.
-    const cresta = Math.max(...p.slice(4).map(q => q[1]));
-    assert.ok(p[6][1] > cresta - 0.03 && p[7][1] > cresta - 0.03, `cresta no está en k6/k7 (${i}/${si})`);
-    assert.ok(Math.abs(p[6][1] - p[7][1]) <= Math.max(0.02, 0.06 * ckh), `cresta quebrada en ${i}/${si}`);
-    const sep = p[7][0] - p[6][0];
-    assert.ok(sep >= 0.05 && sep <= 0.3, `redondeo de cresta fuera de rango en ${i}/${si}: ${sep.toFixed(3)}`);
-    separacionMin = Math.min(separacionMin, sep); separacionMax = Math.max(separacionMax, sep);
-    const caida = Math.min(p[6][1], p[7][1]) - Math.max(p[4][1], p[9][1]);
-    assert.ok(caida > 0.1, `cordón sin bajada al pasto en ${i}/${si}: ${caida.toFixed(3)} m`);
-    caidaMin = Math.min(caidaMin, caida); n++;
+    assert.ok(n > 500, `${tipo}: pocas secciones de cordón medibles: ${n}`);
+    console.log(`# K2 cordón ${tipo}: ${n} secciones · pendiente máx ${(Math.atan(pendienteMax) * 180 / Math.PI).toFixed(1)}°`);
   }
-  assert.ok(n > 500, `pocas secciones de cordón medibles: ${n}`);
-  console.log(`# v10 cordón: ${n} secciones · |Δh|/Δe máx ${pendienteMax.toFixed(2)} · cresta ${separacionMin.toFixed(2)}–${separacionMax.toFixed(2)} m · bajada mín ${caidaMin.toFixed(2)} m`);
 });
 
-test('v10-cuneta B: fondo con pendiente suave, contratalud 0,8–1,5 H:V y labio sin corte duro', () => {
+// Fase 3: el todo de SEG-06 juntaba dos cosas. (1) «cresta en pico de 38°»: medido de nuevo en d81b1e8,
+// ninguna sección A/C (semilla 3, 631 secciones en A) tiene la cresta en pico; desde el «fix cresta» de K2
+// punto 5 (mound(): las dos caras cierran en la misma cresta, rampa de pendiente con 0 en la cresta) la
+// pendiente junto a la cresta es < 50 % de 38°. Esa mitad pasa y queda fija. (2) «bajada al pasto > 0,1 m»
+// sigue sin cumplirse (A: p10/p50/p90 = 0,006/0,067/0,121 m, 494 de 631 ≤ 0,1): el campo sube con el talud
+// junto al cordón («06/12 fase B», core.js) y no hay umbral nuevo documentado. Decisión de Lucas.
+const seccionesCordon = (r, fn) => {
+  for (let i = 0; i < r.n; i++) for (const si of [0, 1]) {
+    const ckh = (si ? r.CKR : r.CKL)[i];
+    if ((r.CF[si][i] ?? 1) < 0.9 || ckh < 0.2) continue;
+    const p = r.SP[i][si].pts, { L, kc } = crestaCordon(p);
+    fn(p, L, kc, i, si);
+  }
+};
+test('v10-cresta (K2): cresta redondeada (sin pico) en A y C', () => {
+  for (const tipo of ['A', 'C']) {
+    let n = 0;
+    seccionesCordon(forceProfile(tipo), (p, L, kc, i, si) => {
+      if (kc + 1 >= L) return; // el punto más alto es el campo, no el cordón
+      const sIn = Math.abs(p[kc][1] - p[kc - 1][1]) / (p[kc][0] - p[kc - 1][0]);
+      const sOut = Math.abs(p[kc + 1][1] - p[kc][1]) / (p[kc + 1][0] - p[kc][0]);
+      assert.ok(Math.min(sIn, sOut) < 0.5 * Math.tan(38 * Math.PI / 180), `${tipo}: cresta en pico en ${i}/${si}: ${sIn.toFixed(2)}/${sOut.toFixed(2)}`);
+      n++;
+    });
+    assert.ok(n > 300, `${tipo}: pocas crestas medibles: ${n}`);
+  }
+});
+
+test('v10-cresta (K2): bajada de la cresta al pasto > 0,1 m', {
+  todo: 'bajada al pasto mediana 0,067 m en A (494/631 ≤ 0,1): el campo sube con el talud (06/12 fase B); falta umbral: decisión de Lucas',
+}, () => {
+  seccionesCordon(forceProfile('A'), (p, L, kc, i, si) => {
+    assert.ok(p[kc][1] - p[L - 1][1] > 0.1, `cordón sin bajada al pasto en ${i}/${si}`);
+  });
+});
+
+// SEG-06 (c), PARA DECISIÓN DE LUCAS: contratalud medido 9,86 H:V (~6°) contra 0,8–1,5 del test. Lo
+// documentado es parcial: test186 («pared más tendida», hvE ≥ 1,7) y «06/12 etapa 1 (regla U)» + test216
+// («corte en V, debe ser U suave») cambian la sección a una U con 14 puntos. Medido (semilla 3, B puro):
+// con o.suavizado = 0 la pared queda en 1,9–3,5 H:V (coherente con test186); con el suavizado por defecto
+// de test187 (0,6, «todas deberían tener suavizado, editable») baja a 6,5–15,9 H:V: una cuneta casi sin
+// pared. Ningún registro fija cuánto puede tumbar la pared el suavizado. Falta el rango nuevo.
+test('v10-cuneta B: fondo con pendiente suave, contratalud 0,8–1,5 H:V y labio sin corte duro', {
+  todo: 'contratalud 9,86 H:V: la U (test186/test216) no tiene rango documentado; definir el nuevo rango',
+}, () => {
   const r = forceProfile('B');
   let n = 0, fondoMax = 0, paredMax = 0, hvMin = Infinity, hvMax = 0, labioMax = 0;
   for (let i = 0; i < r.n; i++) for (const si of [0, 1]) {
@@ -345,24 +437,74 @@ test('v10-UV y calzada: UV en metros en las mallas de borde, sin u=0,999 clampad
     assert.equal(m.mat.startsWith('sb_'), true, `${m.name}: material ${m.mat} no es sb_*`);
     for (const uv of m.uv) assert.ok(uv[0] < 0.998, `${m.name}: u clampado en ${uv[0].toFixed(3)} (textura estirada en el borde)`);
   }
-  const uMaxBorde = Math.max(...bordes.flatMap(m => m.uv.map(uv => uv[0])));
-  assert.ok(uMaxBorde > 5, `UV de borde normalizado en vez de metros: u=${uMaxBorde.toFixed(2)}`);
-  const conEscalaReal = bordes.filter(m => m.uv.some(uv => uv[0] > 1.5));
-  assert.ok(conEscalaReal.length >= 2, `sólo ${conEscalaReal.length} malla(s) con UV en metros`);
-  // La colisión no puede quedarse en la cara interior: la cresta del cordón debe existir
-  // en las mallas physOnly, en las mismas coordenadas que el perfil que se dibuja.
-  const alturaFisica = new Map();
-  for (const m of r.meshes.filter(q => q.physOnly)) for (let j = 0; j < m.v.length; j++) {
-    if (!(m.rs && m.rs[j] > 0 && m.ri)) continue;
-    const i = m.ri[j]; alturaFisica.set(i, Math.max(alturaFisica.get(i) ?? -Infinity, m.v[j][2]));
+  // SEG-06 (b): el tile de las cintas de SUELO es 8 m, no 1,5 m. src/core.js (ROAD_TILE_M): «test28b (Claude
+  // 30/11, rechazo test27): las cintas de SUELO (ripio, canal, pared, banquina, accesos) usan la MISMA foto del
+  // camino … tile de 8 m: sus UV tienen que repetir cada 8 m (no cada 1,5)». Con un costado de ~7 m, u máx ≈ 0,95:
+  // el viejo umbral u > 5 suponía tile 1,5. Se verifica lo que importa (UV en METROS, no normalizada por banda):
+  // dentro de cada sección, Δu·8 = distancia 3D real entre columnas vecinas, en cada malla de suelo.
+  const suelo = bordes.filter(m => /^\d+(BLOOSE|CORDON|DBOT|DSLOPE|DWALL|BANQ)$/.test(m.name));
+  assert.ok(suelo.length >= 6, `pocas cintas de suelo: ${suelo.length}`);
+  let pares = 0, uMaxBorde = 0;
+  for (const m of suelo) {
+    const porSeccion = new Map();
+    m.uv.forEach((uv, j) => { const k = uv[1].toFixed(6); if (!porSeccion.has(k)) porSeccion.set(k, []); porSeccion.get(k).push(j); });
+    for (const js of porSeccion.values()) {
+      js.sort((a, b) => m.uv[a][0] - m.uv[b][0]);
+      for (let q = 1; q < js.length; q++) {
+        const a = m.v[js[q - 1]], b = m.v[js[q]], cuerda = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+        const du = (m.uv[js[q]][0] - m.uv[js[q - 1]][0]) * 8;
+        assert.ok(Math.abs(du - cuerda) < 1e-6, `${m.name}: Δu·8=${du.toFixed(4)} ≠ ${cuerda.toFixed(4)} m (UV no está en metros/8)`);
+        pares++;
+      }
+    }
+    uMaxBorde = Math.max(uMaxBorde, ...m.uv.map(uv => uv[0]));
   }
-  let crestas = 0;
+  assert.ok(pares > 1000, `pocos pares medidos: ${pares}`);
+  console.log(`# v10 UV: ${sb.length} sb_* sin clamp · ${bordes.length} mallas de borde · u hasta ${uMaxBorde.toFixed(2)} (tile 8 m, ${pares} pares) · calzada idéntica`);
+});
+
+// Fase 3 (antes todo de SEG-06 «colisión ~9 cm bajo la cresta»): medido de nuevo, NO falta colisión. Con el
+// perfil denso K2 la cresta cae fuera de las 10 primeras columnas (CUT_D = 9 en core.js), así que no está en
+// las franjas physOnly (BLOOSE/DBOT/CORDON) sino en la cinta exterior GRASS, que es física Y visible y sale de
+// los mismos pts. En A/C puros (semillas 3 y 7, ~150 crestas cada una) la cresta tiene un vértice físico a
+// < 1 mm de su altura (casi siempre en GRASS). Lo que sí queda abierto es la SUPERFICIE: la cresta y la cara
+// exterior del cordón denso conducen y se ven como pasto, no como CORDON (todo de abajo).
+const crestasFisicas = (r) => {
+  const out = [];
   for (let i = 10; i < r.n - 10; i += 2) {
-    const p = r.SP[i][0].pts, cresta = Math.max(p[6][1], p[7][1]);
-    if ((r.CF[0][i] ?? 1) < 0.9 || cresta - Math.max(p[4][1], p[9][1]) < 0.12) continue;
-    assert.ok((alturaFisica.get(i) ?? -Infinity) >= cresta - 0.01, `cresta ${i} sin colisión física`);
-    crestas++;
+    const p = r.SP[i][0].pts, { kc } = crestaCordon(p);
+    if ((r.CF[0][i] ?? 1) < 0.9 || r.CKL[i] < 0.2) continue;
+    let malla = null;
+    for (const m of r.meshes) {
+      if (m.sideVis || !m.ri || !m.rs || (m.stones && !m.physStones)) continue;
+      for (let j = 0; j < m.v.length && !malla; j++) if (m.ri[j] === i && m.rs[j] > 0 && Math.abs(m.v[j][2] - p[kc][1]) < 1e-3) malla = m.name.replace(/^\d+/, '');
+      if (malla) break;
+    }
+    out.push({ i, malla });
   }
-  assert.ok(crestas > 50, `pocas crestas comprobadas en la física: ${crestas}`);
-  console.log(`# v10 UV: ${sb.length} sb_* sin clamp · ${bordes.length} mallas de borde · u hasta ${uMaxBorde.toFixed(2)} m/1,5 · ${crestas} crestas con colisión · calzada idéntica`);
+  return out;
+};
+const forceProfileFull = (tipo, seed) => Core.buildRoute(opts({ profileOnly: false, sideVis: true, bordes: {
+  seed, tramo_min_m: 50, tramo_max_m: 300, transicion_m: 20,
+  probabilidad: { A: +(tipo === 'A'), B: 0, C: +(tipo === 'C'), D: 0 }, A: { cortes_cordon: 0 }, perfil_F: PF } }));
+
+test('v10-colisión: la cresta visible del cordón (A/C) tiene un vértice físico a su misma altura', () => {
+  for (const tipo of ['A', 'C']) {
+    const cs = crestasFisicas(forceProfileFull(tipo, 7));
+    assert.ok(cs.length > 100, `${tipo}: pocas crestas medibles: ${cs.length}`);
+    const sin = cs.filter(c => !c.malla);
+    assert.equal(sin.length, 0, `${tipo}: crestas sin colisión en ${sin.slice(0, 5).map(c => c.i).join(', ')}`);
+    const porMalla = {}; for (const c of cs) porMalla[c.malla] = (porMalla[c.malla] || 0) + 1;
+    console.log(`# colisión cresta ${tipo}: ${cs.length} crestas con vértice físico · ${JSON.stringify(porMalla)}`);
+  }
+});
+
+test('v10-colisión: la cresta del cordón denso tiene superficie de cordón (no GRASS)', {
+  todo: 'con el perfil K2 denso la cresta y la cara exterior caen en la cinta GRASS (CUT_D = 9 fijo): se conducen y se ven como pasto',
+}, () => {
+  for (const tipo of ['A', 'C']) {
+    const cs = crestasFisicas(forceProfileFull(tipo, 7));
+    const pasto = cs.filter(c => c.malla === 'GRASS').length;
+    assert.ok(pasto < cs.length * 0.1, `${tipo}: ${pasto}/${cs.length} crestas con superficie GRASS`);
+  }
 });

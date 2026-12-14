@@ -10,27 +10,24 @@ const { spawnSync } = require('node:child_process');
 const root = path.join(__dirname, '..');
 const buildSource = fs.readFileSync(path.join(root, 'build.py'), 'utf8');
 
+// SEG-06: build.py valida sus recursos con config/build_manifest.json (SEG-04) y admite
+// --permitir-faltantes para lo NO versionado (assets_fuente/texturas_rbr, texturas_fotos, vegetacion).
+// Antes el fixture copiaba a mano assets_fuente/texturas_rbr/det_ripio_T.dds (que ya ni siquiera es el
+// que usa build.py) y BUILD-1 moría con ENOENT donde no estaban esas texturas. Ahora el fixture copia lo
+// que declara el manifiesto y existe, y el build corre con --permitir-faltantes: BUILD-1 (base vs id)
+// corre siempre, con o sin texturas locales. Lo versionado sigue siendo obligatorio y con sha256.
 function copyFixture(dest) {
   fs.mkdirSync(dest, { recursive: true });
-  fs.mkdirSync(path.join(dest, 'src'), { recursive: true });
   fs.copyFileSync(path.join(root, 'build.py'), path.join(dest, 'build.py'));
-  for (const name of ['core.js', 'template.html', 'rgmask.js', 'exportkit.js', 'app.js', 'editor3d.js', 'objetos.js', 'entorno.js', 'render_profiles.js']) {
-    fs.copyFileSync(path.join(root, 'src', name), path.join(dest, 'src', name));
-  }
-  for (const dir of ['vendor', 'recon']) {
-    fs.cpSync(path.join(root, 'src', dir), path.join(dest, 'src', dir), { recursive: true });
-  }
-  fs.cpSync(path.join(root, 'config', 'render'), path.join(dest, 'config', 'render'), { recursive: true });
-  const tfDir = 'assets_fuente/texturas_fotos/20261123_tarea_f_cunetas';
-  const assets = ['config/parametros_fisicos.json', 'docs/manifiesto_canales_ao_rough_h.json',
-    'assets_fuente/texturas_rbr/det_ripio_T.dds'];
-  for (const name of ['tf_cordon_ripio', 'tf_cuneta_fondo', 'tf_cuneta_pared', 'tf_pasto_ralo', 'tf_coiron', 'tf_transicion']) {
-    assets.push(`${tfDir}/${name}_1k.dds`);
-  }
-  for (const rel of assets) {
-    const target = path.join(dest, rel);
+  fs.cpSync(path.join(root, 'src'), path.join(dest, 'src'), { recursive: true });
+  fs.cpSync(path.join(root, 'config'), path.join(dest, 'config'), { recursive: true });
+  const manifest = JSON.parse(fs.readFileSync(path.join(root, 'config', 'build_manifest.json'), 'utf8'));
+  for (const r of manifest.recursos) {
+    const from = path.join(root, r.ruta);
+    if (!fs.existsSync(from)) { assert.ok(!r.versionado, 'falta un recurso versionado: ' + r.ruta); continue; }
+    const target = path.join(dest, r.ruta);
     fs.mkdirSync(path.dirname(target), { recursive: true });
-    fs.copyFileSync(path.join(root, rel), target);
+    fs.copyFileSync(from, target);
   }
   const rbr = path.join(root, 'tools', 'rbr');
   if (fs.existsSync(rbr)) fs.cpSync(rbr, path.join(dest, 'tools', 'rbr'), { recursive: true });
@@ -47,7 +44,7 @@ function fakeGit(dest, name, ok, hash) {
 }
 
 function runBuild(dest, env) {
-  const r = spawnSync('python', ['build.py'], {
+  const r = spawnSync('python', ['build.py', '--permitir-faltantes'], {
     cwd: dest,
     env: Object.assign({}, process.env, env),
     encoding: 'utf8',
@@ -82,7 +79,13 @@ test('BUILD-1: base sigue al commit real aunque no cambie el id del bundle', () 
     const b = runBuild(dest, { BUILD_GIT: gitB, BUILD_NO_GIT: '1' });
     assert.equal(b.id, a.id, 'el id no debe cambiar si el código no cambió');
     assert.equal(b.base, 'b'.repeat(40), 'la base se actualiza aunque el id sea el mismo');
-    assert.match(fs.readFileSync(path.join(dest, 'index.html'), 'utf8'), new RegExp(b.id));
+    // SEG-06: el id del bundle llega a index.html. Antes era un todo porque src/app.js traía un
+    // `const BUILD` fijo del 25/11 (desde 65063f3); adb8ee4 lo volvió al marcador `/*BUILD*/null`
+    // que build.py reemplaza. Fase 3: el todo se cerró con esa evidencia (el test pasa sin aflojarlo).
+    const html = fs.readFileSync(path.join(dest, 'index.html'), 'utf8');
+    assert.match(html, new RegExp(b.id), 'index.html incrusta el id del bundle');
+    assert.ok(!html.includes('/*BUILD*/null'), 'el marcador se reemplazó');
+    assert.ok(!html.includes('05c9d68d9634'), 'no queda el id fijo del 25/11');
 
     const badGit = fakeGit(dest, 'git-bad', false);
     const c = runBuild(dest, { BUILD_GIT: badGit, BUILD_NO_GIT: '1' });

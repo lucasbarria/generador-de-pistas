@@ -1,0 +1,8 @@
+[
+{
+"name": "ditchbot.dds",
+"op": "mip1",
+"antes": "4096x4096 DXT1 13mips 11184952B",
+"despues": "2048x2048 DXT1 12mips 2796344B"
+}
+]

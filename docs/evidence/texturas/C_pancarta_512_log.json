@@ -1,0 +1,116 @@
+[
+{
+"name": "ml_t_G.dds",
+"op": "dedupe",
+"antes": "699176B",
+"despues": "alias de ml_t_R.dds"
+},
+{
+"name": "ml_t_B.dds",
+"op": "dedupe",
+"antes": "699176B",
+"despues": "alias de ml_t_R.dds"
+},
+{
+"name": "ml_t_A.dds",
+"op": "dedupe",
+"antes": "699176B",
+"despues": "alias de ml_t_R.dds"
+},
+{
+"name": "loose.dds",
+"op": "h/2",
+"antes": "4096x4096 DXT1 13mips 11184952B",
+"despues": "4096x2048 DXT1 10mips 5592528B"
+},
+{
+"name": "verge.dds",
+"op": "dedupe",
+"antes": "11184952B",
+"despues": "alias de ditchbot.dds"
+},
+{
+"name": "rs_0.dds",
+"op": "h/2",
+"antes": "4096x4096 DXT1 13mips 11184952B",
+"despues": "4096x2048 DXT1 10mips 5592528B"
+},
+{
+"name": "rs_0.dds",
+"op": "dedupe",
+"antes": "5592528B",
+"despues": "alias de loose.dds"
+},
+{
+"name": "rs_1.dds",
+"op": "h/2",
+"antes": "4096x4096 DXT1 13mips 11184952B",
+"despues": "4096x2048 DXT1 10mips 5592528B"
+},
+{
+"name": "rs_1.dds",
+"op": "dedupe",
+"antes": "5592528B",
+"despues": "alias de loose.dds"
+},
+{
+"name": "rs_2.dds",
+"op": "h/2",
+"antes": "4096x4096 DXT1 13mips 11184952B",
+"despues": "4096x2048 DXT1 10mips 5592528B"
+},
+{
+"name": "rs_2.dds",
+"op": "dedupe",
+"antes": "5592528B",
+"despues": "alias de loose.dds"
+},
+{
+"name": "rs_3.dds",
+"op": "h/2",
+"antes": "4096x4096 DXT1 13mips 11184952B",
+"despues": "4096x2048 DXT1 10mips 5592528B"
+},
+{
+"name": "rs_3.dds",
+"op": "dedupe",
+"antes": "5592528B",
+"despues": "alias de loose.dds"
+},
+{
+"name": "rs_4.dds",
+"op": "h/2",
+"antes": "4096x4096 DXT1 13mips 11184952B",
+"despues": "4096x2048 DXT1 10mips 5592528B"
+},
+{
+"name": "rs_4.dds",
+"op": "dedupe",
+"antes": "5592528B",
+"despues": "alias de loose.dds"
+},
+{
+"name": "rs_5.dds",
+"op": "h/2",
+"antes": "4096x4096 DXT1 13mips 11184952B",
+"despues": "4096x2048 DXT1 10mips 5592528B"
+},
+{
+"name": "rs_5.dds",
+"op": "dedupe",
+"antes": "5592528B",
+"despues": "alias de loose.dds"
+},
+{
+"name": "banner.dds",
+"op": "mip1",
+"antes": "1024x1024 BGRA32 11mips 5592532B",
+"despues": "512x512 BGRA32 10mips 1398228B"
+},
+{
+"name": "rock.dds",
+"op": "dedupe",
+"antes": "1398228B",
+"despues": "alias de boulder.dds"
+}
+]

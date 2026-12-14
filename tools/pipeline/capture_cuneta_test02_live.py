@@ -67,6 +67,57 @@ VIEWS = {
                       'look_ahead_m': 10.0, 'look_right_m': 0.0,
                       'look_down_m': 0.15, 'fov': 76},
     },
+    # spec3 §10 (Claude 07/12): vistas A/D/E/F del escenario de validación
+    'talud_lateral': {
+        'label': 'A · talud de costado (desde el camino)',
+        'view': 'window',
+        'overrides': {'height_m': 0.90, 'right_m': 0.50, 'ahead_m': 0.0,
+                      'look_ahead_m': 2.0, 'look_right_m': 8.0,
+                      'look_down_m': 0.20, 'fov': 70},
+    },
+    'vegetacion': {
+        'label': 'D · vegetación sobre el talud',
+        'view': 'window',
+        'overrides': {'height_m': 1.20, 'right_m': 5.50, 'ahead_m': -3.0,
+                      'look_ahead_m': 8.0, 'look_right_m': 2.0,
+                      'look_down_m': 0.60, 'fov': 70},
+    },
+    'vista_general': {
+        'label': 'F · vista general del tramo',
+        'view': 'window',
+        'overrides': {'height_m': 3.50, 'right_m': -1.0, 'ahead_m': -6.0,
+                      'look_ahead_m': 40.0, 'look_right_m': 2.0,
+                      'look_down_m': 2.0, 'fov': 70},
+    },
+    'charcos': {
+        'label': 'agua en la cuneta izquierda y suelo mojado (sesión 2)',
+        'view': 'window',
+        'overrides': {'height_m': 1.10, 'right_m': 0.8, 'ahead_m': -2.5,
+                      'look_ahead_m': 5.5, 'look_right_m': 2.4,
+                      'look_down_m': 1.1, 'fov': 66},
+    },
+    # Claude 09/12: árbol cercano a la izquierda (barba de viejo, inclinación, color de hoja) y carteles a la derecha
+    'arbol_cerca': {
+        'label': 'árboles de la izquierda de cerca (barba de viejo)',
+        'view': 'window',
+        'overrides': {'height_m': 2.0, 'right_m': -9.0, 'ahead_m': 30.0,
+                      'look_ahead_m': 16.0, 'look_right_m': -9.0,
+                      'look_down_m': -1.5, 'fov': 45},
+    },
+    'arbol_cerca2': {
+        'label': 'árboles de la izquierda más adelante',
+        'view': 'window',
+        'overrides': {'height_m': 2.0, 'right_m': -12.0, 'ahead_m': 50.0,
+                      'look_ahead_m': 14.0, 'look_right_m': -10.0,
+                      'look_down_m': -1.5, 'fov': 45},
+    },
+    'carteles': {
+        'label': 'carteles puestos a mano (derecha, 30-80 m)',
+        'view': 'window',
+        'overrides': {'height_m': 1.30, 'right_m': 0.0, 'ahead_m': 0.0,
+                      'look_ahead_m': 40.0, 'look_right_m': 0.0,
+                      'look_down_m': 0.3, 'fov': 40},
+    },
     'camino_adelante': {
         'label': 'camino adelante (piso)',
         'view': 'window',
@@ -308,6 +359,9 @@ def execute(args: argparse.Namespace) -> dict:
                                f'{float(args.sun_angle):.2f}')
     generated = ini_set_or_add(generated, 'LIGHTING', '__CM_WEATHER_TYPE',
                                str(args.weather_type))
+    if getattr(args, 'rain', 0) > 0:  # sesión 2: lluvia para validar RainFX (claves que escribe Content Manager)
+        for _k, _v in (('__CM_RAIN_AMOUNT', args.rain), ('__CM_RAIN_WETNESS', min(1.0, args.rain + 0.2)), ('__CM_RAIN_WATER', args.rain)):
+            generated = ini_set_or_add(generated, 'WEATHER', _k, f'{float(_v):.2f}')
     race.write_bytes(generated)
     (run / 'race_ini_generated.ini').write_bytes(generated)
 
@@ -450,13 +504,22 @@ def main() -> int:
     ap.add_argument('--weather', default='8_rio_grande_nublado_v3')
     ap.add_argument('--weather-type', type=int, default=18)
     ap.add_argument('--sun-angle', type=float, default=60.0)
+    ap.add_argument('--rain', type=float, default=0.0)
+    # Claude 10/12 (auditoría de superficies): vistas extra desde un JSON {nombre: {label, view, overrides}}; con --views-only solo esas
+    ap.add_argument('--views-json', default='')
+    ap.add_argument('--views-only', action='store_true')
     args = ap.parse_args()
+    if args.views_json:
+        extra = json.loads(Path(args.views_json).read_text(encoding='utf-8'))
+        if args.views_only: VIEWS.clear()
+        VIEWS.update(extra)
     if not args.execute:
         print(json.dumps({'mode': 'plan', 'track': args.track,
                           'weather': args.weather, 'views': list(VIEWS),
                           'profile': str(DEFAULT_PROFILE)}, indent=2))
         return 0
-    print(json.dumps(execute(args), ensure_ascii=False, indent=2))
+    # 10/12: la consola de Windows (cp1252) no imprime '→' de las etiquetas: la captura salía bien pero el proceso terminaba con error
+    print(json.dumps(execute(args), ensure_ascii=True, indent=2))
     return 0
 
 

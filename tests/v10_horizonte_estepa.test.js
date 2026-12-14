@@ -134,14 +134,29 @@ test('CSP GrassFX config spawns sparse dry grass without new materials', () => {
   ] };
   const ini = cspExtConfig(R);
   assert.match(ini, /GRASS_MATERIALS = tc_\?, grass, side_b/);
-  assert.match(ini, /OCCLUDING_MATERIALS = rs_\?, gravel/);
+  // SEG-06 (b): test75 (src/entorno.js, cspExtConfig): «ripio/cuneta ya no tapan el pasto 3D vecino
+  // (quedaba una franja plana junto a la cuneta)». gravel salió de OCCLUDING_MATERIALS a propósito.
+  assert.match(ini, /^OCCLUDING_MATERIALS = rs_\?\r?$/m);
+  assert.doesNotMatch(ini, /^OCCLUDING_MATERIALS = .*gravel/m, 'test75: el ripio no tapa el pasto 3D');
   assert.match(ini, /OCCLUDING_MATERIALS_ALPHA = sb_\?, verge/);
   // v17 (Lucas 30/11 'el pasto es chato'): las matas de coirón 3D (tuft) ya NO se ocultan con GrassFX
   assert.doesNotMatch(ini, /ORIGINAL_GRASS_MATERIALS = tuft/);
-  assert.match(ini, /MASK_RED_THRESHOLD = 0\.45/);
-  assert.match(ini, /SHAPE_SIZE = 1\.6/); // v17: pasto de estepa más alto
+  // SEG-06 (b): test64 (src/entorno.js: «suelo oliva (test59) → que crezca en todo el pasto»): la máscara
+  // roja se abrió del todo (0,45 → 1) a propósito.
+  assert.match(ini, /^MASK_RED_THRESHOLD = 1\r?$/m);
   assert.match(ini, /Meshes = far_terreno\?/);
   assert.doesNotMatch(ini, /verde|green/i);
+});
+
+// SEG-06 (c), PARA DECISIÓN DE LUCAS: docs/ESTADO_GENERAL.md:7 registra «GrassFX más alto (SHAPE_SIZE 1,6)
+// (test19)» y el código (entorno.js, mismo comentario v17 «pasto de estepa más alto») escribe 1.3. No hay
+// registro del cambio 1,6 → 1,3. Se deja como todo con la expectativa documentada, sin aflojarla.
+test('CSP GrassFX: SHAPE_SIZE documentado 1,6 (test19)', {
+  todo: 'decisión no documentada: entorno.js escribe SHAPE_SIZE = 1.3; ESTADO_GENERAL.md:7 dice 1,6 (test19)',
+}, () => {
+  const cspExtConfig = new Function('return ' + grabFn('cspExtConfig'))();
+  const ini = cspExtConfig({ meshes: [{ mat: 'grass' }, { mat: 'rs_1' }] });
+  assert.match(ini, /SHAPE_SIZE = 1\.6/);
 });
 
 test('preview grass tufts are ochre with a low-frequency edge fade', () => {

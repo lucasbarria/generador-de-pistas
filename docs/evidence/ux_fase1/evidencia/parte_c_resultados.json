@@ -1,0 +1,14 @@
+{
+ "apagados_al_iniciar": {
+  "geo_lomo_central": false,
+  "geo_cunetas_v5": false
+ },
+ "apagados_tras_reset": {
+  "geo_lomo_central": false,
+  "geo_cunetas_v5": false
+ },
+ "ayuda_hover_gen": "ℹ️ Generar: arma el tramo en 3D con todo lo elegido. Después podés revisarlo en la vista 3D y editarlo.",
+ "HELP_claves": 106,
+ "controles_con_ayuda": 58,
+ "controles_total": 184
+}

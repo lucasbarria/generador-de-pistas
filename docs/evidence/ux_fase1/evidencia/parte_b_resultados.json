@@ -1,0 +1,325 @@
+{
+ "gen1_s": 266,
+ "gen1": {
+  "meshes": 159,
+  "bib": 41,
+  "bibTipos": {
+   "P4_piedra_partida": 7,
+   "P5_piedrita": 10,
+   "P3_laja_plana": 3,
+   "P2_canto_redondeado": 2,
+   "NIRE": 8,
+   "L_REN": 11
+  },
+  "bordesSeedMeta": 1,
+  "bordesIzq": {
+   "A": 209
+  },
+  "bordesDer": {
+   "C": 152,
+   "D": 57
+  },
+  "bordesHash": "209:417:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+  "density": "1",
+  "preset": "ripio_rio_grande",
+  "total": 415
+ },
+ "gen1_log": "arro y suelo húmedo cerca de ríos y arroyos, pasto más seco en lo alto; bordes irregulares, sin cortes rectos.\nPiedras al costado: 22 (10 grandes con choque).\nCunetas: 0.42 km de camino con cuneta (piso resbaladizo).\nMontículos de tierra a los costados: 11. Pozos en la ruta: 13.\nCostados (catálogo de fotos de Ushuaia, mismo bioma): pasto seco con piedras semienterradas. 20,356 matas de pasto 3D (sin choque), 592 piedras sueltas en las lomas y taludes, montículos y piedras semienterradas.\nHorizonte: bajando elevación de 33 × 33 km…\nHorizonte: terreno lejano hasta 15 km con el modelo de elevación (z11) y curvatura de la Tierra · 26,560 vértices · celdas de 30 m cerca a 1778 m lejos · sin datos de OSM (no respondió) · 1 casco(s) de estancia (sin dato en OSM: lugar al azar con la semilla) · sin líneas eléctricas en OSM · 2794 postes de alambrado siguiendo el camino fuera del tramo (15.8 s).\nPlantando vegetación…\n2 árboles cerca del camino con tronco sólido (se choca).\nBosque 3D: 4 árboles con tronco, ramas y racimos con volumen (hasta 40 m del camino), 11 en 3D simplificado (hasta 200 m), 0 arbustos con tallos y 0 troncos caídos. Lejos (más de 320 m de la cámara) quedan láminas livianas, que a esa distancia no se distinguen. Assetto Corsa cambia de nivel solo con la distancia (lodIn/lodOut).\nControl de calidad del bosque: troncos 3D ✓ · copas de racimos en varias direcciones ✓ · árboles de láminas visibles a menos de 320 m: ninguno ✓ · triángulos: cerca 0 mil, media 3 mil, lejos 0 mil.\nVegetación: 19 árboles.\nClasificación de vegetación: 3 fotos confirmadas citan lenga; este tramo queda fuera del piloto Aguas Blancas: sin evidencia fotográfica local. Tipos estimados = OSM/satélite; el resto es procedural. Detalle en VEGETACION.txt del ZIP.\nAgua (humedo): 0 charcos en cunetas, 0 en huellas, 1 en pozos (semilla 7).\nVista previa final: 1.0 ms por cuadro (medido). La exportación no cambia.\nListo en 254.7 s · 0.41 km · 571,792 vértices, 552,350 triángulos.\nChequeo automático: caras degeneradas 0 · cuchillas 0 · vértices NaN 0 · cambios fuera del tramo 0 · NaN en parámetros 0 · sprites con alfa mal 4 — leaves: borde transparente negro (sin sangrado de color); tree: borde transparente negro (sin sangrado de color); leavesc: borde transparente negro (sin sangrado de color); leavesb: borde transparente negro (sin sangrado de color)\nCielo: panorama HDRI de Poly Haven (overcast soil puresky, CC0); luz del cielo y dirección del sol sacadas del panorama; bruma exponencial.",
+ "tras_gen_visibles": {
+  "zip": true,
+  "dl": false,
+  "viewer": true,
+  "editor": true,
+  "exportSafe": ""
+ },
+ "vista3d_tras_clic": {
+  "vpanel": "block",
+  "sel": "Punto en 0.038 km",
+  "tools": "🏠 Objetos y árboles\n⇕ Altura / pendiente\n⤴ Salto\n◠ Lomada\n◡ Depresión\n↔ Ancho\n✋ Curva\n🟫 Piso y cuneta\n🚧 Barrera\n🌉 Puente / túnel",
+  "edState": "Todo confirmado"
+ },
+ "validar": "1 zonas para revisar · desvío medio 0.27 m, máx. 1.69 m · ● 1 posible error de medición\n● km 0.40 · pico en el dato de elevación · posible error de medición\nse aparta de sus vecinos más de 3 m",
+ "gen2_s": 242,
+ "gen2": {
+  "meshes": 162,
+  "bib": 41,
+  "bibTipos": {
+   "P4_piedra_partida": 7,
+   "P5_piedrita": 10,
+   "P3_laja_plana": 3,
+   "P2_canto_redondeado": 2,
+   "NIRE": 8,
+   "L_REN": 11
+  },
+  "bordesSeedMeta": 2,
+  "bordesIzq": {
+   "A": 115,
+   "B": 94
+  },
+  "bordesDer": {
+   "D": 101,
+   "B": 68,
+   "C": 40
+  },
+  "bordesHash": "209:417:AAAAAAAAAAAAAAAAABBBBBBBBBBBBB",
+  "density": "1",
+  "preset": "ripio_rio_grande",
+  "total": 415
+ },
+ "export": "ok 252719477",
+ "export_s": 19,
+ "export_log": "Lejos (más de 320 m de la cámara) quedan láminas livianas, que a esa distancia no se distinguen. Assetto Corsa cambia de nivel solo con la distancia (lodIn/lodOut).\nControl de calidad del bosque: troncos 3D ✓ · copas de racimos en varias direcciones ✓ · árboles de láminas visibles a menos de 320 m: ninguno ✓ · triángulos: cerca 0 mil, media 3 mil, lejos 0 mil.\nVegetación: 19 árboles.\nClasificación de vegetación: 3 fotos confirmadas citan lenga; este tramo queda fuera del piloto Aguas Blancas: sin evidencia fotográfica local. Tipos estimados = OSM/satélite; el resto es procedural. Detalle en VEGETACION.txt del ZIP.\nAgua (humedo): 0 charcos en cunetas, 0 en huellas, 1 en pozos (semilla 7).\nListo en 238.6 s · 0.41 km · 569,725 vértices, 548,059 triángulos.\nChequeo automático: caras degeneradas 0 · cuchillas 0 · vértices NaN 0 · cambios fuera del tramo 0 · NaN en parámetros 0 · sprites con alfa mal 4 — leaves: borde transparente negro (sin sangrado de color); tree: borde transparente negro (sin sangrado de color); leavesc: borde transparente negro (sin sangrado de color); leavesb: borde transparente negro (sin sangrado de color)\nEste navegador no soporta guardado streaming a disco (File System Access API). Se usará fallback en memoria para el ZIP; el KN5 se checkpoint-ea antes de empaquetar.\nBiblioteca fusión: 26 instancias completas en 5 mallas (BIB_BARK_1·2732v·2880f, BIB_LEAVESB_2·6170v·2468f, BIB_USNEA_3·496v·248f, BIB_LEAVESC_4·2350v·940f, BIB_ROCK_5·1524v·2960f); 15 lejanas siguen con el bosque procedural\nBiblioteca: 37 archivos (mallas + texturas + manifiesto) para 41 instancias\nNormales: 28,130 vértices de unión suavizados entre 172 mallas de suelo.\nIA: trazada de carrera (se abre hasta 0.0 m del centro), velocidad máx. 186 km/h. Cámaras de repetición: data/cameras_1.ini.\nAlineación: Minimapa (map.png + map.ini): error máximo 0.00 px (0.00 m). Escala 1.000 m/px, origen X 207.1, Z 95.7. · Línea de IA (ai/fast_lane.ai) contra el centro del camino en el .kn5: separación máxima 1.00 m en 195 puntos. Largo 414.9 m, 209 puntos. · Trazado original (mapa/GPS) contra el eje generado: corrimiento medio 0.49 m, máximo 0.99 m (el máximo suele estar en curvas suavizadas).\nValidación: 1 zonas para revisar (detalle en VALIDACION.txt y en el mapa).\nLayouts: «ida» y «vuelta» en la misma pista (un solo .kn5 compartido; cada sentido con su largada, llegada, IA y cámaras). En Content Manager aparecen como dos variantes del tramo.\nZIP listo en memoria (fallback): 252.7 MB.",
+ "zip": {
+  "n": 60,
+  "files": [
+   [
+    "biblioteca/ROCAS_P4_piedra_partida.obj",
+    14741
+   ],
+   [
+    "biblioteca/ROCAS_P4_piedra_partida.mtl",
+    596
+   ],
+   [
+    "biblioteca/roca_piedra_grande_7006_albedo.png",
+    395105
+   ],
+   [
+    "biblioteca/roca_piedra_grande_7006_normal.png",
+    594150
+   ],
+   [
+    "biblioteca/roca_gris_7013_albedo.png",
+    270985
+   ],
+   [
+    "biblioteca/roca_gris_7013_normal.png",
+    516595
+   ],
+   [
+    "biblioteca/ROCAS_P5_piedrita.obj",
+    15117
+   ],
+   [
+    "biblioteca/ROCAS_P5_piedrita.mtl",
+    600
+   ],
+   [
+    "biblioteca/ROCAS_P3_laja_plana.obj",
+    57743
+   ],
+   [
+    "biblioteca/ROCAS_P3_laja_plana.mtl",
+    598
+   ],
+   [
+    "biblioteca/ROCAS_P2_canto_redondeado.obj",
+    53840
+   ],
+   [
+    "biblioteca/ROCAS_P2_canto_redondeado.mtl",
+    600
+   ],
+   [
+    "biblioteca/NIRE_v1_4variantes.obj",
+    811197
+   ],
+   [
+    "biblioteca/NIRE_v1_4variantes.mtl",
+    427
+   ],
+   [
+    "biblioteca/lenga_corteza_v2_albedo.png",
+    571702
+   ],
+   [
+    "biblioteca/lenga_seca_corteza_albedo.png",
+    548208
+   ],
+   [
+    "biblioteca/lenga_hojas_v2_atlas_2x2.png",
+    87851
+   ],
+   [
+    "biblioteca/L_REN_impostor_LOD2_atlas.png",
+    718583
+   ],
+   [
+    "biblioteca/L_REN_v5_10variantes.obj",
+    841563
+   ],
+   [
+    "biblioteca/L_REN_v5_10variantes.mtl",
+    686
+   ],
+   [
+    "biblioteca/BIBLIOTECA.json",
+    6319
+   ],
+   [
+    "content/tracks/auditoria_ux_pruebahh/auditoria_ux_pruebahh.kn5",
+    238465357
+   ],
+   [
+    "content/tracks/auditoria_ux_pruebahh/data/debug_sb.json",
+    1253
+   ],
+   [
+    "content/tracks/auditoria_ux_pruebahh/extension/ext_config.ini",
+    5857
+   ],
+   [
+    "referencia_rbr_btb/diagnostico_alineacion.txt",
+    539
+   ],
+   [
+    "content/tracks/auditoria_ux_pruebahh/MATERIALES.txt",
+    9285
+   ],
+   [
+    "content/tracks/auditoria_ux_pruebahh/VEGETACION.txt",
+    842
+   ],
+   [
+    "content/tracks/auditoria_ux_pruebahh/VALIDACION.txt",
+    1308
+   ],
+   [
+    "content/tracks/auditoria_ux_pruebahh/LICENCIAS_DATOS.txt",
+    609
+   ],
+   [
+    "content/tracks/auditoria_ux_pruebahh/models_ida.ini",
+    156
+   ],
+   [
+    "content/tracks/auditoria_ux_pruebahh/auditoria_ux_pruebahh_ida.kn5",
+    1264
+   ],
+   [
+    "content/tracks/auditoria_ux_pruebahh/ida/data/surfaces.ini",
+    6312
+   ],
+   [
+    "content/tracks/auditoria_ux_pruebahh/ida/data/map.ini",
+    125
+   ],
+   [
+    "content/tracks/auditoria_ux_pruebahh/ida/map.png",
+    7268
+   ],
+   [
+    "content/tracks/auditoria_ux_pruebahh/ida/ai/fast_lane.ai",
+    19252
+   ],
+   [
+    "content/tracks/auditoria_ux_pruebahh/ida/data/cameras_1.ini",
+    2189
+   ],
+   [
+    "content/tracks/auditoria_ux_pruebahh/ida/data/generador_pacenotes.rc-notes",
+    111
+   ],
+   [
+    "content/tracks/auditoria_ux_pruebahh/ui/ida/outline.png",
+    7188
+   ],
+   [
+    "content/tracks/auditoria_ux_pruebahh/ui/ida/preview.png",
+    1293866
+   ],
+   [
+    "content/tracks/auditoria_ux_pruebahh/ui/ida/ui_track.json",
+    370
+   ],
+   [
+    "content/tracks/auditoria_ux_pruebahh/models_vuelta.ini",
+    159
+   ],
+   [
+    "content/tracks/auditoria_ux_pruebahh/auditoria_ux_pruebahh_vuelta.kn5",
+    1267
+   ],
+   [
+    "content/tracks/auditoria_ux_pruebahh/vuelta/data/surfaces.ini",
+    6312
+   ],
+   [
+    "content/tracks/auditoria_ux_pruebahh/vuelta/data/map.ini",
+    125
+   ],
+   [
+    "content/tracks/auditoria_ux_pruebahh/vuelta/map.png",
+    7268
+   ],
+   [
+    "content/tracks/auditoria_ux_pruebahh/vuelta/ai/fast_lane.ai",
+    19252
+   ],
+   [
+    "content/tracks/auditoria_ux_pruebahh/vuelta/data/cameras_1.ini",
+    2182
+   ],
+   [
+    "content/tracks/auditoria_ux_pruebahh/ui/vuelta/outline.png",
+    7188
+   ],
+   [
+    "content/tracks/auditoria_ux_pruebahh/ui/vuelta/preview.png",
+    1293866
+   ],
+   [
+    "content/tracks/auditoria_ux_pruebahh/ui/vuelta/ui_track.json",
+    374
+   ],
+   [
+    "referencia_rbr_btb/eje_camino.csv",
+    15797
+   ],
+   [
+    "referencia_rbr_btb/eje_camino.gpx",
+    14411
+   ],
+   [
+    "referencia_rbr_btb/eje_camino.kml",
+    6527
+   ],
+   [
+    "referencia_rbr_btb/notas_de_ruta.txt",
+    272
+   ],
+   [
+    "referencia_rbr_btb/zonas_superficie.csv",
+    79
+   ],
+   [
+    "referencia_rbr_btb/puntos_criticos.csv",
+    42
+   ],
+   [
+    "referencia_rbr_btb/relieve.asc",
+    118455
+   ],
+   [
+    "referencia_rbr_btb/relieve_gris.png",
+    11668
+   ],
+   [
+    "referencia_rbr_btb/relieve_info.txt",
+    296
+   ],
+   [
+    "LEEME.txt",
+    4992
+   ]
+  ],
+  "tokenMapillaryDentro": false,
+  "proyecto": []
+ },
+ "tras_export_ui": {
+  "dl": "<a id=\"dl\" href=\"blob:http://localhost:8765/d460b90a-27b2-41c1-a130-e7c2f93a48dd\" style=\"display: block;\" download=\"auditoria_ux_pruebahh.zip\">Descargar auditoria_ux_pruebahh.zip (252.7 MB)</a>",
+  "zipTxt": "Preparar descarga (ZIP)",
+  "prog": ""
+ },
+ "errores_pagina": []
+}

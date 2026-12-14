@@ -1,0 +1,17 @@
+{"v":1,"app":"generador-de-pistas","saved":"2026-12-01T10:00:00.000Z","mode":"route",
+ "inputs":{"tname":"<img src=x onerror=alert(1)>"},
+ "wps":[[-53.78,-67.78],[-53.79,-67.79]],
+ "edits":[
+  {"kind":"<img src=x onerror=alert(1)>","d0":0,"d1":10},
+  {"kind":"constructor","d0":0,"d1":10},
+  {"kind":"segc","d0":10,"d1":50,"side":"both","forma":"<img src=x onerror=alert(1)>","morro":"auto"},
+  {"kind":"profile","d0":0,"d1":100,"pts":[{"d":0,"h":0},{"d":100,"h":1}],"interp":"<svg onload=alert(1)>"},
+  {"kind":"raise","d0":5,"d1":5,"h":"<script>alert(1)</script>"},
+  {"kind":"floor","d0":0,"d1":40,"type":"ripio","len":"<b onmouseover=alert(1)>x</b>","irr":0.4},
+  {"kind":"piso","d0":0,"d1":40,"road":"keep","cuneta":"<script>alert(2)</script>"},
+  {"kind":"bump","d":50,"h":0.5,"len":10,"nota":"<iframe src=javascript:alert(1)>"}
+ ],
+ "placed":[{"k":"sign","t":"texto","txt":"\"><img src=x onerror=alert(1)>","ll":[-53.78,-67.78],"rot":5,"s":1},
+           {"k":"sign","t":"texto","txt":"ok","ll":[-53.78,-67.78],"rot":"\"><script>alert(1)</script>","s":1}],
+ "notasUsuario":[{"d":10,"txt":"\"><script>alert(1)</script>","kind":"usuario"}],
+ "view":[-53.79,-67.8,14]}

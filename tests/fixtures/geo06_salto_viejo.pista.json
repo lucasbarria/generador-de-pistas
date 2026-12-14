@@ -1,0 +1,1 @@
+{"v": 1, "app": "generador-de-pistas", "saved": "2026-12-01T12:00:00.000Z", "mode": "route", "inputs": {"tname": "geo06_salto"}, "edits": [{"kind": "jump", "d": 200.3, "h": 1.2, "len": 24, "land": 8}]}

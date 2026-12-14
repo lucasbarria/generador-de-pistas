@@ -60,6 +60,27 @@ const Core = (() => {
     return xs.map((x, i) => [x, ys[i]]);
   }
 
+  // GEO-03: el suavizado del eje (caja ±6 m, 2 pasadas) mete la horquilla hacia adentro (R 5 m → 2,7 m de desvío y radio
+  // geométrico 4 m). Donde el desvío respecto del trazado remuestreado pasa la rodilla, se lo comprime suave hacia el techo
+  // (misma curva que el límite lateral) y la corrección se suaviza igual que el eje, así no aparecen quiebres. Donde el
+  // desvío está por debajo de la rodilla (todas las curvas normales) la corrección es exactamente cero.
+  const DESVIO = { rodilla: 0.8, techo: 1.2, pasadas: 3 };
+  function limitaDesvio(C0, Cs, closed) {
+    const n = Cs.length; if (C0.length !== n || !(DESVIO.techo > DESVIO.rodilla)) return Cs;
+    const a = DESVIO.rodilla, L = DESVIO.techo, T0 = tangents(C0, closed);
+    for (let it = 0; it < DESVIO.pasadas; it++) { // la corrección suavizada pierde pico: unas pasadas más la acercan al techo
+      let cx = new Array(n).fill(0), cy = new Array(n).fill(0), any = false;
+      // solo la componente LATERAL (normal del trazado remuestreado): el corrimiento a lo largo (p. ej. en las puntas de un
+      // recorrido abierto, donde la ventana del suavizado queda truncada) no aparta el eje del trazado y no se toca
+      for (let i = 0; i < n; i++) { const nx = -T0[i][1], ny = T0[i][0], dn = (Cs[i][0] - C0[i][0]) * nx + (Cs[i][1] - C0[i][1]) * ny, m = Math.abs(dn); if (m <= a) continue;
+        const u = (m - a) / (L - a), m2 = a + (L - a) * u / (1 + u), f = Math.sign(dn) * (m2 - m); cx[i] = nx * f; cy[i] = ny * f; any = true; }
+      if (!any) break;
+      for (let p = 0; p < 2; p++) { cx = smooth1D(cx, 3, closed, true); cy = smooth1D(cy, 3, closed, true); }
+      Cs = Cs.map((q, i) => [q[0] + cx[i], q[1] + cy[i]]);
+    }
+    return Cs;
+  }
+
   function tangents(C, closed) {
     const n = C.length, T = [];
     for (let i = 0; i < n; i++) {
@@ -142,13 +163,17 @@ const Core = (() => {
   // la superficie de ADENTRO (material fade_<mat>: alfa con ruido, opaca en el limite y deshilachada
   // hacia afuera). Sin fisica (SIDEVIS_*, sin sombra). kOf(q, cols) -> [k0, dir] (columna del limite,
   // sentido hacia afuera) o null.
-  function fadeStrips(sections, kOf, texMat, w, baseName, counter, lift = 0.012, tileV = 1.5) {
+  // spec3: ruido suave 1D para anchos de fundido variables a lo largo (sin franjas rectas)
+  const fnz = (x, sd) => { const h = i => { const v = Math.sin(i * 127.1 + sd * 311.7) * 43758.5453; return v - Math.floor(v); }, i0 = Math.floor(x), f = x - i0, t = f * f * (3 - 2 * f); return h(i0) * (1 - t) + h(i0 + 1) * t; };
+  function fadeStrips(sections, kOf, texMat, w, baseName, counter, lift = 0.012, tileV = /^(road|loose|ditchwall|ditchbot|grass|side_c)$/.test(texMat) ? 8 : 1.5) {
     // Claude 1/12 (Lucas: 'el pasto aparece de golpe, una línea'): w puede ser función de d → ancho de fundido variable
     const out = [], n = sections.length;
     const row = q => {
       const S = sections[q]; if (!S || S.skip || !S.cols || S.cols.length < 2) return null;
-      const wq = typeof w === 'function' ? w(S.d || 0) : w, TS = [0, wq / 3, 2 * wq / 3, wq];
       const kd = kOf(q, S.cols); if (!kd) return null; const [k0, dir] = kd, cs = S.cols;
+      // test179: si la franja vecina es más angosta que el fundido, el fundido se acorta (antes se descartaba: en Río Grande casi no había fundidos)
+      let Lav = 0; for (let k = k0; cs[k] && cs[k + dir]; k += dir) Lav += Math.hypot(cs[k + dir].x - cs[k].x, cs[k + dir].y - cs[k].y, cs[k + dir].h - cs[k].h);
+      const wq = Math.min(typeof w === 'function' ? w(S.d || 0) : w, Lav * 0.97), TS = [0, wq / 3, 2 * wq / 3, wq]; if (wq < 0.12) return null;
       const pts = []; let acc = 0, k = k0, j = 0, guard = 0;
       while (j < TS.length && guard++ < 200) {
         const a = cs[k], b = cs[k + dir]; if (!a) return null;
@@ -238,7 +263,7 @@ const Core = (() => {
     if (o.cache && o.cache.geo && o.cache.geo.key === geoKey) ({ C, T, dist, total, K, raw, CS, n, SLL, SLR, OFL, OFR } = o.cache.geo);
     else {
     C = resample(o.pts, step, closed);
-    C = smoothPts(C, 3, closed, 2);
+    C = limitaDesvio(C, smoothPts(C, 3, closed, 2), closed);
     if (o.shapeAt) { // ajustes de forma hechos a mano (arrastrando en 3D)
       let d = 0;
       C = C.map((p, i) => { if (i) d += Math.hypot(p[0] - C[i - 1][0], p[1] - C[i - 1][1]); const [dx, dy] = o.shapeAt(d); return [p[0] + dx, p[1] + dy]; });
@@ -296,8 +321,26 @@ const Core = (() => {
       });
     }
     if (o.profileApply) hs = hs.map((h, i) => o.profileApply(dist[i], h)); // perfiles por puntos de control
-    if (o.offsetAt) hs = hs.map((h, i) => h + o.offsetAt(dist[i]));
-    if (o.levelApply) hs = o.levelApply(dist, hs); // aplanar / pendiente constante (después de las demás ediciones de altura)
+    // GEO-06: las ediciones puntuales (offsetAt) se muestrean en las estaciones (cada 2 m) para el eje y los costados, y
+    // en las filas de 0,5 m de la calzada se suma el RESTO (valor exacto − interpolación lineal entre estaciones), ver edRes.
+    const OFF = o.offsetAt ? dist.map(d => o.offsetAt(d)) : null, hs0 = hs;
+    // Fase 3 (compatibilidad GEO-06): o.offsetFinoAt = solo las ediciones que van a la malla fina. Las de proyectos guardados
+    // antes de GEO-06 (muestreo: 'estaciones', ver migrarEdits en app.js) entran en offsetAt pero no acá: quedan como antes
+    // (valor en las estaciones e interpolación lineal cada 2 m). Sin offsetFinoAt, todas van a la malla fina.
+    const offF = typeof o.offsetFinoAt === 'function' ? o.offsetFinoAt : o.offsetAt;
+    const OFFF = !offF ? null : offF === o.offsetAt ? OFF : dist.map(d => offF(d)), hayFino = !!(OFFF && OFFF.some(v => Math.abs(v) > 1e-6));
+    if (OFF) hs = hs.map((h, i) => h + OFF[i]);
+    // LAM[i] = cuánto de la edición puntual sobrevive en la estación i después de aplanar / pendiente / tramo elevado (0–1)
+    let LAM = null;
+    if (o.levelApply) { const hsOff = hs; hs = o.levelApply(dist, hsOff); // aplanar / pendiente constante (después de las demás ediciones de altura)
+      if (hayFino) {
+        const B = o.levelApply(dist, hs0); o.levelApply(dist, hsOff); // la 3.ª llamada repone los datos auxiliares (_fa, _fz) de la 1.ª
+        const ok = i => Math.abs(OFF[i]) > 1e-4;
+        LAM = new Float32Array(n);
+        for (let i = 0; i < n; i++) if (ok(i)) LAM[i] = Math.max(0, Math.min(1, (hs[i] - B[i]) / OFF[i]));
+        for (let i = 0; i < n; i++) if (!ok(i)) { let v = NaN; // sin edición en la estación: el valor de la vecina con edición más cercana
+          for (let k = 1; k <= 2 && Number.isNaN(v); k++) { if (i - k >= 0 && ok(i - k)) v = LAM[i - k]; else if (i + k < n && ok(i + k)) v = LAM[i + k]; }
+          LAM[i] = Number.isNaN(v) ? (Math.abs(B[i] - hs0[i]) < 1e-6 ? 1 : 0) : v; } } }
     if (o.raise) hs = hs.map((h, i) => h + o.raise(C[i][0], C[i][1])); // rampas de acceso a puentes
     // ancho, peralte, superficie
     let W = dist.map(d => o.widthAt ? o.widthAt(d) : o.width);
@@ -350,24 +393,37 @@ const Core = (() => {
     // ruido suave a lo largo (determinista) para que las cunetas no sean iguales en todo el tramo
     const hsh = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
     const vn1 = (x, sd) => { const i0 = Math.floor(x), f = x - i0, t = f * f * (3 - 2 * f); return hsh(i0, sd) * (1 - t) + hsh(i0 + 1, sd) * t; };
+    // PROC-02 + PROC-04 (13/12) · PATRONES CON SEMILLA. Antes los accesos procedurales (hsh(k,7..10)), la profundidad de la cuneta
+    // automática (autoD) y los sectores con/sin cuneta (gate) no tenían semilla: caían en los MISMOS d en todas las pistas y variantes, y
+    // el tipo de borde (A/B/C/D) se sorteaba sin mirar el terreno. Con o.semillaPatrones (número) se usan: la semilla del proyecto + un
+    // hash de la pista (largo, cota del inicio, punto medio) con un hash entero portable (Math.imul, sin seno), y los pesos de cada tipo
+    // de borde se multiplican por factores del terreno (ver pesoTerreno). REPRODUCIBILIDAD: sin o.semillaPatrones (proyectos viejos,
+    // o la app sin la marca nueva) TODO queda exactamente como antes. La app debe pasar semillaPatrones solo en proyectos nuevos
+    // (p. ej. schema ≥ 3 o inputs.semillaPatrones guardado) para que un proyecto guardado no cambie de aspecto al reabrirlo.
+    const PS = (v => v == null || v === '' || !Number.isFinite(+v) ? null : (() => {
+      const ih = (...a) => { let h = 0x9e3779b9 | 0; for (const x of a) { h = Math.imul(h ^ (x | 0), 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16; } return (h >>> 0) / 4294967296; };
+      const mid = C[n >> 1] || [0, 0], seed = Math.round(+v), th = Math.floor(ih(Math.round(total * 10), Math.round((raw[0] || 0) * 100), Math.round(mid[0] * 10), Math.round(mid[1] * 10)) * 2147483647);
+      return { seed, th, u: (k, c) => ih(seed, th, k, c), off: 1 + Math.floor(ih(seed, th, 77) * 997) };
+    })())(o.semillaPatrones);
+    const hA = PS ? PS.u : hsh, sOff = PS ? PS.off : 0; // sin marca: hsh(k, c) y semillas de ruido de siempre
     // cuneta: bajo suave de ripio claro (Parque Nacional, CUNETA_ESPEC_v1): 0,05–0,30 m en bosque, 0,03–0,15 m en campo húmedo; nunca zanja profunda
-    const autoD = (sl, i, sd) => { if (sl < -0.15) return 0; const v = 0.75 + 0.5 * vn1(dist[i] / 70, sd * 3 + 1), open = (1 - FOR[i]) * Math.min(1, WETP[i] * 1.6);
-      const DP = o.ditchP || {}, deep = ((DP.bmin ?? 0.05) + (DP.bext ?? 0.25) * Math.min(1, Math.max(0, (sl + 0.02) / 0.15))) * v, shallow = (DP.cmin ?? 0.03) + (DP.cext ?? 0.12) * vn1(dist[i] / 40, sd * 5 + 2);
+    const autoD = (sl, i, sd) => { if (sl < -0.15) return 0; const v = 0.75 + 0.5 * vn1(dist[i] / 70, sd * 3 + 1 + sOff), open = (1 - FOR[i]) * Math.min(1, WETP[i] * 1.6);
+      const DP = o.ditchP || {}, deep = ((DP.bmin ?? 0.05) + (DP.bext ?? 0.25) * Math.min(1, Math.max(0, (sl + 0.02) / 0.15))) * v, shallow = (DP.cmin ?? 0.03) + (DP.cext ?? 0.12) * vn1(dist[i] / 40, sd * 5 + 2 + sOff);
       return (deep * (1 - open) + shallow * open) * (DP.k ?? 1); }; // medidas: CUNETA_ESPEC_v1 (Parque Nacional)
     // accesos y entradas (OSM + procedurales): la cuneta se corta y queda un paso de tierra a nivel
     const ACC = [];
     if (mode !== 'none') {
       for (const a of (o.accesses || [])) ACC.push({ d: a.d, sd: a.sd, w: a.w || 4, osm: true });
       if (o.procAccess !== false) { const accMinD = Math.min(400, total * 0.25); // test31: sin accesos en la zona de largada; test33 (Lucas: el acceso seguia cayendo en la cuneta de la vista): 160 -> 400, la franja de captura queda limpia
-        for (let k = 0; k * 260 < total; k++) { const d = k * 260 + hsh(k, 7) * 200 + 70, sd = hsh(k, 8) < 0.5 ? 1 : -1;
-        if (d < accMinD || d > total - 40 || hsh(k, 9) > 0.32) continue; const i = Math.min(n - 1, Math.round(d / step)), sl = sd > 0 ? SLL[i] : SLR[i];
-        if (Math.abs(sl) > 0.12 || FOR[i] > 0.85 || ACC.some(q => Math.abs(q.d - d) < 120)) continue; ACC.push({ d, sd, w: 3.4 + hsh(k, 10) * 1.2 }); } }
+        for (let k = 0; k * 260 < total; k++) { const d = k * 260 + hA(k, 7) * 200 + 70, sd = hA(k, 8) < 0.5 ? 1 : -1;
+        if (d < accMinD || d > total - 40 || hA(k, 9) > 0.32) continue; const i = Math.min(n - 1, Math.round(d / step)), sl = sd > 0 ? SLL[i] : SLR[i];
+        if (Math.abs(sl) > 0.12 || FOR[i] > 0.85 || ACC.some(q => Math.abs(q.d - d) < 120)) continue; ACC.push({ d, sd, w: 3.4 + hA(k, 10) * 1.2 }); } }
     }
     const accCut = (i, sd) => { let c = 0; for (const a of ACC) if (a.sd === sd) { const x = Math.abs(dist[i] - a.d) - a.w / 2; c = Math.max(c, x <= 0 ? 1 : Math.max(0, 1 - x / 3)); } return c; };
     let DLs = SLL.map((sl, i) => mode === 'both' ? 0.20 : mode === 'auto' ? autoD(sl, i, 1) : 0);
     let DRs = SLR.map((sl, i) => mode === 'both' ? 0.20 : mode === 'auto' ? autoD(sl, i, -1) : 0);
     // sectores casi sin cuneta y sectores con cuneta marcada, distinto a cada lado (ruido largo, transiciones suaves)
-    const gate = (i, sd) => { const v = vn1(dist[i] / 110, sd * 59 + 4) * 0.7 + vn1(dist[i] / 37, sd * 61 + 8) * 0.3, t = Math.max(0, Math.min(1, (v - 0.2) / 0.25)); return 0.12 + 0.88 * t * t * (3 - 2 * t); };
+    const gate = (i, sd) => { const v = vn1(dist[i] / 110, sd * 59 + 4 + sOff) * 0.7 + vn1(dist[i] / 37, sd * 61 + 8 + sOff) * 0.3, t = Math.max(0, Math.min(1, (v - 0.2) / 0.25)); return 0.12 + 0.88 * t * t * (3 - 2 * t); };
     DLs = DLs.map((v, i) => v * gate(i, 1)); DRs = DRs.map((v, i) => v * gate(i, -1));
     DLs = smooth1D(DLs, 5, closed); DRs = smooth1D(DRs, 5, closed);
     if (ACC.length) { DLs = DLs.map((v, i) => v * (1 - accCut(i, 1))); DRs = DRs.map((v, i) => v * (1 - accCut(i, -1))); }
@@ -466,9 +522,20 @@ const Core = (() => {
       const TRr = usarV && Array.isArray(VC.transicion_m) && VC.transicion_m.length === 2 ? VC.transicion_m : null;
       const sdB = SEMB;
       const tot = NOM.reduce((a, t) => a + (+pr[t] || 0), 0) || 1;
+      // PROC-04 (solo con o.semillaPatrones): el tipo de borde responde al lugar. Factores ESTIMADOS (sin medición; coherencia con las
+      // fotos de Río Grande: cuneta honda B en desmonte 6896, pasto casi a nivel D / banquina C en terraplén, ripio suelto A del lado de
+      // afuera de las curvas cerradas). desmonte/terraplén salen de OFL/OFR (terreno a 10 m sobre/bajo el plano) y SLL/SLR (pendiente
+      // lateral); curva cerrada = |K| de 1/150 a 1/60 1/m, lado de afuera = sd·K < 0. Se mantiene el sorteo con la semilla de bordes.
+      const pesoTerreno = (P0, NM, d, sd) => { const i = Math.max(0, Math.min(n - 1, Math.round(d / step))), of = sd > 0 ? OFL[i] : OFR[i], sl = sd > 0 ? SLL[i] : SLR[i];
+        const c01 = x => Math.max(0, Math.min(1, x)), corte = c01(Math.max(of / 0.6, sl / 0.15)), terr = c01(Math.max(-of / 0.6, -sl / 0.15));
+        const curva = c01((Math.abs(K[i]) - 1 / 150) / (1 / 60 - 1 / 150)), afuera = sd * K[i] < 0 ? 1 : 0, out = {};
+        for (const t of NM) { const b = t[0], f = b === 'A' ? 1 + 0.6 * curva * afuera + 0.3 * corte : b === 'B' ? 1 + (t === 'B_suave' ? 0.4 : 0.8) * corte - 0.6 * terr
+          : b === 'C' ? 1 + 0.4 * terr - 0.3 * corte : 1 + 0.8 * terr - 0.6 * corte; out[t] = (+P0[t] || 0) * Math.max(0.05, f); }
+        return out; };
       [1, -1].forEach((sd, si) => { let d0 = 0, k = 0; const segs = [];
         while (d0 < total + Lmax) { const r1 = hsh(k * 3.1 + sdB * 0.37, sd * 91 + 11), r2 = hsh(k * 5.7 + sdB * 0.53, sd * 97 + 13); const L = Lmin + (Lmax - Lmin) * r1;
-          let acc = 0, ty = NOM[0]; for (const t of NOM) { acc += (+pr[t] || 0) / tot; if (r2 <= acc) { ty = t; break; } }
+          const pw = PS && !forz ? pesoTerreno(pr, NOM, d0 + L / 2, sd) : pr, tw = PS && !forz ? NOM.reduce((a, t) => a + (+pw[t] || 0), 0) || 1 : tot;
+          let acc = 0, ty = NOM[0]; for (const t of NOM) { acc += (+pw[t] || 0) / tw; if (r2 <= acc) { ty = t; break; } }
           const tr = TRr ? Math.max(2, Math.min(30, +TRr[0] + (+TRr[1] - +TRr[0]) * hsh(k * 7.3 + sdB * 0.21, sd * 89 + 5))) : TRf;
           segs.push({ d0, d1: d0 + L, ty, tr }); d0 += L; k++; }
         // test56 (Claude, Lucas: "elegir la forma de la cuneta por tramo"): el editor fija la variante en [d0,d1] por lado.
@@ -515,11 +582,12 @@ const Core = (() => {
           DRs = DRs.map((v, i) => Math.max(v, floorD * (1 - ac(i, -1))));
         } }
     }
-    const TAL = o.tal || null, encOf = (i, sd) => { if (!TAL) return 0; const fp = TAL.fp ? TAL.fp(dist[i]) : 0, ef = (+TAL.encajonado_ripio_m || 0) + ((+TAL.encajonado_pedregoso_m || 0) - (+TAL.encajonado_ripio_m || 0)) * fp;
+    const TAL = o.tal || null, encOf = (i, sd) => { if (!TAL) { const ov = secOv(i, sd); return ov && ov.alto != null ? ov.alto * ov.t : 0; } const fp = TAL.fp ? TAL.fp(dist[i]) : 0, ef = (+TAL.encajonado_ripio_m || 0) + ((+TAL.encajonado_pedregoso_m || 0) - (+TAL.encajonado_ripio_m || 0)) * fp;
       const md = Math.max(-1.2, Math.min(1.5, sd > 0 ? OFL[i] : OFR[i])), u = Math.max(0, Math.min(1, +TAL.uso_modelo || 0)), vv = 0.6 + 0.8 * vn1(dist[i] / Math.max(10, +TAL.variacion_m || 90), sd * 83 + 5);
-      return (ef * (1 - u) + md * u) * vv * (TAL.k ?? 1); };
+      const base = (ef * (1 - u) + md * u) * vv * (TAL.k ?? 1), ov = secOv(i, sd); // 06/12 fase B: alto de talud editable por tramo
+      return ov && ov.alto != null ? base + (ov.alto - base) * ov.t : base; };
     let ENL = new Array(n).fill(0), ENR = new Array(n).fill(0);
-    if (TAL) { ENL = smooth1D(ENL.map((_, i) => encOf(i, 1)), 6, closed); ENR = smooth1D(ENR.map((_, i) => encOf(i, -1)), 6, closed); }
+    if (TAL || o.sectionAt) { ENL = smooth1D(ENL.map((_, i) => encOf(i, 1)), 6, closed); ENR = smooth1D(ENR.map((_, i) => encOf(i, -1)), 6, closed); }
     const C5 = o.cun5 || null;
     // perfil transversal de cada costado (distancias desde el borde del ripio):
     // berma de piedras → cuneta en V con fondo → contratalud que sube (o baja) hasta el terreno real de ese lado
@@ -596,8 +664,8 @@ const Core = (() => {
           return out;
         };
 
-        if (w.A > 0.001) { const P = BR.A || {}, sw = R(P.franja_ripio_suelto_m || [0.8, 1.5], 37, 1), dr = R(P.caida_franja_m || [0.03, 0.08], 23, 2), cw = R(P.canal_ancho_m || [0.5, 1.0], 29, 3),
-            ch = R(P.canal_hondo_m || [0.08, 0.2], 19, 4), cb = Math.max(0.8, Math.min(1.8, R(P.cordon_base_m || [0.8, 1.5], 17, 5))), fu = R(P.campo_sobre_camino_m || [0, 0.3], 61, 6);
+        if (w.A > 0.001) { const P = BR.A || {}, sw = R(P.franja_ripio_suelto_m || [0.8, 1.5], 37, 1), dr = R(P.caida_franja_m || [0.03, 0.08], 23, 2), cw = R(P.canal_ancho_m || [0.5, 1.0], 29, 3) * mix(1, ov && ov.wf != null ? Math.max(0.4, Math.min(3, ov.wf)) : null),
+            ch = mix(R(P.canal_hondo_m || [0.08, 0.2], 19, 4), ov && ov.ditch != null ? Math.max(0.05, Math.min(1.2, ov.ditch)) : null), cb = Math.max(0.8, Math.min(1.8, R(P.cordon_base_m || [0.8, 1.5], 17, 5))), fu = R(P.campo_sobre_camino_m || [0, 0.3], 61, 6);
           // cordón irregular: alto 0,25–0,5 m medido con la funda (6970/6972), base 0,8–1,5 m,
           // cortes (partes bajas) y cresta redondeada quebrada cada pocos metros. La cuneta honda sigue siendo B.
           const cut = +P.cortes_cordon || 0.15, nzc = 0.55 * vn1(d / 4.3 + sdB, sd * 151 + 7) + 0.45 * vn1(d / 1.7 + sdB, sd * 157 + 8);
@@ -618,10 +686,11 @@ const Core = (() => {
           const jit = (vn1(d / 1.6 + sdB, sd * 181 + 11) - 0.5) * 0.10; // arista viva: nunca una línea recta
           const xI = sw + cw;
           const xO = Math.min(xI + 1.8, Math.max(xI + 0.8, xI + cb + (vn1(d / 2.3 + sdB, sd * 183 + 12) - 0.5) * 0.12));
-          const campo = Math.max(bot - 0.04, Math.min(bot + 0.14, tg0(xO) + E + 0.2 * fu - 0.12));
+          const campo = Math.max(bot - 0.04, Math.min(bot + 0.14 + Math.max(0, E) * 1.2 /* 06/12 fase B: el campo sube con el talud junto al cordón (antes tope +0,14 m) */, tg0(xO) + Math.max(0, E) * 1.2 + E * 0 + 0.2 * fu - 0.12));
           // v18 (Lucas 30/11): bajada calzada→canal más tendida; antes caía todo el canal en cw·0,25 (~40°).
           const dq = Math.max(0, edge - dr - bot);
-          prof.A = [[0, edge], [sw * 0.5, edge - dr * 0.4], [sw + cw * 0.15, edge - dr - dq * 0.35], [sw + cw * 0.55, bot + 0.02],
+          // 06/12 etapa 1 (regla U): el canal baja en parábola (fondo redondeado, sin arista) hasta el pie del cordón
+          prof.A = [[0, edge], [sw * 0.5, edge - dr * 0.4], [sw, edge - dr], [sw + cw * 0.3, bot + dq * 0.36], [sw + cw * 0.6, bot + dq * 0.04],
             ...mound(xI, bot, cb, ckh, xO, jit, campo, 191, 0.15 - 0.12 * vf.ac)]; }
         if (w.B > 0.001) { const P = C5 || {}, VAR = Math.max(10, +P.variacion_m || 60), nv = vn1(d / VAR, sd * 29 + 7), up = Math.max(0, Math.min(1, (sl - 0.03) / 0.2));
           // F1: rango revisado con escala (IMG_6896 + 6895/6897): de casi nada a 0,8 m donde el canal está encajonado.
@@ -639,7 +708,8 @@ const Core = (() => {
           if (prH) { const dH = (prH[0] + (prH[1] - prH[0]) * Math.pow(nvc, 3)) * (1 - 0.25 * up);
             const dS = prS ? prS[0] + (prS[1] - prS[0]) * nvc : dH;
             D = dH * (1 - vf.bs) + dS * vf.bs; }
-          const wsc = 0.85 + 0.3 * vn1(d / 17, sd * 43 + 5);
+          if (ov && ov.ditch != null) D = mix(D, Math.max(0.05, Math.min(1.5, ov.ditch))); // 06/12 etapa 1: profundidad editable (sección por tramo)
+          const wsc = (0.85 + 0.3 * vn1(d / 17, sd * 43 + 5)) * mix(1, ov && ov.wf != null ? Math.max(0.4, Math.min(3, ov.wf)) : null); // ancho editable
           const r0 = (+P.redondeo_borde_m || 0.35) * wsc, hvI = (+P.talud_interior_hv || 5) * wsc;
           const rF = +VS.radio_fondo_m || 0;
           let fondo = (+P.fondo_m || 0.4) * (0.7 + 0.6 * vn1(d / 11, sd * 37 + 1)) * wsc;
@@ -655,6 +725,8 @@ const Core = (() => {
             const hvH = R([cot(gHi), cot(gLo)], 23, 41), hvS = R([cot(28), cot(20)], 23, 42);
             hvE = Math.max(cot(gHi), Math.min(cot(gLo), hvH * (1 - vf.bs) + hvS * vf.bs));
           } else hvE = Math.max(0.8, Math.min(1.5, R(PB.contratalud_hv || [0.8, 1.5], 23, 41)));
+          if (ov && ov.talud != null) hvE = mix(hvE, ov.talud);
+          hvE = Math.max(1.7, hvE); /* test186 (Lucas: 'curvatura no marcada, como la foto'): pared más tendida */ // 06/12 etapa 1 (regla U): la pared nunca pasa de 45° -> nunca zanja vertical
           // Punto 3 (paredes verticales): la altura de la pared es SIGNED. En un terraplén el nivel del
           // campo queda por DEBAJO del fondo de la cuneta; antes `max(0, top-bot)` daba 0 y el ancho se
           // quedaba en 0,18 m: la caída de ~1 m se hacía en 6 cm (87° medido en la malla exportada, d≈200-240).
@@ -669,12 +741,11 @@ const Core = (() => {
           // con pendiente ~1,7 (H:V 0,6) aunque el promedio fuera 0,8–1,5; el muro seguía
           // vertical en la vista de frente. Interpolación lineal = contratalud real en todo el tramo.
           // K2: en B_suave las dos esquinas del fondo se redondean (k2 baja antes, k3/k5 suben un poco).
-          prof.B = [[0, edge], [r0, edge - Math.min(0.04, D * 0.15)],
-            [eI * 0.7, edge - (edge - bot) * (0.72 - 0.12 * vf.bs)], [eI, bot + 0.015 + Math.min(0.05, D * 0.12) * vf.bs], [e4, bot],
-            // v18 (Lucas 30/11): la pared de afuera no es lineal: morros y escalones suaves al azar a lo largo
-            [x5, bot + wallH * Math.max(0.12, Math.min(0.5, 0.3 + 0.12 * vf.bs + (vn1(d / 3.1 + sdB, sd * 211 + 3) - 0.5) * 0.3))],
-            [x6, bot + wallH * Math.max(0.5, Math.min(0.9, 0.68 + (vn1(d / 2.4 + sdB, sd * 213 + 5) - 0.5) * 0.3))],
-            [x7, top + Math.max(0, (vn1(d / 4.3 + sdB, sd * 217 + 7) - 0.55)) * 0.35], [x8, top + lip], [x9, tg0(x9) + E]]; }
+          // 06/12 (Lucas: "cunetas redondeadas", foto de referencia): sección en U. Fondo redondeado (parábola) entre el
+          // borde de la calzada y la cresta, sin aristas en el fondo ni al pie de la pared. Mismos 10 puntos (S/B/W).
+          const xL = r0, hL = edge - Math.min(0.04, D * 0.15), xc = (eI + e4) / 2, hTop = top + Math.max(0, (vn1(d / 4.3 + sdB, sd * 217 + 7) - 0.55)) * 0.35;
+          const UL = t => [xL + (xc - xL) * t, bot + (hL - bot) * Math.pow(1 - t, 2)], UR = t => [xc + (x7 - xc) * t, bot + (hTop - bot) * Math.pow(t, 2) + (t > 0.3 && t < 0.95 ? (vn1(d / 3.1 + sdB, sd * 211 + 3) - 0.5) * 0.06 * wallH : 0)];
+          prof.B = [[0, edge], [xL, hL], UL(0.5), UL(0.85), [xc, bot], UR(0.35), UR(0.7), [x7, hTop], [x8, hTop + lip], [x9, tg0(x9) + E]]; }
         if (w.C > 0.001) { const P = BR.C || {}, yw = R(P.yuyos_borde_m || [0.2, 0.4], 13, 21), bq = R(P.banquina_m || [2, 3], 41, 22), dr = R(P.caida_banquina_m || [0.02, 0.08], 31, 23),
             cb = Math.max(0.8, Math.min(1.5, R(P.cordon_base_m || [1, 1.6], 19, 24))), nzc = 0.6 * vn1(d / 5.1 + sdB, sd * 171 + 1) + 0.4 * vn1(d / 1.9 + sdB, sd * 173 + 2);
           // mismo triángulo que A, más bajo y a menudo viejo/con pasto (6975/6983/7032)
@@ -682,7 +753,7 @@ const Core = (() => {
           const jit = (vn1(d / 1.8 + sdB, sd * 185 + 13) - 0.5) * 0.09;
           const b0 = edge - dr, xI = yw + bq;
           const xO = Math.min(xI + 1.5, Math.max(xI + 0.8, xI + cb + (vn1(d / 2.6 + sdB, sd * 187 + 14) - 0.5) * 0.11));
-          const campo = Math.max(b0 - 0.04, Math.min(b0 + 0.14, tg0(xO) + E - 0.06));
+          const campo = Math.max(b0 - 0.04, Math.min(b0 + 0.14 + Math.max(0, E) * 1.2, tg0(xO) + Math.max(0, E) * 1.2 - 0.06));
           prof.C = [[0, edge], [yw * 0.5, edge + 0.01], [yw, edge - dr * 0.5], [yw + bq * 0.5, b0],
             ...mound(xI, b0 + 0.01, cb, ckh, xO, jit, campo, 193)]; }
         if (w.D > 0.001) { const P = BR.D || {}, pw = R(P.franja_piedras_m || [0.3, 0.7], 11, 31), dr = R(P.caida_m || [0, 0.04], 17, 32), su = R(P.pasto_sube_m || [0, 0.25], 47, 33);
@@ -704,6 +775,18 @@ const Core = (() => {
           for (let k = 1; k < 10; k++) if (pts[k][0] < pts[k - 1][0] + 0.05) pts[k][0] = pts[k - 1][0] + 0.05;
           pts[9][1] = pts[9][1] * 0.7 + tg(pts[9][0]) * 0.3;
         }
+        // 06/12 fase B (Lucas, 1ª imagen): después del cordón/cuneta el terreno sube al nivel del talud en ~1 m
+        // (antes subía recién 4–5 m más afuera, rampa casi plana). Siempre 2 puntos más: mismas columnas en todo el tramo.
+        { const L0 = pts[pts.length - 1], up = Math.max(0, tg(L0[0] + 1) - L0[1]), x2 = L0[0] + Math.max(0.5, Math.min(2.2, 1.15 * up + 0.3)), y2 = Math.max(L0[1], tg(x2));
+          pts.push([L0[0] + (x2 - L0[0]) * 0.45, L0[1] + (y2 - L0[1]) * 0.55], [x2, y2]); }
+        // test178 (Lucas: "curva redondeada, sin cantos a la vista", foto modelo): en cunetas sin cordón (B/D) se suaviza
+        // la sección (2 pasadas 1-2-1 sobre las alturas, sin tocar el borde de la calzada ni el último punto): sin aristas.
+        { // test187 (Lucas: "todas deberían tener suavizado, editable"): general (o.suavizado, 0–1) y por tramo (sección: suav); el cordón (A/C) la mitad
+          const S0 = Math.max(0, Math.min(1, o.suavizado ?? 0.6)), SV = ov && ov.suav != null ? S0 + (ov.suav - S0) * ot : S0, NP = Math.round(SV * 18 * (w.A + w.C > 0.5 ? 0.5 : 1)); /* test216 (Lucas: corte en V, debe ser U suave) */
+          const CRD = w.A + w.C > 0.5, kC = CRD ? pts.reduce((b, q, k) => k >= 2 && q[1] > pts[b][1] ? k : b, 2) : -1, hC = kC >= 0 ? pts[kC][1] : 0; // el cordón conserva su cresta
+          for (let it = 0; it < NP; it++) { const H0 = pts.map(q => q[1]);
+          for (let k = 2; k < pts.length - 1; k++) pts[k][1] = 0.25 * H0[k - 1] + 0.5 * H0[k] + 0.25 * H0[k + 1]; }
+          if (kC >= 0) pts[kC][1] = hC; }
         xe = pts[pts.length - 1][0]; clear = pts[3][0];
       } else
       if (Dd > 0.02 && C5) {
@@ -770,11 +853,17 @@ const Core = (() => {
         }
         clear = bw + 0.3;
       }
+      // 06/12 fase E (Lucas: microrrelieve en 3 escalas, sin ruido uniforme): solo DESPUÉS de la cuneta (x > clear + 0,8 m),
+      // creciendo con la distancia al borde; macro (~30 m a lo largo), medio (~5 m, ondulación/erosión), micro (~1,2 m).
+      if (pts && pts.length > 4) { const d0 = dist[i], cx = (clear || 0) + 0.8, oE = secOv(i, sd), MR = (o.microRelieve ?? 1) * (oE && oE.eros != null ? 1 + (oE.eros - 1) * oE.t : 1);
+        if (MR > 0) for (let k = 1; k < pts.length - 1; k++) { const e = pts[k][0]; if (e <= cx) continue; const g = Math.min(1, (e - cx) / 2.5);
+          const z = 0.16 * (vn1(d0 / 30 + e * 0.05, sd * 301 + 1) - 0.5) + 0.07 * (vn1(d0 / 5 + e * 0.3, sd * 303 + 2) - 0.5) + 0.025 * (vn1(d0 / 1.2 + e * 0.9, sd * 307 + 3) - 0.5);
+          pts[k][1] += z * g * MR; } }
       // Claude 1/12 (Lucas: "más redondeados los cortes, todo más smooth"): suavizado de alturas del perfil (x fijo,
       // misma cantidad de puntos, extremos fijos): redondea quiebres borde→banquina→cuneta→talud→campo.
       { const SM = 0.45; for (let it = 0; it < 3; it++) { const H = pts.map(p => p[1]);
           for (let k = 1; k < pts.length - 1; k++) { const dx0 = Math.max(0.01, pts[k][0] - pts[k - 1][0]), dx1 = Math.max(0.01, pts[k + 1][0] - pts[k][0]);
-            if (H[k] >= H[k - 1] && H[k] >= H[k + 1]) continue; // crestas (cordón) quedan: arista viva del cordón
+            if (H[k] >= H[k - 1] && H[k] >= H[k + 1] && !isB) continue; // crestas del cordón A/C quedan; 06/12 fase B: la cresta del talud de B se redondea
             pts[k][1] = H[k] * (1 - SM) + ((H[k - 1] * dx1 + H[k + 1] * dx0) / (dx0 + dx1)) * SM; } } }
       // solapa sobre el plano del terreno (una celda de la grilla) y faldón que se mete debajo: sin rajas ni pozos en la unión
       // Punto 3: limitador de pendiente (CUNETA_ESPEC_v1 G1/G2) para TODOS los perfiles: si un tramo
@@ -838,8 +927,75 @@ const Core = (() => {
     // solo el perfil (alturas, peralte, ancho): para la edición en vivo, sin armar las mallas
     if (o.profileOnly) return { C, T, hs, raw, dist, total, n, K, W, SL, SURF, closed, CS, DL: DLs, DR: DRs, EX, surfH, SP, CKL, CKR, CF, cuts, CROWN, crownAt, tipos: BTT, pesos: BTW, variantes: VTT, fracciones: VFR, segs: routeSegs() };
 
-    // en horquillas cerradas, el borde interno no puede pasar el centro de la curva (evita que la malla se pliegue)
-    const pos = (i, s) => { const nx = -T[i][1], ny = T[i][0], k = K[i]; if (s * k > 0) { const lim = 0.85 / Math.abs(k); if (Math.abs(s) > lim) s = Math.sign(s) * lim; } return [C[i][0] + nx * s, C[i][1] + ny * s]; };
+    // ===== GEO-01 / GEO-02 · límite lateral de cada costado (LAT[0] = izquierda, s > 0; LAT[1] = derecha, s < 0) =====
+    // GEO-01: en horquillas cerradas el costado interno no puede pasar el centro de la curva. Antes se limitaba con K, que
+    // viene suavizado dos veces (R 5 m → 1/K ≈ 6–7 m) y el talud interno se plegaba (caras invertidas en R ≤ 8 m). Ahora el
+    // límite sale TAMBIÉN de la geometría discreta real: entre dos estaciones seguidas la fila a distancia s se invierte
+    // cuando (C[i+1] − C[i])·t + s·(N[i+1] − N[i])·t ≤ 0 (t = tangente media); se toma el 85 % de ese s.
+    // GEO-02: si por la normal de un costado aparece la calzada de OTRO tramo del recorrido (zigzag, caracol, horquilla
+    // apretada), el costado termina 0,5 m antes de su borde (índice espacial de estaciones, celdas de 8 m) y, cerca de ese
+    // tramo, no puede quedar por encima de su calzada (ver hCapLat). Sin tramos cercanos ni curvas cerradas no cambia nada.
+    const LAT = [new Float64Array(n).fill(Infinity), new Float64Array(n).fill(Infinity)], LNB = [new Float64Array(n).fill(Infinity), new Float64Array(n).fill(Infinity)], HNB = [new Float64Array(n).fill(NaN), new Float64Array(n).fill(NaN)];
+    for (let i = 0; i < n; i++) { const k = K[i]; if (k) LAT[k > 0 ? 0 : 1][i] = 0.85 / Math.abs(k); }
+    for (let i = 0; i < segCount; i++) { const j = (i + 1) % n, Ni = [-T[i][1], T[i][0]], Nj = [-T[j][1], T[j][0]];
+      let tx = T[i][0] + T[j][0], ty = T[i][1] + T[j][1]; const tl = Math.hypot(tx, ty); if (tl < 1e-9) continue; tx /= tl; ty /= tl;
+      const a = (C[j][0] - C[i][0]) * tx + (C[j][1] - C[i][1]) * ty, b = (Nj[0] - Ni[0]) * tx + (Nj[1] - Ni[1]) * ty;
+      if (Math.abs(b) < 1e-9 || a <= 0) continue;
+      const L = 0.85 * a / Math.abs(b), si = b < 0 ? 0 : 1; // b < 0: la fila se cierra hacia la izquierda (s > 0)
+      if (L < LAT[si][i]) LAT[si][i] = L; if (L < LAT[si][j]) LAT[si][j] = L; }
+    { // tramos cercanos (GEO-02)
+      const CEL = 8, G = new Map(), gk = (x, y) => Math.floor(x / CEL) + ',' + Math.floor(y / CEL);
+      for (let j = 0; j < n; j++) { const q = gk(C[j][0], C[j][1]); let a = G.get(q); if (!a) G.set(q, a = []); a.push(j); }
+      const Wm = Math.max(...W), Lnc = Wm + 2 * EX, sepD = (i, j) => { let d = Math.abs(dist[i] - dist[j]); if (closed) d = Math.min(d, total - d); return d; };
+      const reach = Wm / 2 + Math.max(...SP.map(p => Math.max(p[0].xe, p[1].xe))) + 1, ht = step * 0.6, MARG = 0.5;
+      const onBr = i => !!(o.bridge && o.bridge(C[i][0], C[i][1]));
+      for (let i = 0; i < n; i++) {
+        const r = Math.ceil(reach / CEL), cx = Math.floor(C[i][0] / CEL), cy = Math.floor(C[i][1] / CEL), Nx = -T[i][1], Ny = T[i][0], hw = W[i] / 2; let brI = null;
+        for (let gx = -r; gx <= r; gx++) for (let gy = -r; gy <= r; gy++) { const A = G.get((cx + gx) + ',' + (cy + gy)); if (!A) continue;
+          for (const j of A) { if (sepD(i, j) <= Lnc) continue;
+            const dx = C[i][0] - C[j][0], dy = C[i][1] - C[j][1]; if (dx * dx + dy * dy > (reach + W[j] / 2 + ht) ** 2) continue;
+            if (brI === null) brI = onBr(i); if (brI || onBr(j)) continue; // puentes: el otro tramo pasa por arriba / abajo
+            const tj0 = dx * T[j][0] + dy * T[j][1], nj0 = dx * -T[j][1] + dy * T[j][0], hwj = W[j] / 2 + MARG;
+            for (let si = 0; si < 2; si++) { const sd = si ? -1 : 1, tv = sd * (Nx * T[j][0] + Ny * T[j][1]), nv = sd * (Nx * -T[j][1] + Ny * T[j][0]);
+              let s0 = 0, s1 = Infinity, ok = true;
+              for (const [p0, v, h] of [[tj0, tv, ht], [nj0, nv, hwj]]) { if (Math.abs(v) < 1e-9) { if (Math.abs(p0) > h) ok = false; continue; }
+                let a = (-h - p0) / v, b = (h - p0) / v; if (a > b) [a, b] = [b, a]; s0 = Math.max(s0, a); s1 = Math.min(s1, b); }
+              if (!ok || s0 > s1 || s0 >= LNB[si][i]) continue;
+              const sl = s0 + MARG; // lateral sobre la calzada j donde entra el rayo (para la altura de esa calzada)
+              const pnj = Math.max(-W[j] / 2, Math.min(W[j] / 2, nj0 + nv * sl));
+              LNB[si][i] = s0; HNB[si][i] = surfH(j, pnj); } } }
+      }
+      for (let si = 0; si < 2; si++) { const raw = LNB[si]; if (!raw.some(Number.isFinite)) continue;
+        const ER = 6, mn = new Float64Array(n), hn = new Float64Array(n).fill(NaN);
+        for (let i = 0; i < n; i++) { let m = Infinity, h = NaN; for (let d = -ER; d <= ER; d++) { let j = i + d; if (closed) j = (j + n) % n; else if (j < 0 || j >= n) continue; if (raw[j] < m) { m = raw[j]; h = HNB[si][j]; } } mn[i] = m; hn[i] = h; }
+        const CAP = reach + 5, fin = Array.from(mn, v => Math.min(CAP, v)), sm = smooth1D(fin, 3, closed); // CAP: más allá de todo costado
+        for (let i = 0; i < n; i++) { const v = Math.min(sm[i], raw[i]); LNB[si][i] = v >= CAP - 1e-6 ? Infinity : Math.max(W[i] / 2 + 0.3, v); HNB[si][i] = hn[i];
+        } }
+    }
+    { // el límite de curvatura vale en ±2 estaciones (la fila de la estación vecina usa la misma vecindad)
+      for (let si = 0; si < 2; si++) { const a = LAT[si], b = Float64Array.from(a);
+        for (let i = 0; i < n; i++) for (let d = -2; d <= 2; d++) { let j = i + d; if (closed) j = (j + n) % n; else if (j < 0 || j >= n) continue; if (b[j] < a[i]) a[i] = b[j]; } }
+    }
+    // compresión suave más allá de una rodilla a: monótona (las columnas no se cruzan ni colapsan en un punto), pendiente 1
+    // en la rodilla y asíntota L. Curvatura: a = máx(0,7·L, L − 3). Tramo vecino: a = máx(W/2, L − 5) (nunca toca la calzada
+    // propia). Con los límites lejos del costado (caso normal) la posición no cambia.
+    const cmp = (x, L, a) => { if (x <= a) return x; const u = (x - a) / (L - a); return a + (L - a) * u / (1 + u); };
+    const latS = (i, s) => { const si = s > 0 ? 0 : 1, Lc = LAT[si][i], Ln = LNB[si][i]; let x = Math.abs(s);
+      if (Lc < Infinity) x = cmp(x, Lc, Math.max(0.7 * Lc, Lc - 3));
+      if (Ln < Infinity) x = cmp(x, Ln, Math.max(W[i] / 2, Ln - 5));
+      return s < 0 ? -x : x; };
+    const pos = (i, s) => { const nx = -T[i][1], ny = T[i][0]; s = latS(i, s); return [C[i][0] + nx * s, C[i][1] + ny * s]; };
+    // GEO-02 "bajar": cerca de otro tramo, el costado no puede quedar por encima de esa calzada. Techo = altura de la calzada
+    // vecina − 0,25 m junto a su borde, subiendo 0,6 m por metro al alejarse (el costado se entierra bajo la cuneta/talud
+    // del otro tramo en vez de quedar como un alero sobre la calzada). Solo actúa donde hay tramo cercano.
+    // Fase 3 (validador de costuras): el techo no vale junto al borde de la calzada PROPIA. Antes, con la calzada propia
+    // mucho más alta que la vecina (ladera fuerte + horquilla), la primera columna del costado (e = 0, la que comparte el
+    // borde con la calzada) bajaba hasta 1,9 m: raja vertical entre calzada y costado (semillas 9, 19, 30, 48…). Ahora el
+    // costado puede bajar desde el borde propio a lo sumo 1:1 (CAP_TALUD m por metro) hasta llegar al techo.
+    const CAP_TALUD = 1;
+    const hCapLat = (i, s, h) => { const si = s > 0 ? 0 : 1, L = LNB[si][i]; if (!(L < Infinity)) return h; const hn = HNB[si][i]; if (!Number.isFinite(hn)) return h;
+      const sp = Math.abs(latS(i, s)), gap = Math.max(0, L + 0.5 - sp), hw = W[i] / 2, e = Math.max(0, Math.abs(s) - hw);
+      return Math.min(h, Math.max(hn - 0.25 + 0.6 * gap, surfH(i, s > 0 ? hw : -hw) - CAP_TALUD * e)); };
     // huellones (o.rutAt): dos surcos con bordes de barro levantado, tallados en la malla del camino (física real)
     const rutOff = (r, s) => { const rw = r.rw || 0.23, x = Math.abs(Math.abs(s - (r.c || 0)) - r.tw);
       if (x <= rw) { const t = x / rw; return -r.D * (1 - t * t); }                    // canal del surco (fondo redondeado)
@@ -875,10 +1031,82 @@ const Core = (() => {
     const surfMix = d => { const a = keyAt(d - 8), b = keyAt(d + 8); if (a === b) return { a, b, t: 0 };
       let j = Math.max(0, Math.floor((d - 8) / step)); while (j < segCount - 1 && SURF[j] === a) j++; const t = Math.max(0, Math.min(1, (d - (j * step - 8)) / 16)); return { a, b, t: t * t * (3 - 2 * t) }; };
     const ctxAt = d => { const f = Math.max(0, Math.min(n - 1.001, d / step)), k = Math.floor(f), u = f - k; return { key: surfMix(d), hum: HUM[k] * (1 - u) + HUM[k + 1] * u, hollow: HO[k] * (1 - u) + HO[k + 1] * u, forest: FOR[k], K: K[k] * (1 - u) + K[k + 1] * u, G: GR[k] * (1 - u) + GR[k + 1] * u, BZ: BZ[k] * (1 - u) + BZ[k + 1] * u }; };
-    const addRelief = sc => { if (!o.reliefAt) return sc; const c = ctxAt(sc.d), hw = W[sc.cols[0].i] / 2;
+    // RODADAS (10/12, proyecto de realismo): muchas pasadas de vehículos con su propia línea (src/rodadas.js).
+    // Se arman ANTES de la malla porque RELIEF.at les suma su hundimiento y el material desplazado (RODADAS.current).
+    const RODA = typeof RODADAS !== 'undefined' ? RODADAS : null, rodCfg = o.rodadas || null;
+    // hielo fase 2: neumáticos con clavos (o.rodadas.clavos, o si no o.hielo.clavos; sin nada = sin clavos). Piso ICE por perfil; sobre la capa fade_hielo de otros pisos, ver RODADAS más abajo (hieloAt).
+    const CLAVOS = !!(rodCfg && rodCfg.clavos != null ? rodCfg.clavos : o.hielo && o.hielo.clavos);
+    // 12/12 SALIDAS al pasto (rodadas.js): altura del perfil lateral (banquina/cuneta/talud, SP) a e m del borde, y cuánto puede
+    // salir la rueda de afuera sin bajar a la cuneta ni trepar el cordón (desnivel ≤ 22 cm y pendiente ≤ 35 % desde el borde;
+    // se descuenta medio ancho de rueda). Solo decide dónde se dibuja el calco: no cambia el perfil.
+    const spH = (P, e) => { if (e <= P[0][0]) return P[0][1]; for (let k = 1; k < P.length; k++) if (e <= P[k][0]) { const t = (e - P[k - 1][0]) / ((P[k][0] - P[k - 1][0]) || 1e-6); return P[k - 1][1] + (P[k][1] - P[k - 1][1]) * t; } return P[P.length - 1][1]; };
+    const fueraMaxAt = (i, lado) => { const P = SP[Math.max(0, Math.min(n - 1, i))][lado > 0 ? 0 : 1].pts, h0 = spH(P, 0); let ok = 0;
+      for (let e = 0.1; e <= 2.0001; e += 0.1) { const h = spH(P, e), hp = spH(P, e - 0.1); if (Math.abs(h - h0) > 0.35 || Math.abs(h - hp) > 0.06) break; ok = e; } /* test345: con 0,22 / 0,035 la salida casi no pasaba el borde (cuneta pegada) */
+      return Math.max(0, ok - 0.3); };
+    const ROD = RODA && rodCfg && rodCfg.on !== false && o.reliefAt ? RODA.build({ dist, K, W, closed, seed: rodCfg.seed, trafico: rodCfg.trafico, sep: rodCfg.sep, secundarias: rodCfg.secundarias, dispersion: rodCfg.dispersion, ancho: rodCfg.ancho, centrosAt: rodCfg.centrosAt || null, fueraMax: (i, lado) => fueraMaxAt(i, lado), curvas: rodCfg.curvas, salidas: rodCfg.salidas,
+      perfilAt: d => { const f = Math.max(0, Math.min(n - 1, Math.round(d / step))), h = Math.max(HUM[f] || 0, (rodCfg.humClima || 0) * 0.9), m = surfMix(d); return m.t ? { a: RODA.perfilDeClave(m.a, h, CLAVOS), b: RODA.perfilDeClave(m.b, h, CLAVOS), t: m.t } : RODA.perfilDeClave(m.a, h, CLAVOS); } }) : null;
+    if (RODA && rodCfg) RODA.current = ROD; // solo el camino principal (los caminos laterales no pisan las rodadas)
+    // 10/12 (revisión independiente): en las filas intermedias cada 0,5 m el índice es fraccionario y W[2.25] no existe → hw NaN →
+    // esas filas quedaban SIN relieve (la malla era un peine: baches y huellas solo en las filas cada 2 m). Ahora el ancho se interpola.
+    const Wat = fi => { const a = Math.max(0, Math.min(n - 1, Math.floor(fi))), b = Math.min(n - 1, a + 1), t = Math.max(0, Math.min(1, fi - a)); return W[a] * (1 - t) + W[b] * t; };
+    // GEO-06: resto de las ediciones puntuales entre las estaciones a y b (t ∈ [0, 1]); vale 0 en las estaciones. Así un
+    // guardaganado de 2,6 m o un bache de 6 m quedan en la malla física de 0,5 m con su largo y su profundidad (antes la
+    // interpolación cada 2 m los convertía en un pozo de 4–6 m o les cambiaba la profundidad hasta un 25 % según dónde caían).
+    // Se apaga en los últimos ED_BORDE m de la calzada: el borde sigue la interpolación de las estaciones, igual que los
+    // costados (sin rajas entre la calzada y la banquina).
+    const ED_BORDE = 0.35;
+    const edRes = hayFino ? (d, a, b, t) => (offF(d) - (OFFF[a] * (1 - t) + OFFF[b] * t)) * (LAM ? LAM[a] * (1 - t) + LAM[b] * t : 1) : null;
+    const edTaper = (s, hw) => Math.max(0, Math.min(1, (hw - Math.abs(s)) / ED_BORDE));
+    // filas intermedias de la calzada: cada 0,5 m y además en los quiebres de las ediciones (o.offsetBreaks: bordes del
+    // guardaganado, labio y pie del salto), así la forma lineal por tramos queda exacta. Una fila de la grilla a menos de
+    // 0,1 m de un quiebre se corre al quiebre (sin filas casi pegadas).
+    const BRK = edRes && Array.isArray(o.offsetBreaks) ? o.offsetBreaks.filter(Number.isFinite).sort((a, b) => a - b) : [];
+    const edRows = (dA, dB) => { const L = dB - dA, ts = [0.25, 0.5, 0.75], fijo = [false, false, false]; if (!BRK.length || !(L > 0)) return ts;
+      for (const b0 of BRK) for (const b of closed ? [b0, b0 + total] : [b0]) { if (b <= dA + 0.05 || b >= dB - 0.05) continue; const t = (b - dA) / L;
+        let k = -1, m = 0.1 / L; for (let j = 0; j < 3; j++) { const g = Math.abs(ts[j] - t); if (!fijo[j] && g < m) { m = g; k = j; } }
+        if (k >= 0) { ts[k] = t; fijo[k] = true; } else if (ts.every(x => Math.abs(x - t) * L > 0.01)) ts.push(t); }
+      return ts.sort((a, b) => a - b); };
+    const addEd = (q, A, B) => { if (!edRes) return q; const t = Math.max(0, Math.min(1, (q.d - A.d) / ((B.d - A.d) || 1))), r = edRes(q.d, A.cols[0].i, B.cols[0].i, t);
+      if (Math.abs(r) < 1e-7) return q; q.edR = Math.abs(r) > 1e-4; const hw = Math.abs(q.cols[q.cols.length - 1].s);
+      for (const c of q.cols) c.h += r * edTaper(c.s, hw); return q; };
+    const addRelief = sc => { if (!o.reliefAt) return sc; const c = ctxAt(sc.d), hw = Wat(sc.cols[0].i) / 2;
       for (const q of sc.cols) if (Math.abs(q.s) < hw - 0.01) q.h += o.reliefAt(sc.d, q.s, hw, c); return sc; };
+    // altura REAL de la calzada (eje + bombeo + peralte + relieve) en (d, índice fraccionario fi, s), interpolada entre columnas como la malla.
+    // La usan los calcos de rodadas y los charcos de las huellas para apoyarse en la malla (antes usaban surfH sin el relieve:
+    // quedaban flotando o enterrados hasta 3–4 cm según los baches y huellas hundidas).
+    // OJO (revisión del 10/12): addRelief solo aplica relieve en las filas de las estaciones (cada 2 m); en las filas intermedias
+    // (subSecs) el ancho W[i fraccionario] no existe y el relieve queda en 0. Para apoyarse en la malla REAL, esta función reproduce
+    // eso: relieve en las columnas de cada estación (cacheado) e interpolación lineal entre estaciones y entre columnas.
+    const RCACHE = new Map();
+    const meshHFis = (d, fi, s) => { const i0 = Math.max(0, Math.min(n - 1, Math.floor(fi))), i1 = Math.min(n - 1, i0 + 1), t = Math.max(0, Math.min(1, fi - i0)), hw = Wat(fi) / 2;
+      const base = surfH(i0, s) * (1 - t) + surfH(i1, s) * t; if ((!o.reliefAt && !edRes) || Math.abs(s) >= hw - 0.01) return base;
+      // la malla tiene filas cada 0,5 m (4 por estación) y columnas SCR·hw: relieve exacto en esa grilla e interpolación bilineal
+      const q = fi * 4, r0 = Math.floor(q + 1e-9), r1 = r0 + 1, tr = q - r0, f = s / hw; let j = 0; while (j < SCR.length - 2 && SCR[j + 1] < f) j++;
+      const sa = SCR[j] * hw, sb = SCR[j + 1] * hw, u = Math.max(0, Math.min(1, (s - sa) / ((sb - sa) || 1)));
+      let out = base;
+      if (o.reliefAt) {
+        const relRC = (r, jj) => { const key = r * 64 + jj; let v = RCACHE.get(key); if (v === undefined) { const fr = r / 4, a = Math.max(0, Math.min(n - 1, Math.floor(fr))), b = Math.min(n - 1, a + 1), u = fr - a, dd = dist[a] * (1 - u) + dist[b] * u, hr = Wat(fr) / 2, sc = SCR[jj] * hr;
+          v = Math.abs(sc) < hr - 0.01 ? o.reliefAt(dd, sc, hr, ctxAt(dd)) : 0; RCACHE.set(key, v); } return v; };
+        const R0 = relRC(r0, j) + (relRC(r0, j + 1) - relRC(r0, j)) * u, R1 = relRC(r1, j) + (relRC(r1, j + 1) - relRC(r1, j)) * u;
+        out += R0 + (R1 - R0) * tr; }
+      // GEO-06: la edición puntual se evalúa en la distancia exacta (la malla tiene filas en sus quiebres, ver edRows) y se
+      // apaga hacia el borde con la misma interpolación entre columnas que la malla
+      if (edRes && i1 > i0) out += edRes(dist[i0] * (1 - t) + dist[i1] * t, i0, i1, t) * (edTaper(sa, hw) * (1 - u) + edTaper(sb, hw) * u);
+      return out; };
+    // 12/12 BARRO CON VOLUMEN (foto f104cbb4 de Lucas): en el MUD la malla FÍSICA queda invisible (physOnly) y lo que se ve es una
+    // PIEL fina (OBJECTS_BARRO_SURCO, sin colisión) = malla física + extra visual (surco más hondo, lomos con grumos; RODADAS.dz con
+    // c.vis). SKINS guarda ese extra en la grilla fina de cada piel; meshHAt (calcos, agua) devuelve la altura VISIBLE y meshHFis la
+    // física. Fuera de las pieles las dos son iguales. El extra se apaga a 3 m de cada punta de la piel (sin rajas con el piso vecino).
+    const SKINS = [];
+    const visExtra = (fi, s) => { for (const K of SKINS) { if (fi < K.R[0] || fi > K.R[K.R.length - 1]) continue;
+        let a = 0, b = K.R.length - 1; while (b - a > 1) { const m = (a + b) >> 1; if (K.R[m] <= fi) a = m; else b = m; } const tr = Math.max(0, Math.min(1, (fi - K.R[a]) / ((K.R[b] - K.R[a]) || 1)));
+        const f = s / (Wat(fi) / 2); let j = 0; while (j < SCR.length - 2 && SCR[j + 1] < f) j++; const x = Math.max(0, Math.min(K.SUB * (SCR.length - 1), K.SUB * j + K.SUB * (f - SCR[j]) / ((SCR[j + 1] - SCR[j]) || 1)));
+        const c0 = Math.min(K.NC - 2, Math.floor(x)), u = x - c0, E = K.E, g = (r, c) => E[r * K.NC + c];
+        const e0 = g(a, c0) * (1 - u) + g(a, c0 + 1) * u, e1 = g(b, c0) * (1 - u) + g(b, c0 + 1) * u; return e0 + (e1 - e0) * tr; } return 0; };
+    const meshHAt = (d, fi, s) => meshHFis(d, fi, s) + (SKINS.length ? visExtra(fi, s) : 0);
     // secciones intermedias cada 0,5 m (entre los puntos del eje, que van cada 2 m): los baches necesitan esa resolución
-    const subSecs = (A, B, parts) => { const out = []; for (let k = 1; k < parts; k++) { const t = k / parts;
+    const subSecs = (A, B, parts) => { const out = [], TS = Array.isArray(parts) ? parts : Array.from({ length: parts - 1 }, (_, k) => (k + 1) / parts); if (Array.isArray(parts)) parts = parts.length + 1;
+      for (const t of TS) {
       out.push({ cols: A.cols.map((a, j) => { const b = B.cols[j]; return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, h: a.h + (b.h - a.h) * t, u: a.u + (b.u - a.u) * t, s: a.s + (b.s - a.s) * t, i: b.i === a.i + 1 ? a.i + t : a.i, sc: a.sc + (b.sc - a.sc) * t }; }), /* índice fraccionario: el editor interpola el cambio de altura */ d: A.d + (B.d - A.d) * t, step: A.step / parts }); } return out; };
     // Etapa 5 · franjas físicas a lo ancho que siguen la máscara (o.bandClass): huella firme (T), ripio normal (N), lomo y
     // bordes sueltos (L) y banco de ripio afuera de las curvas (B). Cada rueda pisa la superficie de su franja.
@@ -940,8 +1168,11 @@ const Core = (() => {
             const bk = o.bankAt ? o.bankAt(A.d + dl * 0.5, s, hw) : 0;   // Etapa 5: banco de ripio afuera de la curva (foto 6885): piedras sueltas encima y en el borde
             const zone = bk > 0.35 ? 'banco' : Math.abs(a - tw) < 0.3 ? 'huella' : f > 0.8 ? 'banquina' : a < tw ? 'centro' : 'entreHuellaYBorde';
             // densidad por m² — física / visual — según la zona (camino de camiones: huellas compactas, piedras sueltas a los costados)
-            const D = { huella: [0.008, 0.5], centro: [0.06, 2.0], entreHuellaYBorde: [0.07, 3.5], banquina: [0.22, 10], banco: [0.35 * bk, 30 * bk] }[zone], cell = 0.5 * dl / 6; // 6 intentos por celda
+            const D = { huella: [0.008, 0.5], centro: [0.06, 3.2] /* test233: el tránsito acumula ripio suelto entre las huellas */, entreHuellaYBorde: [0.07, 3.5], banquina: [0.22, 10], banco: [0.35 * bk, 30 * bk] }[zone], cell = 0.5 * dl / 6; // 6 intentos por celda
             const r0 = hash2(sd, 9, 532), t = hash2(sd, 10, 533), P = at(t, s); if (!P || !isFinite(P.h)) continue;
+            // RODADAS (10/12): la gravilla VISUAL sale de las bandas que pisan las pasadas y se junta a sus costados (material desplazado,
+            // en manchones: el labio varía a lo largo). Las piedras físicas no cambian (no se toca la física por un efecto visual).
+            if (ROD && zone !== 'banco' && zone !== 'banquina') { const q = ROD.at(A.d + dl * t, s); D[1] = D[1] * (1 - 0.85 * q.comp) * (1 + 1.6 * q.lip); }
             if (r0 < D[0] * amt * cell) { // piedra que la goma toca
               const big = hash2(sd, 11, 534) < (zone === 'banquina' ? 0.07 : zone === 'banco' ? 0.06 * STONY[key] : zone === 'huella' ? 0 : 0.025);
               let r = Math.max(0.02, big ? 0.12 + 0.08 * hash2(sd, 12, 535) : 0.035 + (zone === 'banquina' || zone === 'banco' ? 0.05 : 0.03) * hash2(sd, 12, 535) ** 1.4); // Etapa 5: más chicas (foto 6885: 1–5 cm, alguna de 10–20)
@@ -951,37 +1182,108 @@ const Core = (() => {
               putStone(stoneMesh(key, A.d, true), P.x, P.y, P.h, r, p, 0.75 + 0.5 * hash2(sd, 14, 537), hash2(sd, 15, 538) * 6.283, sd, P.i, s, big ? 8 : 6);
               stats.phys++; stats.physByZone[zone]++; if (big) stats.big++;
             } else if (r0 < (D[0] + D[1]) * amt * cell) { // gravilla visual
+              if (o.stonesVis != null && o.stonesVis < 1 && hash2(sd, 17, 540) > o.stonesVis) continue; // tramo largo: menos gravilla VISUAL (la física, que siente la suspensión, no cambia)
               const r = 0.016 + (zone === 'banquina' || zone === 'banco' ? 0.044 : 0.026) * hash2(sd, 16, 539) ** 1.5; /* v16 (Claude 30/11, Lucas: 'las piedras son planas'): cantos de 3–12 cm, más en el borde (foto 7040) */ /* cantos de 2–7 cm (foto 6885) */ putPebble(stoneMesh(key, A.d, false), P.x, P.y, P.h, r, r * (0.5 + 0.3 * hash2(sd, 17, 540)), hash2(sd, 18, 541) * 6.283, sd, P.i, s); stats.vis++;
             }
           }
         }
       }
     };
+    // 11/12 (Lucas: «cortes de superficie rectos»): donde cambia el MATERIAL del camino, el límite ya no es una fila recta de lado a
+    // lado: cada tramo se alarga unas filas y cada celda (0,5 m × 1/20 del ancho) queda del lado que le toca según una línea
+    // desparejada (±hasta 3 m, nunca más de 1/3 del tramo más corto). Es la malla real de cada piso (misma foto, mismo relieve,
+    // misma física): el borde físico también es irregular, como en un camino de verdad. Filas compartidas = mismos vértices (sin rajas).
+    const JAG = o.limitesIrregulares !== false && !closed;
+    const jagB = []; // jagB[r] = límite entre runs[r] y runs[r+1]
+    if (JAG) for (let r = 0; r + 1 < runs.length; r++) { const A = runs[r], B = runs[r + 1];
+      if (A.rt || B.rt || MAT[A.key] === MAT[B.key]) { jagB.push(null); continue; }
+      const lenA = dist[A.i1 + 1] - dist[A.i0], lenB = dist[Math.min(n - 1, B.i1 + 1)] - dist[B.i0], amp = Math.min(3, lenA / 3, lenB / 3);
+      if (amp < 0.6) { jagB.push(null); continue; }
+      const d0 = dist[B.i0], h = k => { const v = Math.sin((r + 1) * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); }, p1 = 6.28 * h(1), p2 = 6.28 * h(2), p3 = 6.28 * h(3);
+      // test301: con un término de 5,7 rad/m el borde salía en dientes de sierra. Ondas suaves (≈ 4–11 m) + ruido suave de ~1,5 m, poca amplitud
+      const vn = x => { const i = Math.floor(x), f = x - i, t = f * f * (3 - 2 * f); return h(10 + i) * (1 - t) + h(11 + i) * t; };
+      jagB.push({ amp, at: sc => d0 + amp * (0.6 * Math.sin(0.55 * sc + p1) + 0.25 * Math.sin(1.4 * sc + p2) + 0.3 * (vn(sc / 1.5 + 7 * p3) - 0.5)) }); }
+    for (let r = 0; r < runs.length; r++) { const run = runs[r];
+      const pB = r > 0 ? jagB[r - 1] : null, nB = jagB[r] || null, ext = J => J ? Math.ceil(J.amp / step) + 1 : 0;
+      run.j0 = Math.max(0, run.i0 - ext(pB)); run.j1 = Math.min(segCount - 1, run.i1 + ext(nB));
+      run.own = (pB || nB) ? (dm, sc) => Math.min(pB ? dm - pB.at(sc) : 1e9, nB ? nB.at(sc) - dm : 1e9) : null; // ≥ 0: la celda es de este tramo
+      run.dA = dist[run.i0]; run.dB = dist[Math.min(n - 1, run.i1 + 1)]; }
+    // 12/12 piel visible del barro (ver SKINS arriba). Filas del tramo a ≥ (borde irregular + 0,5 m) de los tramos vecinos; cada fila
+    // de 0,5 m se parte en 2 (0,25 m) y cada columna en 3 (~12 cm con 21 columnas): alcanza para el borde desmoronado y los grumos.
+    // Si el relieve visual no difiere del físico (perfil sin profFis, o reliefAt que ignora c.vis) no se arma: el MUD queda como antes.
+    let nPiel = 0;
+    const pielBarro = (run, secs, r) => { if (!o.reliefAt || !secs.length || secs[0].cols.length !== SCR.length) return null;
+      const pB = r > 0 ? jagB[r - 1] : null, nB = jagB[r] || null, hayA = closed || r > 0, hayB = closed || r < runs.length - 1;
+      const dS0 = run.dA + (hayA ? (pB ? pB.amp : 0) + 0.5 : 0), dS1 = run.dB - (hayB ? (nB ? nB.amp : 0) + 0.5 : 0);
+      const okQ = q => secs[q] && !secs[q].skip && secs[q].cols.length === SCR.length && secs[q].d <= dS1 + 1e-6;
+      let qa = 0; while (qa < secs.length && !(secs[qa].d >= dS0 - 1e-6 && okQ(qa))) qa++; let qb = qa; while (okQ(qb + 1)) qb++;
+      if (qa >= secs.length || qb - qa < 16) return null; for (let q = qa + 1; q <= qb; q++) if (secs[q].cols[0].i < secs[q - 1].cols[0].i) return null; // vuelta del circuito: sin piel
+      const SUB = Math.max(1, Math.floor(63 / (SCR.length - 1))), RS = 2, NC = SUB * (SCR.length - 1) + 1, /* ribbonMeshes: ≤ 64 columnas */ dA = secs[qa].d, dB = secs[qb].d, FADE = 3;
+      const fila = (A, B, t) => { const cols = []; for (let k = 0; k < NC; k++) { const j = Math.min(SCR.length - 2, Math.floor(k / SUB)), v = k / SUB - j, L = (P, f) => (P.cols[j][f] * (1 - v) + P.cols[j + 1][f] * v);
+          const g = f => L(A, f) * (1 - t) + L(B, f) * t; cols.push({ x: g('x'), y: g('y'), u: g('u'), s: g('s'), sc: g('sc'), i: A.cols[0].i * (1 - t) + B.cols[0].i * t }); }
+        return { cols, d: A.d * (1 - t) + B.d * t, step: A.step / RS }; };
+      const F = []; for (let q = qa; q < qb; q++) for (let r2 = 0; r2 < RS; r2++) F.push(fila(secs[q], secs[q + 1], r2 / RS)); F.push(fila(secs[qb], secs[qb], 0));
+      const E = new Float32Array(F.length * NC); let mx = 0;
+      for (let r2 = 0; r2 < F.length; r2++) { const q = F[r2], fi = q.cols[0].i, hw = Wat(fi) / 2, w0 = Math.max(0, Math.min(1, (q.d - dA) / FADE, (dB - q.d) / FADE)), w = w0 * w0 * (3 - 2 * w0); if (!w) continue;
+        const c = ctxAt(q.d), cv = { ...c, vis: true };
+        for (let k = 0; k < NC; k++) { const sc = q.cols[k].s; if (Math.abs(sc) >= hw - 0.01) continue; const e = (o.reliefAt(q.d, sc, hw, cv) - o.reliefAt(q.d, sc, hw, c)) * w; E[r2 * NC + k] = e; mx = Math.max(mx, Math.abs(e)); } }
+      if (mx < 1e-4) return null;
+      const K = { R: Float64Array.from(F, q => q.cols[0].i), E, NC, SUB }; SKINS.push(K);
+      for (const q of F) for (const c of q.cols) c.h = meshHAt(q.d, c.i, c.s);
+      const pc = { next: () => `OBJECTS_${++nPiel}_` };
+      for (const m of ribbonMeshes(F, false, 'BARRO_SURCO', MAT[run.key], 7, pc, 300)) { m.road = true; m.pielBarro = true; meshes.push(m); }
+      return { qa, qb }; };
     for (const run of runs) {
       const secs = [];
       const rutMode = !!run.rt;
       let prev = null;
-      for (let i = run.i0; i <= run.i1 + 1; i++) { const cur = sec(i % n, 0, i >= n ? total : 0, rutMode);
-        if (prev && o.reliefAt) for (const q of subSecs(prev, cur, 4)) secs.push(addRelief(q));
+      for (let i = run.j0 != null ? run.j0 : run.i0; i <= (run.j1 != null ? run.j1 : run.i1) + 1; i++) { const cur = sec(i % n, 0, i >= n ? total : 0, rutMode);
+        // GEO-06: sin relieve, las filas de 0,5 m se agregan solo entre las estaciones donde cae una edición puntual
+        if (prev && (o.reliefAt || edRes)) { const sub = subSecs(prev, cur, edRows(prev.d, cur.d)).map(q => addEd(q, prev, cur)); if (o.reliefAt || sub.some(q => q.edR)) for (const q of sub) secs.push(addRelief(q)); }
         secs.push(prev = cur); }
       if (o.reliefAt) for (const q of secs) if (q.step === step) addRelief(q);
       // Etapa 5: cada celda de la malla (0,5 m × 1/20 del ancho) toma la superficie de su franja: huella, normal, lomo/bordes
       // o banco. Una malla por superficie con sólo sus celdas (vértices de borde repetidos en la misma posición: sin rajas).
+      // celdas enteras del tramo (las 4 esquinas adentro); las que corta el límite se recortan EXACTO por la línea (test300: con celdas
+      // enteras el borde salía en escalones de 0,5 m). Mismo interpolado bilineal de la celda a los dos lados → sin rajas.
+      const sOf = c => (c.s != null ? c.s : c.sc != null ? c.sc : 0), fC = (d, c) => run.own(d, sOf(c));
+      const OWN = run.own ? (q, k, a0 = 0) => { const A = secs[q], B2 = secs[q + 1]; if (!A || !B2) return false; const K = k + a0, a1 = A.cols[K], a2 = A.cols[K + 1], b1 = B2.cols[K], b2 = B2.cols[K + 1];
+        return !!(a1 && a2 && b1 && b2) && fC(A.d, a1) >= 0 && fC(A.d, a2) >= 0 && fC(B2.d, b1) >= 0 && fC(B2.d, b2) >= 0; } : null;
+      const CLIP = (sel, matN) => { if (!run.own) return; const byKey = new Map();
+        for (let q = 0; q + 1 < secs.length; q++) { const A = secs[q], B2 = secs[q + 1]; if (A.skip || B2.skip || A.cols.length !== B2.cols.length) continue;
+          for (let k = 0; k + 1 < A.cols.length; k++) { const key = sel(q, k); if (!key) continue;
+            const C4 = [A.cols[k], B2.cols[k], B2.cols[k + 1], A.cols[k + 1]], D4 = [A.d, B2.d, B2.d, A.d], F = C4.map((c, j) => fC(D4[j], c));
+            if (F.every(x => x >= 0) || F.every(x => x < 0)) continue;
+            const P = [[0, 0], [1, 0], [1, 1], [0, 1]], out = []; // (a a lo largo, b a lo ancho)
+            for (let j = 0; j < 4; j++) { const j2 = (j + 1) % 4, f1 = F[j], f2 = F[j2]; if (f1 >= 0) out.push(P[j]); if ((f1 >= 0) !== (f2 >= 0)) { const t = f1 / (f1 - f2); out.push([P[j][0] + (P[j2][0] - P[j][0]) * t, P[j][1] + (P[j2][1] - P[j][1]) * t]); } }
+            if (out.length < 3) continue; let m = byKey.get(key); if (!m) { m = newMesh(`${cnt(key)}${key}`, matN); m.ds = []; m.ri = []; m.rs = []; m.road = true; byKey.set(key, m); }
+            const bil = (a, b, f) => { const g = c => (c[f] != null ? c[f] : 0); return (g(C4[0]) * (1 - b) + g(C4[3]) * b) * (1 - a) + (g(C4[1]) * (1 - b) + g(C4[2]) * b) * a; };
+            const base = m.v.length;
+            for (const [a, b] of out) { const d = A.d + (B2.d - A.d) * a, sc = sOf(C4[0]) * (1 - b) + sOf(C4[3]) * b;
+              m.v.push([bil(a, b, 'x'), bil(a, b, 'y'), bil(a, b, 'h')]); m.uv.push([bil(a, b, 'u'), d / 7 * (UV_ASPECT[matN] || 1)]); m.ds.push([d, sc]); m.ri.push(bil(a, b, 'i')); m.rs.push(sc); }
+            for (let j = 1; j + 1 < out.length; j++) m.f.push([base, base + j, base + j + 1]); } }
+        for (const m of byKey.values()) if (m.f.length) meshes.push(m); };
+      const core = run.own ? secs.filter(q => q.d >= run.dA - 1e-6 && q.d <= run.dB + 1e-6) : secs; // piedras: solo en el tramo propio
       const cellOK = o.bandClass && FAM[run.key] && !rutMode && secs.length && secs[0].cols.length === SCR.length;
       if (cellOK) { const CL = [];
         for (let q = 0; q + 1 < secs.length; q++) { const A = secs[q], B2 = secs[q + 1], dm = (A.d + B2.d) / 2, hw = W[A.cols[0].i | 0] / 2, row = '';
           let r2 = ''; for (let k = 0; k + 1 < A.cols.length; k++) r2 += o.bandClass(dm, (A.cols[k].s + A.cols[k + 1].s) / 2, hw); CL.push(r2); }
         for (const X of ['T', 'N', 'L', 'B']) { const key = BKEY[FAM[run.key]][X]; if (!CL.some(r2 => r2.includes(X))) continue;
-          for (const m of ribbonMeshes(secs, false, key, MAT[run.key], 7, { next: () => cnt(key) }, 1500, (i, k) => CL[i] && CL[i][k] === X)) { m.road = true; meshes.push(m); } }
-        if (STONY[run.key]) placeStones(secs, run.key);
+          for (const m of ribbonMeshes(secs, false, key, MAT[run.key], 7, { next: () => cnt(key) }, 1500, (i, k) => CL[i] && CL[i][k] === X && (!OWN || OWN(i, k)))) { m.road = true; meshes.push(m); } }
+        CLIP((q, k) => CL[q] && CL[q][k] ? BKEY[FAM[run.key]][CL[q][k]] : null, MAT[run.key]);
+        if (STONY[run.key]) placeStones(core, run.key);
         continue; }
       const LKr = run.key === 'MUD' ? 'MUD' : run.key === 'STONY' ? 'STONYL' : 'LOOSE';
       const bands = rutMode && secs.length && secs[0].cols.length === 21 ? [[0, 3, LKr], [3, 7, run.key], [7, 13, LKr], [13, 17, run.key], [17, 20, LKr]] // huellones: lomo y labios con ripio suelto (menos agarre), fondo firme
         : o.reliefAt && !rutMode && (run.key === 'GRAVEL' || run.key === 'CLAY' || run.key === 'STONY') && secs.length && secs[0].cols.length === SCR.length
         ? BANDS(run.key) : [[0, secs.length ? secs[0].cols.length - 1 : 0, run.key]];
+      const SK = run.key === 'MUD' && !rutMode && bands.length === 1 ? pielBarro(run, secs, runs.indexOf(run)) : null; // filas [qa, qb) con piel visible
       for (const [a, b, key] of bands) { const part = bands.length > 1 ? secs.map(q => ({ ...q, cols: q.cols.slice(a, b + 1) })) : secs;
-        for (const m of ribbonMeshes(part, false, key, MAT[run.key], 7, { next: () => cnt(key) })) { m.road = true; meshes.push(m); } }
-      if (STONY[run.key] && !rutMode) placeStones(secs, run.key);
+        const kp = OWN ? (i, k) => OWN(i, k, a) : null, enSK = i => SK && i >= SK.qa && i < SK.qb;
+        for (const m of ribbonMeshes(part, false, key, MAT[run.key], 7, { next: () => cnt(key) }, 1500, SK ? (i, k) => !enSK(i) && (!kp || kp(i, k)) : kp)) { m.road = true; meshes.push(m); }
+        if (SK) for (const m of ribbonMeshes(part, false, key, MAT[run.key], 7, { next: () => cnt(key) }, 1500, (i, k) => enSK(i) && (!kp || kp(i, k)))) { m.road = true; m.physOnly = true; meshes.push(m); } }
+      if (run.own) CLIP((q, k) => { for (const [a, b, key] of bands) if (k >= a && k < b) return key; return null; }, MAT[run.key]);
+      if (STONY[run.key] && !rutMode) placeStones(core, run.key);
     }
     for (const m of stoneGroups.values()) if (m.f.length) meshes.push(m);
     // costados: berma, cuneta y contratalud (o banquina y terraplén donde no hay cuneta)
@@ -1043,7 +1345,7 @@ const Core = (() => {
               out.push({ x, y, h, d, arc }); }
             return out; };
           const ra = row(u0), rb = row(u1), key = (uu, c) => Math.round((A.d + (B.d - A.d) * uu) * 1000) * 64 + c;
-          const vid = (rr, uu, c) => { const k = key(uu, c); if (m.map.has(k)) return m.map.get(k); const pt = rr[c]; m.v.push([pt.x, pt.y, pt.h]); m.uv.push([Math.min(0.999, pt.arc / bandW), (pt.d - v0) / (SB_ASPECT * bandW)]); m.map.set(k, m.v.length - 1); return m.v.length - 1; };
+          const vid = (rr, uu, c) => { const k = key(uu, c); if (m.map.has(k)) return m.map.get(k); const pt = rr[c]; m.v.push([pt.x, pt.y, pt.h]); m.uv.push([Math.min(0.999, pt.arc / bandW), o.sbExactV ? (pt.d - v0) / (SB_P + 2 * SB_M) : (pt.d - v0) / (SB_ASPECT * bandW)]); /* test203: con sbExactV la V coincide con el pintado (antes 2× y repetida) */ m.map.set(k, m.v.length - 1); return m.v.length - 1; };
           for (let c = 0; c < A.P.length - 1; c++) { const a = vid(ra, u0, c), b = vid(rb, u1, c), cc = vid(rb, u1, c + 1), dd = vid(ra, u0, c + 1); if (side > 0) m.f.push([a, b, cc], [a, cc, dd]); else m.f.push([a, cc, b], [a, dd, cc]); } } }
       // 6 umbrales para las 5 franjas que esperan sb_* y GrassFX: 0, ripio, ripio, canal, canal y PIE EXTERIOR del cordón (z=9).
       // Para perfiles heredados con menos puntos se usan sus puntos finales, pero el conteo sigue siendo 6.
@@ -1091,7 +1393,12 @@ const Core = (() => {
       const cf = CF[si][i] ?? 1;
       if (cf < 0.15) { CDET_ST.cuts++; continue; }       // corte real: el triángulo desaparece
       // v10: pie interior k4, cresta redondeada k6/k7, pie exterior k9 (antes 4/5/6)
-      const pI = P[4], pC = P[6], pO = P[9], base = pO[0] - pI[0], crest = pC[1] - Math.max(pI[1], pO[1]);
+      // Fase 3 (CDET, regresión): con el perfil denso K2 (25/26 puntos) k4/k6/k9 caen en la primera cara. Se buscan por
+      // geometría: cresta = punto más alto antes del faldón de 2 puntos; pies = lo más bajo a cada lado.
+      const Lc = P.length - 2; let kC = 2; for (let k = 2; k < Lc; k++) if (P[k][1] > P[kC][1]) kC = k;
+      let kI = kC; while (kI > 1 && P[kI - 1][1] <= P[kI][1]) kI--;
+      let kO = kC; while (kO + 1 < Lc && P[kO + 1][1] <= P[kO][1]) kO++;
+      const pI = P[kI], pC = P[kC], pO = P[kO], base = pO[0] - pI[0], crest = pC[1] - Math.max(pI[1], pO[1]);
       if (!(base > 0.4) || crest < 0.08) continue;
       CDET_ST.secs++;
       if (cf > 0.9 && crest > 0.12) { // descarta los cortes (gap=0,2): el triángulo aplanado no es un cordón medible
@@ -1181,14 +1488,14 @@ const Core = (() => {
           // (cuneta honda vs banquina plana): dos superficies separadas hasta 0,5 m en el mismo d
           // (medido en test01: cortes d≈880-890 con 44,8° y paredes). Con SP las dos usan la MISMA fila.
           const i = ii % n, hw = W[i] / 2, sp0 = SP[i][side > 0 ? 0 : 1], P = sp0.pts;
-          const col = ([e, h], u) => { const [x, y] = pos(i, side * (hw + e)); return { x, y, h, u, i, sc: side * hw }; }, d = dist[i] + (ii >= n ? total : 0);
+          const col = ([e, h], u) => { const [x, y] = pos(i, side * (hw + e)); return { x, y, h: hCapLat(i, side * (hw + e), h), u, i, sc: side * hw }; }, d = dist[i] + (ii >= n ? total : 0);
           const A = P.slice(0, cut + 1).map((q, k) => col(q, q[2] != null ? q[2] : U[k])), Bc = P.slice(cut).map((q, k) => { const c = col(q, q[2] != null ? q[2] : q[0] / 5);
             if (o.sideLumpAt && k > 0 && k < P.length - cut - 2) c.h += o.sideLumpAt(d, side, q[0]); return c; }); // montículos del talud (catálogo de costados)
           // tira de barranco (biblioteca): en la cuneta va en la pared de afuera (del fondo al borde); sin cuneta, en el primer tramo del talud. u = 0 abajo, 1 arriba, a escala real
           const rv = a => side > 0 ? a : a.slice().reverse(), nz = (arr, P0, k0) => { const e0 = P0[k0][0], e1 = P0[k0 + arr.length - 1][0]; return arr.map((c, k) => ({ ...c, u: (P0[k0 + k][0] - e0) / Math.max(0.3, e1 - e0) })); };
           let Ain = A, Bout = Bc;
           if (C5 && isD) { /* cuneta de 3 partes: sin pared aparte (la parte exterior es la última franja) */ }
-          else if (BK && isD && A.length > 4) { wall.push({ cols: rv(nz(A.slice(3), P, 3)), d, step }); Ain = A.slice(0, 4); }
+          else if (BK && isD && A.length > 4 && !(o.sideVis && BR)) { wall.push({ cols: rv(nz(A.slice(3), P, 3)), d, step }); Ain = A.slice(0, 4); }
           else if (BK && !isD && Bc.length > 2) { const kb = Math.min(3, Bc.length - 1); bankP.push({ cols: rv(nz(Bc.slice(0, kb), P, cut)), d, step }); Bout = Bc.slice(kb - 1); }
           inner.push({ cols: rv(Ain), d, step, ty: BR ? BTT[side > 0 ? 0 : 1][i] : null }); outer.push({ cols: rv(Bout), d, step, mat: o.sideMatAt ? o.sideMatAt(d, side) : null });
         }
@@ -1220,6 +1527,8 @@ const Core = (() => {
           // Etapa 6 · materiales y física por tipo de borde y por franja (de adentro hacia afuera: 5 franjas)
           const hs3 = (a, b) => { const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return v - Math.floor(v); };
           const viejo = q => hs3(Math.floor(inner[q].d / 40), side * 19 + 3) < ((inner[q].ty === 'C' ? +(BR.C || {}).cordon_viejo_con_pasto : +(BR.A || {}).cordon_viejo_con_pasto) || 0.4);
+          // 03/12: piso de la cuneta elegido a mano por tramo (editor 'Piso y cuneta'): cambia la física de las franjas 1-4
+          const DFLOOR_PHYS = { igual: 'BLOOSE|loose', piedras: 'BLOOSE|loose', tierra: 'DBOT|ditchbot', barro: 'DBOT|ditchbot', pasto: 'DWALL|grass' };
           const MAP = { A: ['BLOOSE|loose', 'BLOOSE|loose', 'DBOT|ditchbot', 'DBOT|ditchbot', 'CORDON|ditchwall'], B: ['DSLOPE|loose', 'DSLOPE|loose', 'DBOT|ditchbot', 'DBOT|ditchbot', 'DWALL|grass'] /* test74: talud exterior con pasto (3D CSP) */,
             C: ['BANQ|verge', 'BANQ|verge', 'BANQ|verge', 'BANQ|verge', 'CORDON|ditchwall'], D: ['BLOOSE|loose', 'BLOOSE|loose', 'BLOOSE|loose', 'BANQ|verge', 'BANQ|verge'] /* test62: sin franja de pasto suelta al lado del camino (Lucas) */ };
           // v10: 10 columnas → 9 tramos, pero SIGUEN siendo 5 franjas materiales ( igual que arcK/sb_* ):
@@ -1227,28 +1536,45 @@ const Core = (() => {
           // Antes cada tramo era una franja; con el cordón partido en 6 vértices eso dejaba la cresta
           // y la cara de bajada SIN colisión (sólo en el proxy visual). Ahora la física cubre todo.
           const bandOf = k => k <= 0 ? 0 : k === 1 ? 1 : k === 2 ? 2 : k === 3 ? 3 : 4;
-          const cell = (q, k) => { const kk = side > 0 ? bandOf(k) : 4 - bandOf(k); let c = MAP[inner[q].ty || 'B'][kk]; if (kk === 4 && c.startsWith('CORDON') && viejo(q)) c = 'CORDON|loose'; /* test52 (Claude): el cordón 'viejo' iba con material grass (marrón oscuro): franja/línea distinta al piso; ahora sigue el piso principal */ return c; };
+          const cell = (q, k) => { const kk = side > 0 ? bandOf(k) : 4 - bandOf(k); let c = MAP[inner[q].ty || 'B'][kk]; { const ov = kk >= 1 && typeof o.ditchFloorAt === 'function' ? o.ditchFloorAt(inner[q].d, side) : null; if (ov) c = DFLOOR_PHYS[ov] || c; } if (kk === 4 && c.startsWith('CORDON') && viejo(q)) c = 'CORDON|loose'; /* test52 (Claude): el cordón 'viejo' iba con material grass (marrón oscuro): franja/línea distinta al piso; ahora sigue el piso principal */ return c; };
           const combos = new Set(); for (let q = 0; q < inner.length; q++) for (let k = 0; k < 9; k++) combos.add(cell(q, k));
           // física: las mismas franjas de siempre (nombre = superficie), pero invisibles: lo que se ve es la banda pintada de abajo
           for (const cb of combos) { const [k2, m2] = cb.split('|');
             const tl = /^(grass|tuft)$/.test(m2) ? GRASS_NARROW : ROAD_TILE_M; // test28b: suelo = foto del camino a 8 m
             for (const m of ribbonMeshes(inner, false, k2, m2, 1.5, { next: () => cnt(k2) }, 1500, (q, k) => cell(q, k) === cb, tl)) { if (o.sideVis && bandOK) m.physOnly = true; meshes.push(m); } }
           if (o.sideVis && bandOK) sideBand(inner, side, viejo);
+          // test200 (Lucas: "tiene que venir difuminado desde el piso principal"): tierra de la cuneta que entra en manchas sobre el borde del camino
+          // (1,0–2,0 m hacia adentro). Secciones auxiliares: borde de calzada → punto hacia el centro, a la altura del camino.
+          if (o.sideVis && bandOK && o.fade !== false) {
+            const RD = inner.map(r => { const cs = side > 0 ? r.cols : r.cols.slice().reverse(), a = cs[0], b = cs[1]; if (!a || !b) return { skip: true, d: r.d };
+              const dx = a.x - b.x, dy = a.y - b.y, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, P = k => ({ x: a.x + ux * k, y: a.y + uy * k, h: a.h + 0.025 * k });
+              return { d: r.d, cols: [a, P(0.7), P(1.4), P(2.1)] }; });
+            // test203: el ripio del camino también cubre el borde HACIA ADENTRO (0,5–0,9 m) con manchas: sin línea recta en el borde de calzada
+            for (const m of fadeStrips(RD, (q, cs) => [0, 1], 'road', d => 0.5 + 0.4 * fnz(d / 6.3, side * 509 + 2), 'RBIN' + (side > 0 ? 'R' : 'L'), { next: () => cnt('BLEND') }, 0.018, 8)) meshes.push(m);
+            // test203: el pasto del talud entra en manchas sobre el final de la banda (1,0–2,0 m): sin corte banda→pasto
+            for (const m of fadeStrips(inner, (q, cs) => side > 0 ? [cs.length - 1, -1] : [0, 1], (outer[0] && outer[0].mat) || 'grass', d => 1.0 + 1.0 * fnz(d / 7.1, side * 521 + 3), 'GBAND' + (side > 0 ? 'R' : 'L'), { next: () => cnt('BLEND') }, 0.012)) meshes.push(m);
+            void RD; // test201 (Lucas: "no deben ir manchas de la cuneta hacia el piso principal"): al revés, el ripio del CAMINO se derrama sobre la banda
+            for (const m of fadeStrips(inner, (q, cs) => side > 0 ? [0, 1] : [cs.length - 1, -1], 'road', d => 0.9 + 1.0 * fnz(d / 9.1, side * 431 + 11), 'RB' + (side > 0 ? 'R' : 'L'), { next: () => cnt('BLEND') }, 0.014, 8)) meshes.push(m);
+          }
           // v15b: fundidos entre franjas (ripio suelto -> fondo -> pared, pasto -> banquina, etc.). Por fila se
           // recorren las franjas de adentro hacia afuera; en cada cambio de material va una franja con la
           // textura de ADENTRO apoyada sobre la de afuera. Se agrupa por (orden del cambio, material de adentro).
-          if (o.fade !== false) {
+          if (o.fade !== false && !(o.sideVis && bandOK)) { // test183: con la banda pintada no hacen falta franjas de fundido
             const segMat = (q, k) => cell(q, k).split('|')[1];
             const bnds = q => { const nc = inner[q].cols.length, out = []; let prev = null;
               for (let t = 0; t < nc - 1; t++) { const k = side > 0 ? t : nc - 2 - t, m = segMat(q, k);
-                if (prev !== null && m !== prev) out.push({ col: side > 0 ? k : k + 1, dir: side > 0 ? 1 : -1, mat: prev }); prev = m; }
+                if (prev !== null && m !== prev) out.push({ col: side > 0 ? k : k + 1, dir: side > 0 ? 1 : -1, mat: prev, next: m }); prev = m; }
               return out; };
             const BN = inner.map((_, q) => bnds(q)), combosF = new Set();
             BN.forEach(L => L.forEach((b, j) => combosF.add(j + '|' + b.mat)));
             // calzada -> primera franja: ripio del camino (foto de 8 m) deshilachado sobre el borde
-            for (const m of fadeStrips(inner, (q, cs) => side > 0 ? [0, 1] : [cs.length - 1, -1], 'road', 0.35, 'R' + (side > 0 ? 'R' : 'L'), { next: () => cnt('BLEND') }, 0.012, 8)) meshes.push(m);
+            for (const m of fadeStrips(inner, (q, cs) => side > 0 ? [0, 1] : [cs.length - 1, -1], 'road', d => 0.8 + 1.0 * fnz(d / 9.1, side * 431 + 11) /* test178 (Lucas: 'no veo transición'): 0,8–1,8 m variable */, 'R' + (side > 0 ? 'R' : 'L'), { next: () => cnt('BLEND') }, 0.012, 8)) meshes.push(m);
             for (const cf of combosF) { const [js, fm] = cf.split('|'), j = +js;
-              for (const m of fadeStrips(inner, q => { const b = BN[q][j]; return b && b.mat === fm ? [b.col, b.dir] : null; }, fm, 0.35, 'B' + j + (side > 0 ? 'R' : 'L'), { next: () => cnt('BLEND') })) meshes.push(m); }
+              for (const m of fadeStrips(inner, q => { const b = BN[q][j]; return b && b.mat === fm ? [b.col, b.dir] : null; }, fm, d => 0.6 + 0.8 * fnz(d / 7.3, side * 401 + 3 + j * 17), 'B' + j + (side > 0 ? 'R' : 'L'), { next: () => cnt('BLEND') })) meshes.push(m); }
+            // test178: también hacia ADENTRO (el material de afuera se derrama sobre el de adentro): mezcla a los dos lados del límite
+            const combosR = new Set(); BN.forEach(L => L.forEach((b, j) => combosR.add(j + '|' + b.next)));
+            for (const cf of combosR) { const [js, fm] = cf.split('|'), j = +js;
+              for (const m of fadeStrips(inner, q => { const b = BN[q][j]; return b && b.next === fm ? [b.col, -b.dir] : null; }, fm, d => 0.4 + 0.6 * fnz(d / 6.1, side * 463 + 9 + j * 13), 'I' + j + (side > 0 ? 'R' : 'L'), { next: () => cnt('BLEND') }, 0.010)) meshes.push(m); }
           }
         } else
         if (C5 && isD && inner.length > 1 && inner[0].cols.length >= 6) {
@@ -1262,8 +1588,10 @@ const Core = (() => {
           // v15: fundidos ripio suelto -> fondo y fondo -> pared (columna kk=2 y kk=5, hacia afuera)
           if (o.fade !== false) {
             const kAt = kk => (q, cs) => cs.length > 6 ? (side > 0 ? [kk, 1] : [cs.length - 1 - kk, -1]) : null;
-            for (const m of fadeStrips(inner, kAt(2), 'loose', 0.45, 'DBOT' + (side > 0 ? 'R' : 'L'), { next: () => cnt('BLEND') })) meshes.push(m);
-            for (const m of fadeStrips(inner, kAt(5), run.key === 'DITCHMUD' ? 'ditchmud' : (o.ditchBotMat || 'ditch'), 0.45, 'DWALL' + (side > 0 ? 'R' : 'L'), { next: () => cnt('BLEND') })) meshes.push(m);
+            // sesión 2 (difuminado irregular): el ripio del CAMINO también se derrama sobre la banquina de la cuneta (antes solo en tramos sin cuneta): sin línea en el borde de la calzada
+            for (const m of fadeStrips(inner, kAt(0), 'road', d => 0.7 + 1.0 * fnz(d / 9.1, side * 431 + 11), 'R' + (side > 0 ? 'R' : 'L') + 'D', { next: () => cnt('BLEND') }, 0.014, 8)) meshes.push(m);
+            for (const m of fadeStrips(inner, kAt(2), 'loose', d => 0.8 + 1.2 * fnz(d / 7.3, side * 401 + 3) /* spec3: ancho variable 0,45–1,65 m, sin franja recta */, 'DBOT' + (side > 0 ? 'R' : 'L'), { next: () => cnt('BLEND') }, 0.012, 8)) meshes.push(m);
+            for (const m of fadeStrips(inner, kAt(5), run.key === 'DITCHMUD' ? 'ditchmud' : (o.ditchBotMat || 'ditch'), d => 0.3 + 0.9 * fnz(d / 5.9, side * 409 + 5), 'DWALL' + (side > 0 ? 'R' : 'L'), { next: () => cnt('BLEND') })) meshes.push(m);
           }
         } else
         // test35 (Lucas 1/12: "la franja/triángulo CLARO diagonal a la derecha SIGUE... Que la parte alta
@@ -1287,7 +1615,7 @@ const Core = (() => {
             // parte alta del talud: pasto, mismo terreno de al lado (tile de pasto real)
             for (const m of ribbonMeshes(highU, false, key, (o.ditchWallGrassMat || 'grass'), 7, { next: () => cnt(key) }, 1500, null, GRASS_TILE)) meshes.push(m);
             // transición: fundido suave pasto↔tierra en el límite (usa el tile del terreno de pasto con alfa)
-            for (const m of fadeStrips(inner, (q, cs) => side > 0 ? [boundaryIdx(cs), 1] : [boundaryIdx(cs), -1], 'grass', 0.3, 'DWALLG' + (side > 0 ? 'R' : 'L'), { next: () => cnt('BLEND') })) meshes.push(m);
+            for (const m of fadeStrips(inner, (q, cs) => side > 0 ? [boundaryIdx(cs), 1] : [boundaryIdx(cs), -1], 'grass', d => 0.25 + 0.9 * fnz(d / 8.7, side * 419 + 7), 'DWALLG' + (side > 0 ? 'R' : 'L'), { next: () => cnt('BLEND') })) meshes.push(m);
           } else
             for (const m of ribbonMeshes(inner, false, key, mat, 7, { next: () => cnt(key) }, 1500, null, /^(grass|tuft)$/.test(mat) ? EDGE_TILE : ROAD_TILE_M)) meshes.push(m);
         }
@@ -1299,7 +1627,15 @@ const Core = (() => {
           const part = outer.slice(a0, Math.min(outer.length, k + 1)); if (part.length > 1) for (const m of ribbonMeshes(part, false, 'GRASS', outer[a0].mat || 'grass', 7, { next: () => 500 + cnt('GRASS') }, 1500, null, /^(grass|tuft)$/.test(outer[a0].mat || 'grass') ? GRASS_TILE : EDGE_TILE)) meshes.push(m); a0 = k; }
         // v15: fundido pared de la cuneta -> pasto (borde interior del talud, hacia afuera)
         if (o.fade !== false && isD && outer.length > 1)
-          for (const m of fadeStrips(outer, (q, cs) => side > 0 ? [0, 1] : [cs.length - 1, -1], o.ditchWallMat || 'ditchrock', 0.45, 'GRASS' + (side > 0 ? 'R' : 'L'), { next: () => cnt('BLEND') })) meshes.push(m);
+          for (const m of fadeStrips(outer, (q, cs) => side > 0 ? [0, 1] : [cs.length - 1, -1], o.ditchWallMat || 'ditchrock', d => 1.4 + 1.6 * fnz(d / 5.3, side * 433 + 5) * fnz(d / 1.9, side * 77 + 1) /* test207: más ancho e irregular */, 'GRASS' + (side > 0 ? 'R' : 'L'), { next: () => cnt('BLEND') })) meshes.push(m);
+        // test178: y el pasto baja sobre la pared de la cuneta (mezcla a los dos lados del pie del talud)
+        if (o.fade !== false && isD) { const WR = wall.length > 1 ? wall : inner, gm = (outer[0] && outer[0].mat) || 'grass', wm = o.ditchWallMat || o.bankMat || 'ditchwall';
+          const last = (q, cs) => side > 0 ? [cs.length - 1, -1] : [0, 1], first = (q, cs) => side > 0 ? [0, 1] : [cs.length - 1, -1];
+          if (WR.length > 1 && WR[0].cols.length >= 3)
+            for (const m of fadeStrips(WR, last, gm, d => 0.5 + 0.8 * fnz(d / 6.7, side * 487 + 2), 'GRASSI' + (side > 0 ? 'R' : 'L'), { next: () => cnt('BLEND') }, 0.010)) meshes.push(m);
+          if (wall.length > 1 && inner.length > 1) { // test179: banquina/ripio suelto <-> fondo y pared de la cuneta, a los dos lados del límite
+            for (const m of fadeStrips(wall, first, 'loose', d => 0.5 + 0.9 * fnz(d / 7.7, side * 491 + 4), 'WIN' + (side > 0 ? 'R' : 'L'), { next: () => cnt('BLEND') }, 0.012)) meshes.push(m);
+            for (const m of fadeStrips(inner, last, wm, d => 0.4 + 0.6 * fnz(d / 5.3, side * 499 + 6), 'WOUT' + (side > 0 ? 'R' : 'L'), { next: () => cnt('BLEND') }, 0.010)) meshes.push(m); } }
       }
     }
     // accesos: un tramo corto de tierra que sale del camino hacia la propiedad o el sendero (12 m), sin cuneta debajo
@@ -1329,8 +1665,178 @@ const Core = (() => {
       for (const [side, dashed] of [[-1, false], [1, false], [0, true]])
         for (const m of ribbonMeshes(mk(side, dashed), closed, 'LINE', 'line', 1, lc)) { m.name = 'LINES_' + m.name.replace(/LINE$/, ''); meshes.push(m); }
     }
+    // HIELO (campo, 12/12): el ruido y el umbral de la capa fade_hielo se calculan ANTES de las rodadas para que las pasadas puedan
+    // consultar la cobertura local (hieloAt) y emitir las marcas de clavos encima de la capa en cualquier piso. Mismo cálculo que
+    // antes (grilla de 0,5 m, fbm con semilla, umbral = cuantil (1 − cobertura) de los vértices válidos): la malla no cambia.
+    // CLI-04: propensión a hielo por estación (0..1), ver comentario en HF. Solo usa datos ya calculados del tramo.
+    const hieloSitio = HI => {
+      const latH = Number.isFinite(+o.lat0) ? +o.lat0 : Number.isFinite(+HI.lat) ? +HI.lat : -1, hem = latH > 0 ? -1 : 1; // +1: el sol viene del norte
+      const kk = Math.max(1, Math.round(16 / step)), P = new Array(n);
+      // 13/12 CLI-04: en un recorrido abierto HO (hondonada) promedia con una ventana que se corta en los extremos: en una subida
+      // o bajada constante el promedio queda por encima de la altura del extremo bajo y lo marca como hondonada (~180 m). Acá se
+      // recalcula con la misma ventana (3 pasadas de radio 30) pero SIMÉTRICA y truncada: igual a HO en el interior, sin sesgo en los extremos.
+      const HOS = closed ? HO : (() => { let a = hs; for (let p = 0; p < 3; p++) { const b = new Array(n);
+        for (let i = 0; i < n; i++) { const r = Math.min(30, i, n - 1 - i); let s = 0; for (let j = i - r; j <= i + r; j++) s += a[j]; b[i] = s / (2 * r + 1); } a = b; }
+        return hs.map((h, i) => Math.max(0, Math.min(1, (a[i] - h - 0.15) / 0.8))); })();
+      for (let i = 0; i < n; i++) {
+        // 13/12 CLI-04: ventana SIEMPRE simétrica. Antes, en los primeros/últimos kk puntos de un recorrido abierto a o b caía sobre i
+        // y (hs[a] + hs[b] − 2·hs[i]) medía la pendiente, no la concavidad: un arranque en subida o un final en bajada quedaban como
+        // «bajo». Ahora en los extremos se usa la concavidad del primer/último punto con la ventana completa (una ventana achicada
+        // a 1–2 puntos divide por L² chico y amplifica cualquier quiebre de centímetros).
+        const ic = closed || n <= 2 * kk ? i : Math.min(n - 1 - kk, Math.max(kk, i)), k = closed ? kk : Math.min(kk, ic, n - 1 - ic);
+        const a = closed ? (ic - k + n) % n : ic - k, b = closed ? (ic + k) % n : ic + k, L = Math.max(1, k) * step;
+        const cv = k > 0 ? (hs[a] + hs[b] - 2 * hs[ic]) / (L * L) : 0;                                // > 0 = cóncavo (bajo)
+        const bajo = Math.max(HOS[i], Math.max(0, Math.min(1, cv / 0.0012)));
+        const nN = T[i][0] * hem;                                                                     // componente «hacia la sombra» de la normal izquierda
+        const lat = Math.max(0, SLL[i]) * Math.max(0, nN) + Math.max(0, SLR[i]) * Math.max(0, -nN); // el costado que sube del lado del sol tapa
+        const i0 = closed ? (i - 1 + n) % n : Math.max(0, i - 1), i1 = closed ? (i + 1) % n : Math.min(n - 1, i + 1);
+        const along = (hs[i1] - hs[i0]) / ((closed ? 2 : Math.max(1, i1 - i0)) * step) * T[i][1] * hem;  // > 0: la calzada mira al lado de la sombra
+        const umb = Math.max(Math.min(1, lat / 0.2) * 0.75 + Math.min(1, Math.max(0, along) / 0.05) * 0.25, o.forestAt ? Math.max(0, FOR[i] - 0.5) * 1.6 : 0);
+        const pte = o.bridge && o.bridge(C[i][0], C[i][1]) ? 1 : 0;
+        P[i] = Math.max(0, Math.min(1, Math.max(pte, 0.55 * bajo + 0.55 * Math.min(1, umb))));
+      }
+      const Q = smooth1D(P, 4, closed);
+      return fi => { const i = Math.max(0, Math.min(n - 1, Math.floor(fi))), j = Math.min(n - 1, i + 1), t = fi - i; return Q[i] * (1 - t) + Q[j] * t; };
+    };
+    const HF = (o.hielo && o.hielo.cobertura > 0) ? (() => {
+      const HI = o.hielo, cob = Math.max(0, Math.min(1, +HI.cobertura)), sd = (+HI.semilla | 0) * 13 + 101, CEL = 0.5;
+      const HV = ['transparente', 'blanquecino', 'negro', 'escarcha', 'compacto', 'fragmentado', 'semiderretido', 'nieve'], fixV = HV.indexOf(HI.variante);
+      const fiAt = d => { let a = 0, b = n - 1; if (d <= dist[0]) return 0; if (d >= dist[n - 1]) return n - 1; while (b - a > 1) { const m = (a + b) >> 1; if (dist[m] <= d) a = m; else b = m; } return a + (d - dist[a]) / ((dist[b] - dist[a]) || 1); };
+      let Hm = 0; for (let i = 0; i < n; i++) Hm = Math.max(Hm, W[i] / 2); const J = Math.min(40, Math.ceil(Hm / CEL)), NC = 2 * J + 1;
+      const L = dist[n - 1] - dist[0], nr = Math.max(1, Math.ceil(L / CEL)), NR = closed ? nr : nr + 1, secs = [];
+      const fbm0 = (d, s) => 0.55 * pnoise(d / 7, s / 2.6, sd) + 0.3 * pnoise(d / 2.3 + 5.1, s / 1.2 - 3.3, sd + 1) + 0.15 * pnoise(d / 0.8 - 1.7, s / 0.7 + 2.9, sd + 2)
+        + 0.08 * pnoise(d / 0.9 + 11.3, s / 0.9 - 4.1, sd + 3); // octava fina: borde irregular
+      // CLI-04 (13/12): DÓNDE se forma el hielo. Antes la cobertura era ruido puro (un tramo soleado y abierto tenía el mismo hielo que
+      // una hondonada en sombra). Ahora el ruido con semilla se SUMA a un campo de propensión 0..1 por estación (hieloSitio) antes del
+      // cuantil: la FRACCIÓN cubierta no cambia (mismo umbral por cuantil = misma cobertura pedida), pero el hielo se junta en
+      // (a) bajos: hondonada HO (camino más bajo que su entorno) o curvatura vertical cóncava (sag) en ~±16 m;
+      // (b) umbría: terreno que sube hacia el polo-opuesto-al-sol al costado (SLL/SLR proyectado al norte en el hemisferio sur, al sur en
+      //     el norte; o.lat0 o hielo.lat; sin latitud = hemisferio sur) o calzada en bajada mirando al sur (HS); bosque cerrado (o.forestAt);
+      // (c) puentes (o.bridge). Peso SITIO_K = 0,3 sobre un fbm de amplitud ~1: sigue habiendo hielo suelto fuera de esos lugares.
+      // La malla, hieloAt, las variantes y la física (ICE / fade_hielo) no cambian. hielo.sitio === false → ruido puro (lo anterior).
+      const SITIO_K = HI.sitio === false ? 0 : 0.3, HSITIO = SITIO_K ? hieloSitio(HI) : null;
+      const fbm = HSITIO ? (d, s) => fbm0(d, s) + SITIO_K * HSITIO(fiAt(d)) : fbm0;
+      for (let k = 0; k < NR; k++) { const d = dist[0] + L * k / nr, fi = fiAt(d), i = Math.min(n - 2, Math.floor(fi)), t = fi - i, hw = Math.max(0, Wat(fi) / 2 - 0.04), cols = [];
+        for (let j = -J; j <= J; j++) { const sc = Math.max(-hw, Math.min(hw, j * CEL)), pa = pos(i, sc), pb = pos(i + 1, sc);
+          cols.push({ x: pa[0] * (1 - t) + pb[0] * t, y: pa[1] * (1 - t) + pb[1] * t, h: meshHAt(d, fi, sc) + 0.003, sc, z: fbm(d, sc) }); }
+        secs.push({ cols, d: d - dist[0], step: L / nr, dd: d, hw }); }
+      const nseg = closed ? NR : NR - 1, NC1 = NC - 1, VA = new Int8Array(nseg * NC1).fill(-1), vals = [];
+      for (let r = 0; r < nseg; r++) { const A = secs[r], B = secs[(r + 1) % NR];
+        for (let c = 0; c < NC1; c++) { const w0 = Math.abs(A.cols[c + 1].sc - A.cols[c].sc), w1 = Math.abs(B.cols[c + 1].sc - B.cols[c].sc); if (w0 < 0.05 && w1 < 0.05) continue;
+          const dc = A.dd + CEL / 2, sc = (A.cols[c].sc + A.cols[c + 1].sc) / 2;
+          let vi = fixV; if (vi < 0) { const big = 0.75 * pnoise(dc / 160, 0.37, sd + 11) + 0.25 * pnoise(dc / 30, sc / 6, sd + 12); vi = Math.max(0, Math.min(7, Math.floor(((big - 0.5) * 2.4 + 0.5) * 8)));
+            // test318: el sesgo a variantes oscuras sobre ripio (test316) se quitó: el ripio tapado era un problema de orden de dibujo, no de variante
+          }
+          VA[r * NC1 + c] = vi; } }
+      // umbral: cuantil sobre los vértices de las celdas válidas (cada vértice una vez)
+      for (let r = 0; r < NR; r++) for (let c = 0; c < NC; c++) { const rA = r < nseg ? r : -1, rB = r > 0 ? r - 1 : closed ? nseg - 1 : -1;
+        if ((rA >= 0 && ((c < NC1 && VA[rA * NC1 + c] >= 0) || (c > 0 && VA[rA * NC1 + c - 1] >= 0))) || (rB >= 0 && ((c < NC1 && VA[rB * NC1 + c] >= 0) || (c > 0 && VA[rB * NC1 + c - 1] >= 0)))) vals.push(secs[r].cols[c].z); }
+      let thr = Infinity; if (vals.length) { const sv = vals.slice().sort((a, b) => a - b), q = Math.min(sv.length - 1, Math.floor((1 - cob) * sv.length)); thr = cob >= 1 ? -Infinity : sv[q]; }
+      // hieloAt(d, s) → 0..1: cobertura local de la capa. Interpola el ruido de los vértices de la grilla igual que el marching
+      // squares de la malla (bilineal en la celda), así que > 0 exactamente donde hay calco fade_hielo; sube suave (BANDA de ruido,
+      // ~0,4–1 m hacia adentro del borde) para que lo que dependa de ella se desvanezca con el borde curvo del hielo.
+      const BANDA = 0.08;
+      const at = (d, s) => { if (!vals.length || !(L > 0)) return 0; let fr = (d - dist[0]) / L * nr;
+        if (closed) fr = ((fr % nr) + nr) % nr; else if (fr < -1e-9 || fr > nr + 1e-9) return 0;
+        const r0 = Math.max(0, Math.min(nseg - 1, Math.floor(fr))), r1 = (r0 + 1) % NR, a = Math.max(0, Math.min(1, fr - r0)), A = secs[r0], B = secs[r1];
+        const hw = A.hw * (1 - a) + B.hw * a; if (!(Math.abs(s) <= hw)) return 0; if (thr === -Infinity) return 1;
+        const zr = S => { const cs = S.cols; let c = Math.max(0, Math.min(NC1 - 1, Math.floor(s / CEL) + J)); while (c > 0 && cs[c].sc > s) c--; while (c < NC1 - 1 && cs[c + 1].sc < s) c++;
+          const w = cs[c + 1].sc - cs[c].sc, b = w > 1e-6 ? Math.max(0, Math.min(1, (s - cs[c].sc) / w)) : 0; return cs[c].z * (1 - b) + cs[c + 1].z * b; };
+        const z = zr(A) * (1 - a) + zr(B) * a, t = (z - thr) / BANDA; if (t <= 0) return 0; if (t >= 1) return 1; return t * t * (3 - 2 * t); };
+      return { secs, VA, vals, thr, nseg, NC1, NR, CEL, at };
+    })() : null;
+    const hieloAt = (d, s) => HF ? HF.at(d, s) : 0;
     // test55 (Claude 1/12, Lucas: "dos huellas compactas, más oscuras y lisas, menos lineales"): calco alfa sobre cada surco.
-    if (o.huellas !== false && typeof o.rutAt === 'function') {
+    // RODADAS: un calco alfa angosto por rueda y por pasada, apoyado sobre la malla REAL (mismo relieve, interpolado entre
+    // columnas como la malla) para que no quede enterrado ni flotando. Nivel de transparencia por antigüedad de la pasada
+    // (atlas de 8 columnas en fade_rodada) y ancho que se afina donde la pasada se borra.
+    // 12/12 (CLAVOS sobre la CAPA de hielo): con clavos activos y capa fade_hielo, las MISMAS pasadas (mismas trazadas, mismas ruedas)
+    // emiten además una cinta fade_rodada_clavos sobre cualquier piso donde hieloAt(d, s) > 0, y la huella propia del piso se atenúa
+    // donde hay hielo (quedaría flotando ENCIMA del hielo: va a +8 mm y el hielo a +3 mm). Sin clavos la huella del piso queda como
+    // estaba (es la única marca sobre la capa). La cobertura local recorta el ANCHO de la cinta alrededor de su centro (geometría y
+    // u juntas: las rayas del atlas no se comprimen, las de afuera terminan primero) → se desvanece con el borde curvo del hielo y
+    // sigue continua cuando cambia el piso de abajo. KN5 no tiene color por vértice: el «alfa» es este recorte.
+    // ALTURAS: piso +0 · capa fade_hielo +3 mm · huellas del piso +8 mm · clavos +10 mm (encima de las dos, también sobre ICE).
+    if (o.huellas !== false && ROD) {
+      const meshH = meshHAt;
+      const rc = counterFrom(0), mats = new Set(), CLV = 'fade_rodada_clavos', capaOn = CLAVOS && !!HF && HF.vals.length > 0, PCLV = RODA.PERFIL.hielo_clavos;
+      for (let i = 0; i < n; i++) { const M = ROD.perfil(dist[i]).mat; if (M) mats.add(M); }
+      if (capaOn) mats.add(CLV);
+      const sm = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
+      for (let p = 0; p < ROD.passes.length; p++) { const P = ROD.passes[p], lvl = Math.max(1, Math.min(7, Math.round(P.edad * 7))), u0 = lvl / 8, u1 = (lvl + 1) / 8;
+        // 12/12 SALIDAS: el tramo donde la rueda sale del camino es un calco aparte apoyado en el perfil lateral (spH) + 3 cm,
+        // con el material de tierra arrastrada al pasto (barro sobre barro, nieve sobre nieve/hielo). Empieza 0,1 m antes del borde
+        // (test341: con 0,6 m dentro del camino el calco de nieve quedaba como una barra blanca sobre el hielo) y se corta donde la pasada se apaga.
+        if (P.salida) for (const ws of [-1, 1]) { const secs = [], matOff = m => /barro/.test(m || '') ? 'fade_rodada_barro' : /nieve|hielo|clavos/.test(m || '') ? 'fade_rodada_nieve' : 'fade_salida'; let MO = null;
+          for (let i = 0; i < n; i++) { const I = P.I[i], half = 0.27 * (P.ancho / 0.2) * (0.9 + 0.7 * Math.min(1, I / Math.max(0.05, P.edad))) /* test345: más ancha (pasto aplastado + tierra arrastrada) */, sw = P.c[i] + ws * ROD.sepAt(P, i) / 2, hwI = W[i] / 2;
+            if (I < 0.06 || Math.abs(sw) < hwI - half - 0.12) { secs.push({ cols: [0, 1, 2].map(() => ({ x: C[i][0], y: C[i][1], h: hs[i], u: u0 })), d: dist[i], step, skip: true }); continue; }
+            if (!MO) MO = matOff(ROD.perfil(dist[i]).mat);
+            secs.push({ cols: [-1, 0, 1].map(f => { const sc = sw + f * half, [x, y] = pos(i, sc); return { x, y, h: 0, u: u0 + (u1 - u0) * (f + 1) / 2, i, sc, s: sc }; }), d: dist[i], step, skip: false }); }
+          if (!MO) continue;
+          const fine = []; for (let k = 0; k < secs.length; k++) { const A = secs[k], B = secs[k + 1]; fine.push(A); if (B && !A.skip && !B.skip) for (const q of subSecs(A, B, 4)) { q.skip = false; fine.push(q); } }
+          for (const q of fine) if (!q.skip) for (const c of q.cols) { const hw = Wat(c.i) / 2, e = Math.abs(c.s) - hw;
+            if (e < -0.02) { c.h = meshH(q.d, c.i, c.s) + 0.008; continue; }
+            const i0 = Math.max(0, Math.min(n - 1, Math.floor(c.i))), i1 = Math.min(n - 1, i0 + 1), t = Math.max(0, Math.min(1, c.i - i0)), si = c.s > 0 ? 0 : 1;
+            c.h = spH(SP[i0][si].pts, Math.max(0, e)) * (1 - t) + spH(SP[i1][si].pts, Math.max(0, e)) * t + 0.07; /* test347: con +3 cm quedaba a 0–4 cm de la banda sb_ y la banquina (LOOSE) y AC la tapaba */ }
+          for (const m of ribbonMeshes(fine, closed, 'RODADA', MO, 6, rc)) { m.name = 'DECAL_' + m.name; m.sideVis = true; m.blend = true; m.salida = true; meshes.push(m); } }
+        const PERF_MAT = {}; { const PR = (typeof RODADAS !== 'undefined' && RODADAS.PERFIL) || {}; for (const k in PR) if (PR[k] && PR[k].mat && !PERF_MAT[PR[k].mat]) PERF_MAT[PR[k].mat] = PR[k]; } // SUP-07: perfil de cada calco
+        for (const ws of [-1, 1]) for (const MAT of mats) { const secs = [], BARRO9 = MAT === 'fade_rodada_barro' && !capaOn && SKINS.length > 0; // 12/12: sobre la piel honda del barro, 9 columnas y filas de 0,25 m (con 3 el calco quedaba plano sobre el surco)
+          // una cinta por material de calco: donde cambia la superficie, la pasada sigue con el calco del piso nuevo
+          for (let i = 0; i < n; i++) { const PF = ROD.perfil(dist[i]), wC = ROD.calcoPeso ? ROD.calcoPeso(MAT, dist[i], P.c[i]) : (PF.mat === MAT ? 1 : 0) /* SUP-07: peso del calco en el fundido entre pisos */, propio = wC > 0.02, capa = capaOn && MAT === CLV && !propio, PX = propio ? (PF.mat === MAT ? PF : (PERF_MAT[MAT] || PF)) : PCLV, I = P.I[i] * (P.principal ? 1 : PX.sec), rt = !!(o.rutAt && o.rutAt(dist[i]));
+            if (P.salida && Math.abs(P.c[i] + ws * ROD.sepAt(P, i) / 2) > W[i] / 2 - PX.ancho * (P.ancho / 0.2) - 0.05) { secs.push({ cols: [0, 1, 2].map(() => ({ x: C[i][0], y: C[i][1], h: hs[i], u: u0 })), d: dist[i], step, skip: true }); continue; } // la parte fuera del camino la dibuja el bloque SALIDAS
+            if ((!propio && !capa) || I < 0.06 || rt) { secs.push({ cols: [0, 1, 2].map(() => ({ x: C[i][0], y: C[i][1], h: hs[i], u: u0 })), d: dist[i], step, skip: true }); continue; }
+            const half = PX.ancho * (P.ancho / 0.2) * (0.9 + 0.7 * Math.min(1, I / Math.max(0.05, P.edad))) * (PX.calco || 1) /* 12/12: nieve, lugar para los grumos */ * (propio && !capa ? Math.max(0.15, wC) : 1) /* SUP-07: la cinta se angosta en el fundido */, hwI = W[i] / 2, cs = Math.max(-hwI + half + 0.05, Math.min(hwI - half - 0.05, P.c[i] + ws * ROD.sepAt(P, i) / 2)); // nunca fuera del camino
+            const cols = (BARRO9 ? [-4, -3, -2, -1, 0, 1, 2, 3, 4] : [-1, 0, 1]).map(f => { const o2 = f * half / (BARRO9 ? 4 : 1), sc = cs + o2, [x, y] = pos(i, sc); return { x, y, h: 0, u: u0 + (u1 - u0) * (o2 / half + 1) / 2, i, sc, s: sc }; });
+            secs.push({ cols, d: dist[i], step, skip: false }); }
+          if (!secs.some(q => !q.skip)) continue;
+          // filas intermedias cada 0,5 m como la malla, y altura sobre la malla real + 8 mm (clavos + 10 mm)
+          // (con capa de hielo: filas cada 0,25 m, para que el recorte por cobertura siga el borde curvo y termine en punta)
+          const parts = Math.max(1, (rodCfg && rodCfg.filas) || 4) * (capaOn || BARRO9 ? 2 : 1);
+          const fine = []; for (let k = 0; k < secs.length; k++) { const A = secs[k], B = secs[k + 1]; fine.push(A); if (B && !A.skip && !B.skip) for (const q of subSecs(A, B, parts)) { q.skip = false; fine.push(q); } }
+          // cobertura de hielo por fila y por LADO de la rueda: cada mitad de la cinta se recorta hacia el centro según la cobertura
+          // en el centro, a media mitad y en el borde de esa mitad (la menor manda) → la cinta no sale del borde curvo del hielo.
+          // Clavos: f = cobertura; huella del piso: f = 1 − cobertura (con el máximo de los tres puntos). Fila con f < 6 %: se saltea
+          // (la punta queda de ~1 cm: sin triángulos degenerados ni corte visible).
+          if (capaOn) { const FMIN = 0.06;
+            for (let k = 0; k < fine.length; k++) { const q = fine[k]; if (q.skip) continue; if (MAT === CLV && ROD.perfil(q.d).mat === MAT) continue; // ICE: clavos propios
+              const c1 = q.cols[1], sC = c1.s != null ? c1.s : c1.sc, cvC = hieloAt(q.d, sC);
+              const fs = q.cols.map((c, j) => { if (j === 1) return 1; const sE = c.s != null ? c.s : c.sc, cvs = [cvC, hieloAt(q.d, (sC + sE) / 2), hieloAt(q.d, sE)];
+                return MAT === CLV ? sm(Math.min(...cvs)) : 1 - sm(Math.max(...cvs)); });
+              const fC = MAT === CLV ? sm(cvC) : 1 - sm(cvC);
+              if (fs[0] >= 1 && fs[2] >= 1) continue;
+              if (fC < FMIN || Math.max(fs[0], fs[2]) < FMIN) { fine[k] = { ...q, skip: true }; continue; }
+              fine[k] = { ...q, cols: q.cols.map((c, j) => { const f = j === 1 ? 1 : Math.max(FMIN, fs[j]); return { ...c, x: c1.x + (c.x - c1.x) * f, y: c1.y + (c.y - c1.y) * f, sc: c1.sc + (c.sc - c1.sc) * f, s: c1.s + (c.s - c1.s) * f, u: c1.u + (c.u - c1.u) * f }; }) }; } }
+          const lift = MAT === CLV ? 0.010 : 0.008;
+          for (const q of fine) if (!q.skip) for (const c of q.cols) c.h = meshH(q.d, c.i, c.s) + lift;
+          if (MAT === CLV) {
+            // CLAVOS (hielo fase 2): el atlas tiene 8 columnas = 4 estados de maniobra (recta, curva leve, curva fuerte, frenada)
+            // × 2 edades (fresca: pasada con edad ≥ 0,6; vieja: el resto). Cambiar de columna entre dos filas estiraría la textura
+            // de un estado al otro, así que la cinta se parte en tramos por estado; cada tramo se extiende ~1 m sobre el siguiente
+            // (filas d−1 … d+0,5) para que no quede un corte. El estado sale de |K| y BZ de ctxAt (determinista).
+            // fu = posición a lo ancho dentro de la columna (0..1), recortada por la cobertura del hielo alrededor del centro.
+            const age = P.edad >= 0.6 ? 0 : 1, EC = new Map(), est = d => { const key = Math.round(d * 2); let e = EC.get(key); if (e === undefined) { const c = ctxAt(Math.max(0, Math.min(dist[n - 1], key / 2))); e = RODA.estadoClavos(c.K, c.BZ); EC.set(key, e); } return e; };
+            const fu = c => (c.u - u0) / (u1 - u0);
+            for (let e = 0; e < 4; e++) { const col = e * 2 + age;
+              const F = fine.map(q => q.skip ? q : [-1, -0.5, 0, 0.5].some(o2 => est(q.d + o2) === e) ? { ...q, cols: q.cols.map(c => ({ ...c, u: (col + fu(c)) / 8 })) } : { ...q, skip: true });
+              if (!F.some(q => !q.skip)) continue;
+              // curva fuerte: los desconchados del atlas están en u alto = borde EXTERIOR. Afuera tiene signo opuesto a K (convención
+              // del núcleo): con K > 0 el exterior queda en s negativo → u invertida en todo ese tramo continuo.
+              if (e === 2) for (let a = 0; a < F.length;) { if (F[a].skip) { a++; continue; } let b = a, sK = 0; while (b < F.length && !F[b].skip) sK += ctxAt(F[b++].d).K;
+                if (sK > 0) for (let j = a; j < b; j++) F[j] = { ...F[j], cols: F[j].cols.map(c => ({ ...c, u: (2 * col + 1) / 8 - c.u })) }; a = b; }
+              for (const m of ribbonMeshes(F, closed, 'RODADA', MAT, 6, rc)) { m.name = 'DECAL_' + m.name; m.sideVis = true; m.blend = true; m.clavos = e; meshes.push(m); } }
+            continue; }
+          // 12/12 NIEVE: la principal en zona de frenada (ctxAt BZ ≥ 0,45) usa la columna 0 del atlas (= columna 7 + manchones de hielo
+          // expuesto). Se parte la cinta en tramos por estado que comparten la fila de corte (sin superposición: con mezcla real se
+          // oscurecería el solape); la columna 0 tiene el mismo surco que la 7, así que el cambio solo agrega o quita el hielo.
+          if (MAT === 'fade_rodada_nieve' && P.principal && lvl === 7) {
+            const fz = q => { const c = ctxAt(Math.max(0, Math.min(dist[n - 1], q.d))); return c.BZ >= 0.45 ? 1 : 0; }, Z = fine.map(q => q.skip ? -1 : fz(q));
+            if (Z.some(z => z === 1)) { const fu = c => (c.u - u0) / (u1 - u0);
+              for (const z of [0, 1]) { const F = fine.map((q, k) => q.skip || !(Z[k] === z || (k > 0 && Z[k - 1] === z)) ? { ...q, skip: true } : z ? { ...q, cols: q.cols.map(c => ({ ...c, u: fu(c) / 8 })) } : q);
+                if (!F.some(q => !q.skip)) continue;
+                for (const m of ribbonMeshes(F, closed, 'RODADA', MAT, 6, rc)) { m.name = 'DECAL_' + m.name; m.sideVis = true; m.blend = true; if (z) m.nieveHielo = true; meshes.push(m); } }
+              continue; } }
+          for (const m of ribbonMeshes(fine, closed, 'RODADA', MAT, 6, rc)) { m.name = 'DECAL_' + m.name; m.sideVis = true; m.blend = true; meshes.push(m); } } }
+    } else if (o.huellas !== false && typeof o.rutAt === 'function') {
       const hsh = x => { const v = Math.sin(x * 127.1 + 31.7) * 43758.5453; return v - Math.floor(v); };
       const vn = x => { const i = Math.floor(x), f = x - i, t = f * f * (3 - 2 * f); return hsh(i) * (1 - t) + hsh(i + 1) * t; };
       const mk = side => {
@@ -1340,7 +1846,7 @@ const Core = (() => {
           if (hw < r.tw + 0.5) { secs.push({ cols: [0, 1, 2, 3, 4].map(() => ({ x: C[i][0], y: C[i][1], h: hs[i], u: 0 })), d: dist[i], step, skip: true }); continue; }
           if (r.follow !== false) r.c = (r.c || 0) - Math.sign(K[i]) * Math.min(0.3, Math.abs(K[i]) * 15);
           const rw = r.rw || 0.23, lim = Math.max(0, hw - r.tw - rw - 0.2); r.c = Math.max(-lim, Math.min(lim, r.c || 0));
-          const d = dist[i], wob = (vn(d / 17 + side * 5) - 0.5) * 0.12, half = rw + 0.17 + (vn(d / 9 + side * 11) - 0.5) * 0.14; // test61: un poco más anchas
+          const d = dist[i], wob = (vn(d / 17 + side * 5) - 0.5) * 0.12, half = rw + 0.22 + (vn(d / 9 + side * 11) - 0.5) * 0.14; // test232: ~0,9 m de calco (la zona compactada por ruedas de 185–205 mm que no pisan siempre igual); test61
           const ctr = r.c + side * r.tw + wob;
           const cols = [-1, -0.5, 0, 0.5, 1].map((f, k) => { const sc = ctr + f * half, [x, y] = pos(i, sc); return { x, y, h: surfH(i, sc) + rutOff(r, sc) + 0.012, u: k / 4, i, sc }; });
           secs.push({ cols, d, step, skip: false });
@@ -1351,9 +1857,72 @@ const Core = (() => {
       for (const side of [-1, 1])
         for (const m of ribbonMeshes(mk(side), closed, 'HUELLA', 'fade_huella', 8, hc)) { m.name = 'DECAL_' + m.name; m.sideVis = true; m.blend = true; meshes.push(m); }
     }
+    // 11/12 (Lucas: "no me gustan los pisos": cortes rectos, plano/repetido). PARCHES: calcos de foto del piso, apoyados en la malla
+    // real, SOLO visuales (sin física: el nombre DECAL_ no es una clave de superficie de AC).
+    //  · Transición: donde cambia el material del camino (cualquier par), el piso que viene se mete sobre los últimos L m del
+    //    anterior con un borde irregular (manchones que crecen hasta cubrirlo todo en el límite) → no queda un corte recto.
+    //  · Manchas: cada 18–48 m (determinista) un manchón grande más oscuro o más claro del mismo piso → rompe la repetición.
+    // Calcos de ancho completo: u métrico (8 m) + desplazamiento; v de 0 a 1 a lo largo del calco (la textura la arma app.js).
+    if (o.parches && o.parches.mats) {
+      const PC = o.parches, has = k => PC.mats.has(MAT[k]), pc = counterFrom(0), Lt = PC.L || 10;
+      const hsh = x => { const v = Math.sin(x * 91.3458 + 47.853) * 43758.5453; return v - Math.floor(v); };
+      const fiAt = d => { let a = 0, b = n - 1; if (d <= dist[0]) return 0; if (d >= dist[n - 1]) return n - 1; while (b - a > 1) { const m = (a + b) >> 1; if (dist[m] <= d) a = m; else b = m; } return a + (d - dist[a]) / ((dist[b] - dist[a]) || 1); };
+      const decal = (dA, dB, mat, u0, z) => { // filas cada 0,5 m de dA a dB, 9 columnas de borde a borde
+        const L = dB - dA; if (L < 2) return; const secs = [];
+        for (let k = 0, nr = Math.ceil(L / 0.5); k <= nr; k++) { const d = dA + L * k / nr, fi = fiAt(d), i = Math.min(n - 2, Math.floor(fi)), t = fi - i, hw = Wat(fi) / 2 - 0.04;
+          const cols = []; for (let c = 0; c < 9; c++) { const sc = -hw + 2 * hw * c / 8, pa = pos(i, sc), pb = pos(i + 1, sc);
+            cols.push({ x: pa[0] * (1 - t) + pb[0] * t, y: pa[1] * (1 - t) + pb[1] * t, h: meshHAt(d, fi, sc) + z, u: u0 + (sc + 4) / 8 }); }
+          secs.push({ cols, d: d - dA, step: L / nr }); }
+        for (const m of ribbonMeshes(secs, false, 'PARCHE', mat, L, pc)) { m.name = 'DECAL_' + m.name; m.sideVis = true; m.blend = true; meshes.push(m); } };
+      for (let i = 1; i < n; i++) { const A = SURF[i - 1], B = SURF[i], fam = m => (m === 'gravel' || m === 'loose' ? 'ripio' : m); if (fam(MAT[A]) === fam(MAT[B]) || !has(B)) continue; // entre ripios la foto es la misma
+        let i0 = i - 1; while (i0 > 0 && SURF[i0 - 1] === A && dist[i] - dist[i0 - 1] < Lt) i0--;
+        const L = Math.min(Lt, (dist[i] - dist[i0]) * 0.9); decal(dist[i] - L, dist[i], 'fade_tr_' + MAT[B], hsh(i), 0.005); }
+      if (PC.manchas !== false) for (let d = 10 + 20 * hsh(o.semillaBordes || 1), k = 0; d < dist[n - 1] - 15; k++) {
+        const len = 6 + 8 * hsh(d * 0.37 + k), i0 = Math.floor(fiAt(d)), i1 = Math.ceil(fiAt(d + len)), key = SURF[i0];
+        let ok = has(key); for (let j = i0; ok && j <= i1; j++) ok = SURF[j] === key;
+        if (ok) decal(d, d + len, 'fade_mancha_' + MAT[key] + (hsh(d + 3.1) < 0.55 ? '_o' : '_c'), hsh(d * 1.7), 0.004);
+        d += len + 18 + 30 * hsh(d * 0.11 + k * 7.7); } }
+    // HIELO universal (fase 1): UNA capa calco `fade_hielo` encima de cualquier piso (un solo material, sin texturas por piso).
+    // Grilla de 0,5 m (filas cada 0,5 m, columnas cada 0,5 m desde el eje), apoyada en la malla real + 3 mm (las rodadas van
+    // a +8 mm: el hielo queda DEBAJO). Cobertura: campo de ruido determinista con semilla muestreado en los VÉRTICES; el umbral
+    // es el cuantil (1 − cobertura) de todos los vértices → más cobertura = superconjunto. test310 (bordes en escalera de 0,5 m):
+    // el borde ahora sigue la isolínea del ruido (marching squares: en las celdas cortadas se interpola lineal sobre las aristas,
+    // mismo recorte que CLIP en los límites entre pisos), con una octava fina (~0,9 m) que lo hace irregular.
+    // UV: u dentro de la columna del atlas (8 variantes, espejo cada 2 m), v = metros / 2. Solo visual (DECAL_).
+    if (HF && HF.vals.length) {
+      const { secs, VA, thr, nseg, NC1, NR } = HF, hc = counterFrom(0), CEL = HF.CEL; {
+        const tri = s => { let x = ((s / 2) % 2 + 2) % 2; return x < 1 ? x : 2 - x; }, used = [...new Set([...VA].filter(v => v >= 0))].sort((a, b) => a - b);
+        const P4 = [[0, 0], [1, 0], [1, 1], [0, 1]]; // (a a lo largo, b a lo ancho): esquinas A[c], B[c], B[c+1], A[c+1]
+        for (const vi of used) { let m = null, idx = null;
+          // test311: el marching squares dejaba triángulos de área ~0 (cruces sobre una esquina, columnas recortadas al borde) y vértices
+          // sin caras → normales nulos → la exportación abortaba (SIDEVIS). Se limpian antes de guardar la malla.
+          const limpia = q => { const ok = q.f.filter(([i, j, k]) => { const A = q.v[i], B = q.v[j], C = q.v[k], ux = B[0] - A[0], uy = B[1] - A[1], vx = C[0] - A[0], vy = C[1] - A[1]; return Math.abs(ux * vy - uy * vx) > 1e-6; });
+            const map = new Map(), v = [], uv = []; const id = i => { if (!map.has(i)) { map.set(i, v.length); v.push(q.v[i]); uv.push(q.uv[i]); } return map.get(i); };
+            q.f = ok.map(([i, j, k]) => [id(i), id(j), id(k)]); q.v = v; q.uv = uv; return q; };
+          const nuevo = () => { if (m && m.f.length) limpia(m); if (m && m.f.length) { m.name = 'DECAL_' + m.name; m.sideVis = true; m.blend = true; m.hielo = vi; meshes.push(m); } m = newMesh(`${hc.next()}HIELO`, 'fade_hielo'); idx = new Map(); };
+          nuevo();
+          for (let r = 0; r < nseg; r++) { const A = secs[r], B = secs[(r + 1) % NR], dA = A.d, dB = r + 1 < NR ? B.d : A.d + A.step;
+            if (m.v.length > 60000) nuevo();
+            for (let c = 0; c < NC1; c++) { if (VA[r * NC1 + c] !== vi) continue;
+              const C4 = [A.cols[c], B.cols[c], B.cols[c + 1], A.cols[c + 1]], F = C4.map(p => p.z - thr);
+              if (F.every(x => x < 0)) continue; const out = [];
+              // clave de vértice compartido: esquina (fila, col) o cruce sobre la arista (fila, col, dir)
+              const K = [[r, c], [r + 1, c], [r + 1, c + 1], [r, c + 1]];
+              for (let j = 0; j < 4; j++) { const j2 = (j + 1) % 4, f1 = F[j], f2 = F[j2]; if (f1 >= 0) out.push([P4[j], 'p' + K[j]]);
+                if ((f1 >= 0) !== (f2 >= 0)) { const t = f1 / (f1 - f2), ka = K[j] + '', kb = K[j2] + '', key = ka < kb ? 'e' + ka + '|' + kb : 'e' + kb + '|' + ka;
+                  out.push([[P4[j][0] + (P4[j2][0] - P4[j][0]) * t, P4[j][1] + (P4[j2][1] - P4[j][1]) * t], key]); } }
+              if (out.length < 3) continue;
+              const vid = ([a, b], key) => { if (idx.has(key)) return idx.get(key);
+                const g = f => (C4[0][f] * (1 - b) + C4[3][f] * b) * (1 - a) + (C4[1][f] * (1 - b) + C4[2][f] * b) * a, sc = g('sc');
+                m.v.push([g('x'), g('y'), g('h')]); m.uv.push([(vi + 0.04 + 0.92 * tri(sc)) / 8, (dA + (dB - dA) * a) / 2]); idx.set(key, m.v.length - 1); return m.v.length - 1; };
+              const ids = out.map(([p, key]) => vid(p, key));
+              for (let j = 1; j + 1 < ids.length; j++) m.f.push([ids[0], ids[j], ids[j + 1]]); } }
+          nuevo(); } } }
     const segs = routeSegs();
     for (const m of meshes) m.route = true;
-    return { meshes, segs, C, T, hs, raw, dist, total, n, K, W, SL, SURF, PAT, SCR, closed, CS, DL: DLs, DR: DRs, EX, surfH, SP, CKL, CKR, CF, cuts, CROWN, crownAt, tipos: BTT, pesos: BTW, variantes: VTT, HUM, HO, FOR, accessPts, ctxAt, stones: stats, cordonDetalle: stats.cordon, sideBands: o.sideVis ? sideBands : null, SB: { W: SB_W, P: SB_P, M: SB_M } };
+    const RES = { rodadas: ROD, meshH: meshHAt, meshHFis, hieloAt, meshes, segs, C, T, hs, raw, dist, total, n, K, W, SL, SURF, PAT, SCR, closed, CS, DL: DLs, DR: DRs, EX, surfH, SP, CKL, CKR, CF, cuts, CROWN, crownAt, tipos: BTT, pesos: BTW, variantes: VTT, patrones: PS ? { semilla: PS.seed, pista: PS.th, version: 2 } : null, HUM, HO, FOR, accessPts, ctxAt, stones: stats, cordonDetalle: stats.cordon, sideBands: o.sideVis ? sideBands : null, SB: { W: SB_W, P: SB_P, M: SB_M } };
+    RES.avisosTrazado = calzadasSePisan(RES); // Fase 3: zonas donde las calzadas se pisan (aviso, no bloquea)
+    return RES;
   }
 
   // ---------- Modo ZONA (mundo abierto) ----------
@@ -1469,6 +2038,27 @@ const Core = (() => {
     return { o, cs, hx, hy, cells, R1, rr1: Math.ceil(R1 / cs) };
   }
   // altura del terreno en (x, y): el natural, aplanado y fundido bajo el camino
+  // ---------- PAISAJE REGIONAL (sesión 2, 07/12): relieve procedural de formas GRANDES sobre el terreno natural ----------
+  // No es ruido de alta frecuencia: lomas/colinas (ondas largas), montículos sueltos de distinto tamaño, cañadones (crestas
+  // negativas estrechas) y vegas (fondos aplanados). Crece desde 0 junto al camino (después del talud) hasta 100 % a ~45 m.
+  //  rio_grande: estepa abierta, lomas bajas redondeadas 1–3 m, montículos 0,2–1,8 m, cañadones de ~1,5 m.
+  //  tolhuin: ecotono, colinas 6–12 m, laderas, valles y vegas.  Mismo `seed` = mismo paisaje.
+  const PAIS = { rio_grande: { oct: [[260, 7], [90, 2.6], [30, 0.7], [10, 0.12]], mont: [0.9, 30, 0.3, 2.8, 6, 28], can: [300, 2.6, 0.06], vega: 0.35 } /* test161: 1–3 m no se veía desde el camino */,
+    tolhuin: { oct: [[520, 22], [170, 7], [50, 2], [15, 0.4]], mont: [0.5, 40, 0.5, 2.5, 8, 30], can: [380, 3.0, 0.05], vega: 0.5 } };
+  const phash = (i, j, s) => { const v = Math.sin(i * 127.1 + j * 311.7 + s * 74.7) * 43758.5453; return v - Math.floor(v); };
+  const pnoise = (x, y, s) => { const i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, u = a * a * (3 - 2 * a), w = b * b * (3 - 2 * b);
+    return (phash(i, j, s) * (1 - u) + phash(i + 1, j, s) * u) * (1 - w) + (phash(i, j + 1, s) * (1 - u) + phash(i + 1, j + 1, s) * u) * w; };
+  function reliefAt(pz, x, y) { const P = PAIS[pz && pz.tipo]; if (!P) return 0; const sd = pz.seed || 1, K = pz.k ?? 1; let h = 0;
+    P.oct.forEach(([L, A], q) => { h += (pnoise(x / L + q * 17.3, y / L - q * 9.1, sd + q) - 0.5) * 2 * A; });
+    const [dens, cell, h0, h1, r0, r1] = P.mont, ci = Math.floor(x / cell), cj = Math.floor(y / cell); // montículos: uno o ninguno por celda, sin repetir forma
+    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const I = ci + di, J = cj + dj; if (phash(I, J, sd + 91) > dens) continue;
+      const mx = (I + phash(I, J, sd + 92)) * cell, my = (J + phash(I, J, sd + 93)) * cell, r = r0 + (r1 - r0) * phash(I, J, sd + 94), hh = h0 + (h1 - h0) * Math.pow(phash(I, J, sd + 95), 2), el = 0.6 + 0.8 * phash(I, J, sd + 96), an = phash(I, J, sd + 97) * 6.283;
+      const dx = x - mx, dy = y - my, lx = (dx * Math.cos(an) + dy * Math.sin(an)) / el, ly = -dx * Math.sin(an) + dy * Math.cos(an), d = Math.sqrt(lx * lx + ly * ly) / r; if (d < 1) h += hh * Math.pow(Math.cos(d * Math.PI / 2), 2); }
+    const [cl, cd, cw] = P.can, n = pnoise(x / cl + 3.1, y / cl - 7.7, sd + 50) - 0.5; if (Math.abs(n) < cw) { const t = 1 - Math.abs(n) / cw; h -= cd * t * t * (3 - 2 * t); } // cañadón
+    if (h < 0) h *= 1 - P.vega * Math.min(1, -h / 2); // vegas: los bajos se aplanan
+    if (h < 0) h *= 0.4; // test162 (KN5 medido): los bajos dejaban el camino sobre un terraplén de 4 m → predominan lomas y montículos
+    return h * K; }
+  const reliefRamp = (best, xe) => { let w = (best - (xe || 6) - 3) / 42; w = w < 0 ? 0 : w > 1 ? 1 : w; return w * w * (3 - 2 * w); };
   function terrainPointH(ctx, x, y) {
     const { o, cs, hx, hy, cells, rr1 } = ctx, bbox = o.bbox, F = o.flat, B = o.blend, depth = o.depth;
     const cx = Math.floor((x - bbox.minx) / cs), cy = Math.floor((y - bbox.miny) / cs);
@@ -1498,6 +2088,7 @@ const Core = (() => {
           const allow = 0.03 + 0.1 * Math.max(0, best - xe), hc2 = t + Math.max(-allow, Math.min(allow, h - off - t));
           if (best <= 30) h = hc2; else { let w = Math.min(1, (best - 30) / 25); w = w * w * (3 - 2 * w); h = hc2 * (1 - w) + h * w; }
         } else { let w = Math.min(1, (best - xe) / Math.max(6, B)); w = w * w * (3 - 2 * w); h = t * (1 - w) + h * w; }
+        if (o.paisaje) h += reliefAt(o.paisaje, x, y) * reliefRamp(best, xe);
       }
       if (o.carve) { const cv = o.carve(x, y); if (cv > 0) h = Math.min(h, hNat - 0.15) - cv; }
       if (o.lakes) h = lakeAdj(o.lakes, x, y, h);
@@ -1522,6 +2113,7 @@ const Core = (() => {
       if (best < Fz) h = bH - depth - dd;
       else { let t = (best - Fz) / B; t = t * t * (3 - 2 * t); h = (bH - depth - dd) * (1 - t) + h * t; }
     }
+    if (o.paisaje && bS) h += reliefAt(o.paisaje, x, y) * reliefRamp(best, Fz + 4);
     if (o.carve) { const cv = o.carve(x, y); if (cv > 0) h = Math.min(h, hNat - 0.15) - cv; } // el cauce sigue su nivel natural aunque el camino suba al puente
     if (o.lakes) h = lakeAdj(o.lakes, x, y, h);
     return h;
@@ -1680,6 +2272,12 @@ const Core = (() => {
     };
     const rd = roadDistFn(o.segs, true), base = o.base || 4, cand = [], CL = o.clear || 3;
     const seed = o.seed | 0; // Fase 2: semilla opcional por tramo; 0 conserva el patrón histórico
+    // VEG-01 (13/12/2026): límite del bosque. o.treeline = { tl: altura del límite (m s. n. m., SIDECAT.treeline), h0: altura
+    // del origen local }. Arriba de tl ± 60 m (ruido de ~150 m, el borde no es una curva de nivel) no hay árboles; en la franja
+    // de 80 m por debajo quedan cada vez menos y más bajos (hasta 0,4 de la altura) y, pegado al límite, achaparrados (forma
+    // de arbusto, como la lenga achaparrada del límite en Tierra del Fuego). Sin o.treeline (proyectos guardados antes) no cambia nada.
+    const TL = o.treeline && Number.isFinite(+o.treeline.tl) ? { tl: +o.treeline.tl, h0: +o.treeline.h0 || 0, franja: o.treeline.franja > 0 ? +o.treeline.franja : 80, ruido: o.treeline.ruido >= 0 ? +o.treeline.ruido : 60 } : null;
+    let nSobreLimite = 0, nFranja = 0;
     // Tarea B (24/11/2026): Biblioteca claude_v1. La DISTRIBUCIÓN no cambia: se sortea la
     // variante/escala/giro de cada árbol colocado y se registra SOLO la instancia
     // (posición/tipo/variante/escala/giro, regla de peso del catálogo); las mallas OBJ se
@@ -1697,7 +2295,12 @@ const Core = (() => {
         const r0 = hash2(gx, gy, 1 + seed), [x, y] = treeCell(gx, gy, base, seed, o.jitter);
         const t = hAt(x, y); if (!t || t.slope > 1.3) continue;
         const sp = o.spacingAt(x, y, t.h, t.slope); if (!sp) continue;
-        let kind = o.kindAt(x, y, t.h);
+        let kind = o.kindAt(x, y, t.h), hs = 1;
+        if (TL) { // VEG-01
+          const lim = TL.tl + (vn2c(x / 150, y / 150, 31 + seed) - 0.5) * 2 * TL.ruido, f = (t.h + TL.h0 - (lim - TL.franja)) / TL.franja;
+          if (f >= 1) { nSobreLimite++; continue; }
+          if (f > 0) { if (hash2(gx, gy, 7 + seed) < 0.75 * f) continue; hs = 1 - 0.6 * f; if (f > 0.6 && hash2(gx, gy, 8 + seed) < (f - 0.6) / 0.4) kind = 2; nFranja++; }
+        }
         const dr = rd(x, y, 120);
         // franja pegada al camino: monte bajo denso (como en los caminos de bosque reales)
         // dr = distancia desde la línea libre (fin de la cuneta, o la berma donde no hay cuneta)
@@ -1709,7 +2312,7 @@ const Core = (() => {
         if (r0 > dens) continue;
         if (edge && dr < CL + 0.7 && treeEdgeShrub(gx, gy, seed, o.edgeShrub)) kind = 2; else if (dr < CL) continue;
         if (dr < 0) continue; // no dentro de la cuneta
-        cand.push([x, y, t.h, kind, hash2(gx, gy, 4 + seed), hash2(gx, gy, 5 + seed), r0 * (1 + Math.max(0, Math.min(dr, 140) - 40) / 50), edge && kind === 2]);
+        cand.push([x, y, t.h, kind, hash2(gx, gy, 4 + seed), hash2(gx, gy, 5 + seed), r0 * (1 + Math.max(0, Math.min(dr, 140) - 40) / 50), edge && kind === 2, hs]);
       }
       if ((prv = yieldIfOver(t0v)) != null) { if (progress) progress(0.4 * gyI / gyTot); await prv; t0v = performance.now(); }
     }
@@ -1721,7 +2324,7 @@ const Core = (() => {
       let wm = null, tw = 0;
       for (const [x, y, h, kind, ra] of list) {
         if (kind === 2 || rd(x, y, o.trunkDist + 1) > o.trunkDist) continue;
-        if (!wm || wm.v.length > 50000) { wm = newMesh(`${o.wallCounter()}WALL`, 'bark'); wm.block = 18; walls.push(wm); }
+        if (!wm || wm.v.length > 50000) { wm = newMesh(`${o.wallCounter()}WALL`, 'bark'); wm.block = 18; wm.physOnly = true; /* test242: el cilindro de choque se veía como un tronco grueso recto al lado del árbol inclinado; el tronco visible lo pone el árbol */ walls.push(wm); }
         const r = kind === 0 ? 0.14 + ra * 0.1 : 0.12 + ra * 0.12, top = 2.8, b = wm.v.length, N = 8;
         for (let k = 0; k <= N; k++) { const a = k / N * Math.PI * 2; wm.v.push([x + Math.cos(a) * r, y + Math.sin(a) * r, h - 0.5], [x + Math.cos(a) * r * 0.8, y + Math.sin(a) * r * 0.8, h + top]); wm.uv.push([k / N, 0], [k / N, 2]); }
         for (let k = 0; k < N; k++) { const a0 = b + k * 2, a1 = b + k * 2 + 2; wm.f.push([a0, a1, a1 + 1], [a0, a1 + 1, a0 + 1]); }
@@ -1756,12 +2359,12 @@ const Core = (() => {
         if (back) M.f.push([b, b + 2, b + 1], [b, b + 3, b + 2]); else M.f.push([b, b + 1, b + 2], [b, b + 2, b + 3]); } };
     const leafSlot = (kind, r) => kind === 0 ? 3 : kind === 2 ? 2 : r < 0.5 ? 0 : 1;
     // lenga / ñire (latifoliada): tronco con base ensanchada, inclinación y curva; ramas principales en pisos; ramitas; racimos en las puntas
-    const broadleaf = (t, full, BM, LM) => { G0 = t[2]; const [x, y, h, , ra, rb] = t, age = R(x, y, 21), Ht = age < 0.3 ? 4 + ra * 4 : age < 0.9 ? 11 + ra * 9 : 19 + ra * 6, z0 = h - 0.25;
+    const broadleaf = (t, full, BM, LM) => { G0 = t[2]; const [x, y, h, , ra, rb] = t, age = R(x, y, 21), Ht = (age < 0.3 ? 4 + ra * 4 : age < 0.9 ? 11 + ra * 9 : 19 + ra * 6) * (t[8] || 1), z0 = h - 0.25;
       const r0 = 0.08 + Ht * (age > 0.9 ? 0.02 : 0.015), lx = (R(x, y, 22) - 0.5) * Ht * 0.07, ly = (R(x, y, 23) - 0.5) * Ht * 0.07, TT = Ht * 0.62, cb = Ht * (0.28 + 0.14 * rb), Wc = Ht * (0.6 + 0.3 * ra);
       const NS = full ? 6 : 3, spine = [], rad = []; for (let i = 0; i <= NS; i++) { const f = i / NS, bend = Math.sin(f * Math.PI) * 0.06 * Ht * (R(x, y, 24) - 0.5); spine.push([x + lx * f * f + bend, y + ly * f * f - bend * 0.5, z0 + TT * f]); rad.push(r0 * (i === 0 ? 1.35 : 1 - 0.55 * f)); }
       tube(BM, spine, rad, full ? 8 : 5, 2.5);
       const at = f => { const i = Math.min(NS - 1, Math.floor(f * NS)), u = f * NS - i, A = spine[i], B = spine[i + 1]; return [A[0] + (B[0] - A[0]) * u, A[1] + (B[1] - A[1]) * u, A[2] + (B[2] - A[2]) * u]; };
-      const C = [x + lx * 0.7, y + ly * 0.7, z0 + (cb + Ht) / 2], RC = Wc / 2, slot = leafSlot(1, ra), nb = full ? (Ht < 8 ? 4 : 5 + Math.floor(ra * 4)) : 3;
+      const C = [x + lx * 0.7, y + ly * 0.7, z0 + (cb + Ht) / 2], RC = Wc / 2, slot = leafSlot(1, ra), nb = full ? (Ht < 8 ? 5 : 6 + Math.floor(ra * 4)) : 5; // 03/12: más ramas con hojas (copa llena)
       const tips = [];
       for (let k = 0; k < nb; k++) { const f = cb / TT + (1 - cb / TT) * (k + 0.5) / nb * 1.05, s0 = at(Math.min(1, f)), az = k * 2.39996 + rb * 6 + (R(x, y, 30 + k) - 0.5) * 0.6, el = 0.25 + 0.5 * (k / nb) + (R(x, y, 40 + k) - 0.5) * 0.25;
         const L = RC * (0.75 + 0.35 * R(x, y, 50 + k)) * (1 - 0.3 * k / nb) + (k === nb - 1 ? Ht - TT : 0) * 0.6, dx = Math.cos(az) * Math.cos(el), dy = Math.sin(az) * Math.cos(el), dz = Math.sin(el);
@@ -1770,16 +2373,16 @@ const Core = (() => {
         if (full) for (const sg of [-1, 1]) { const m0 = pts[1], az2 = az + sg * (0.5 + 0.4 * R(x, y, 60 + k)), L2 = L * (0.35 + 0.2 * R(x, y, 70 + k)), e2 = [m0[0] + Math.cos(az2) * L2, m0[1] + Math.sin(az2) * L2, m0[2] + L2 * 0.35];
           tube(BM, [m0, e2], [rb0 * 0.45, 0.012], 3, 1.2); tips.push([e2, az2, L2, null]); } }
       // racimos: en cada punta y a lo largo de la mitad exterior; capas casi horizontales (la lenga arma pisos), algunos verticales
-      const sz0 = Math.max(1.3, Ht / 7.5) * (full ? 1 : 1.6);
-      for (const [p, az, L, mid] of tips) { const nc = full ? 4 + Math.floor(R(p[0], p[1], 81) * 3) : 4;
+      const sz0 = Math.max(1.5, Ht / 6.5) * (full ? 1.15 : 1.9);
+      for (const [p, az, L, mid] of tips) { const nc = full ? 6 + Math.floor(R(p[0], p[1], 81) * 3) : 6;
         for (let j = 0; j < nc; j++) { const q = R(p[0] + j, p[1], 82), rr2 = sz0 * (0.6 + 0.5 * q), c = [p[0] + (R(p[0], p[1] + j, 83) - 0.5) * rr2 * 1.6, p[1] + (R(p[0] + j, p[1] + j, 84) - 0.5) * rr2 * 1.6, p[2] + (R(p[0], p[1], 85 + j) - 0.3) * rr2];
           const pitch = R(p[0], j, 86) < 0.55 ? 0.55 + 0.45 * R(p[1], j, 87) : 0.15 + 0.4 * R(p[1], j, 88); /* oblicuos y casi verticales: de cualquier lado se ve masa, no discos de canto */ leaf(LM, c, sz0 * (0.75 + 0.6 * q), az + R(j, p[0], 89) * 3, pitch, slot, C, RC); }
         if (mid) for (let j = 0; j < (full ? 2 : 1); j++) leaf(LM, [mid[0] + (R(mid[0], j, 92) - 0.5) * sz0, mid[1] + (R(mid[1], j, 93) - 0.5) * sz0, mid[2] + 0.2 + R(j, mid[2], 94) * sz0 * 0.4], sz0 * 0.85, az + 1.3 + j * 1.7, 0.5 + 0.4 * R(j, mid[0], 95), slot, C, RC); }
       // relleno del centro de la copa (que no quede hueca)
-      for (let j = 0; j < (full ? 5 : 2); j++) { const q = R(x, y, 150 + j), a = j * 2.4 + rb * 6, rr = RC * (0.15 + 0.35 * q); leaf(LM, [C[0] + Math.cos(a) * rr, C[1] + Math.sin(a) * rr, C[2] + (R(y, x, 160 + j) - 0.3) * (Ht - cb) * 0.4], sz0 * (1.1 + 0.4 * q), a + 1.2, 0.35 + 0.5 * R(x, j, 170), slot, C, RC); }
+      for (let j = 0; j < (full ? 9 : 6); j++) { const q = R(x, y, 150 + j), a = j * 2.4 + rb * 6, rr = RC * (0.15 + 0.35 * q); leaf(LM, [C[0] + Math.cos(a) * rr, C[1] + Math.sin(a) * rr, C[2] + (R(y, x, 160 + j) - 0.3) * (Ht - cb) * 0.4], sz0 * (1.1 + 0.4 * q), a + 1.2, 0.35 + 0.5 * R(x, j, 170), slot, C, RC); }
       return Ht; };
     // conífera (raras en Patagonia sur): tronco recto y verticilos de ramas que caen
-    const conifer = (t, full, BM, LM) => { G0 = t[2]; const [x, y, h, , ra, rb] = t, Ht = 7 + ra * 11, z0 = h - 0.25, r0 = 0.1 + Ht * 0.013;
+    const conifer = (t, full, BM, LM) => { G0 = t[2]; const [x, y, h, , ra, rb] = t, Ht = (7 + ra * 11) * (t[8] || 1), z0 = h - 0.25, r0 = 0.1 + Ht * 0.013;
       tube(BM, [[x, y, z0], [x, y, z0 + Ht * 0.5], [x, y, z0 + Ht]], [r0 * 1.3, r0 * 0.7, 0.02], full ? 7 : 4, 2.5);
       const C = [x, y, z0 + Ht * 0.55], NW = full ? Math.round(Ht / 1.1) : 4;
       for (let k = 0; k < NW; k++) { const f = 0.25 + 0.72 * k / NW, z = z0 + Ht * f, Rr = Ht * 0.24 * (1 - f) + 0.4, nwh = full ? 5 : 3;
@@ -1793,39 +2396,51 @@ const Core = (() => {
         for (let j = 0; j < 3; j++) { const u = 0.45 + 0.28 * j, c = [x + (e[0] - x) * u + (R(k, j, 120) - 0.5) * 0.4, y + (e[1] - y) * u + (R(j, k, 121) - 0.5) * 0.4, z0 + (e[2] - z0) * u]; leaf(LM, c, Ht * (0.45 + 0.25 * R(k, j, 122)), az + j, 0.5 + 0.9 * R(j, k, 123), 2, C, Ht * 0.5); } }
       return Ht; };
     // lámina cruzada para lo lejano (con normales de volumen, sin bordes negros)
-    const card = (t, M) => { const [x, y, h, kind, ra, rb, , edgeB] = t, Ht = kind === 2 ? (edgeB ? 2.2 + ra * 2.4 : 1.2 + ra * 1.5) : kind === 0 ? 7 + ra * 9 : 6 + ra * 7, W = kind === 0 ? Ht * 0.68 : kind === 1 ? Ht * 0.85 : Ht * 1.3;
+    const card = (t, M) => { const [x, y, h, kind, ra, rb, , edgeB] = t, Ht = kind === 2 ? (edgeB ? 2.2 + ra * 2.4 : 1.2 + ra * 1.5) : (kind === 0 ? 7 + ra * 9 : 6 + ra * 7) * (t[8] || 1), W = kind === 0 ? Ht * 0.68 : kind === 1 ? Ht * 0.85 : Ht * 1.3;
       const sl = kind === 1 ? (ra > 0.5 ? 3 : 1) : kind, u0 = sl / 4 + 0.006, u1 = (sl + 1) / 4 - 0.006, ang = rb * Math.PI, z0 = h - 0.3;
       for (const a of [ang, ang + Math.PI / 2]) { const dx = Math.cos(a) * W / 2, dy = Math.sin(a) * W / 2, b = M.v.length, nn = (px, py, pz) => { const ex = px - x, ey = py - y, ez = pz - (z0 + Ht * 0.55) + W * 0.3, L = Math.hypot(ex, ey, ez) || 1; return [ex / L, ey / L, ez / L]; };
         for (const back of [0, 1]) { const c = M.v.length; M.v.push([x - dx, y - dy, z0], [x + dx, y + dy, z0], [x + dx, y + dy, z0 + Ht], [x - dx, y - dy, z0 + Ht]); M.uv.push([u0, 0.004], [u1, 0.004], [u1, 0.992], [u0, 0.992]);
           if (back) M.f.push([c, c + 2, c + 1], [c, c + 3, c + 2]); else M.f.push([c, c + 1, c + 2], [c, c + 2, c + 3]); for (const q of M.v.slice(c)) M.n.push(nn(q[0], q[1], q[2])); } } };
     // reparto por distancia al camino (los más cercanos primero)
-    const ranked = list.map(t => [t, rd(t[0], t[1], 260)]).sort((p, q) => p[1] - q[1]); let nA = 0, nB = 0, iRk = 0, nBibFull = 0;
-    for (const [t, dr] of ranked) {
+    const ranked = list.map(t => [t, rd(t[0], t[1], 260)]).sort((p, q) => p[1] - q[1]); let nA = 0, nB = 0, iRk = 0, nBibFull = 0, nCastor = 0;
+    const LVAR = (x, y) => o.leafVar ? ['leaves', 'leavesb', 'leavesc'][Math.floor(hash01(x, y, 991) * 3)] : 'leaves';
+    const hash01 = (a, b, k) => { const v = Math.sin(a * 12.9898 + b * 78.233 + k * 37.719) * 43758.5453; return v - Math.floor(v); };
+    // 09/12 (Lucas): árboles inclinados por el viento dominante (oeste → la copa se corre al este)
+    const LEAN = Math.max(0, Math.min(1.5, +o.lean || 0)), WAZ = o.windAz != null ? +o.windAz : 0;
+    const leanTree = (t, ms) => { if (!LEAN || !ms.length || t[3] === 2) return; const k = LEAN * (0.55 + 0.9 * t[5]), a = WAZ + (t[4] - 0.5) * 0.5, cx = Math.cos(a), cy = Math.sin(a), seen = new Set();
+      for (const [M, b] of ms) { if (seen.has(M.v)) continue; seen.add(M.v); for (let i = b; i < M.v.length; i++) { const v = M.v[i], z = v[2] - t[2]; if (z <= 0) continue; const d = 0.18 * k * z * z / (z + 6); M.v[i] = [v[0] + d * cx, v[1] + d * cy, v[2]]; } } };
+    for (const [t, dr] of ranked) { const leanMs = []; try {
       // cada árbol puede llevar cientos de triángulos: en tramos largos esto tarda minutos, se cede el hilo seguido
       if ((iRk++ & 511) === 511 && (prv = yieldIfOver(t0v)) != null) { if (progress) progress(0.4 + 0.6 * iRk / ranked.length); await prv; t0v = performance.now(); }
       const [x, y, h, kind, ra] = t, tier = dr <= 40 && nA < AMAX ? 'A' : dr <= 200 && nB < BMAX ? 'B' : 'C';
-      const mark = M => { if (M.blocks) M.blocks.push(M.v.length); }; let bibFull = false;
+      // 09/12 (Lucas): bosque afectado por castores — solo junto a agua/mallín (castorAt lo decide la app con el mapa), nunca pegado al camino
+      const cz = o.castorAt && kind === 1 && dr > 45 /* test245: un seco pelado a 25 m del camino desentonaba; Lucas no quiere pelados cerca */ ? +o.castorAt(x, y) || 0 : 0, dead = cz > 0 && hash01(x, y, 777) < cz;
+      if (dead && tier === 'C' && hash01(x, y, 778) < 0.6) { nCastor++; continue; } // claro abierto en el bosque roído
+      const mark = M => { if (M.blocks) M.blocks.push(M.v.length); if (LEAN) leanMs.push([M, M.v.length]); }; let bibFull = false;
       // Biblioteca claude_v1 (Tarea B): registro de instancia por árbol colocado.
       // kind 1 (latifoliada) → L_REN · kind 0 (conífera, rara) → L_ADU · kind 2 (arbusto de borde) → NIRE.
       if (bib && bibRng) {
         try {
-          const sw = bib.sortearArbol(kind === 0 ? 'L_ADU' : kind === 2 ? 'NIRE' : 'L_REN', bibRng);
-          bibInst.push({ x: +x.toFixed(2), y: +y.toFixed(2), z: +h.toFixed(2), tipo: sw.tipo, variante: sw.variante, escala: sw.escala, giro: sw.giro, dr: +dr.toFixed(1) });
+          let sw = bib.sortearArbol(kind === 2 || (!dead && bibRng() < 0.5) ? 'NIRE' : 'L_REN', bibRng); /* 10/12: ñire arreglado (UV de hojas y pie centrado): mitad ñire tupido, mitad lenga cerca del camino */ if (sw.tipo === 'L_REN' && !dead) sw.escala = +(sw.escala * 0.8).toFixed(3); if (dead) sw = bib.sortearArbol('L_REN', bibRng, { seca: true }); /* 08/12 (Lucas: árbol pelado feo): L_ADU sale ralo y espinoso, va L_REN tupido */ for (let k = 0; k < 6 && sw.seca && dr < 45 && !dead; k++) sw = bib.sortearArbol('L_REN', bibRng); // 03/12 (Lucas): nada de árboles secos pelados cerca del camino
+          if (t[8] < 1) sw.escala = +(sw.escala * t[8]).toFixed(3); // VEG-01: más bajos cerca del límite del bosque
+          const ins = { x: +x.toFixed(2), y: +y.toFixed(2), z: +h.toFixed(2), tipo: sw.tipo, variante: sw.variante, escala: sw.escala, giro: sw.giro, dr: +dr.toFixed(1) };
+          bibInst.push(ins);
           // v17 (Claude 30/11, Lucas: "los árboles no son los que hiciste"): dentro de 40 m (y hasta 400, mismo criterio que
           // BIBLIOTECA.instanciasAMallas) el árbol lo pone la biblioteca; no se dibuja ADEMÁS el procedural encima.
-          if (dr <= 40 && nBibFull < 400) { bibFull = true; nBibFull++; }
+          // VEG-05: la instancia queda marcada (full) y la fusión toma exactamente esas, con un tope aparte para rocas y troncos.
+          if (dr <= 40 && nBibFull < 400) { bibFull = true; nBibFull++; ins.full = 1; } else ins.full = 0;
           if (typeof window !== 'undefined' && window.__bibDebug) window.__bibDebug.pushed++; // dr: distancia al camino, para el LOD de la fusi?n
         } catch (e) { if (typeof window !== 'undefined' && window.__bibDebug) { window.__bibDebug.errors.push(String(e && e.message || e)); } }
       }
       if (typeof window !== 'undefined' && window.__bibDebug) window.__bibDebug.placed++;
       // tronco caído en el suelo del bosque (cerca del camino, no pegado)
-      if (tier === 'A' && kind === 1 && ra < 0.04 && dr > CL + 2 && dr < 30) { const BM = grp(x, y, 'A0b', 'bark', LOD.full, true), a2 = t[5] * Math.PI * 2, L = 3 + ra * 60, he = hAt(x + Math.cos(a2) * L, y + Math.sin(a2) * L); if (he) { mark(BM);
+      if (o.logs !== false && tier === 'A' && kind === 1 && ra < (dead ? 0.35 : 0.04) && dr > CL + 2 && dr < (dead ? 40 : 30)) { const BM = grp(x, y, 'A0b', 'bark', LOD.full, true), a2 = t[5] * Math.PI * 2, L = 3 + ra * 60, he = hAt(x + Math.cos(a2) * L, y + Math.sin(a2) * L); if (he) { mark(BM);
           tube(BM, [[x, y, h + 0.15], [x + Math.cos(a2) * L, y + Math.sin(a2) * L, he.h + 0.12]], [0.2 + t[5] * 0.15, 0.12], 6, 2); nLogs++;
           if (bib && bibRng) { try { const sc = bib.sortearArbol('L_CAI', bibRng); bibInst.push({ x: +x.toFixed(2), y: +y.toFixed(2), z: +h.toFixed(2), tipo: 'L_CAI', variante: sc.variante, escala: sc.escala, giro: sc.giro, dr: +dr.toFixed(1) }); } catch (e) { } }
           continue; } }
       if (tier === 'A') { nA++; if (bibFull) { n3d++; continue; } // v17: la geometría es la de la biblioteca (tronco con colisión sigue en WALL)
         if (kind === 2) { const BM = grp(x, y, 'A0b', 'bark', [0, 90], true), LM = grp(x, y, 'A0l', 'leaves', [0, 90], true); mark(BM); mark(LM); shrub(t, BM, LM); nShrub++; const CM = grp(x, y, 'A2', 'tree', [90, 20000], false); mark(CM); card(t, CM); continue; }
-        for (const [tg, full, lod, show] of [['A0', true, LOD.full, true], ['A1', false, LOD.simple, false]]) { const BM = grp(x, y, tg + 'b', 'bark', lod, show), LM = grp(x, y, tg + 'l', 'leaves', lod, show); mark(BM); mark(LM); (kind === 0 ? conifer : broadleaf)(t, full, BM, LM); }
+        for (const [tg, full, lod, show] of [['A0', true, LOD.full, true], ['A1', false, LOD.simple, false]]) { const BM = grp(x, y, tg + 'b', 'bark', lod, show), LM = dead ? { v: [], uv: [], n: [], f: [] } : grp(x, y, tg + 'l', LVAR(x, y), lod, show); mark(BM); mark(LM); (kind === 0 ? conifer : broadleaf)(t, full, BM, LM); }
         // Ramas hacia el camino (Tarea B, decisión de Lucas 16:53): 0..3 ramas de 1,5–3,2 m a
         // 1–3 m de alto, dibujadas como tubos de corteza hacia el eje del camino. SIN colisión:
         // van a la malla visual 'bark', jamás a walls/WALL.
@@ -1843,14 +2458,14 @@ const Core = (() => {
             }
           } catch (e) { /* sin catálogo no se dibujan ramas extra */ }
         }
-        const CM = grp(x, y, 'A2', 'tree', LOD.card, false); mark(CM); card(t, CM); n3d++; continue; }
-      if (tier === 'B' && kind !== 2) { nB++; const BM = grp(x, y, 'B1b', 'bark', LOD.simpleB, true), LM = grp(x, y, 'B1l', 'leaves', LOD.simpleB, true); mark(BM); mark(LM); (kind === 0 ? conifer : broadleaf)(t, false, BM, LM);
-        const CM = grp(x, y, 'B2', 'tree', LOD.card, false); mark(CM); card(t, CM); nSimple++; continue; }
+        if (!dead) { const CM = grp(x, y, 'A2', 'tree', LOD.card, false); mark(CM); card(t, CM); } n3d++; continue; }
+      if (tier === 'B' && kind !== 2) { nB++; if (dead) nCastor++; const BM = grp(x, y, 'B1b', 'bark', LOD.simpleB, true), LM = dead ? { v: [], uv: [], n: [], f: [] } : grp(x, y, 'B1l', LVAR(x, y), LOD.simpleB, true); mark(BM); mark(LM); (kind === 0 ? conifer : broadleaf)(t, false, BM, LM);
+        if (!dead) { const CM = grp(x, y, 'B2', 'tree', LOD.card, false); mark(CM); card(t, CM); } nSimple++; continue; }
       const CM = grp(x, y, 'C2', 'tree', LOD.cardC, true); mark(CM); card(t, CM); nCard++;
-    }
+    } finally { leanTree(t, leanMs); } }
     // control de calidad: dentro de 40 m del camino no debe quedar ningún árbol de láminas visible de cerca
     const planesNear = ranked.filter(([t, dr]) => dr <= 40).length - Math.min(AMAX, ranked.filter(([t, dr]) => dr <= 40).length);
-    return { meshes, count: list.length, candidates: cand.length, trunks: walls.reduce((a, m) => a + m.f.length / 16, 0), n3d, nLogs, nSimple, nCard, nShrub, planesNear, season,
+    return { meshes, count: list.length, candidates: cand.length, trunks: walls.reduce((a, m) => a + m.f.length / 16, 0), nSobreLimite, nFranja, n3d, nLogs, nSimple, nCard, nShrub, planesNear, season, nCastor,
       bibInstancias: bibInst.length ? bibInst : undefined }; // Tarea B: SOLO posición/tipo/variante/escala/giro
   }
 
@@ -1978,6 +2593,116 @@ const Core = (() => {
     return mats.map(([name, tex, kd]) => `newmtl ${name}\nKa 1 1 1\nKd ${kd}\nKs 0 0 0\nd 1\nillum 1\nmap_Kd ${tex}\n`).join('\n');
   }
 
-  return { MAT, profileInterp, blocksOf, buildTrees, buildRocks, roadDistFn, patchTerrain, terrainHeightFn, makeProj, resample, smooth1D, buildRoute, buildArea, buildSideRoads, buildTerrain, toOBJ, toOBJParts, toMTL, computeNormals, clodN, yieldIfOver };
+  // ===== 11.2 · ÍNDICE DE DIFICULTAD DEL TRAMO POR KILÓMETRO (función pura, determinista) =====
+  // Entrada: el resultado de buildRoute (dist, K, W y, si están, hs y SURF) y opciones:
+  //   friccion: { CLAVE: agarre } (FRICTION de la app, con la baja por mojado ya incluida). Si falta, se usa
+  //             AGARRE_REL_DIF por familia de MAT: es un ORDEN relativo estimado SOLO para este índice, no física.
+  //   clima:    { lluvia, nieve, hielo } → multiplica el agarre (estimado). No pasarlo si `friccion` ya lo incluye.
+  //   eventos:  [{ d, tipo: 'jump'|'rasante'|'bump'|'pothole'|'cattle', h }] saltos y ediciones puntuales.
+  // Por estación (cada ~2 m) se calculan severidades 0–1:
+  //   curva  fc  = clamp((ln 150 − ln R) / (ln 150 − ln 10)), R = 1/|K| (R ≥ 150 m → 0, R ≤ 10 m → 1)
+  //   comb   = min(máx fc en los 60 m anteriores, máx fc en los 60 m siguientes) (curva pegada a otra curva)
+  //   cresta fcr = clamp((ln 1000 − ln Rv) / (ln 1000 − ln 100)), Rv = radio vertical de la cresta (solo convexas)
+  //   ciega  = máx fcr en [−30, +20] m × máx fc en los 80 m siguientes (curva escondida detrás de una cresta)
+  //   pendiente = |Δh| en 20 m; ancho = W; superficie fs = clamp((1 − agarre) / 0,8)
+  // Por km: curvas = 0,6·p90(fc) + 0,4·media(fc); combinaciones = clamp(1,5·media(comb)); visibilidad = 0,5·p90(fcr) + 0,5·p90(ciega);
+  //   pendiente = clamp((p90(pend) − 0,03) / 0,12); ancho = clamp((7 − media(W)) / 4); superficie = media(fs);
+  //   condiciones = 1 − multiplicador del clima (informativo: ya entra en superficie, no suma aparte); eventos = clamp(Σ pesos / 3).
+  // base = Σ PESOS·factor + 0,25·superficie·máx(curvas, combinaciones) (poco agarre agrava las curvas)
+  // índice = 1 + 9·clamp(base / 0,8), con un decimal. Global = 0,6·media ponderada por largo + 0,4·máximo.
+  // Todos los pesos y umbrales son ESTIMADOS (criterio de diseño), NO calibrados con pilotos ni con tiempos reales.
+  // Cada factor crece (o queda igual) cuando crece su causa: más curvatura nunca baja el índice.
+  const DIF_PESOS = { curvas: 0.30, combinaciones: 0.15, visibilidad: 0.15, pendiente: 0.08, ancho: 0.10, superficie: 0.12, eventos: 0.10 };
+  const AGARRE_REL_DIF = { asphalt: 1, gravel: 0.85, loose: 0.75, clay: 0.75, wet: 0.7, grass: 0.65, ditch: 0.6, mud: 0.55, snow: 0.45, powder: 0.4, ice: 0.25 };
+  const CLIMA_DIF = { lluvia: 0.85, nieve: 0.6, hielo: 0.35 };
+  const EVENTO_DIF = { jump: 1, rasante: 0.7, bump: 0.3, pothole: 0.3, cattle: 0.2 };
+  // Fase 3 · trazado imposible: dos partes NO contiguas del recorrido (más lejos que W + 2·EX por el eje) que en planta
+  // quedan a menos de (W_i + W_j) / 2 entre ejes: las calzadas se pisan. Ningún costado entra entre las dos y el solape que
+  // queda no lo puede arreglar el generador (zigzag o caracol dibujado más cerrado que el ancho del camino). No bloquea:
+  // devuelve las zonas para avisar. r = resultado de buildRoute (C, W, dist, total, n, closed, EX).
+  function calzadasSePisan(r) {
+    const { C, W, dist, n, closed, total } = r; if (!C || !W || n < 3) return [];
+    const Wm = Math.max(...W), Lnc = Wm + 2 * (r.EX || 15), CEL = Math.max(4, Wm), G = new Map(), gk = (x, y) => Math.floor(x / CEL) + ',' + Math.floor(y / CEL);
+    for (let j = 0; j < n; j++) { const q = gk(C[j][0], C[j][1]); let a = G.get(q); if (!a) G.set(q, a = []); a.push(j); }
+    const sep = (i, j) => { let d = Math.abs(dist[i] - dist[j]); if (closed) d = Math.min(d, total - d); return d; }, pares = [];
+    for (let i = 0; i < n; i++) { const cx = Math.floor(C[i][0] / CEL), cy = Math.floor(C[i][1] / CEL);
+      for (let gx = -1; gx <= 1; gx++) for (let gy = -1; gy <= 1; gy++) for (const j of G.get((cx + gx) + ',' + (cy + gy)) || []) {
+        if (j <= i || sep(i, j) <= Lnc) continue; const d = Math.hypot(C[i][0] - C[j][0], C[i][1] - C[j][1]), lim = (W[i] + W[j]) / 2;
+        if (d < lim) pares.push([i, j, lim - d]); } }
+    // zonas: pares seguidos (a ≤ 12 m por los dos ejes) van juntos
+    pares.sort((a, b) => a[0] - b[0] || a[1] - b[1]); const zonas = [];
+    for (const [i, j, m] of pares) { const z = zonas.find(q => dist[i] - q.d1 <= 12 && Math.min(Math.abs(dist[j] - q.e0), Math.abs(dist[j] - q.e1)) <= 12 + (q.e1 - q.e0));
+      if (z) { z.d1 = Math.max(z.d1, dist[i]); z.e0 = Math.min(z.e0, dist[j]); z.e1 = Math.max(z.e1, dist[j]); z.solape = Math.max(z.solape, m); }
+      else zonas.push({ d0: dist[i], d1: dist[i], e0: dist[j], e1: dist[j], solape: m }); }
+    const km = d => (d / 1000).toFixed(3).replace('.', ',');
+    return zonas.map(z => ({ d0: +z.d0.toFixed(1), d1: +z.d1.toFixed(1), otroD0: +z.e0.toFixed(1), otroD1: +z.e1.toFixed(1), solape: +z.solape.toFixed(2),
+      texto: `Las calzadas se pisan: km ${km(z.d0)}–${km(z.d1)} con km ${km(z.e0)}–${km(z.e1)} (hasta ${z.solape.toFixed(2).replace('.', ',')} m). El recorrido vuelve a pasar más cerca que el ancho del camino: separá los tramos o achicá el ancho ahí.` }));
+  }
+  function dificultadTramo(res, opt = {}) {
+    const cl = x => Math.max(0, Math.min(1, x)), r2 = x => Math.round(x * 100) / 100;
+    const dist = res && res.dist, n = dist ? dist.length : 0;
+    if (!n) return { km: [], global: null, pesos: DIF_PESOS, estimado: true };
+    const K = res.K || [], W = res.W || [], hs = res.hs || null, SURF = res.SURF || null, fr = opt.friccion || null;
+    const lnR = (v, a, b) => cl((Math.log(a) - Math.log(v)) / (Math.log(a) - Math.log(b)));
+    const fc = dist.map((_, i) => { const k = Math.abs(K[i] || 0); return k > 0 ? lnR(1 / k, 150, 10) : 0; });
+    // ventanas por distancia (índices de inicio/fin con dos punteros)
+    const winMax = (A, back, fwd) => { const out = new Array(n); let a = 0, b = 0; const dq = [];
+      for (let i = 0; i < n; i++) { while (b < n && dist[b] <= dist[i] + fwd) { while (dq.length && A[dq[dq.length - 1]] <= A[b]) dq.pop(); dq.push(b); b++; }
+        while (dist[a] < dist[i] - back) a++; while (dq[0] < a) dq.shift(); out[i] = dq.length ? A[dq[0]] : 0; } return out; };
+    const prevMax = (A, L) => { const s = [0, ...A.slice(0, n - 1)]; return winMax(s, L, 0).map((v, i) => i ? v : 0); }; // máx en (d−L, d)
+    const nextMax = (A, L) => { const s = [...A.slice(1), 0]; return winMax(s, 0, L); };
+    const pv = prevMax(fc, 60), nx = nextMax(fc, 60), comb = fc.map((_, i) => Math.min(pv[i], nx[i]));
+    let fcr = new Array(n).fill(0), pend = new Array(n).fill(0);
+    if (hs) {
+      const at = (A, d) => { let lo = 0, hi = n - 1; if (d <= dist[0]) return A[0]; if (d >= dist[hi]) return A[hi];
+        while (hi - lo > 1) { const m = (lo + hi) >> 1; if (dist[m] <= d) lo = m; else hi = m; } const t = (d - dist[lo]) / Math.max(1e-9, dist[hi] - dist[lo]); return A[lo] + (A[hi] - A[lo]) * t; };
+      const H = 15; // medio paso para la curvatura vertical (m)
+      for (let i = 0; i < n; i++) { const d = dist[i];
+        const kv = (at(hs, d + H) - 2 * at(hs, d) + at(hs, d - H)) / (H * H); // < 0 = cresta
+        fcr[i] = kv < 0 ? lnR(1 / -kv, 1000, 100) : 0;
+        pend[i] = Math.abs(at(hs, d + 10) - at(hs, d - 10)) / Math.max(1e-9, Math.min(dist[n - 1], d + 10) - Math.max(0, d - 10)); }
+    }
+    const crAround = winMax(fcr, 30, 20), cvAhead = nextMax(fc, 80), ciega = fcr.map((_, i) => crAround[i] * cvAhead[i]);
+    const climaMul = ['lluvia', 'nieve', 'hielo'].reduce((m, c) => opt.clima && opt.clima[c] ? Math.min(m, CLIMA_DIF[c]) : m, 1);
+    const agarre = i => { const k = SURF ? SURF[i] : 'ROAD'; let mu = fr && fr[k] != null ? +fr[k] : AGARRE_REL_DIF[MAT[k]];
+      if (!(mu >= 0)) mu = AGARRE_REL_DIF.gravel; return mu * climaMul; };
+    const fs = dist.map((_, i) => cl((1 - agarre(i)) / 0.8));
+    const ev = (opt.eventos || []).filter(e => e && isFinite(e.d) && EVENTO_DIF[e.tipo]);
+    const total = Math.max(dist[n - 1], res.total || 0), nKm = Math.max(1, Math.ceil(total / 1000 - 1e-9)), out = [];
+    const p90 = A => { if (!A.length) return 0; const s = A.slice().sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(s.length * 0.9))]; };
+    const mean = A => A.length ? A.reduce((a, b) => a + b, 0) / A.length : 0;
+    for (let k = 0; k < nKm; k++) {
+      const d0 = k * 1000, d1 = Math.min(total, (k + 1) * 1000), I = [];
+      for (let i = 0; i < n; i++) if (dist[i] >= d0 && (dist[i] < d1 || (k === nKm - 1 && dist[i] <= d1))) I.push(i);
+      if (!I.length) continue;
+      const g = A => I.map(i => A[i]);
+      const evs = ev.filter(e => e.d >= d0 && (e.d < d1 || k === nKm - 1 && e.d <= d1));
+      const f = {
+        curvas: cl(0.6 * p90(g(fc)) + 0.4 * mean(g(fc))),
+        combinaciones: cl(1.5 * mean(g(comb))),
+        visibilidad: cl(0.5 * p90(g(fcr)) + 0.5 * p90(g(ciega))),
+        pendiente: cl((p90(g(pend)) - 0.03) / 0.12),
+        ancho: cl((7 - mean(I.map(i => W[i] || 0))) / 4),
+        superficie: cl(mean(g(fs))),
+        condiciones: cl(1 - climaMul),
+        eventos: cl(evs.reduce((s, e) => s + EVENTO_DIF[e.tipo] * (e.tipo === 'jump' ? Math.min(1.5, 0.5 + Math.abs(+e.h || 0)) : 1), 0) / 3),
+      };
+      let base = 0; for (const c in DIF_PESOS) base += DIF_PESOS[c] * f[c];
+      base += 0.25 * f.superficie * Math.max(f.curvas, f.combinaciones);
+      const indice = Math.round((1 + 9 * cl(base / 0.8)) * 10) / 10;
+      const kmax = Math.max(...I.map(i => Math.abs(K[i] || 0)));
+      out.push({ km: k + 1, desde_m: Math.round(d0), hasta_m: Math.round(d1), indice,
+        factores: Object.fromEntries(Object.entries(f).map(([c, v]) => [c, r2(v)])),
+        radio_min_m: kmax > 1e-6 ? Math.round(1 / kmax) : null, pendiente_max_pct: hs ? Math.round(Math.max(...g(pend)) * 1000) / 10 : null,
+        ancho_min_m: Math.round(Math.min(...I.map(i => W[i] || 0)) * 10) / 10 });
+    }
+    const L = out.map(o => o.hasta_m - o.desde_m), Lt = L.reduce((a, b) => a + b, 0) || 1;
+    const media = out.reduce((s, o, j) => s + o.indice * L[j], 0) / Lt, max = Math.max(...out.map(o => o.indice));
+    const peor = out.find(o => o.indice === max);
+    return { km: out, global: { indice: Math.round((0.6 * media + 0.4 * max) * 10) / 10, media: Math.round(media * 10) / 10, maximo: max, km_mas_dificil: peor ? peor.km : null },
+      pesos: DIF_PESOS, estimado: true };
+  }
+
+  return { reliefAt, MAT, profileInterp, blocksOf, buildTrees, buildRocks, roadDistFn, patchTerrain, terrainHeightFn, makeProj, resample, smooth1D, buildRoute, buildArea, buildSideRoads, buildTerrain, toOBJ, toOBJParts, toMTL, computeNormals, clodN, yieldIfOver, GEO03: DESVIO, dificultadTramo, calzadasSePisan };
 })();
 if (typeof module !== 'undefined') module.exports = Core;

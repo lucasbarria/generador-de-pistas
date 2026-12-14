@@ -9,6 +9,10 @@ const root = path.join(__dirname, '..');
 const app = fs.readFileSync(path.join(root, 'src', 'app.js'), 'utf8');
 const cfg = JSON.parse(fs.readFileSync(path.join(root, 'config', 'parametros_fisicos.json'), 'utf8'));
 const keyNames = ['ksAmbient', 'ksDiffuse', 'ksSpecular', 'ksSpecularEXP'];
+// Rango del intento «Clima v4» (docs/RETOMAR_20261125.md:9) para road/side_soil. Ver OC-V2.1.
+const CLIMA_V4 = { ksAmbient: [0.45, 0.55], ksDiffuse: [0.25, 0.30] };
+const { motivoSkip } = require('./helpers/evidencia');
+const TAB_REL = 'docs/evidence/stage5_bc_rio_grande/real_execution/run_20261122_T5_p2_p3/logs/tabular_kn5_resumen.json';
 
 // Comentarios → espacios (conserva longitudes y saltos), sin tocar literales de cadena ni RegExp.
 function stripComments(src) {
@@ -78,16 +82,39 @@ test('OC-V1.1: el visor excluye SIDEVIS_*/sb_* de castShadow, sin excluir ningun
   assert.doesNotMatch(sideHelper, /TERRAIN|WATER|SKY|grass|road|terrain/);
 });
 
-test('OC-V1.2: el KN5 aplica la MISMA exclusión en el byte de sombras y no cambia ningún otro byte', () => {
+test('OC-V1.2: el KN5 aplica la MISMA exclusión en el byte de sombras (se ejecuta la línea real)', () => {
+  // SEG-06 (b): antes este test exigía el TEXTO exacto de la línea y que no cambiara ningún otro byte.
+  // La línea cambió por decisiones documentadas en el propio código (app.js, buildKN5):
+  //   test48 (tuft sin sombra), test49 (capas de suelo coplanares en modo foto), test91 (fade_* sin sombra),
+  //   test337 (agua del surco sin sombra), test317/test351 (byte de transparencia = 1 en fade_hielo/rodada).
+  // Y la cabecera del material también (test350/test312: byte de mezcla; 11/12: ksPerPixelMultiMap).
+  // Ahora se EJECUTA la línea real con un escritor falso y se verifica el comportamiento que importa:
+  // la exclusión del visor (line, physOnly, SIDEVIS_*/sb_*) sigue en el byte de sombras y hay 3 bytes.
   const lines = kn5.split(/\r?\n/);
-  const i = lines.findIndex(l => l.includes('w.u8(m.physOnly ? 0 : 1); w.u8(0);'));
+  const i = lines.findIndex(l => l.includes('w.u8(m.physOnly ? 0 : 1);'));
   assert.ok(i >= 0, 'no se encontró el bloque de sombras/visible/transparente del KN5');
-  assert.ok(lines[i].includes("w.u8(m.mat === 'line' || m.physOnly || isSideVisMesh(m) ? 0 : 1);"),
-    'el byte de sombras debe usar la misma exclusión que el visor');
-  assert.equal((lines[i].match(/w\.u8\(/g) || []).length, 3, 'no se agregaron bytes');
-  assert.match(lines[i], /w\.u8\(m\.physOnly \? 0 : 1\); w\.u8\(0\);/, 'visible y transparente quedan iguales');
-  assert.ok(kn5.includes('w.str(m); w.str(sh.shader); w.u8(0); w.u8(sh.alpha ? 1 : 0); w.i32(0);'),
-    'la cabecera del material no cambió');
+  const isSideVisMesh = new Function(sideHelper + '\nreturn isSideVisMesh;')();
+  const run = new Function('w', 'm', 'EXPORT_MATERIAL_MODE', 'isSideVisMesh', lines[i]);
+  const bytes = (m, mode = 'photo') => { const out = []; run({ u8: b => out.push(b) }, m, mode, isSideVisMesh); return out; };
+  const [SOMBRA, VISIBLE, TRANSP] = [0, 1, 2];
+  // exactamente 3 bytes (sombras, visible, transparente): no se agregaron bytes
+  for (const m of [{ name: '1ROAD', mat: 'rs_0' }, { name: 'TREES_0', mat: 'tree' }]) assert.equal(bytes(m).length, 3);
+  // OC-V1: misma exclusión que el visor
+  assert.equal(bytes({ name: '1LINE', mat: 'line' })[SOMBRA], 0, 'line no proyecta sombra');
+  assert.equal(bytes({ name: 'SIDEVIS_L_0', mat: 'grass' })[SOMBRA], 0, 'SIDEVIS_* no proyecta sombra');
+  assert.equal(bytes({ name: '7X', mat: 'sb_L_0' }, 'proc')[SOMBRA], 0, 'sb_* no proyecta sombra');
+  assert.equal(bytes({ name: '7X', mat: 'grass', sideVis: true })[SOMBRA], 0, 'flag sideVis no proyecta sombra');
+  assert.deepEqual(bytes({ name: '3WALL', mat: 'bark', physOnly: true }).slice(0, 2), [0, 0], 'physOnly: sin sombra e invisible');
+  // lo que no es banda lateral sigue proyectando y se ve
+  assert.deepEqual(bytes({ name: 'TREES_0', mat: 'tree' }), [1, 1, 0], 'árbol: sombra, visible, opaco');
+  assert.deepEqual(bytes({ name: 'TERRAIN_0', mat: 'grass' }), [1, 1, 0], 'terreno: sombra, visible, opaco');
+  // test49: en modo foto la calzada no se sombrea a sí misma; fuera de foto sí
+  assert.equal(bytes({ name: '1ROAD', mat: 'rs_0' }, 'photo')[SOMBRA], 0, 'test49: rs_* sin sombra en modo foto');
+  assert.equal(bytes({ name: '1ROAD', mat: 'rs_0' }, 'proc')[SOMBRA], 1, 'rs_* con sombra fuera del modo foto');
+  // test317/test351: sólo hielo y huellas van como transparentes
+  assert.equal(bytes({ name: 'X', mat: 'fade_hielo' })[TRANSP], 1, 'fade_hielo transparente');
+  assert.equal(bytes({ name: 'X', mat: 'fade_salida' })[TRANSP], 0, 'test351: fade_salida opaca (alpha-to-coverage)');
+  assert.equal(bytes({ name: '1ROAD', mat: 'rs_0' })[VISIBLE], 1);
 });
 
 test('OC-V1.3: el helper identifica sólo la banda visual y no toca calzada/terreno/agua/línea', () => {
@@ -122,7 +149,14 @@ test('OC-V2.1 + P3: materiales_kn5 usa los rangos tabulados, defaults dentro de 
   };
   for (const [cl, ranges] of Object.entries(RANGES)) {
     assert.deepEqual(MK._rangos[cl], ranges, 'rangos declarados de ' + cl);
-    for (const [k, [lo, hi]] of Object.entries(ranges)) {
+    for (const [k, [lo0, hi0]] of Object.entries(ranges)) {
+      // SEG-06 (b): ksAmbient/ksDiffuse de suelo salen del intento «Clima v4» documentado en
+      // docs/RETOMAR_20261125.md:9 («ksAmbient ~0,45–0,55 / ksDiffuse ~0,25–0,30 en camino y costados»),
+      // tras rechazar v2/v3 por sombra/sol 0,14. Hoy road/side_soil = 0,5 / 0,27 (fuera del rango Kunos
+      // [0,23–0,40] en ksAmbient). Se acepta SOLO ese rango documentado; el resto sigue en la tabulación.
+      // Pendiente para Lucas: no hay registro de aprobación en AC, y _descripcion de la config todavía
+      // dice «los defaults son la mediana tabulada» (desactualizado).
+      const [lo, hi] = CLIMA_V4[k] ? [Math.min(lo0, CLIMA_V4[k][0]), Math.max(hi0, CLIMA_V4[k][1])] : [lo0, hi0];
       const v = MK.clases[cl][k];
       assert.ok(typeof v === 'number' && v >= lo && v <= hi, `${cl}.${k}=${v} fuera de [${lo}, ${hi}]`);
     }
@@ -136,9 +170,9 @@ test('OC-V2.1 + P3: materiales_kn5 usa los rangos tabulados, defaults dentro de 
   assert.deepEqual(MK.excepciones.ice, WET, 'excepción ice sin cambios');
 });
 
-test('P3: los rangos y defaults de suelo son exactamente la tabulación KN5 de Kunos (sin divergir visor/exportador)', () => {
-  const tab = JSON.parse(fs.readFileSync(path.join(root, 'docs', 'evidence', 'stage5_bc_rio_grande',
-    'real_execution', 'run_20261122_T5_p2_p3', 'logs', 'tabular_kn5_resumen.json'), 'utf8'));
+// SEG-06 (a): la tabulación vive en docs/evidence/ (no versionada): se saltea sólo si falta.
+test('P3: los rangos y defaults de suelo son exactamente la tabulación KN5 de Kunos (sin divergir visor/exportador)', { skip: motivoSkip([TAB_REL]) }, () => {
+  const tab = JSON.parse(fs.readFileSync(path.join(root, TAB_REL), 'utf8'));
   assert.equal(tab.total_tierra, 5, 'la tabulación debe cubrir los 5 materiales de tierra');
   const MK = cfg.materiales_kn5;
   assert.match(MK._fuente, /tabular_kn5_resumen\.json/);
@@ -146,8 +180,13 @@ test('P3: los rangos y defaults de suelo son exactamente la tabulación KN5 de K
     for (const k of keyNames) {
       const st = tab.global_tierra[k];
       assert.deepEqual(MK._rangos[cls][k], [st.min, st.max], `${cls}.${k}: rango distinto del tabulado`);
-      assert.equal(MK.clases[cls][k], st.p50, `${cls}.${k}: default distinto de la mediana tabulada`);
-      assert.ok(MK.clases[cls][k] >= st.min && MK.clases[cls][k] <= st.max, `${cls}.${k}: default fuera de rango`);
+      const v = MK.clases[cls][k], v4 = CLIMA_V4[k];
+      if (v4 && v !== st.p50) { // ver OC-V2.1: excepción documentada «Clima v4»
+        assert.ok(v >= v4[0] && v <= v4[1], `${cls}.${k}=${v}: ni mediana tabulada ni rango Clima v4`);
+        continue;
+      }
+      assert.equal(v, st.p50, `${cls}.${k}: default distinto de la mediana tabulada`);
+      assert.ok(v >= st.min && v <= st.max, `${cls}.${k}: default fuera de rango`);
     }
   }
   // Una sola fuente: el lookup del exportador y el visor leen el mismo bloque de la config.

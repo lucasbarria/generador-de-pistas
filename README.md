@@ -4,6 +4,24 @@ Recreá cualquier camino real desde el mapa y exportalo a **Assetto Corsa** (`.k
 
 **Usar la app:** abrí `index.html` en Chrome o Edge (necesita internet), o entrá al link de GitHub Pages del repositorio.
 
+### Interfaces
+- **Clásica:** `index.html`, sin parámetros.
+- **Nueva por pasos (UX V2, en comparación):** `index.html?ui=v2`. Seis pasos: Proyecto → Recorrido → Entorno → Edición → Revisión → Exportación. Tiene tres modos:
+  - **Simple** (por defecto): lo justo para armar una pista.
+  - **Avanzado:** todos los ajustes, con el origen de cada valor (Auto / Paisaje / Zona / Usuario) y «↺» para volver al automático.
+  - **Diagnóstico** (`?ui=v2&diag=1` o el botón dentro de Avanzado): interruptores `geo_*`, materiales, semillas por sistema y log completo.
+- Las dos interfaces usan el mismo motor y los mismos controles: un proyecto guardado en una se abre en la otra.
+
+### Guía rápida (Simple)
+1. **Proyecto:** poné un nombre. El trabajo se guarda solo en este navegador; «Guardar proyecto» baja un `.pista.json`.
+2. **Recorrido:** buscá el lugar y hacé clic donde empieza y donde termina el tramo. Un GPX/KML se dibuja en naranja como guía y aporta alturas, pero el camino lo marcás vos.
+3. **Entorno:** el tipo de paisaje se detecta solo por la zona. Elegí el estado del camino, la condición del día, la época y la variante (1, 2 o 3), y tocá **Generar pista**.
+4. **Edición:** «Ver en 3D». Las herramientas están en la vista 3D: WASD para moverte, H ayuda, Ctrl+Z deshacer, Ctrl+Enter confirmar.
+5. **Revisión:** «Revisar la pista». Verde = sin zonas para revisar; amarillo = hay zonas (clic para ir); rojo = la revisión es de una versión vieja.
+6. **Exportación:** «Preparar descarga» y después «Descargar». En Content Manager arrastrá el ZIP. RBR es **experimental** (no validado).
+
+Limitaciones conocidas: `docs/LIMITACIONES.md`.
+
 ## Qué hace
 - Elegís el tramo cruce por cruce, con puntos libres o importando el GPS de una GoPro / GPX.
 - Elevación real, cunetas, banquinas, piedras y peralte.

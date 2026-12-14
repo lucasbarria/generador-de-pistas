@@ -41,17 +41,64 @@ function hzLomas(x, y, bb) { const fade = hzSmooth(0, 700, hzEdge(x, y, bb)); if
   const ancho = vn2(x / 780, y / 780, 991) - 0.5, medio = vn2(x / 320, y / 320, 992) - 0.5;
   return (ancho * 3.2 + medio * 1.1) * fade; }
 
+// ---------- TER-01 (13/12): el horizonte sigue el bioma del tramo (antes: siempre estepa ocre) ----------
+// La macro de estepa sigue siendo la base. Encima, SIN tocar alturas (no se inventa topografía), se tiñe por píxel con lo que
+// dicen los datos: (1) altura real (DEM lejano + h0) sobre el límite de los árboles de la latitud → roca/tierra (como side_d);
+// (2) nieve sobre snowAlt solo si el usuario activó «Nieve»; (3) cota ≤ 0,5 m → mar (Terrarium da 0 o negativo en el mar);
+// (4) bosque: polígonos natural=wood / landuse=forest de OSM; si OSM no tiene y el tramo es de bosque (bioma o satélite), manchas
+// de ruido con la fracción de bosque del tramo, solo por debajo del límite de los árboles. En estepa sin datos queda como antes.
+// Colores: ESTIMADOS (mismo criterio que HZ.COL: levantados ~1,5× antes del SOIL_GAIN de AC); roca = side_d de SIDECAT levantado.
+const HZ_BIO = { bosque: [104, 112, 80], roca: [150, 146, 138], nieve: [226, 228, 230], mar: [126, 138, 142] }; // ESTIMADO
+function hzBioma(info) { const q = info || {}, b = q.biome || 'auto', ff = Number.isFinite(q.forestFrac) ? Math.max(0, Math.min(1, q.forestFrac)) : null;
+  const tl = Number.isFinite(q.tl) ? q.tl : null, nieve = q.snow && Number.isFinite(q.snowAlt) ? q.snowAlt : null;
+  let tipo = 'estepa', bosque = 0;
+  if (/^(forest|forestw|tdf|tdfo)$/.test(b)) { tipo = 'bosque'; bosque = ff != null ? Math.max(0.35, ff) : 0.6; }
+  else if (b === 'mountain') { tipo = 'montana'; bosque = ff != null ? ff : 0.4; }
+  else if (b === 'auto' && ff != null && ff > 0.55) { tipo = 'bosque'; bosque = ff; }
+  else if (b === 'auto' && ff != null && ff > 0.25) bosque = ff * 0.6; // campo con montes sueltos
+  if (tipo === 'estepa' && tl != null && Number.isFinite(q.altMax) && q.altMax > tl - 100) tipo = 'montana';
+  return { tipo, bosque, tl, nieve }; }
+// tinte de un píxel del campo lejano. p = { hAbs, slope, wood (0..1, OSM), osmWoods (hay bosques de OSM), ruido, ruido2 (0..1) }
+function hzTinte(rgb, p, bio) { let [r, g, b] = rgb; const mix = (c, t) => { if (!(t > 0)) return; r += (c[0] - r) * t; g += (c[1] - g) * t; b += (c[2] - b) * t; };
+  const h = p.hAbs, tl = bio.tl;
+  if (Number.isFinite(h) && h <= 0.5) { mix(HZ_BIO.mar, 0.85); return [r, g, b]; }
+  const sobre = tl != null && Number.isFinite(h) ? hzSmooth(tl - 60, tl + 80, h + (p.ruido - 0.5) * 120) : 0; // franja irregular, no curva de nivel
+  let wood = Math.max(0, Math.min(1, p.wood || 0));
+  if (bio.bosque > 0 && !p.osmWoods) { const u = 1 - bio.bosque; wood = Math.max(wood, hzSmooth(u - 0.06, u + 0.06, p.ruido2) * (1 - hzSmooth(0.6, 1.0, p.slope))); }
+  mix(HZ_BIO.bosque, wood * (1 - sobre) * 0.8);
+  mix(HZ_BIO.roca, sobre * (0.55 + 0.35 * hzSmooth(0.2, 0.6, p.slope)));
+  if (bio.nieve != null && Number.isFinite(h)) mix(HZ_BIO.nieve, hzSmooth(bio.nieve - 30, bio.nieve + 60, h + (p.ruido - 0.5) * 80) * (1 - hzSmooth(0.9, 1.3, p.slope)) * 0.9);
+  return [r, g, b]; }
+// ---------- TER-10 (13/12): el sombreado horneado ilumina desde el lado del sol del mediodía ----------
+// Antes: (−gx·0,5 + gy·0,8)·3,2 → luz del sudeste en cualquier lugar. Ahora la luz viene del NORTE en el hemisferio sur y del SUR en
+// el norte (sol del mediodía; AC ubica el sol con los geotags del ui_track.json). Misma amplitud (±6 %, |l| = 0,94).
+// gx = sube hacia el este, gy = sube hacia el norte (m/m); gx no participa (al mediodía el sol no tiene componente este-oeste).
+// Ladera que mira al sol (normal horizontal = −grad) → más clara. Sin latitud: hemisferio sur (el generador es patagónico).
+function hzShade(gx, gy, lat0) { const ly = (Number.isFinite(lat0) && lat0 > 0) ? -0.94 : 0.94; void gx;
+  return 1 + Math.max(-0.06, Math.min(0.06, -gy * ly * 3.2)); }
+// datos del tramo para hzBioma (globales de la app; si no están, queda estepa como antes)
+function hzInfoTramo(B, o, tot) { const q = { snow: !!(o && o.snow), snowAlt: o ? +o.snowAlt : NaN };
+  try { q.biome = typeof $ === 'function' && $('#biome') ? $('#biome').value : 'auto';
+    const SA = typeof S !== 'undefined' && S.autoSurf && S.autoSurf.at; tot = tot || 0;
+    if (SA) { let f = 0, c = 0; for (let d = 0; d <= Math.max(tot, 100); d += 100) { const v = SA(d); if (!v) continue; f += Math.min(1, v.forest / 1.1); c++; } if (c) q.forestFrac = f / c; }
+    if (typeof SIDECAT !== 'undefined' && SIDECAT.treeline && Number.isFinite(B.lat0)) q.tl = SIDECAT.treeline(B.lat0);
+  } catch (e) { log('Horizonte: no se pudo leer el bioma del tramo (' + e.message + '); queda estepa.', 'warn'); }
+  return q; }
+
 async function overpassFar(B, ext) {
   const P = B.P, cx = (B.bbox.minx + B.bbox.maxx) / 2, cy = (B.bbox.miny + B.bbox.maxy) / 2, [n, w] = P.inv(cx - ext, cy + ext), [s, e] = P.inv(cx + ext, cy - ext), bb = `${s},${w},${n},${e}`;
-  const q = `[out:json][timeout:40];(way["natural"~"water|wetland"](${bb});relation["natural"~"water|wetland"](${bb});way["water"](${bb});way["building"](${bb});node["place"~"farm|isolated_dwelling|hamlet"](${bb});way["power"~"line|minor_line"](${bb});way["highway"~"track|unclassified|tertiary|secondary|primary|trunk"](${bb}););out geom;`;
+  const q = `[out:json][timeout:40];(way["natural"~"water|wetland"](${bb});relation["natural"~"water|wetland"](${bb});way["water"](${bb});way["building"](${bb});node["place"~"farm|isolated_dwelling|hamlet"](${bb});way["power"~"line|minor_line"](${bb});way["highway"~"track|unclassified|tertiary|secondary|primary|trunk"](${bb});way["natural"="wood"](${bb});way["landuse"="forest"](${bb});relation["natural"="wood"](${bb});relation["landuse"="forest"](${bb}););out geom;`;
   for (const host of ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://overpass.kumi.systems/api/interpreter']) {
     try { const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 25000);
       const r = await fetch(host, { method: 'POST', body: 'data=' + encodeURIComponent(q), signal: ctl.signal }); clearTimeout(tm); if (!r.ok) continue;
-      const j = await r.json(), out = { water: [], blds: [], farms: [], power: [], roads: [] }, pts = g => g.map(p => P.fwd(p.lat, p.lon));
+      const j = await r.json(), out = { water: [], blds: [], farms: [], power: [], roads: [], woods: [] }, pts = g => g.map(p => P.fwd(p.lat, p.lon));
       for (const el of j.elements || []) { const t = el.tags || {};
         if (el.type === 'node') { out.farms.push({ p: P.fwd(el.lat, el.lon), name: t.name || '' }); continue; }
+        const bosque = t.natural === 'wood' || t.landuse === 'forest'; // TER-01: masa forestal lejana
+        if (el.type === 'relation' && bosque) { for (const m of el.members || []) if (m.geometry && m.role !== 'inner') out.woods.push(pts(m.geometry)); continue; }
         if (el.type === 'relation') { for (const m of el.members || []) if (m.geometry && m.role !== 'inner') out.water.push({ pts: pts(m.geometry), wet: t.natural === 'wetland', int: t.intermittent === 'yes' || t.seasonal === 'yes' || /intermittent|salt/.test(t.water || '') }); continue; }
         if (!el.geometry) continue; const g = pts(el.geometry);
+        if (bosque) { out.woods.push(g); continue; }
         if (t.building) out.blds.push(g); else if (t.power) out.power.push(g); else if (t.highway) out.roads.push({ pts: g, k: t.highway });
         else out.water.push({ pts: g, wet: t.natural === 'wetland', int: t.intermittent === 'yes' || t.seasonal === 'yes' || /intermittent|salt/.test(t.water || '') }); }
       return out; } catch (e) { }
@@ -66,11 +113,20 @@ async function overpassFar(B, ext) {
 function paintFarland(ext, cx, cy, hAt, osm, bb) {
   const N = HZ.TEX, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d'), im = x.createImageData(N, N), o = im.data, C = HZ.COL, mpp = 2 * ext / N;
   const SH = 256, hs = new Float32Array(SH * SH); for (let j = 0; j < SH; j++) for (let i = 0; i < SH; i++) hs[j * SH + i] = hAt(cx - ext + (i + 0.5) / SH * 2 * ext, cy + ext - (j + 0.5) / SH * 2 * ext);
-  const cell = 2 * ext / SH;
+  const cell = 2 * ext / SH, A = HZ.amb || {}; // TER-01/TER-10: { lat0, hAbs, info } que deja buildHorizon (sin él: estepa y luz del norte)
+  // TER-01: altura ABSOLUTA (modelo grueso) por celda, bioma del tramo y máscara de bosques de OSM
+  const ha = A.hAbs ? new Float32Array(SH * SH) : null; let altMax = -Infinity;
+  if (ha) for (let j = 0; j < SH; j++) for (let i = 0; i < SH; i++) { const v = A.hAbs(cx - ext + (i + 0.5) / SH * 2 * ext, cy + ext - (j + 0.5) / SH * 2 * ext); ha[j * SH + i] = v; if (v > altMax) altMax = v; }
+  const bio = hzBioma({ ...(A.info || {}), altMax });
+  const WM = 512, woods = osm && osm.woods ? osm.woods.filter(w => w.length >= 3) : []; let wm = null;
+  if (woods.length) { const wc = document.createElement('canvas'); wc.width = wc.height = WM; const wctx = wc.getContext('2d'); wctx.fillStyle = '#fff';
+    for (const w of woods) { wctx.beginPath(); w.forEach((p, i) => { const u = (p[0] - (cx - ext)) / (2 * ext) * WM, v = ((cy + ext) - p[1]) / (2 * ext) * WM; i ? wctx.lineTo(u, v) : wctx.moveTo(u, v); }); wctx.closePath(); wctx.fill(); }
+    wm = wctx.getImageData(0, 0, WM, WM).data; }
+  const tintar = !!ha; // sin cota absoluta (tests, DEM caído) queda la macro de estepa como antes
   const mc = HZ.macroCv, md = mc ? mc.getContext('2d').getImageData(0, 0, mc.width, mc.height).data : null, MW = mc ? mc.width : 0;
   for (let py = 0; py < N; py++) { const wy = cy + ext - (py + 0.5) * mpp, gj = Math.min(SH - 2, Math.max(0, Math.floor((py + 0.5) / N * SH - 0.5)));
     for (let px = 0; px < N; px++) { const wx = cx - ext + (px + 0.5) * mpp, gi = Math.min(SH - 2, Math.max(0, Math.floor((px + 0.5) / N * SH - 0.5)));
-      const k = gj * SH + gi, gx = (hs[k + 1] - hs[k]) / cell, gy = (hs[k] - hs[k + SH]) / cell, slope = Math.hypot(gx, gy), shade = 1 + Math.max(-0.06, Math.min(0.06, (-gx * 0.5 + gy * 0.8) * 3.2));
+      const k = gj * SH + gi, gx = (hs[k + 1] - hs[k]) / cell, gy = (hs[k] - hs[k + SH]) / cell, slope = Math.hypot(gx, gy), shade = hzShade(gx, gy, A.lat0);
       // Fundido difuso con ruido de baja frecuencia (420 m): en la costura manda el tono neutro del pasto detallado.
       const borde = 1 - hzSmooth(0, 900, hzEdge(wx, wy, bb) + (vn2(wx / 420, wy / 420, 909) - 0.5) * 260);
       const tex = 0.97 + 0.06 * vn2(wx / 37, wy / 37, 904);
@@ -89,6 +145,8 @@ function paintFarland(ext, cx, cy, hAt, osm, bb) {
         const bar = hzSmooth(0.25, 0.55, slope) * 0.35; // talud ocre, nunca ladrillo: solo en pendientes verdaderas
         r = r * (1 - bar) + C.barranca[0] * bar; g = g * (1 - bar) + C.barranca[1] * bar; b = b * (1 - bar) + C.barranca[2] * bar;
       }
+      if (tintar) { const hv = ha[k], wv = wm ? wm[(Math.min(WM - 1, Math.floor(py / N * WM)) * WM + Math.min(WM - 1, Math.floor(px / N * WM))) * 4 + 3] / 255 : 0;
+        [r, g, b] = hzTinte([r, g, b], { hAbs: hv, slope, wood: wv, osmWoods: !!wm, ruido: vn2(wx / 900, wy / 900, 911), ruido2: vn2(wx / 600, wy / 600, 912) * 0.7 + vn2(wx / 170, wy / 170, 913) * 0.3 }, bio); }
       r = r * (1 - borde) + C.borde[0] * borde; g = g * (1 - borde) + C.borde[1] * borde; b = b * (1 - borde) + C.borde[2] * borde;
       const q = (py * N + px) * 4; o[q] = Math.min(255, r * shade * tex); o[q + 1] = Math.min(255, g * shade * tex); o[q + 2] = Math.min(255, b * shade * tex); o[q + 3] = 255; } }
   x.putImageData(im, 0, 0);
@@ -127,6 +185,7 @@ async function buildHorizon(B, o, res, ter, meshes) {
   const hAt = (x, y) => { const [la, lo] = P.inv(x, y), coarse = DEMF.sample(la, lo) - B.h0 - off; let h = coarse;
     if (DEM.tiles.size) { const [fx, fy] = DEM.px(la, lo), dIn = Math.min(fx - tx0 * 256, (tx1 + 1) * 256 - fx, fy - ty0 * 256, (ty1 + 1) * 256 - fy) * mppF;
       if (dIn > 0) { const wf = hzSmooth(0, 500, dIn); h = coarse * (1 - wf) + B.height(x, y) * wf; } }
+    { const pz = typeof paisajeCfg === 'function' ? paisajeCfg() : null; if (pz) h += Core.reliefAt(pz, x, y); } // sesión 2: el paisaje regional sigue hasta el horizonte (sin borde con la grilla de 4 m)
     const dc = Math.hypot(x - cx, y - cy);
     return h + hzLomas(x, y, bb) - dc * dc * Kc; }; // lomas suaves, apagadas en el bbox: la malla cercana sigue con t - HZ.SINK
   const xs = hzAxis(hx), ys = hzAxis(hy), NX = xs.length, NY = ys.length, V = [], UV = [], inside = new Uint8Array(NX * NY);
@@ -135,7 +194,9 @@ async function buildHorizon(B, o, res, ter, meshes) {
     V.push([x, y, h]); UV.push([(x - (cx - ext)) / (2 * ext), (y - (cy - ext)) / (2 * ext)]); }
   const F = []; for (let j = 0; j < NY - 1; j++) for (let i = 0; i < NX - 1; i++) { const a = j * NX + i, b = a + 1, c = a + NX + 1, d = a + NX;
     if (inside[a] && inside[b] && inside[c] && inside[d]) continue; F.push([a, b, c], [a, c, d]); }
-  TEX.farland = paintFarland(ext, cx, cy, hAt, osm, bb); TEX.farland.__ext = ext; TEX_DEFAULT.farland = TEX.farland; if (PV.mats && PV.mats.farland) { try { PV.mats.farland.map.dispose(); } catch (e) { } delete PV.mats.farland; }
+  const hAbs = (x, y) => { const [la, lo] = P.inv(x, y); return DEMF.sample(la, lo); }; // TER-01: cota real (m s. n. m.) del modelo grueso
+  HZ.amb = { lat0: B.lat0, hAbs, info: hzInfoTramo(B, o, res && res.total) };
+  try { TEX.farland = paintFarland(ext, cx, cy, hAt, osm, bb); } finally { HZ.amb = null; } TEX.farland.__ext = ext; TEX_DEFAULT.farland = TEX.farland; if (PV.mats && PV.mats.farland) { try { PV.mats.farland.map.dispose(); } catch (e) { } delete PV.mats.farland; }
   const m = { name: 'far_terreno', mat: 'farland', v: V, uv: UV, f: F, far: true, ext }; m.n = Core.computeNormals ? Core.computeNormals(m) : undefined; if (!m.n || m.n.length !== V.length) delete m.n;
   meshes.push(m);
   const land = await buildLandmarks(B, o, res, hAt, hT, osm, cx, cy); meshes.push(...land.meshes);
@@ -162,7 +223,7 @@ async function buildLandmarks(B, o, res, hAt, hT, osm, cx, cy) {
   let sites = []; if (osm) { for (const f of osm.farms) sites.push({ p: f.p, name: f.name }); for (const b of osm.blds) { const c0 = b.reduce((a, p) => [a[0] + p[0] / b.length, a[1] + p[1] / b.length], [0, 0]); sites.push({ p: c0, bld: b }); } }
   sites = sites.filter(s => rdD(s.p[0], s.p[1], 500) > 400 && Math.hypot(s.p[0] - cx, s.p[1] - cy) < 9000).sort((a, b) => Math.hypot(a.p[0] - cx, a.p[1] - cy) - Math.hypot(b.p[0] - cx, b.p[1] - cy));
   const seed = (typeof RELIEF !== 'undefined' && RELIEF.SD) || 1, rnd = k => hashU(seed, k, 4242);
-  let fromOsm = sites.length > 0; if (!sites.length) { for (let k = 0; k < 40 && !sites.length; k++) { const a = rnd(k) * 6.283, r = 1800 + 2200 * rnd(k + 100), p = [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; if (rdD(p[0], p[1], 600) > 500) sites.push({ p, name: '' }); } }
+  let fromOsm = sites.length > 0; if (!sites.length && o && o.autoObj) { /* UX-005/024: sin «Objetos automáticos» no se inventan estancias al azar */ for (let k = 0; k < 40 && !sites.length; k++) { const a = rnd(k) * 6.283, r = 1800 + 2200 * rnd(k + 100), p = [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; if (rdD(p[0], p[1], 600) > 500) sites.push({ p, name: '' }); } }
   const placed = []; for (const s0 of sites) { if (placed.some(q => Math.hypot(q[0] - s0.p[0], q[1] - s0.p[1]) < 600) || placed.length >= 3) continue; placed.push(s0.p);
     const ang = rnd(placed.length * 7) * Math.PI, [x, y] = s0.p, ca = Math.cos(ang), sa = Math.sin(ang), at = (u, v) => [x + ca * u - sa * v, y + sa * u + ca * v];
     house(x, y, 14, 8, 2.8, ang, 'bwall', 'broofr'); { const p = at(26, 6); house(p[0], p[1], 24, 12, 4.2, ang, 'bconc', 'broofs'); } { const p = at(-8, 24); house(p[0], p[1], 9, 6, 2.5, ang + 0.05, 'bwall', 'broofs'); } }
@@ -180,13 +241,13 @@ async function buildLandmarks(B, o, res, hAt, hT, osm, cx, cy) {
       for (let i = best.i; fwd ? i < pts.length : i >= 0; i += fwd ? 1 : -1) { out.push(pts[i]); if (out.length > 2 && Math.hypot(pts[i][0] - p0[0], pts[i][1] - p0[1]) > 3500) break; } }
     if (out.length < 3) for (let s = 50; s <= 3500; s += 50) out.push([p0[0] + dir[0] * s, p0[1] + dir[1] * s]);
     return out; };
-  for (const [p0, dir] of ends) { const path = follow(p0, dir), Lr = Math.hypot(dir[0], dir[1]) || 1; void Lr;
+  if (o && o.autoObj) for (const [p0, dir] of ends) { const path = follow(p0, dir), Lr = Math.hypot(dir[0], dir[1]) || 1; void Lr;
     for (const sg of [1, -1]) { let acc = 0, k = 0; const off = (res.W[0] / 2 || 3) + 7;
       for (let i = 1; i < path.length; i++) { const a = path[i - 1], b = path[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.01) continue; const tx = (b[0] - a[0]) / L, ty = (b[1] - a[1]) / L, nx = -ty * sg, ny = tx * sg;
         for (let t = (5 - acc % 5) % 5; t < L; t += 5) { const x = a[0] + tx * t + nx * off, y = a[1] + ty * t + ny * off; if (hT(x, y) != null && rdD(x, y, 30) < 25) continue; const z = gz(x, y), r1 = hashU(k, sg, 77), iron = k % 4 === 3;
           const hgt = iron ? 1.2 : 1.1 + 0.25 * r1, lean = iron ? 0 : (r1 - 0.5) * 0.18; box(iron ? 'brail' : 'fpost', x + lean * nx, y + lean * ny, iron ? 0.05 : 0.11 + 0.04 * r1, iron ? 0.05 : 0.11, z - 0.2, z + hgt, Math.atan2(ty, tx) + (r1 - 0.5) * 0.3); k++; npo++; }
         acc += L; } } }
-  txt.push(`${npo} postes de alambrado siguiendo el camino fuera del tramo`);
+  txt.push(o && o.autoObj ? `${npo} postes de alambrado siguiendo el camino fuera del tramo` : 'sin alambrados de horizonte (Objetos automáticos apagado)');
   return { meshes, txt: txt.join(' · ') };
 }
 
@@ -210,27 +271,40 @@ const CHEQ = {
     if (typeof edTransInfo === 'function' && typeof EDIT_TXT !== 'undefined') for (const e of S.edits || []) { const s = (EDIT_TXT[e.kind] ? EDIT_TXT[e.kind](e) : '') + ' ' + edTransInfo(e); if (/NaN|undefined/.test(s)) out.push(`texto: ${s}`); }
     return out; },
   // sprites con transparencia: el material de la vista web tiene que usar alphaTest y la textura tiene que tener alfa real y color sangrado (sin bordes negros)
-  sprites(meshes) { const out = []; const mats = new Set(meshes.filter(m => /tuft|tree|leaves|lenga|fwire|grassblade/.test(m.mat)).map(m => m.mat));
+  sprites(meshes) { const out = []; const mats = new Set(meshes.filter(m => /tuft|tree|leaves|leavesb|leavesc|usnea|lenga|fwire|grassblade/.test(m.mat)).map(m => m.mat));
     for (const k of mats) { const cv = TEX[k]; if (!cv) { out.push(`${k}: sin textura`); continue; } const d = cv.__raw || (cv.getContext && cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data); if (!d) continue;
       let tr = 0, dark = 0, n = 0; for (let i = 0; i < d.length; i += 4 * 53) { n++; if (d[i + 3] < 128) { tr++; if (d[i] + d[i + 1] + d[i + 2] < 30) dark++; } }
       if (!tr) out.push(`${k}: sin transparencia`); else if (dark / tr > 0.5 && !cv.__raw) out.push(`${k}: borde transparente negro (sin sangrado de color)`);
       const pm = PV.mats && PV.mats[k]; if (pm && !(pm.alphaTest > 0) && !pm.transparent) out.push(`${k}: material sin alphaTest`); }
     return out; },
+  // nivel (13/12, UX-09): 'err' = geometría o datos rotos (caras, NaN, cambios fuera del tramo); 'warn' = calidad visual de los sprites
+  // o calzadas que se pisan (Fase 3: r.avisosTrazado de buildRoute; avisa, no bloquea la exportación); 'ok' = nada para mostrar.
+  // Antes todo iba como error y los sprites ensuciaban el diagnóstico en cada generación normal.
   run(R) { R = R || S.result; if (!R) return null; const total = R.res ? R.res.total : 0, f = this.faces(R.meshes), e = this.edits(total), n = this.nan(), s = this.sprites(R.meshes);
-    const ok = !f.deg && !f.cuchillas && !f.nan && !e.length && !n.length && !s.length;
-    return { ok, caras: f, fuera_del_tramo: e, nan: n, sprites: s }; },
+    const trazado = (R.res && R.res.avisosTrazado) || [];
+    const ok = !f.deg && !f.cuchillas && !f.nan && !e.length && !n.length && !s.length, roto = f.deg || f.cuchillas || f.nan || e.length || n.length;
+    return { ok, nivel: roto ? 'err' : (s.length || trazado.length) ? 'warn' : 'ok', caras: f, fuera_del_tramo: e, nan: n, sprites: s, trazado }; },
   report(R) { const r = this.run(R); if (!r) return; const f = r.caras;
-    log(`Chequeo automático: caras degeneradas ${f.deg} · cuchillas ${f.cuchillas} · vértices NaN ${f.nan} · cambios fuera del tramo ${r.fuera_del_tramo.length} · NaN en parámetros ${r.nan.length} · sprites con alfa mal ${r.sprites.length}${r.ok ? ' ✓' : ' — ' + [...f.malas.slice(0, 4), ...r.fuera_del_tramo, ...r.nan, ...r.sprites].join('; ')}`, r.ok ? 'ok' : 'err'); return r; },
+    log(`Chequeo automático: caras degeneradas ${f.deg} · cuchillas ${f.cuchillas} · vértices NaN ${f.nan} · cambios fuera del tramo ${r.fuera_del_tramo.length} · NaN en parámetros ${r.nan.length} · sprites con alfa mal ${r.sprites.length}${r.ok ? ' ✓' : ' — ' + [...f.malas.slice(0, 4), ...r.fuera_del_tramo, ...r.nan, ...r.sprites].join('; ')}`, r.nivel === 'err' ? 'err' : r.ok ? 'ok' : 'warn');
+    for (const z of r.trazado) log(z.texto + ' (aviso: la exportación no se bloquea)', 'warn');
+    return r; },
 };
 
 // ---------- Assetto Corsa + CSP: ext_config.ini (solo tiene efecto con Custom Shaders Patch) ----------
 // GrassFX: pasto con volumen sobre el terreno y el pasto de los costados (no sobre el camino ni las bandas de ripio/cordón).
 // Material_DistantGeometry: el campo lejano se dibuja aunque esté a 15 km. La bruma y el cielo en AC los pone el clima de CSP
 // (WeatherFX: Sol / Pure): la pista no puede imponerlos; se recomienda clima nublado ("heavy clouds"/"overcast").
+function reflejoCsp(has) {
+  const blk = (tag, mats, col, f0, fmax, exp) => mats.length ? [`[SHADER_REPLACEMENT_${tag}]`, `MATERIALS = ${mats.join(', ')}`, `SHADER = ksPerPixelMultiMap`, `FILL_MISSING_TEXTURES = 1`,
+    `RESOURCE_0 = txMaps`, `RESOURCE_COLOR_0 = ${col}`, `PROP_0 = fresnelC, ${f0}`, `PROP_1 = fresnelEXP, 4`, `PROP_2 = fresnelMaxLevel, ${fmax}`, `PROP_3 = isAdditive, 0`, `PROP_4 = ksSpecularEXP, ${exp}`, ``] : [];
+  const lluvia = typeof tierraHum === 'function' && tierraHum() >= 0.7;
+  return [...blk('HIELO_REFLEJO', has(/^ice$/) /* la huella es alfa (ksPerPixelAT): no se reemplaza */, '0.8, 0.6, 0.7', 0.06, 0.6, 120),
+    ...blk('MOJADO_REFLEJO', has(lluvia ? /^(mud|clay)$/ : /^mud$/), '0.5, 0.35, 0.4', 0.03, 0.3, 40)];
+}
 function cspExtConfig(R) {
   const mats = [...new Set(R.meshes.filter(m => !m.physOnly && !m.pvHide).map(m => m.mat))], has = re => mats.filter(k => re.test(k));
   const grass = [...new Set([...has(/^tc_/).length ? ['tc_?'] : [], ...has(/^(grass|side_[a-d])$/)])];
-  const occAlpha = [...new Set([...has(/^sb_/).length ? ['sb_?'] : [], ...has(/^verge$/) ? ['verge'] : []])];
+  const occAlpha = [...new Set([...has(/^sb_/).length ? ['sb_?'] : [], ...has(/^verge$/) ? ['verge'] : [], ...has(/^fade_salida$/) /* test343: pasto aplastado donde un auto se salió */])];
   const occ = [...new Set([...has(/^rs_/).length ? ['rs_?'] : [], ...has(/^sb_/).length ? ['sb_?'] : [], ...has(/^(asphalt|water)$/) /* test75: ripio/cuneta ya no tapan el pasto 3D vecino (quedaba una franja plana junto a la cuneta) */])].filter(k => !occAlpha.includes(k));
   return [`; ext_config.ini generado por el Generador de Pistas (Etapa 7). Requiere Custom Shaders Patch (CSP) ≥ 0.1.79.`, ``,
     `[INCLUDE: common/materials_track.ini]`, ``,
@@ -240,7 +314,15 @@ function cspExtConfig(R) {
     `MASK_MAIN_THRESHOLD = 0`, `MASK_RED_THRESHOLD = 1`, `MASK_MIN_LUMINANCE = 0`, `MASK_MAX_LUMINANCE = 1`, `MASK_BLUR = 2`, /* test64: suelo oliva (test59) → que crezca en todo el pasto */
     `SHAPE_SIZE = 1.3`, `SHAPE_TIDY = 0.35`, `SHAPE_CUT = 0.2`, `SHAPE_WIDTH = 1.0`, ``, // v17 (Claude 30/11, Lucas: 'el pasto es chato'): pasto de estepa más alto y desprolijo
     `[Material_DistantGeometry]`, `Meshes = far_terreno?`, ``,
-    `[LIGHTING]`, `LIT_MULT = 1`, `SPECULAR_MULT = 0.6`, ``].join('\r\n');
+    `[LIGHTING]`, `LIT_MULT = 1`, `SPECULAR_MULT = 0.6`, ``,
+    // 11/12 (Lucas: el hielo de sus fotos refleja el cielo; el barro y la tierra con lluvia brillan): reflejo del cubemap de CSP.
+    // Solo en CSP; el kn5 sigue igual (sin CSP no cambia). Valores iniciales a calibrar en AC (ver docs/coordinacion).
+    // test307: el SHADER_REPLACEMENT no tuvo efecto en AC; el reflejo ahora va en el kn5 (app.js, REFL). reflejoCsp queda sin uso.
+    // noche 07/12 (tarea 9): RainFX de CSP = humedad DINÁMICA con el clima del juego (no hace falta otra pista).
+    // Charcos procedurales de CSP sobre el camino y bancos/cunetas; el suelo y el pasto se oscurecen con la lluvia.
+    `[RAIN_FX]`, `PUDDLES_MATERIALS = ${[...new Set([...has(/^rs_/).length ? ['rs_?'] : [], ...has(/^sb_/).length ? ['sb_?'] : [], ...has(/^(loose|verge|ditch|ditchbot|ditchmud|puddle|mud|puddle_barro)$/)])].join(', ')}`, // test337: charcos de CSP (RainFX) también sobre el barro y el agua del surco
+    `SOAKING_MATERIALS = ${[...new Set([...has(/^rs_/).length ? ['rs_?'] : [], ...has(/^sb_/).length ? ['sb_?'] : [], ...has(/^(loose|verge|ditch|ditchbot|ditchwall|ditchmud|grass|side_[a-d]|fade_huella|fade_rodada|fade_rodada_h|fade_rodada_asf|fade_rodada_asfm|fade_rodada_nieve|fade_rodada_hielo|fade_rodada_tierra|fade_rodada_tierra_h|fade_rodada_barro|fade_rodada_clavos|boulder|pebble|stones?|usnea)$/), ...has(/^tc_/).length ? ['tc_?'] : [], ...grass])].join(', ')}`, // 08/12: con lluvia también se mojan el terreno de alrededor (tc_), las huellas y las piedras
+    `ROUGH_MATERIALS = ${[...new Set([...grass, ...has(/^(ditchwall|grass|side_[a-d])$/)])].join(', ')}`, ``].join('\r\n');
 }
 
 // ---------- Vista web: pasto con volumen instanciado alrededor de la cámara (equivalente a GrassFX de CSP) ----------
@@ -256,6 +338,9 @@ const PVGRASS = { on: true, last: null, objs: [],
     const flw = (() => { const g = new THREE.BufferGeometry(), pos = [], r = 0.5; for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283, b = (k + 1) / 8 * 6.283; pos.push(0, 1, 0, Math.cos(a) * r, 1, Math.sin(a) * r, Math.cos(b) * r, 1, Math.sin(b) * r); } pos.push(0, 0, 0, 0.04, 0, 0, 0, 1, 0); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); const n = g.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0); return g; })();
     return (this.G = { tuft: mk(5, 0.09, 0.35), weed: mk(7, 0.06, 0.25), ros, flw }); },
   clear() { for (const o of this.objs) { PV.scene.remove(o); o.dispose && o.dispose(); } this.objs = []; },
+  // REN-03: un solo material para todas las matas (antes se creaban 4 por cada movimiento de 8 m y nunca se liberaban).
+  material() { return this._mat || (this._mat = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide })); },
+  dispose() { this.clear(); if (this._mat) { this._mat.dispose(); this._mat = null; } if (this.G) { for (const k in this.G) this.G[k].dispose(); this.G = null; } this.last = null; },
   // alturas: terreno detallado (exacto) y bandas de los costados (vértice más cercano en celdas de 0,5 m)
   prep(R) { const res = R.res; this.R = R; this.hT = Core.terrainHeightFn(R.ter, R.bbox, R.o.res); const H = new Map(), key = (x, y) => (Math.round(x * 2) + 200000) * 400000 + Math.round(y * 2) + 200000;
     for (const m of R.meshes) if (m.sideVis || (m.route && /grass|verge|side_|^tc_/.test(m.mat) && !m.physOnly)) for (const v of m.v) { const k = key(v[0], v[1]); if (!H.has(k)) H.set(k, v[2]); }
@@ -282,7 +367,7 @@ const PVGRASS = { on: true, last: null, objs: [],
           if (mt === 'weed' || coiron || (arc < 0.9 && arc > 0.05 && u < 0.35)) T.weed.push([x, y, z, 0.2 + 0.25 * u, dry]);
           else if (u < 0.05) T.flw.push([x, y, z, 0.07 + 0.05 * u * 20, dry]); else if (u < 0.12) T.ros.push([x, y, z, 0.06 + 0.06 * (u - 0.05) * 14, dry]); else T.tuft.push([x, y, z, 0.06 + 0.11 * u, dry]); } }
       rmin = rmax; }
-    const mat = (col) => new THREE.MeshLambertMaterial({ color: col, side: THREE.DoubleSide }), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), Sc = new THREE.Vector3(), cl = new THREE.Color();
+    const mat = () => this.material(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), Sc = new THREE.Vector3(), cl = new THREE.Color();
     const put = (geo, list, base, colFn, flat) => { if (!list.length) return; const im = new THREE.InstancedMesh(geo, mat(0xffffff), list.length);
       list.forEach((p, k) => { E.set(flat ? 0 : (hashU(k, 1, 31) - 0.5) * 0.3, hashU(k, 2, 31) * 6.283, flat ? 0 : (hashU(k, 3, 31) - 0.5) * 0.3); Q.setFromEuler(E); V.set(p[0], p[2] - 0.01, -p[1]); const sc = p[3]; Sc.set(flat ? sc : sc * 0.9, flat ? 1 : sc, flat ? sc : sc * 0.9); M.compose(V, Q, Sc); im.setMatrixAt(k, M); colFn(cl, p, k); im.setColorAt(k, cl); });
       im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.frustumCulled = false; im.receiveShadow = true; PV.scene.add(im); this.objs.push(im); };

@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { punteroLFS } = require('./helpers/evidencia');
 
 const root = path.join(__dirname, '..');
 const manifestPath = path.join(root, 'docs', 'manifiesto_canales_ao_rough_h.json');
@@ -29,7 +30,17 @@ test('manifiesto de *_ao_rough_h: evidencia medida, semántica desconocida, sin 
   for (const f of manifest.files) {
     const file = path.join(texturas, f.file);
     assert.ok(fs.existsSync(file), 'falta el PNG real ' + f.file);
-    assert.equal(fs.statSync(file).size, f.bytes);
+    // SEG-06: presets/**/*.png va por Git LFS (.gitattributes). Sin `git lfs pull` el checkout
+    // trae el puntero (~130 bytes): entonces se verifica el tamaño y el sha256 que declara el
+    // puntero (son los del binario real), en vez de saltear. Con el binario bajado, se mide el archivo.
+    const lfs = punteroLFS(file);
+    if (lfs) {
+      assert.equal(lfs.size, f.bytes, f.file + ': tamaño del puntero LFS');
+      assert.equal(lfs.oid, f.sha256, f.file + ': sha256 del puntero LFS');
+    } else {
+      assert.equal(fs.statSync(file).size, f.bytes);
+      assert.equal(require('node:crypto').createHash('sha256').update(fs.readFileSync(file)).digest('hex'), f.sha256);
+    }
     assert.equal(f.colorType, 'RGB');
     assert.equal(f.width, 1024);
     assert.equal(f.height, 1024);

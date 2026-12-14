@@ -1,0 +1,1500 @@
+{
+ "archivo": "/mnt/user-data/uploads/generador-de-pistas/_tmp_e2e/tarea_j/export_cuneta_test256/rio_grande_ux256.zip",
+ "kn5_version": 5,
+ "kn5_bytes": 254494138,
+ "texturas_bytes": 218723764,
+ "resto_bytes": 35770374,
+ "n_texturas": 77,
+ "n_materiales": 57,
+ "nodos_leidos": true,
+ "nodos_md5": "9a0cc6d71129f3343bfe516ca6c422d7",
+ "integridad": {
+  "refs_faltantes": [],
+  "refs_a_placeholder_4x4": [
+   "ml_flat_nm.dds",
+   "ml_mask.dds"
+  ],
+  "placeholders_sin_uso": [
+   "ml_black.dds"
+  ],
+  "sin_mipmaps_completos": []
+ },
+ "zip": {
+  "zip_bytes": 309787631,
+  "kn5_comprimido": 254494138,
+  "kn5_descomprimido": 254494138,
+  "zip_descomprimido_total": 386862631,
+  "archivos": 123
+ },
+ "top90": [
+  "bsign.dds",
+  "loose.dds",
+  "rs_0.dds",
+  "rs_1.dds",
+  "rs_2.dds",
+  "rs_3.dds",
+  "rs_4.dds",
+  "rs_5.dds",
+  "fade_road.dds",
+  "tuft.dds",
+  "tree.dds",
+  "leavesb.dds",
+  "leaves.dds",
+  "leavesc.dds",
+  "banner.dds",
+  "ml_t_nm.dds",
+  "verge.dds",
+  "ditchbot.dds",
+  "ditchwall.dds",
+  "side_c.dds",
+  "farland.dds",
+  "sb_L_0.dds",
+  "sb_L_1.dds",
+  "sb_L_2.dds",
+  "sb_L_3.dds",
+  "sb_L_4.dds",
+  "sb_R_0.dds",
+  "sb_R_1.dds",
+  "sb_R_2.dds",
+  "sb_R_3.dds",
+  "sb_R_4.dds",
+  "bark.dds",
+  "fade_huella.dds",
+  "boulder.dds",
+  "bwall.dds",
+  "broofr.dds",
+  "bconc.dds",
+  "broofs.dds",
+  "fpost.dds",
+  "brail.dds"
+ ],
+ "duplicadas": {
+  "250262317de8": [
+   "ml_t_R.dds",
+   "ml_t_G.dds",
+   "ml_t_B.dds",
+   "ml_t_A.dds"
+  ],
+  "ce57fc1842cd": [
+   "loose.dds",
+   "rs_0.dds",
+   "rs_1.dds",
+   "rs_2.dds",
+   "rs_3.dds",
+   "rs_4.dds",
+   "rs_5.dds"
+  ],
+  "6254db3c0cd4": [
+   "ditchbot.dds",
+   "ditchwall.dds"
+  ]
+ },
+ "texturas": [
+  {
+   "w": 1024,
+   "h": 4096,
+   "formato": "BGRA32",
+   "mipmaps": 13,
+   "nombre": "bsign.dds",
+   "bytes": 22369756,
+   "md5": "7037201cfd97",
+   "materiales": [
+    "bsign:txDiffuse"
+   ],
+   "pct_texturas": 10.23,
+   "mallas": 2,
+   "triangulos": 28,
+   "identica_a": []
+  },
+  {
+   "w": 4096,
+   "h": 4096,
+   "formato": "DXT1",
+   "mipmaps": 13,
+   "nombre": "loose.dds",
+   "bytes": 11184952,
+   "md5": "ce57fc1842cd",
+   "materiales": [
+    "loose:txDiffuse"
+   ],
+   "pct_texturas": 5.11,
+   "mallas": 10,
+   "triangulos": 4730,
+   "identica_a": [
+    "rs_0.dds",
+    "rs_1.dds",
+    "rs_2.dds",
+    "rs_3.dds",
+    "rs_4.dds",
+    "rs_5.dds"
+   ]
+  },
+  {
+   "w": 4096,
+   "h": 4096,
+   "formato": "DXT1",
+   "mipmaps": 13,
+   "nombre": "rs_0.dds",
+   "bytes": 11184952,
+   "md5": "ce57fc1842cd",
+   "materiales": [
+    "rs_0:txDiffuse"
+   ],
+   "pct_texturas": 5.11,
+   "mallas": 5,
+   "triangulos": 6400,
+   "identica_a": [
+    "loose.dds",
+    "rs_1.dds",
+    "rs_2.dds",
+    "rs_3.dds",
+    "rs_4.dds",
+    "rs_5.dds"
+   ]
+  },
+  {
+   "w": 4096,
+   "h": 4096,
+   "formato": "DXT1",
+   "mipmaps": 13,
+   "nombre": "rs_1.dds",
+   "bytes": 11184952,
+   "md5": "ce57fc1842cd",
+   "materiales": [
+    "rs_1:txDiffuse"
+   ],
+   "pct_texturas": 5.11,
+   "mallas": 5,
+   "triangulos": 6400,
+   "identica_a": [
+    "loose.dds",
+    "rs_0.dds",
+    "rs_2.dds",
+    "rs_3.dds",
+    "rs_4.dds",
+    "rs_5.dds"
+   ]
+  },
+  {
+   "w": 4096,
+   "h": 4096,
+   "formato": "DXT1",
+   "mipmaps": 13,
+   "nombre": "rs_2.dds",
+   "bytes": 11184952,
+   "md5": "ce57fc1842cd",
+   "materiales": [
+    "rs_2:txDiffuse"
+   ],
+   "pct_texturas": 5.11,
+   "mallas": 6,
+   "triangulos": 6400,
+   "identica_a": [
+    "loose.dds",
+    "rs_0.dds",
+    "rs_1.dds",
+    "rs_3.dds",
+    "rs_4.dds",
+    "rs_5.dds"
+   ]
+  },
+  {
+   "w": 4096,
+   "h": 4096,
+   "formato": "DXT1",
+   "mipmaps": 13,
+   "nombre": "rs_3.dds",
+   "bytes": 11184952,
+   "md5": "ce57fc1842cd",
+   "materiales": [
+    "rs_3:txDiffuse"
+   ],
+   "pct_texturas": 5.11,
+   "mallas": 4,
+   "triangulos": 6400,
+   "identica_a": [
+    "loose.dds",
+    "rs_0.dds",
+    "rs_1.dds",
+    "rs_2.dds",
+    "rs_4.dds",
+    "rs_5.dds"
+   ]
+  },
+  {
+   "w": 4096,
+   "h": 4096,
+   "formato": "DXT1",
+   "mipmaps": 13,
+   "nombre": "rs_4.dds",
+   "bytes": 11184952,
+   "md5": "ce57fc1842cd",
+   "materiales": [
+    "rs_4:txDiffuse"
+   ],
+   "pct_texturas": 5.11,
+   "mallas": 8,
+   "triangulos": 6400,
+   "identica_a": [
+    "loose.dds",
+    "rs_0.dds",
+    "rs_1.dds",
+    "rs_2.dds",
+    "rs_3.dds",
+    "rs_5.dds"
+   ]
+  },
+  {
+   "w": 4096,
+   "h": 4096,
+   "formato": "DXT1",
+   "mipmaps": 13,
+   "nombre": "rs_5.dds",
+   "bytes": 11184952,
+   "md5": "ce57fc1842cd",
+   "materiales": [
+    "rs_5:txDiffuse"
+   ],
+   "pct_texturas": 5.11,
+   "mallas": 5,
+   "triangulos": 5920,
+   "identica_a": [
+    "loose.dds",
+    "rs_0.dds",
+    "rs_1.dds",
+    "rs_2.dds",
+    "rs_3.dds",
+    "rs_4.dds"
+   ]
+  },
+  {
+   "w": 256,
+   "h": 4096,
+   "formato": "BGRA32",
+   "mipmaps": 13,
+   "nombre": "fade_road.dds",
+   "bytes": 5592572,
+   "md5": "bc99e4c59414",
+   "materiales": [
+    "fade_road:txDiffuse"
+   ],
+   "pct_texturas": 2.56,
+   "mallas": 4,
+   "triangulos": 5688,
+   "identica_a": []
+  },
+  {
+   "w": 2048,
+   "h": 512,
+   "formato": "BGRA32",
+   "mipmaps": 12,
+   "nombre": "tuft.dds",
+   "bytes": 5592540,
+   "md5": "2c6a427642ef",
+   "materiales": [
+    "tuft:txDiffuse"
+   ],
+   "pct_texturas": 2.56,
+   "mallas": 5,
+   "triangulos": 138390,
+   "identica_a": []
+  },
+  {
+   "w": 2048,
+   "h": 512,
+   "formato": "BGRA32",
+   "mipmaps": 12,
+   "nombre": "tree.dds",
+   "bytes": 5592540,
+   "md5": "187e8633c7db",
+   "materiales": [
+    "tree:txDiffuse"
+   ],
+   "pct_texturas": 2.56,
+   "mallas": 23,
+   "triangulos": 256,
+   "identica_a": []
+  },
+  {
+   "w": 1024,
+   "h": 1024,
+   "formato": "BGRA32",
+   "mipmaps": 11,
+   "nombre": "leavesb.dds",
+   "bytes": 5592532,
+   "md5": "22ff83e7be7e",
+   "materiales": [
+    "leavesb:txDiffuse"
+   ],
+   "pct_texturas": 2.56,
+   "mallas": 7,
+   "triangulos": 11688,
+   "identica_a": []
+  },
+  {
+   "w": 1024,
+   "h": 1024,
+   "formato": "BGRA32",
+   "mipmaps": 11,
+   "nombre": "leaves.dds",
+   "bytes": 5592532,
+   "md5": "ed8c3e58d361",
+   "materiales": [
+    "leaves:txDiffuse"
+   ],
+   "pct_texturas": 2.56,
+   "mallas": 9,
+   "triangulos": 11840,
+   "identica_a": []
+  },
+  {
+   "w": 1024,
+   "h": 1024,
+   "formato": "BGRA32",
+   "mipmaps": 11,
+   "nombre": "leavesc.dds",
+   "bytes": 5592532,
+   "md5": "c430746b07c9",
+   "materiales": [
+    "leavesc:txDiffuse"
+   ],
+   "pct_texturas": 2.56,
+   "mallas": 7,
+   "triangulos": 12328,
+   "identica_a": []
+  },
+  {
+   "w": 1024,
+   "h": 1024,
+   "formato": "BGRA32",
+   "mipmaps": 11,
+   "nombre": "banner.dds",
+   "bytes": 5592532,
+   "md5": "a5d0882cf9e9",
+   "materiales": [
+    "banner:txDiffuse"
+   ],
+   "pct_texturas": 2.56,
+   "mallas": 2,
+   "triangulos": 200,
+   "identica_a": []
+  },
+  {
+   "w": 256,
+   "h": 2048,
+   "formato": "BGRA32",
+   "mipmaps": 12,
+   "nombre": "ml_t_nm.dds",
+   "bytes": 2796348,
+   "md5": "385b6d52e4e0",
+   "materiales": [
+    "loose:txDetailNM",
+    "ditchbot:txDetailNM",
+    "verge:txDetailNM"
+   ],
+   "pct_texturas": 1.28,
+   "mallas": 25,
+   "triangulos": 8938,
+   "identica_a": []
+  },
+  {
+   "w": 2048,
+   "h": 2048,
+   "formato": "DXT1",
+   "mipmaps": 12,
+   "nombre": "verge.dds",
+   "bytes": 2796344,
+   "md5": "ad1614fab36c",
+   "materiales": [
+    "verge:txDiffuse"
+   ],
+   "pct_texturas": 1.28,
+   "mallas": 7,
+   "triangulos": 3108,
+   "identica_a": []
+  },
+  {
+   "w": 2048,
+   "h": 2048,
+   "formato": "DXT1",
+   "mipmaps": 10,
+   "nombre": "ditchbot.dds",
+   "bytes": 2796328,
+   "md5": "6254db3c0cd4",
+   "materiales": [
+    "ditchbot:txDiffuse"
+   ],
+   "pct_texturas": 1.28,
+   "mallas": 8,
+   "triangulos": 1100,
+   "identica_a": [
+    "ditchwall.dds"
+   ]
+  },
+  {
+   "w": 2048,
+   "h": 2048,
+   "formato": "DXT1",
+   "mipmaps": 10,
+   "nombre": "ditchwall.dds",
+   "bytes": 2796328,
+   "md5": "6254db3c0cd4",
+   "materiales": [
+    "ditchwall:txDiffuse"
+   ],
+   "pct_texturas": 1.28,
+   "mallas": 5,
+   "triangulos": 922,
+   "identica_a": [
+    "ditchbot.dds"
+   ]
+  },
+  {
+   "w": 2048,
+   "h": 2048,
+   "formato": "DXT1",
+   "mipmaps": 10,
+   "nombre": "side_c.dds",
+   "bytes": 2796328,
+   "md5": "a510bb6fa6b3",
+   "materiales": [
+    "side_c:txDiffuse"
+   ],
+   "pct_texturas": 1.28,
+   "mallas": 17,
+   "triangulos": 13209,
+   "identica_a": []
+  },
+  {
+   "w": 2048,
+   "h": 2048,
+   "formato": "DXT1",
+   "mipmaps": 10,
+   "nombre": "farland.dds",
+   "bytes": 2796328,
+   "md5": "4e0dba8e514e",
+   "materiales": [
+    "farland:txDiffuse"
+   ],
+   "pct_texturas": 1.28,
+   "mallas": 1,
+   "triangulos": 52508,
+   "identica_a": []
+  },
+  {
+   "w": 512,
+   "h": 8192,
+   "formato": "DXT1",
+   "mipmaps": 8,
+   "nombre": "sb_L_0.dds",
+   "bytes": 2796288,
+   "md5": "1d6655545128",
+   "materiales": [
+    "sb_L_0:txDiffuse"
+   ],
+   "pct_texturas": 1.28,
+   "mallas": 1,
+   "triangulos": 7200,
+   "identica_a": []
+  },
+  {
+   "w": 512,
+   "h": 8192,
+   "formato": "DXT1",
+   "mipmaps": 8,
+   "nombre": "sb_L_1.dds",
+   "bytes": 2796288,
+   "md5": "dbdef998c96e",
+   "materiales": [
+    "sb_L_1:txDiffuse"
+   ],
+   "pct_texturas": 1.28,
+   "mallas": 1,
+   "triangulos": 7200,
+   "identica_a": []
+  },
+  {
+   "w": 512,
+   "h": 8192,
+   "formato": "DXT1",
+   "mipmaps": 8,
+   "nombre": "sb_L_2.dds",
+   "bytes": 2796288,
+   "md5": "5607b6d7ff5e",
+   "materiales": [
+    "sb_L_2:txDiffuse"
+   ],
+   "pct_texturas": 1.28,
+   "mallas": 1,
+   "triangulos": 7200,
+   "identica_a": []
+  },
+  {
+   "w": 512,
+   "h": 8192,
+   "formato": "DXT1",
+   "mipmaps": 8,
+   "nombre": "sb_L_3.dds",
+   "bytes": 2796288,
+   "md5": "917025e89146",
+   "materiales": [
+    "sb_L_3:txDiffuse"
+   ],
+   "pct_texturas": 1.28,
+   "mallas": 1,
+   "triangulos": 7200,
+   "identica_a": []
+  },
+  {
+   "w": 512,
+   "h": 8192,
+   "formato": "DXT1",
+   "mipmaps": 8,
+   "nombre": "sb_L_4.dds",
+   "bytes": 2796288,
+   "md5": "28ab57c95e60",
+   "materiales": [
+    "sb_L_4:txDiffuse"
+   ],
+   "pct_texturas": 1.28,
+   "mallas": 1,
+   "triangulos": 5328,
+   "identica_a": []
+  },
+  {
+   "w": 512,
+   "h": 8192,
+   "formato": "DXT1",
+   "mipmaps": 8,
+   "nombre": "sb_R_0.dds",
+   "bytes": 2796288,
+   "md5": "cd8566c422f1",
+   "materiales": [
+    "sb_R_0:txDiffuse"
+   ],
+   "pct_texturas": 1.28,
+   "mallas": 1,
+   "triangulos": 7200,
+   "identica_a": []
+  },
+  {
+   "w": 512,
+   "h": 8192,
+   "formato": "DXT1",
+   "mipmaps": 8,
+   "nombre": "sb_R_1.dds",
+   "bytes": 2796288,
+   "md5": "ec8c7d4258e9",
+   "materiales": [
+    "sb_R_1:txDiffuse"
+   ],
+   "pct_texturas": 1.28,
+   "mallas": 1,
+   "triangulos": 7200,
+   "identica_a": []
+  },
+  {
+   "w": 512,
+   "h": 8192,
+   "formato": "DXT1",
+   "mipmaps": 8,
+   "nombre": "sb_R_2.dds",
+   "bytes": 2796288,
+   "md5": "a4f59476226b",
+   "materiales": [
+    "sb_R_2:txDiffuse"
+   ],
+   "pct_texturas": 1.28,
+   "mallas": 1,
+   "triangulos": 7200,
+   "identica_a": []
+  },
+  {
+   "w": 512,
+   "h": 8192,
+   "formato": "DXT1",
+   "mipmaps": 8,
+   "nombre": "sb_R_3.dds",
+   "bytes": 2796288,
+   "md5": "c693e817f130",
+   "materiales": [
+    "sb_R_3:txDiffuse"
+   ],
+   "pct_texturas": 1.28,
+   "mallas": 1,
+   "triangulos": 7200,
+   "identica_a": []
+  },
+  {
+   "w": 512,
+   "h": 8192,
+   "formato": "DXT1",
+   "mipmaps": 8,
+   "nombre": "sb_R_4.dds",
+   "bytes": 2796288,
+   "md5": "31f40044bb7a",
+   "materiales": [
+    "sb_R_4:txDiffuse"
+   ],
+   "pct_texturas": 1.28,
+   "mallas": 1,
+   "triangulos": 5328,
+   "identica_a": []
+  },
+  {
+   "w": 512,
+   "h": 735,
+   "formato": "BGRA32",
+   "mipmaps": 10,
+   "nombre": "bark.dds",
+   "bytes": 2005828,
+   "md5": "356a5ea3d87b",
+   "materiales": [
+    "bark:txDiffuse"
+   ],
+   "pct_texturas": 0.92,
+   "mallas": 16,
+   "triangulos": 19494,
+   "identica_a": []
+  },
+  {
+   "w": 128,
+   "h": 2048,
+   "formato": "BGRA32",
+   "mipmaps": 12,
+   "nombre": "fade_huella.dds",
+   "bytes": 1398268,
+   "md5": "693d817d7b0a",
+   "materiales": [
+    "fade_huella:txDiffuse"
+   ],
+   "pct_texturas": 0.64,
+   "mallas": 2,
+   "triangulos": 3792,
+   "identica_a": []
+  },
+  {
+   "w": 512,
+   "h": 512,
+   "formato": "BGRA32",
+   "mipmaps": 10,
+   "nombre": "boulder.dds",
+   "bytes": 1398228,
+   "md5": "44330c40663f",
+   "materiales": [
+    "boulder:txDiffuse"
+   ],
+   "pct_texturas": 0.64,
+   "mallas": 2,
+   "triangulos": 5824,
+   "identica_a": []
+  },
+  {
+   "w": 512,
+   "h": 512,
+   "formato": "BGRA32",
+   "mipmaps": 10,
+   "nombre": "bwall.dds",
+   "bytes": 1398228,
+   "md5": "f6bd589d74d9",
+   "materiales": [
+    "bwall:txDiffuse"
+   ],
+   "pct_texturas": 0.64,
+   "mallas": 1,
+   "triangulos": 20,
+   "identica_a": []
+  },
+  {
+   "w": 512,
+   "h": 512,
+   "formato": "BGRA32",
+   "mipmaps": 10,
+   "nombre": "broofr.dds",
+   "bytes": 1398228,
+   "md5": "50568db3d11d",
+   "materiales": [
+    "broofr:txDiffuse"
+   ],
+   "pct_texturas": 0.64,
+   "mallas": 1,
+   "triangulos": 4,
+   "identica_a": []
+  },
+  {
+   "w": 512,
+   "h": 512,
+   "formato": "BGRA32",
+   "mipmaps": 10,
+   "nombre": "bconc.dds",
+   "bytes": 1398228,
+   "md5": "2f24ad530531",
+   "materiales": [
+    "bconc:txDiffuse"
+   ],
+   "pct_texturas": 0.64,
+   "mallas": 2,
+   "triangulos": 58,
+   "identica_a": []
+  },
+  {
+   "w": 512,
+   "h": 512,
+   "formato": "BGRA32",
+   "mipmaps": 10,
+   "nombre": "broofs.dds",
+   "bytes": 1398228,
+   "md5": "2fdcf8682d43",
+   "materiales": [
+    "broofs:txDiffuse"
+   ],
+   "pct_texturas": 0.64,
+   "mallas": 1,
+   "triangulos": 8,
+   "identica_a": []
+  },
+  {
+   "w": 512,
+   "h": 512,
+   "formato": "BGRA32",
+   "mipmaps": 10,
+   "nombre": "fpost.dds",
+   "bytes": 1398228,
+   "md5": "feabade006c4",
+   "materiales": [
+    "fpost:txDiffuse"
+   ],
+   "pct_texturas": 0.64,
+   "mallas": 3,
+   "triangulos": 21380,
+   "identica_a": []
+  },
+  {
+   "w": 512,
+   "h": 512,
+   "formato": "BGRA32",
+   "mipmaps": 10,
+   "nombre": "brail.dds",
+   "bytes": 1398228,
+   "md5": "c5639fa55a0f",
+   "materiales": [
+    "brail:txDiffuse"
+   ],
+   "pct_texturas": 0.64,
+   "mallas": 2,
+   "triangulos": 7084,
+   "identica_a": []
+  },
+  {
+   "w": 512,
+   "h": 512,
+   "formato": "BGRA32",
+   "mipmaps": 10,
+   "nombre": "fwire.dds",
+   "bytes": 1398228,
+   "md5": "da3b0bbabf41",
+   "materiales": [
+    "fwire:txDiffuse"
+   ],
+   "pct_texturas": 0.64,
+   "mallas": 1,
+   "triangulos": 80,
+   "identica_a": []
+  },
+  {
+   "w": 512,
+   "h": 512,
+   "formato": "BGRA32",
+   "mipmaps": 10,
+   "nombre": "fgate.dds",
+   "bytes": 1398228,
+   "md5": "370245b2faed",
+   "materiales": [
+    "fgate:txDiffuse"
+   ],
+   "pct_texturas": 0.64,
+   "mallas": 1,
+   "triangulos": 8,
+   "identica_a": []
+  },
+  {
+   "w": 512,
+   "h": 4096,
+   "formato": "DXT1",
+   "mipmaps": 8,
+   "nombre": "ml_det_v6_firme.dds",
+   "bytes": 1398208,
+   "md5": "4b62c4d19f7f",
+   "materiales": [
+    "ditchwall:txDetailR",
+    "ditchwall:txDetailG",
+    "ditchwall:txDetailB",
+    "ditchwall:txDetailA",
+    "side_c:txDetailR",
+    "side_c:txDetailG",
+    "side_c:txDetailB",
+    "side_c:txDetailA",
+    "tc_0_0:txDetailR",
+    "tc_0_0:txDetailG",
+    "tc_0_0:txDetailB",
+    "tc_0_0:txDetailA",
+    "tc_60_0:txDetailR",
+    "tc_60_0:txDetailG",
+    "tc_60_0:txDetailB",
+    "tc_60_0:txDetailA",
+    "tc_120_0:txDetailR",
+    "tc_120_0:txDetailG",
+    "tc_120_0:txDetailB",
+    "tc_120_0:txDetailA",
+    "tc_0_60:txDetailR",
+    "tc_0_60:txDetailG",
+    "tc_0_60:txDetailB",
+    "tc_0_60:txDetailA",
+    "tc_60_60:txDetailR",
+    "tc_60_60:txDetailG",
+    "tc_60_60:txDetailB",
+    "tc_60_60:txDetailA",
+    "tc_120_60:txDetailR",
+    "tc_120_60:txDetailG",
+    "tc_120_60:txDetailB",
+    "tc_120_60:txDetailA",
+    "tc_180_60:txDetailR",
+    "tc_180_60:txDetailG",
+    "tc_180_60:txDetailB",
+    "tc_180_60:txDetailA",
+    "tc_0_120:txDetailR",
+    "tc_0_120:txDetailG",
+    "tc_0_120:txDetailB",
+    "tc_0_120:txDetailA",
+    "tc_60_120:txDetailR",
+    "tc_60_120:txDetailG",
+    "tc_60_120:txDetailB",
+    "tc_60_120:txDetailA",
+    "tc_120_120:txDetailR",
+    "tc_120_120:txDetailG",
+    "tc_120_120:txDetailB",
+    "tc_120_120:txDetailA",
+    "tc_180_120:txDetailR",
+    "tc_180_120:txDetailG",
+    "tc_180_120:txDetailB",
+    "tc_180_120:txDetailA",
+    "farland:txDetailR",
+    "farland:txDetailG",
+    "farland:txDetailB",
+    "farland:txDetailA"
+   ],
+   "pct_texturas": 0.64,
+   "mallas": 444,
+   "triangulos": 422708,
+   "identica_a": []
+  },
+  {
+   "w": 512,
+   "h": 4096,
+   "formato": "DXT1",
+   "mipmaps": 8,
+   "nombre": "ml_det_v6_firme_g.dds",
+   "bytes": 1398208,
+   "md5": "c6293b3af262",
+   "materiales": [],
+   "pct_texturas": 0.64,
+   "mallas": 0,
+   "triangulos": 0,
+   "identica_a": []
+  },
+  {
+   "w": 512,
+   "h": 4096,
+   "formato": "DXT1",
+   "mipmaps": 8,
+   "nombre": "ml_det_v6_firme_b.dds",
+   "bytes": 1398208,
+   "md5": "9d81b5288068",
+   "materiales": [],
+   "pct_texturas": 0.64,
+   "mallas": 0,
+   "triangulos": 0,
+   "identica_a": []
+  },
+  {
+   "w": 512,
+   "h": 4096,
+   "formato": "DXT1",
+   "mipmaps": 8,
+   "nombre": "ml_det_v6_firme_a.dds",
+   "bytes": 1398208,
+   "md5": "8cc80e5054a0",
+   "materiales": [],
+   "pct_texturas": 0.64,
+   "mallas": 0,
+   "triangulos": 0,
+   "identica_a": []
+  },
+  {
+   "w": 1024,
+   "h": 1024,
+   "formato": "DXT1",
+   "mipmaps": 11,
+   "nombre": "stone.dds",
+   "bytes": 699192,
+   "md5": "f763a74c9ca2",
+   "materiales": [
+    "stone:txDiffuse"
+   ],
+   "pct_texturas": 0.32,
+   "mallas": 16,
+   "triangulos": 178684,
+   "identica_a": []
+  },
+  {
+   "w": 256,
+   "h": 512,
+   "formato": "BGRA32",
+   "mipmaps": 10,
+   "nombre": "nbark.dds",
+   "bytes": 699180,
+   "md5": "2c8aa1a5ad1b",
+   "materiales": [
+    "nbark:txDiffuse"
+   ],
+   "pct_texturas": 0.32,
+   "mallas": 1,
+   "triangulos": 40,
+   "identica_a": []
+  },
+  {
+   "w": 512,
+   "h": 256,
+   "formato": "BGRA32",
+   "mipmaps": 10,
+   "nombre": "usnea.dds",
+   "bytes": 699180,
+   "md5": "757cfbd61b7a",
+   "materiales": [
+    "usnea:txDiffuse"
+   ],
+   "pct_texturas": 0.32,
+   "mallas": 1,
+   "triangulos": 1392,
+   "identica_a": []
+  },
+  {
+   "w": 1024,
+   "h": 1024,
+   "formato": "DXT1",
+   "mipmaps": 9,
+   "nombre": "ml_t_R.dds",
+   "bytes": 699176,
+   "md5": "250262317de8",
+   "materiales": [
+    "loose:txDetailR",
+    "loose:txDetailG",
+    "loose:txDetailB",
+    "loose:txDetailA",
+    "ditchbot:txDetailR",
+    "ditchbot:txDetailG",
+    "ditchbot:txDetailB",
+    "ditchbot:txDetailA",
+    "verge:txDetailR",
+    "verge:txDetailG",
+    "verge:txDetailB",
+    "verge:txDetailA"
+   ],
+   "pct_texturas": 0.32,
+   "mallas": 100,
+   "triangulos": 35752,
+   "identica_a": [
+    "ml_t_G.dds",
+    "ml_t_B.dds",
+    "ml_t_A.dds"
+   ]
+  },
+  {
+   "w": 1024,
+   "h": 1024,
+   "formato": "DXT1",
+   "mipmaps": 9,
+   "nombre": "ml_t_G.dds",
+   "bytes": 699176,
+   "md5": "250262317de8",
+   "materiales": [],
+   "pct_texturas": 0.32,
+   "mallas": 0,
+   "triangulos": 0,
+   "identica_a": [
+    "ml_t_R.dds",
+    "ml_t_B.dds",
+    "ml_t_A.dds"
+   ]
+  },
+  {
+   "w": 1024,
+   "h": 1024,
+   "formato": "DXT1",
+   "mipmaps": 9,
+   "nombre": "ml_t_B.dds",
+   "bytes": 699176,
+   "md5": "250262317de8",
+   "materiales": [],
+   "pct_texturas": 0.32,
+   "mallas": 0,
+   "triangulos": 0,
+   "identica_a": [
+    "ml_t_R.dds",
+    "ml_t_G.dds",
+    "ml_t_A.dds"
+   ]
+  },
+  {
+   "w": 1024,
+   "h": 1024,
+   "formato": "DXT1",
+   "mipmaps": 9,
+   "nombre": "ml_t_A.dds",
+   "bytes": 699176,
+   "md5": "250262317de8",
+   "materiales": [],
+   "pct_texturas": 0.32,
+   "mallas": 0,
+   "triangulos": 0,
+   "identica_a": [
+    "ml_t_R.dds",
+    "ml_t_G.dds",
+    "ml_t_B.dds"
+   ]
+  },
+  {
+   "w": 1024,
+   "h": 1024,
+   "formato": "DXT1",
+   "mipmaps": 9,
+   "nombre": "tc_0_0.dds",
+   "bytes": 699176,
+   "md5": "6873780e2fa3",
+   "materiales": [
+    "tc_0_0:txDiffuse"
+   ],
+   "pct_texturas": 0.32,
+   "mallas": 9,
+   "triangulos": 7000,
+   "identica_a": []
+  },
+  {
+   "w": 1024,
+   "h": 1024,
+   "formato": "DXT1",
+   "mipmaps": 9,
+   "nombre": "tc_60_0.dds",
+   "bytes": 699176,
+   "md5": "548b1aa1f540",
+   "materiales": [
+    "tc_60_0:txDiffuse"
+   ],
+   "pct_texturas": 0.32,
+   "mallas": 11,
+   "triangulos": 5520,
+   "identica_a": []
+  },
+  {
+   "w": 1024,
+   "h": 1024,
+   "formato": "DXT1",
+   "mipmaps": 9,
+   "nombre": "tc_0_60.dds",
+   "bytes": 699176,
+   "md5": "5aaec5666a3e",
+   "materiales": [
+    "tc_0_60:txDiffuse"
+   ],
+   "pct_texturas": 0.32,
+   "mallas": 13,
+   "triangulos": 5720,
+   "identica_a": []
+  },
+  {
+   "w": 1024,
+   "h": 1024,
+   "formato": "DXT1",
+   "mipmaps": 9,
+   "nombre": "tc_60_60.dds",
+   "bytes": 699176,
+   "md5": "144d849f1827",
+   "materiales": [
+    "tc_60_60:txDiffuse"
+   ],
+   "pct_texturas": 0.32,
+   "mallas": 15,
+   "triangulos": 7200,
+   "identica_a": []
+  },
+  {
+   "w": 1024,
+   "h": 1024,
+   "formato": "DXT1",
+   "mipmaps": 9,
+   "nombre": "tc_120_60.dds",
+   "bytes": 699176,
+   "md5": "a974960b323f",
+   "materiales": [
+    "tc_120_60:txDiffuse"
+   ],
+   "pct_texturas": 0.32,
+   "mallas": 17,
+   "triangulos": 7200,
+   "identica_a": []
+  },
+  {
+   "w": 128,
+   "h": 512,
+   "formato": "BGRA32",
+   "mipmaps": 10,
+   "nombre": "mk_rs_0.dds",
+   "bytes": 349660,
+   "md5": "e56094859f6a",
+   "materiales": [],
+   "pct_texturas": 0.16,
+   "mallas": 0,
+   "triangulos": 0,
+   "identica_a": []
+  },
+  {
+   "w": 128,
+   "h": 512,
+   "formato": "BGRA32",
+   "mipmaps": 10,
+   "nombre": "mk_rs_1.dds",
+   "bytes": 349660,
+   "md5": "fb94d414947a",
+   "materiales": [],
+   "pct_texturas": 0.16,
+   "mallas": 0,
+   "triangulos": 0,
+   "identica_a": []
+  },
+  {
+   "w": 128,
+   "h": 512,
+   "formato": "BGRA32",
+   "mipmaps": 10,
+   "nombre": "mk_rs_2.dds",
+   "bytes": 349660,
+   "md5": "5662b7a33d0e",
+   "materiales": [],
+   "pct_texturas": 0.16,
+   "mallas": 0,
+   "triangulos": 0,
+   "identica_a": []
+  },
+  {
+   "w": 128,
+   "h": 512,
+   "formato": "BGRA32",
+   "mipmaps": 10,
+   "nombre": "mk_rs_3.dds",
+   "bytes": 349660,
+   "md5": "22189f297843",
+   "materiales": [],
+   "pct_texturas": 0.16,
+   "mallas": 0,
+   "triangulos": 0,
+   "identica_a": []
+  },
+  {
+   "w": 128,
+   "h": 512,
+   "formato": "BGRA32",
+   "mipmaps": 10,
+   "nombre": "mk_rs_4.dds",
+   "bytes": 349660,
+   "md5": "49a36839bb35",
+   "materiales": [],
+   "pct_texturas": 0.16,
+   "mallas": 0,
+   "triangulos": 0,
+   "identica_a": []
+  },
+  {
+   "w": 128,
+   "h": 512,
+   "formato": "BGRA32",
+   "mipmaps": 10,
+   "nombre": "mk_rs_5.dds",
+   "bytes": 349660,
+   "md5": "a1a7b2466197",
+   "materiales": [],
+   "pct_texturas": 0.16,
+   "mallas": 0,
+   "triangulos": 0,
+   "identica_a": []
+  },
+  {
+   "w": 256,
+   "h": 256,
+   "formato": "BGRA32",
+   "mipmaps": 9,
+   "nombre": "fade_pozo.dds",
+   "bytes": 349652,
+   "md5": "8f8932dfb426",
+   "materiales": [
+    "fade_pozo:txDiffuse"
+   ],
+   "pct_texturas": 0.16,
+   "mallas": 1,
+   "triangulos": 2800,
+   "identica_a": []
+  },
+  {
+   "w": 256,
+   "h": 256,
+   "formato": "BGRA32",
+   "mipmaps": 9,
+   "nombre": "puddle.dds",
+   "bytes": 349652,
+   "md5": "7383a19797b1",
+   "materiales": [
+    "puddle:txDiffuse"
+   ],
+   "pct_texturas": 0.16,
+   "mallas": 3,
+   "triangulos": 162,
+   "identica_a": []
+  },
+  {
+   "w": 256,
+   "h": 2048,
+   "formato": "DXT1",
+   "mipmaps": 7,
+   "nombre": "ml_det_v6_firme_nm.dds",
+   "bytes": 349632,
+   "md5": "cae0cee36752",
+   "materiales": [
+    "ditchwall:txDetailNM",
+    "side_c:txDetailNM",
+    "tc_0_0:txDetailNM",
+    "tc_60_0:txDetailNM",
+    "tc_120_0:txDetailNM",
+    "tc_0_60:txDetailNM",
+    "tc_60_60:txDetailNM",
+    "tc_120_60:txDetailNM",
+    "tc_180_60:txDetailNM",
+    "tc_0_120:txDetailNM",
+    "tc_60_120:txDetailNM",
+    "tc_120_120:txDetailNM",
+    "tc_180_120:txDetailNM",
+    "farland:txDetailNM"
+   ],
+   "pct_texturas": 0.16,
+   "mallas": 111,
+   "triangulos": 105677,
+   "identica_a": []
+  },
+  {
+   "w": 512,
+   "h": 512,
+   "formato": "DXT1",
+   "mipmaps": 8,
+   "nombre": "tc_120_0.dds",
+   "bytes": 174888,
+   "md5": "00120b124564",
+   "materiales": [
+    "tc_120_0:txDiffuse"
+   ],
+   "pct_texturas": 0.08,
+   "mallas": 5,
+   "triangulos": 1560,
+   "identica_a": []
+  },
+  {
+   "w": 512,
+   "h": 512,
+   "formato": "DXT1",
+   "mipmaps": 8,
+   "nombre": "tc_180_60.dds",
+   "bytes": 174888,
+   "md5": "88b7fb1eedc2",
+   "materiales": [
+    "tc_180_60:txDiffuse"
+   ],
+   "pct_texturas": 0.08,
+   "mallas": 2,
+   "triangulos": 120,
+   "identica_a": []
+  },
+  {
+   "w": 512,
+   "h": 512,
+   "formato": "DXT1",
+   "mipmaps": 8,
+   "nombre": "tc_0_120.dds",
+   "bytes": 174888,
+   "md5": "be8432110f26",
+   "materiales": [
+    "tc_0_120:txDiffuse"
+   ],
+   "pct_texturas": 0.08,
+   "mallas": 1,
+   "triangulos": 360,
+   "identica_a": []
+  },
+  {
+   "w": 512,
+   "h": 512,
+   "formato": "DXT1",
+   "mipmaps": 8,
+   "nombre": "tc_60_120.dds",
+   "bytes": 174888,
+   "md5": "56b9e0628f4c",
+   "materiales": [
+    "tc_60_120:txDiffuse"
+   ],
+   "pct_texturas": 0.08,
+   "mallas": 8,
+   "triangulos": 2080,
+   "identica_a": []
+  },
+  {
+   "w": 512,
+   "h": 512,
+   "formato": "DXT1",
+   "mipmaps": 8,
+   "nombre": "tc_120_120.dds",
+   "bytes": 174888,
+   "md5": "9a09f788eded",
+   "materiales": [
+    "tc_120_120:txDiffuse"
+   ],
+   "pct_texturas": 0.08,
+   "mallas": 6,
+   "triangulos": 2260,
+   "identica_a": []
+  },
+  {
+   "w": 512,
+   "h": 512,
+   "formato": "DXT1",
+   "mipmaps": 8,
+   "nombre": "tc_180_120.dds",
+   "bytes": 174888,
+   "md5": "b5aa877ae38f",
+   "materiales": [
+    "tc_180_120:txDiffuse"
+   ],
+   "pct_texturas": 0.08,
+   "mallas": 1,
+   "triangulos": 18,
+   "identica_a": []
+  },
+  {
+   "w": 64,
+   "h": 64,
+   "formato": "DXT1",
+   "mipmaps": 5,
+   "nombre": "ml_flat.dds",
+   "bytes": 2856,
+   "md5": "12d14a79f956",
+   "materiales": [
+    "rs_0:txDetailR",
+    "rs_0:txDetailG",
+    "rs_0:txDetailB",
+    "rs_0:txDetailA",
+    "rs_1:txDetailR",
+    "rs_1:txDetailG",
+    "rs_1:txDetailB",
+    "rs_1:txDetailA",
+    "rs_2:txDetailR",
+    "rs_2:txDetailG",
+    "rs_2:txDetailB",
+    "rs_2:txDetailA",
+    "rs_3:txDetailR",
+    "rs_3:txDetailG",
+    "rs_3:txDetailB",
+    "rs_3:txDetailA",
+    "rs_4:txDetailR",
+    "rs_4:txDetailG",
+    "rs_4:txDetailB",
+    "rs_4:txDetailA",
+    "rs_5:txDetailR",
+    "rs_5:txDetailG",
+    "rs_5:txDetailB",
+    "rs_5:txDetailA"
+   ],
+   "pct_texturas": 0.0,
+   "mallas": 132,
+   "triangulos": 151680,
+   "identica_a": []
+  },
+  {
+   "w": 4,
+   "h": 4,
+   "formato": "BGRA32",
+   "mipmaps": 3,
+   "nombre": "ml_flat_nm.dds",
+   "bytes": 212,
+   "md5": "1d4b8c63e35c",
+   "materiales": [
+    "rs_0:txDetailNM",
+    "rs_1:txDetailNM",
+    "rs_2:txDetailNM",
+    "rs_3:txDetailNM",
+    "rs_4:txDetailNM",
+    "rs_5:txDetailNM"
+   ],
+   "pct_texturas": 0.0,
+   "mallas": 33,
+   "triangulos": 37920,
+   "identica_a": []
+  },
+  {
+   "w": 4,
+   "h": 4,
+   "formato": "DXT1",
+   "mipmaps": 1,
+   "nombre": "ml_mask.dds",
+   "bytes": 136,
+   "md5": "ff40107a0876",
+   "materiales": [
+    "loose:txMask",
+    "ditchbot:txMask",
+    "ditchwall:txMask",
+    "side_c:txMask",
+    "verge:txMask",
+    "rs_0:txMask",
+    "rs_1:txMask",
+    "rs_2:txMask",
+    "rs_3:txMask",
+    "rs_4:txMask",
+    "rs_5:txMask",
+    "tc_0_0:txMask",
+    "tc_60_0:txMask",
+    "tc_120_0:txMask",
+    "tc_0_60:txMask",
+    "tc_60_60:txMask",
+    "tc_120_60:txMask",
+    "tc_180_60:txMask",
+    "tc_0_120:txMask",
+    "tc_60_120:txMask",
+    "tc_120_120:txMask",
+    "tc_180_120:txMask",
+    "farland:txMask"
+   ],
+   "pct_texturas": 0.0,
+   "mallas": 169,
+   "triangulos": 152535,
+   "identica_a": []
+  },
+  {
+   "w": 4,
+   "h": 4,
+   "formato": "DXT1",
+   "mipmaps": 1,
+   "nombre": "ml_black.dds",
+   "bytes": 136,
+   "md5": "050c50687b3c",
+   "materiales": [],
+   "pct_texturas": 0.0,
+   "mallas": 0,
+   "triangulos": 0,
+   "identica_a": []
+  }
+ ]
+}

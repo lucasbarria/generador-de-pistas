@@ -112,7 +112,12 @@ test('V10.5: cableado real y salvaguardas v9 (albedo foto, shader y constantes)'
   assert.match(app, /0\.90 - 0\.012 \* ln/, 'huella 8–12 % más oscura con líneas');
   assert.match(app, /V10\.pruneStones\(res\)/, 'refuerzo de piedras desde app.js');
   assert.match(app, /V10\.coord\(s \+ sx, d \+ sy, z10\)/, 'variante rotada en el muestreo de detalle');
-  assert.match(app, /V10\.photoUV\(v\[0\], v\[1\], d, s, z, anchorAt && anchorAt\(d\), PHOTO_TILE_M\)/, 'fase foto por zona sin tocar el albedo');
+  // SEG-06 (b): test42 (app.js, buildKN5: «proyección plana de mundo, igual para todas las superficies de
+  // tierra (antes rotaba/desplazaba por zona → costura con la cuneta)»). La fase por zona (V10.photoUV)
+  // se quitó a propósito del export; V10.photoUV sigue existiendo y se prueba aislada en V10.6.
+  // Nota para Lucas: anchorAt (buildKN5) y V10.photoUV quedaron sin uso en app.js (código muerto).
+  assert.match(app, /const uv = \[v\[0\] \/ PHOTO_TILE_M, v\[1\] \/ PHOTO_TILE_M\]; \/\/ test42/, 'test42: UV foto = proyección plana de mundo');
+  assert.doesNotMatch(app, /V10\.photoUV\(/, 'test42: el export ya no rota/desplaza la foto por zona');
   assert.match(app, /ds: m\.ds \? \[\] : undefined/, 'ds sobrevive al split/chunk para la fase foto');
   assert.ok(app.includes("EXPORT_MATERIAL_MODE === 'photo' && m.startsWith('rs_') ? rbrPhotoBytes()"), 'albedo foto v9 intacto');
   assert.ok(app.includes("shader: 'ksMultilayer_fresnel_nm'"), 'shader preservation');

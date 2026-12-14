@@ -1,0 +1,682 @@
+{
+"archivo": "/tmp/texexp/A_original.zip",
+"kn5_version": 5,
+"kn5_bytes": 229347984,
+"texturas_bytes": 202993740,
+"resto_bytes": 26354244,
+"n_texturas": 66,
+"n_materiales": 46,
+"nodos_leidos": true,
+"nodos_md5": "2dc6f2480338b41d18321130ed830778",
+"integridad": {
+"refs_faltantes": [],
+"refs_a_placeholder_4x4": [
+"ml_flat_nm.dds",
+"ml_mask.dds"
+],
+"placeholders_sin_uso": [
+"ml_black.dds"
+],
+"sin_mipmaps_completos": []
+},
+"zip": {
+"zip_bytes": 243603799,
+"kn5_comprimido": 229347984,
+"kn5_descomprimido": 229347984,
+"zip_descomprimido_total": 244981406,
+"archivos": 76
+},
+"top90": [
+"loose.dds",
+"ditchbot.dds",
+"verge.dds",
+"rs_0.dds",
+"rs_1.dds",
+"rs_2.dds",
+"rs_3.dds",
+"rs_4.dds",
+"rs_5.dds",
+"fade_road.dds",
+"tuft.dds",
+"tree.dds",
+"bank.dds",
+"leaves.dds",
+"leavesc.dds",
+"leavesb.dds",
+"banner.dds",
+"ml_t_nm.dds",
+"farland.dds",
+"sb_L_0.dds",
+"sb_L_1.dds",
+"sb_L_2.dds",
+"sb_L_3.dds",
+"sb_L_4.dds",
+"sb_R_0.dds",
+"sb_R_1.dds",
+"sb_R_2.dds",
+"sb_R_3.dds",
+"sb_R_4.dds",
+"bark.dds",
+"fade_huella.dds",
+"boulder.dds"
+],
+"duplicadas": {
+"250262317de8": [
+"ml_t_R.dds",
+"ml_t_G.dds",
+"ml_t_B.dds",
+"ml_t_A.dds"
+],
+"d2fc8bb74dc7": [
+"loose.dds",
+"ditchbot.dds",
+"verge.dds",
+"rs_0.dds",
+"rs_1.dds",
+"rs_2.dds",
+"rs_3.dds",
+"rs_4.dds",
+"rs_5.dds"
+],
+"2fcf94b08b53": [
+"boulder.dds",
+"rock.dds"
+]
+},
+"texturas": [
+{
+"nombre": "loose.dds",
+"w": 4096,
+"h": 4096,
+"formato": "DXT1",
+"mipmaps": 13,
+"bytes": 11184952,
+"md5": "d2fc8bb74dc7"
+},
+{
+"nombre": "ditchbot.dds",
+"w": 4096,
+"h": 4096,
+"formato": "DXT1",
+"mipmaps": 13,
+"bytes": 11184952,
+"md5": "d2fc8bb74dc7"
+},
+{
+"nombre": "verge.dds",
+"w": 4096,
+"h": 4096,
+"formato": "DXT1",
+"mipmaps": 13,
+"bytes": 11184952,
+"md5": "d2fc8bb74dc7"
+},
+{
+"nombre": "rs_0.dds",
+"w": 4096,
+"h": 4096,
+"formato": "DXT1",
+"mipmaps": 13,
+"bytes": 11184952,
+"md5": "d2fc8bb74dc7"
+},
+{
+"nombre": "rs_1.dds",
+"w": 4096,
+"h": 4096,
+"formato": "DXT1",
+"mipmaps": 13,
+"bytes": 11184952,
+"md5": "d2fc8bb74dc7"
+},
+{
+"nombre": "rs_2.dds",
+"w": 4096,
+"h": 4096,
+"formato": "DXT1",
+"mipmaps": 13,
+"bytes": 11184952,
+"md5": "d2fc8bb74dc7"
+},
+{
+"nombre": "rs_3.dds",
+"w": 4096,
+"h": 4096,
+"formato": "DXT1",
+"mipmaps": 13,
+"bytes": 11184952,
+"md5": "d2fc8bb74dc7"
+},
+{
+"nombre": "rs_4.dds",
+"w": 4096,
+"h": 4096,
+"formato": "DXT1",
+"mipmaps": 13,
+"bytes": 11184952,
+"md5": "d2fc8bb74dc7"
+},
+{
+"nombre": "rs_5.dds",
+"w": 4096,
+"h": 4096,
+"formato": "DXT1",
+"mipmaps": 13,
+"bytes": 11184952,
+"md5": "d2fc8bb74dc7"
+},
+{
+"nombre": "fade_road.dds",
+"w": 256,
+"h": 4096,
+"formato": "BGRA32",
+"mipmaps": 13,
+"bytes": 5592572,
+"md5": "c445cc27bcf2"
+},
+{
+"nombre": "tuft.dds",
+"w": 2048,
+"h": 512,
+"formato": "BGRA32",
+"mipmaps": 12,
+"bytes": 5592540,
+"md5": "ab5924d5e4e0"
+},
+{
+"nombre": "tree.dds",
+"w": 2048,
+"h": 512,
+"formato": "BGRA32",
+"mipmaps": 12,
+"bytes": 5592540,
+"md5": "87094d7675c2"
+},
+{
+"nombre": "bank.dds",
+"w": 1024,
+"h": 1024,
+"formato": "BGRA32",
+"mipmaps": 11,
+"bytes": 5592532,
+"md5": "ccc82d6bffa7"
+},
+{
+"nombre": "leaves.dds",
+"w": 1024,
+"h": 1024,
+"formato": "BGRA32",
+"mipmaps": 11,
+"bytes": 5592532,
+"md5": "9df6c54fc995"
+},
+{
+"nombre": "leavesc.dds",
+"w": 1024,
+"h": 1024,
+"formato": "BGRA32",
+"mipmaps": 11,
+"bytes": 5592532,
+"md5": "584ec0dc7e7d"
+},
+{
+"nombre": "leavesb.dds",
+"w": 1024,
+"h": 1024,
+"formato": "BGRA32",
+"mipmaps": 11,
+"bytes": 5592532,
+"md5": "daef54755771"
+},
+{
+"nombre": "banner.dds",
+"w": 1024,
+"h": 1024,
+"formato": "BGRA32",
+"mipmaps": 11,
+"bytes": 5592532,
+"md5": "3af8afef48b5"
+},
+{
+"nombre": "ml_t_nm.dds",
+"w": 256,
+"h": 2048,
+"formato": "BGRA32",
+"mipmaps": 12,
+"bytes": 2796348,
+"md5": "9e4ab68c695b"
+},
+{
+"nombre": "farland.dds",
+"w": 2048,
+"h": 2048,
+"formato": "DXT1",
+"mipmaps": 10,
+"bytes": 2796328,
+"md5": "c908c71126f6"
+},
+{
+"nombre": "sb_L_0.dds",
+"w": 512,
+"h": 8192,
+"formato": "DXT1",
+"mipmaps": 8,
+"bytes": 2796288,
+"md5": "9fab9d7e653b"
+},
+{
+"nombre": "sb_L_1.dds",
+"w": 512,
+"h": 8192,
+"formato": "DXT1",
+"mipmaps": 8,
+"bytes": 2796288,
+"md5": "eedcbd3b2b52"
+},
+{
+"nombre": "sb_L_2.dds",
+"w": 512,
+"h": 8192,
+"formato": "DXT1",
+"mipmaps": 8,
+"bytes": 2796288,
+"md5": "45e1024b451c"
+},
+{
+"nombre": "sb_L_3.dds",
+"w": 512,
+"h": 8192,
+"formato": "DXT1",
+"mipmaps": 8,
+"bytes": 2796288,
+"md5": "012fd2be7f7d"
+},
+{
+"nombre": "sb_L_4.dds",
+"w": 512,
+"h": 8192,
+"formato": "DXT1",
+"mipmaps": 8,
+"bytes": 2796288,
+"md5": "8c6b924fd139"
+},
+{
+"nombre": "sb_R_0.dds",
+"w": 512,
+"h": 8192,
+"formato": "DXT1",
+"mipmaps": 8,
+"bytes": 2796288,
+"md5": "f3ccd1a26101"
+},
+{
+"nombre": "sb_R_1.dds",
+"w": 512,
+"h": 8192,
+"formato": "DXT1",
+"mipmaps": 8,
+"bytes": 2796288,
+"md5": "bf9670959bf8"
+},
+{
+"nombre": "sb_R_2.dds",
+"w": 512,
+"h": 8192,
+"formato": "DXT1",
+"mipmaps": 8,
+"bytes": 2796288,
+"md5": "54d3eee46221"
+},
+{
+"nombre": "sb_R_3.dds",
+"w": 512,
+"h": 8192,
+"formato": "DXT1",
+"mipmaps": 8,
+"bytes": 2796288,
+"md5": "d5082ae17c87"
+},
+{
+"nombre": "sb_R_4.dds",
+"w": 512,
+"h": 8192,
+"formato": "DXT1",
+"mipmaps": 8,
+"bytes": 2796288,
+"md5": "55817dd10e30"
+},
+{
+"nombre": "bark.dds",
+"w": 512,
+"h": 735,
+"formato": "BGRA32",
+"mipmaps": 10,
+"bytes": 2005828,
+"md5": "cda1f200e702"
+},
+{
+"nombre": "fade_huella.dds",
+"w": 128,
+"h": 2048,
+"formato": "BGRA32",
+"mipmaps": 12,
+"bytes": 1398268,
+"md5": "8f9cbfb59a21"
+},
+{
+"nombre": "boulder.dds",
+"w": 512,
+"h": 512,
+"formato": "BGRA32",
+"mipmaps": 10,
+"bytes": 1398228,
+"md5": "2fcf94b08b53"
+},
+{
+"nombre": "rock.dds",
+"w": 512,
+"h": 512,
+"formato": "BGRA32",
+"mipmaps": 10,
+"bytes": 1398228,
+"md5": "2fcf94b08b53"
+},
+{
+"nombre": "ml_det_v6_firme.dds",
+"w": 512,
+"h": 4096,
+"formato": "DXT1",
+"mipmaps": 8,
+"bytes": 1398208,
+"md5": "e92b7e99d6a2"
+},
+{
+"nombre": "ml_det_v6_firme_g.dds",
+"w": 512,
+"h": 4096,
+"formato": "DXT1",
+"mipmaps": 8,
+"bytes": 1398208,
+"md5": "44a2f71eb4fd"
+},
+{
+"nombre": "ml_det_v6_firme_b.dds",
+"w": 512,
+"h": 4096,
+"formato": "DXT1",
+"mipmaps": 8,
+"bytes": 1398208,
+"md5": "2a0041cd3d65"
+},
+{
+"nombre": "ml_det_v6_firme_a.dds",
+"w": 512,
+"h": 4096,
+"formato": "DXT1",
+"mipmaps": 8,
+"bytes": 1398208,
+"md5": "7192363c4a4b"
+},
+{
+"nombre": "stone.dds",
+"w": 1024,
+"h": 1024,
+"formato": "DXT1",
+"mipmaps": 11,
+"bytes": 699192,
+"md5": "a25c38a1b4c8"
+},
+{
+"nombre": "usnea.dds",
+"w": 512,
+"h": 256,
+"formato": "BGRA32",
+"mipmaps": 10,
+"bytes": 699180,
+"md5": "738287304e3c"
+},
+{
+"nombre": "ml_t_R.dds",
+"w": 1024,
+"h": 1024,
+"formato": "DXT1",
+"mipmaps": 9,
+"bytes": 699176,
+"md5": "250262317de8"
+},
+{
+"nombre": "ml_t_G.dds",
+"w": 1024,
+"h": 1024,
+"formato": "DXT1",
+"mipmaps": 9,
+"bytes": 699176,
+"md5": "250262317de8"
+},
+{
+"nombre": "ml_t_B.dds",
+"w": 1024,
+"h": 1024,
+"formato": "DXT1",
+"mipmaps": 9,
+"bytes": 699176,
+"md5": "250262317de8"
+},
+{
+"nombre": "ml_t_A.dds",
+"w": 1024,
+"h": 1024,
+"formato": "DXT1",
+"mipmaps": 9,
+"bytes": 699176,
+"md5": "250262317de8"
+},
+{
+"nombre": "ditchwall.dds",
+"w": 1024,
+"h": 1024,
+"formato": "DXT1",
+"mipmaps": 9,
+"bytes": 699176,
+"md5": "dda01a2ac1d6"
+},
+{
+"nombre": "tc_0_0.dds",
+"w": 1024,
+"h": 1024,
+"formato": "DXT1",
+"mipmaps": 9,
+"bytes": 699176,
+"md5": "8742c1f679f0"
+},
+{
+"nombre": "tc_60_0.dds",
+"w": 1024,
+"h": 1024,
+"formato": "DXT1",
+"mipmaps": 9,
+"bytes": 699176,
+"md5": "3121c73e16cb"
+},
+{
+"nombre": "tc_0_60.dds",
+"w": 1024,
+"h": 1024,
+"formato": "DXT1",
+"mipmaps": 9,
+"bytes": 699176,
+"md5": "8c870dd0ff0a"
+},
+{
+"nombre": "tc_60_60.dds",
+"w": 1024,
+"h": 1024,
+"formato": "DXT1",
+"mipmaps": 9,
+"bytes": 699176,
+"md5": "8c5171d8ead2"
+},
+{
+"nombre": "tc_120_60.dds",
+"w": 1024,
+"h": 1024,
+"formato": "DXT1",
+"mipmaps": 9,
+"bytes": 699176,
+"md5": "c58dea9bf109"
+},
+{
+"nombre": "mk_rs_0.dds",
+"w": 128,
+"h": 512,
+"formato": "BGRA32",
+"mipmaps": 10,
+"bytes": 349660,
+"md5": "915728687190"
+},
+{
+"nombre": "mk_rs_1.dds",
+"w": 128,
+"h": 512,
+"formato": "BGRA32",
+"mipmaps": 10,
+"bytes": 349660,
+"md5": "de6508f72d01"
+},
+{
+"nombre": "mk_rs_2.dds",
+"w": 128,
+"h": 512,
+"formato": "BGRA32",
+"mipmaps": 10,
+"bytes": 349660,
+"md5": "c3b78040be48"
+},
+{
+"nombre": "mk_rs_3.dds",
+"w": 128,
+"h": 512,
+"formato": "BGRA32",
+"mipmaps": 10,
+"bytes": 349660,
+"md5": "070821504abc"
+},
+{
+"nombre": "mk_rs_4.dds",
+"w": 128,
+"h": 512,
+"formato": "BGRA32",
+"mipmaps": 10,
+"bytes": 349660,
+"md5": "914dd6a1e54b"
+},
+{
+"nombre": "mk_rs_5.dds",
+"w": 128,
+"h": 512,
+"formato": "BGRA32",
+"mipmaps": 10,
+"bytes": 349660,
+"md5": "f0a393442563"
+},
+{
+"nombre": "fade_pozo.dds",
+"w": 256,
+"h": 256,
+"formato": "BGRA32",
+"mipmaps": 9,
+"bytes": 349652,
+"md5": "fb5b4f9e4eb4"
+},
+{
+"nombre": "puddle.dds",
+"w": 256,
+"h": 256,
+"formato": "BGRA32",
+"mipmaps": 9,
+"bytes": 349652,
+"md5": "7383a19797b1"
+},
+{
+"nombre": "ml_det_v6_firme_nm.dds",
+"w": 256,
+"h": 2048,
+"formato": "DXT1",
+"mipmaps": 7,
+"bytes": 349632,
+"md5": "72050663fc49"
+},
+{
+"nombre": "side_c.dds",
+"w": 512,
+"h": 512,
+"formato": "DXT1",
+"mipmaps": 8,
+"bytes": 174888,
+"md5": "3633fbe01eba"
+},
+{
+"nombre": "tc_120_0.dds",
+"w": 512,
+"h": 512,
+"formato": "DXT1",
+"mipmaps": 8,
+"bytes": 174888,
+"md5": "d16374f12aab"
+},
+{
+"nombre": "tc_60_120.dds",
+"w": 512,
+"h": 512,
+"formato": "DXT1",
+"mipmaps": 8,
+"bytes": 174888,
+"md5": "8663e69324fd"
+},
+{
+"nombre": "tc_120_120.dds",
+"w": 512,
+"h": 512,
+"formato": "DXT1",
+"mipmaps": 8,
+"bytes": 174888,
+"md5": "84cf4c2b3519"
+},
+{
+"nombre": "ml_flat.dds",
+"w": 64,
+"h": 64,
+"formato": "DXT1",
+"mipmaps": 5,
+"bytes": 2856,
+"md5": "12d14a79f956"
+},
+{
+"nombre": "ml_flat_nm.dds",
+"w": 4,
+"h": 4,
+"formato": "BGRA32",
+"mipmaps": 3,
+"bytes": 212,
+"md5": "1d4b8c63e35c"
+},
+{
+"nombre": "ml_mask.dds",
+"w": 4,
+"h": 4,
+"formato": "DXT1",
+"mipmaps": 1,
+"bytes": 136,
+"md5": "ff40107a0876"
+},
+{
+"nombre": "ml_black.dds",
+"w": 4,
+"h": 4,
+"formato": "DXT1",
+"mipmaps": 1,
+"bytes": 136,
+"md5": "050c50687b3c"
+}
+]
+}

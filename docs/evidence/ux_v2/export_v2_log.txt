@@ -1,0 +1,7 @@
+gen 265
+antes pendiente El tamaño se conoce al preparar la descarga (en una prueba de 0,4 km: 253 MB).
+export 18 [249210000, 'content/tracks/mi_pista/mi_pista.kn5', 234953898]
+tras listo Listo: mi_pista.zip (249.2 MB)
+70 208586652 26365615
+tras cambio aviso
+FIN
