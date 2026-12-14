@@ -29,8 +29,7 @@ const ED_PARAMS = {
   raise: e => e.d1 - e.d0 < 1 ? [['h', 'Altura', 'm', 0.1, -60, 60], ['r', 'Transición', 'm', 1, 3, 400]]
     : [['h', 'Altura al inicio', 'm', 0.1, -60, 60], ['h1', 'Altura al final (igual al inicio = horizontal)', 'm', 0.1, -60, 60], ['f0', 'Transición antes', 'm', 1, 0, 400], ['f1', 'Transición después', 'm', 1, 0, 400], ['d0', 'Desde', 'm', 1], ['d1', 'Hasta', 'm', 1]],
   // GEO-07: la loma (sin forma) es la forma por defecto; con rampa / meseta / progresiva se agregan labio y recepción
-  jump: e => (e && e.forma && e._lip == null && typeof saltoGeo === 'function' && SALTO_FORMA_UI.some(f => f[0] && f[0] === e.forma) && saltoGeo(e), // valores efectivos para mostrar
-    [['h', 'Altura', 'm', 0.1, 0.1, 8], ['len', 'Rampa de entrada', 'm', 1, 3, 200], ['land', 'Recepción (se alarga sola si hace falta)', 'm', 0.5, 1, 120],
+  jump: e => ([['h', 'Altura', 'm', 0.1, 0.1, 8], ['len', 'Rampa de entrada', 'm', 1, 3, 200], ['land', 'Recepción (se alarga sola si hace falta)', 'm', 0.5, 1, 120],
     ...(e && SALTO_FORMA_UI.some(f => f[0] && f[0] === e.forma) ? [['lip', 'Pendiente del labio', '%', 0.5, 0, 100], ['rec', 'Pendiente al empezar la recepción', '%', 0.5, 0, 100]] : []),
     ...(e && e.forma === 'meseta' ? [['top', 'Meseta (plano arriba)', 'm', 0.5, 0, 60]] : []), ['d', 'Cresta en', 'm', 1]]),
   bump: () => [['h', 'Altura', 'm', 0.05, 0.02, 4], ['len', 'Largo', 'm', 0.5, 2, 120], ['d', 'Centro en', 'm', 1]],
@@ -78,7 +77,7 @@ function edExtent(e) {
   if (e.kind === 'profile') { const b = e.blend != null ? e.blend : 15; return [e.pts[0].d - b, e.pts[e.pts.length - 1].d + b]; }
   if (e.kind === 'rasante') return rasanteExtent(e);
   if (e.d !== undefined) {
-    if (e.kind === 'jump') { if (e.forma && e._land != null) return [e.d - (e._len ?? e.len), e.d + (e._top || 0) + e._land]; return [e.d - e.len, e.d + (e.land != null ? e.land : e.len * 0.3)]; }
+    if (e.kind === 'jump') { const ef = typeof saltoEf === 'function' ? saltoEf(e) : null; if (ef) return [e.d - ef.len, e.d + ef.top + ef.land]; return [e.d - e.len, e.d + (e.land != null ? e.land : e.len * 0.3)]; }
     if (e.kind === 'shape') return [e.d - e.r, e.d + e.r];
     const h = (e.len || 2.6) / 2 + 1; return [e.d - h, e.d + h];
   }
@@ -866,7 +865,7 @@ function edPanel(light) {
     if (kind === 'rasante') html += `<label class="vp-p">Tipo <select id="vpRas">${Object.keys(RAS_DEF).map(k => `<option value="${k}"${(e ? e.type : ED.rasType) === k ? ' selected' : ''}>${RAS_NAME[k]}</option>`).join('')}</select></label>`;
     if (e) {
       html += `<div class="vp-e"><b>${editTxt(e)}</b> <button class="b sm" id="vpDel" title="Eliminar este cambio (Supr)">🗑 Eliminar</button></div>`;
-      html += ps.map(([key, name, unit, step, mn, mx]) => { const val = e[key] != null ? e[key] : (key === 'h1' ? e.h : key === 'f0' || key === 'f1' ? 25 : key === 'r' ? 30 : key === 'land' ? e.len * 0.3 : e.kind === 'jump' && e['_' + key] != null ? e['_' + key] /* labio, recepción, meseta: lo que calculó la app */ : 0);
+      html += ps.map(([key, name, unit, step, mn, mx]) => { const val = e[key] != null ? e[key] : (key === 'h1' ? e.h : key === 'f0' || key === 'f1' ? 25 : key === 'r' ? 30 : key === 'land' ? e.len * 0.3 : e.kind === 'jump' && typeof saltoEf === 'function' && saltoEf(e) && saltoEf(e)[key] != null ? saltoEf(e)[key] /* labio, recepción, meseta: lo que calcula la app (GEO-07: caché aparte, no en la edición) */ : 0);
         return `<label class="vp-p">${name} <span><input type="number" data-k="${key}" value="${+(+val).toFixed(3)}" step="${step}"${mn != null ? ` min="${mn}"` : ''}${mx != null ? ` max="${mx}"` : ''}> ${unit}</span></label>`; }).join('');
       const tr = edTransInfo(e); if (tr) html += `<div class="mut">${escHtml(tr)}</div>`;
     } else if (['jump', 'bump', 'pothole', 'cattle', 'rasante'].includes(kind)) html += `<button class="b wide" id="vpMake">Crear ${ED_TOOLS.find(t => t[0] === ED.tool)[1].slice(2)} acá</button>`;
@@ -897,7 +896,7 @@ function edPanel(light) {
     if (bt) bt.onchange = () => { ED.barrTipo = bt.value; if (e) { edPushUndo(); e.tipo = bt.value; editsChanged(); } };
     if (bs) bs.onchange = () => { ED.barrSide = bs.value; if (e) { edPushUndo(); e.side = bs.value; editsChanged(); } };
     if (et) et.onchange = () => { ED.estrTipo = et.value; if (e) { edPushUndo(); e.tipo = et.value; editsChanged(); } else edPanel(); };
-    const jf = $('#vpJumpF'); if (jf) jf.onchange = () => { ED.saltoForma = jf.value || undefined; if (e) { edPushUndo(); if (jf.value) e.forma = jf.value; else delete e.forma; for (const k of ['_lip', '_len', '_land', '_rec', '_top']) delete e[k]; editsChanged(); } edPanel(); };
+    const jf = $('#vpJumpF'); if (jf) jf.onchange = () => { ED.saltoForma = jf.value || undefined; if (e) { edPushUndo(); if (jf.value) e.forma = jf.value; else delete e.forma; editsChanged(); } edPanel(); };
     const ras = $('#vpRas'); if (ras) ras.onchange = () => { ED.rasType = ras.value; if (e) { edPushUndo(); const d = e.d; for (const k of ['h', 'lenIn', 'top', 'lenOut', 'pIn', 'pOut', 'round', 'n', 'wl']) delete e[k]; Object.assign(e, RAS_DEF[ras.value], { type: ras.value, d }); editsChanged(); } else edPanel(); };
     const mk = $('#vpMake'); if (mk) mk.onclick = () => { edPushUndo(); const ne = edMake(kind); S.edits.push(ne); ED.active = ne; editsChanged(); };
     $('#vpSurfGo').onclick = () => { edPushUndo(); const ne = { kind: 'surface', ...edSecSel(), key: $('#vpSurf').value }; S.edits.push(ne); editsChanged(); };
@@ -976,8 +975,9 @@ function edTransInfo(e) {
       return `${Math.abs(p) < 0.05 ? 'tramo horizontal (0 %)' : `pendiente ${p > 0 ? '+' : ''}${p.toFixed(1)} %`} · transiciones ${f0.toFixed(0)} / ${f1.toFixed(0)} m${(e._fa > (e.f0 ?? 25) + 0.5 || e._fz > (e.f1 ?? 25) + 0.5) ? ' (alargadas para que no queden picos)' : ''}`; }
   if (e.kind === 'surface') return `${(Math.max(0, e.d1 - e.d0)).toFixed(0)} m`;
   if (e.kind === 'ruts') return `${(Math.max(0, e.d1 - e.d0)).toFixed(0)} m · huellas de ${Math.round((e.rw ?? 0.23) * 100)} cm a ${(+(e.sep ?? 1.56)).toFixed(2)} m · transición ${(+(e.ramp ?? 15)).toFixed(0)} m · irregularidad ${(+(e.irr ?? 0.4)).toFixed(2)}`;
-  if (e.kind === 'jump' && e.forma && e._lip != null) { const fm = { rampa: 'rampa', meseta: 'meseta', progresiva: 'recepción progresiva' }[e.forma] || e.forma;
-    return `${fm}: labio ${(+e._lip).toFixed(0)}% al final de ${(+e._len).toFixed(0)} m${e._top ? ` · meseta ${(+e._top).toFixed(1)} m` : ''} · recepción ${(+e._rec).toFixed(0)}% en ${(+e._land).toFixed(1)} m${e.land != null && e._land > e.land + 0.05 ? ' (alargada: sin quiebres de más de 7 % cada 2 m)' : ''}`; }
+  const sef = e.kind === 'jump' && typeof saltoEf === 'function' ? saltoEf(e) : null;
+  if (sef) { const fm = { rampa: 'rampa', meseta: 'meseta', progresiva: 'recepción progresiva' }[e.forma] || e.forma;
+    return `${fm}: labio ${(+sef.lip).toFixed(0)}% al final de ${(+sef.len).toFixed(0)} m${sef.top ? ` · meseta ${(+sef.top).toFixed(1)} m` : ''} · recepción ${(+sef.rec).toFixed(0)}% en ${(+sef.land).toFixed(1)} m${e.land != null && sef.land > e.land + 0.05 ? ' (alargada: sin quiebres de más de 7 % cada 2 m)' : ''}`; }
   if (e.kind === 'jump') { const land = e.land != null ? e.land : e.len * 0.3; return `entrada ${(e.h / e.len * 100).toFixed(0)}% en ${e.len.toFixed(0)} m · recepción ${(e.h / land * 100).toFixed(0)}% en ${land.toFixed(1)} m`; }
   if (e.kind === 'bump' || e.kind === 'pothole') return `largo ${(+e.len).toFixed(1)} m`;
   if (e.kind === 'rasante') return e.type === 'ondulacion' ? `${e.n} ondas de ${(+e.wl).toFixed(1)} m` : `aprox. ${(+e.lenIn).toFixed(0)} m (${fmtG(e.h / e.lenIn * 1.5)}) · arriba ${(+(e.top || 0)).toFixed(0)} m · salida ${(+e.lenOut).toFixed(0)} m`;

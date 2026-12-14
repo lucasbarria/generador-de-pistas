@@ -3330,9 +3330,22 @@ function saltoGeo(e) {
   let land = Math.max(0.5, e.land != null ? +e.land : len0 * 0.3), sL = sRec(land);
   for (let k = 0; k < 200 && h > 0 && kRec(land, sL) > SALTO_KMAX; k++) { land *= 1.05; sL = sRec(land); }
   const top = e.forma === 'meseta' ? Math.max(0, e.top != null ? +e.top : len0 / 4) : 0;
-  e._lip = +(sLip * 100).toFixed(1); e._len = +len.toFixed(2); e._land = +land.toFixed(2); e._rec = +(sL * 100).toFixed(1); if (e.forma === 'meseta') e._top = +top.toFixed(2);
-  return { h, len, sLip, land, sL, top, prog, q: prog ? q5(land, sL) : null };
+  // 13/12 GEO-07: los valores efectivos ya no se escriben en la edición (antes _lip/_len/_land/_rec/_top quedaban en S.edits y se
+  // guardaban en el proyecto solo por generar): van en g.ef y, para el editor, en la caché aparte de saltoEf.
+  const ef = { lip: +(sLip * 100).toFixed(1), len: +len.toFixed(2), land: +land.toFixed(2), rec: +(sL * 100).toFixed(1), top: e.forma === 'meseta' ? +top.toFixed(2) : 0 };
+  return { h, len, sLip, land, sL, top, prog, q: prog ? q5(land, sL) : null, ef };
 }
+// Valores efectivos de un salto con forma (labio y recepción en %, rampa, recepción y meseta en m) para mostrarlos. Caché por
+// objeto de edición que se invalida sola si cambia un parámetro. null si el salto es la loma (sin forma).
+const SALTO_EF = new WeakMap();
+function saltoEf(e) {
+  if (!e || !SALTO_FORMAS.includes(e.forma)) return null;
+  const k = JSON.stringify([e.forma, e.h, e.len, e.lip, e.land, e.rec, e.top]), c = SALTO_EF.get(e);
+  if (c && c.k === k) return c.v;
+  const v = saltoGeo(e).ef; SALTO_EF.set(e, { k, v }); return v;
+}
+// Ediciones para guardar: sin los campos internos «_x» que dejó una versión anterior en los saltos (GEO-07).
+function editsParaGuardar(E) { return (E || []).map(e => e && e.kind === 'jump' && Object.keys(e).some(k => k[0] === '_') ? Object.fromEntries(Object.entries(e).filter(([k]) => k[0] !== '_')) : e); }
 function saltoAt(e, g, x) {
   if (!g) { // forma por defecto (y proyectos viejos): loma con smoothstep a los dos lados
     const ss = t => t * t * (3 - 2 * t), land = e.land != null ? e.land : e.len * 0.3;
@@ -8584,7 +8597,7 @@ function projectState() {
     renderOverrides: (typeof RenderProfiles !== 'undefined' ? RenderProfiles.serializeOverrides() : {}),
     entorno: (typeof ENTORNO_UI !== 'undefined' && ENTORNO_UI.valores) ? ENTORNO_UI.valores() : null, // tarea D
     pick: { path: G.path, steps: G.steps, virtual: G.virtual },
-    wps: S.wps.map(p => [p.lat, p.lng]), edits: ED.session ? JSON.parse(ED.session.base).e : S.edits, // lo pendiente (sin OK) no se guarda
+    wps: S.wps.map(p => [p.lat, p.lng]), edits: editsParaGuardar(ED.session ? JSON.parse(ED.session.base).e : S.edits), // lo pendiente (sin OK) no se guarda; GEO-07: sin campos internos
     gps: S.gpsTrack ? S.gpsTrack.map(p => [+p[0].toFixed(7), +p[1].toFixed(7), +(+p[2] || 0).toFixed(1)]) : null,
     gpsRef: S.gpsRefTrack ? { name: S.gpsRef ? S.gpsRef.name : '', pts: S.gpsRefTrack.map(p => [+p[0].toFixed(7), +p[1].toFixed(7), +(+p[2] || 0).toFixed(1)]) } : null,
     rect: b ? [b.getSouth(), b.getWest(), b.getNorth(), b.getEast()] : null,
@@ -8645,7 +8658,7 @@ async function loadProject(st) {
   $('#snowOpts').style.display = $('#snow').checked ? '' : 'none';
   try { $('#season').onchange(); $('#grassType').onchange(); await $('#gravelStyle').onchange(); } catch (e) { }
   setMode(st.mode || 'route');
-  if (typeof S !== 'undefined' && S) { S.edits = migrarEdits(st.edits || [], st.ediciones); S.texOpt = st.texOpt || null; S.rodadas = st.rodadas || null; { const dv = { rod_on: true, rod_pasadas: '', rod_disp: '1', rod_trocha: '1.5', rod_semilla: '0' }, IN = st.inputs || {}; // proyectos sin estos controles: valores por defecto (no los del proyecto anterior)
+  if (typeof S !== 'undefined' && S) { S.edits = editsParaGuardar(migrarEdits(st.edits || [], st.ediciones)); S.texOpt = st.texOpt || null; S.rodadas = st.rodadas || null; { const dv = { rod_on: true, rod_pasadas: '', rod_disp: '1', rod_trocha: '1.5', rod_semilla: '0' }, IN = st.inputs || {}; // proyectos sin estos controles: valores por defecto (no los del proyecto anterior)
     for (const [id, v] of Object.entries(dv)) if (!(id in IN)) { const el = document.getElementById(id); if (el) { if (el.type === 'checkbox') el.checked = v; else el.value = v; } } } /* experimental: sin campo = texturas originales */ S.base = null; S.sel = null; S.gpsTrack = st.gps || null; S.gpsRefTrack = st.gpsRef ? st.gpsRef.pts : null; S.gpsRef = st.gpsRef ? { name: st.gpsRef.name } : null; if (S.gpsRefTrack) setTimeout(() => drawGpsRef && drawGpsRef(), 0); }
   if (typeof ED !== 'undefined' && ED) { ED.active = null; ED.cpSel = null; ED.undo = []; ED.redo = []; ED.session = null; }
   if (typeof S !== 'undefined' && S && S.wps) { S.wps.forEach((p, i) => { try { map.removeLayer(S.markers[i]); } catch (e) { } }); S.wps = []; S.markers = []; }

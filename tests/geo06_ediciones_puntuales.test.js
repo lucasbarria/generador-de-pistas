@@ -16,6 +16,8 @@ const kmax = app.match(/const SALTO_KMAX = [\d.]+;/)[0] + '\n' + app.match(/cons
 // editFns real de la app con S inyectado (sin DOM). Solo se usan offsetAt / offsetBreaks / levelApply.
 const appEditFns = edits => new Function('S', 'Core', `${kmax}\n${grab('function saltoGeo(e)')}\n${grab('function saltoAt(e, g, x)')}\n${grab('function raiseSection(')}\n${grab('function rasEase(')}\n${grab('function rasanteAt(')}\n${grab('function editFns(')}\nreturn editFns;`)({ edits, base: { h0: 0 } }, Core)({ width: 7 }, 400, false);
 
+const saltoGeoApp = new Function(`${kmax}\n${grab('function saltoGeo(e)')}\nreturn saltoGeo;`)();
+const efDe = e => { const f = saltoGeoApp(e).ef; return { _lip: f.lip, _len: f.len, _land: f.land, _rec: f.rec }; };
 // recta de 400 m (terreno plano a 100 m), con las funciones de edición dadas
 const ruta = (fns, extra = {}) => { const e = E.construir({ id: 'x', tipo: 'recta', params: { largo: 400 } }); return Core.buildRoute({ ...e.args, offsetAt: fns.offsetAt, offsetBreaks: fns.offsetBreaks, levelApply: fns.levelApply || null, ...extra }); };
 // perfil físico: vértices de la calzada (mallas road, sin la piel visual del barro) sobre el eje, ordenados por distancia
@@ -83,7 +85,8 @@ const quiebreMax = (P, a, b, L) => { let q = 0, at = a; for (let x = a; x + 2 * 
 
 test('GEO-07: salto con rampa: sube hasta el labio con la pendiente pedida y la recepción no tiene quiebres > 8 %', () => {
   for (const [ed, d] of [[{ h: 1.2, len: 24, land: 8 }, 200], [{ h: 1.2, len: 24, land: 8 }, 201.3], [{ h: 2, len: 20, land: 12, lip: 25 }, 200.6], [{ h: 0.8, len: 15, land: 6, lip: 10, rec: 30 }, 199.4]]) {
-    const e = { kind: 'jump', d, forma: 'rampa', ...ed }, fns = appEditFns([e]), g = e; // saltoGeo deja _lip, _len, _land, _rec en la edición
+    const e = { kind: 'jump', d, forma: 'rampa', ...ed }, fns = appEditFns([e]), g = efDe(e); // valores efectivos (GEO-07: ya no se escriben en la edición)
+    assert.ok(!Object.keys(e).some(k => k[0] === '_'), 'la edición no se modifica al generar');
     const P = perfil(ruta(fns)), tag = JSON.stringify(ed) + ' en ' + d;
     cerca(zEn(P, d), ed.h, 0.01, `altura del labio ${tag}`);
     // despegue: la pendiente de los últimos 0,5 m antes del labio es la del labio (antes: +1,2 % en la cresta)
