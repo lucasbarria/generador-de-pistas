@@ -74,7 +74,7 @@ test('el validador detecta defectos inyectados: vértice NaN, cara degenerada, c
 test('barrido de 50 semillas: sin no finitos ni degeneradas; pliegues y solapes solo donde los explica GEO-01 / GEO-02', () => {
   const t0 = Date.now(), raros = [];
   for (let s = 1; s <= 50; s++) {
-    const e = E.aleatorio(s), M = V.correr(Core, e), d = V.defectos(M);
+    const e = E.aleatorio(s), M = V.correr(Core, e, { integridad: false }), d = V.defectos(M); // integridad: geo_integridad.test.js
     assert.equal(M.ejeAutointersecciones, 0, `semilla ${s}: el generador cruzó el eje de entrada`);
     if (d.includes('NO_FINITO') || d.includes('DEGENERADAS')) raros.push([s, d, M.verticesNoFinitos, M.carasDegeneradas]);
     if (d.includes('INVERTIDAS') && !(M.RminGeo < M.Wmax / 2 + M.EX)) raros.push([s, 'INVERTIDAS sin curva cerrada', M.RminGeo, M.invertidasPorMat]);

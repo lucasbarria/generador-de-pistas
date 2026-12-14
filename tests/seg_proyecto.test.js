@@ -178,3 +178,15 @@ test('SEG-03: id de generación estable por generación y nuevo al regenerar', (
   S.result = { genId: 2 }; assert.notEqual(F.idGeneracionActual(), a);
   S.result = null;
 });
+
+// Auditoría 14/12 (calidad de tests): las mutaciones «sin clase on en el cambio activo» y «lista vacía sin mensaje» en
+// editsHtml pasaban todos los tests. Este fija la estructura que usa renderEdits (data-k = índice, .on = activo).
+test('editsHtml: un renglón por cambio con su índice, el activo marcado y mensaje si no hay cambios', () => {
+  const L = [{ kind: 'bump', d: 1500, h: 0.4, len: 8 }, { kind: 'pothole', d: 250, h: 0.3, len: 6 }];
+  const h = F.editsHtml(L, L[1]);
+  assert.deepEqual([...h.matchAll(/<div class="edit( on)?" data-k="(\d+)">/g)].map(m => [m[2], !!m[1]]), [['0', false], ['1', true]]);
+  assert.deepEqual([...h.matchAll(/<button class="x" data-k="(\d+)"/g)].map(m => m[1]), ['0', '1']);
+  assert.match(h, /1\.50 km/); assert.match(h, /0\.25 km/);
+  assert.doesNotMatch(F.editsHtml(L, null), / on"/);
+  assert.equal(F.editsHtml([], null), '<div class="mut">Todavía no hay cambios.</div>');
+});

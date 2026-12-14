@@ -1256,12 +1256,17 @@ const Core = (() => {
             if (F.every(x => x >= 0) || F.every(x => x < 0)) continue;
             const P = [[0, 0], [1, 0], [1, 1], [0, 1]], out = []; // (a a lo largo, b a lo ancho)
             for (let j = 0; j < 4; j++) { const j2 = (j + 1) % 4, f1 = F[j], f2 = F[j2]; if (f1 >= 0) out.push(P[j]); if ((f1 >= 0) !== (f2 >= 0)) { const t = f1 / (f1 - f2); out.push([P[j][0] + (P[j2][0] - P[j][0]) * t, P[j][1] + (P[j2][1] - P[j][1]) * t]); } }
-            if (out.length < 3) continue; let m = byKey.get(key); if (!m) { m = newMesh(`${cnt(key)}${key}`, matN); m.ds = []; m.ri = []; m.rs = []; m.road = true; byKey.set(key, m); }
+            if (out.length < 3) continue; let m = byKey.get(key); if (!m) { m = newMesh(`${cnt(key)}${key}`, matN); m.ds = []; m.ri = []; m.rs = []; m.road = true; m.vk = new Map(); byKey.set(key, m); }
             const bil = (a, b, f) => { const g = c => (c[f] != null ? c[f] : 0); return (g(C4[0]) * (1 - b) + g(C4[3]) * b) * (1 - a) + (g(C4[1]) * (1 - b) + g(C4[2]) * b) * a; };
-            const base = m.v.length;
-            for (const [a, b] of out) { const d = A.d + (B2.d - A.d) * a, sc = sOf(C4[0]) * (1 - b) + sOf(C4[3]) * b;
-              m.v.push([bil(a, b, 'x'), bil(a, b, 'y'), bil(a, b, 'h')]); m.uv.push([bil(a, b, 'u'), d / 7 * (UV_ASPECT[matN] || 1)]); m.ds.push([d, sc]); m.ri.push(bil(a, b, 'i')); m.rs.push(sc); }
-            for (let j = 1; j + 1 < out.length; j++) m.f.push([base, base + j, base + j + 1]); } }
+            // Auditoría 14/12: los polígonos vecinos comparten vértice (antes cada polígono repetía los suyos: costuras sin
+            // soldar dentro de la malla y el doble de vértices). Misma posición y mismo UV → mismo índice; no cambia la forma.
+            const id = out.map(([a, b]) => { const d = A.d + (B2.d - A.d) * a, sc = sOf(C4[0]) * (1 - b) + sOf(C4[3]) * b;
+              const p = [bil(a, b, 'x'), bil(a, b, 'y'), bil(a, b, 'h')], uv = [bil(a, b, 'u'), d / 7 * (UV_ASPECT[matN] || 1)];
+              const kk = p.concat(uv).map(x => Math.round(x * 1e5)).join(','); let ix = m.vk.get(kk);
+              if (ix == null) { ix = m.v.length; m.vk.set(kk, ix); m.v.push(p); m.uv.push(uv); m.ds.push([d, sc]); m.ri.push(bil(a, b, 'i')); m.rs.push(sc); }
+              return ix; });
+            for (let j = 1; j + 1 < id.length; j++) if (id[0] !== id[j] && id[j] !== id[j + 1] && id[0] !== id[j + 1]) m.f.push([id[0], id[j], id[j + 1]]); } }
+        for (const m of byKey.values()) delete m.vk;
         for (const m of byKey.values()) if (m.f.length) meshes.push(m); };
       const core = run.own ? secs.filter(q => q.d >= run.dA - 1e-6 && q.d <= run.dB + 1e-6) : secs; // piedras: solo en el tramo propio
       const cellOK = o.bandClass && FAM[run.key] && !rutMode && secs.length && secs[0].cols.length === SCR.length;
