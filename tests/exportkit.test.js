@@ -168,3 +168,44 @@ test('huella de mallas: detecta lo que señaló la revisión de OpenCode (vérti
   assert.ok(!sameSignature(base, meshSignature(mk(), { spawnList: spawn, key: 'gravel:1024x1024:0:abd' })), 'texturas');
   assert.ok(sameSignature(base, meshSignature(mk(), { spawnList: spawn, key: 'gravel:1024x1024:0:abc' })), 'copia idéntica');
 });
+
+// ---- Memoria (14/12/2026, docs/auditorias/OPTIMIZACION_EXPORTACION_2026_12_14.md §Memoria) ----
+test('SHA-256 por trozos: igual a node:crypto con cualquier corte, y sha256Blob igual al del archivo entero', async () => {
+  const { createSha256, sha256Blob } = require('../src/exportkit.js');
+  for (const n of [0, 1, 55, 56, 63, 64, 65, 119, 120, 128, 100003]) {
+    const u = pseudo(n, n + 3), h = createSha256(); let i = 0, k = 1;
+    while (i < n) { const e = Math.min(n, i + k); h.update(u.subarray(i, e)); i = e; k = (k * 7 + 3) % 97 + 1; }
+    assert.equal(h.hex(), sha(u), 'n=' + n);
+  }
+  const big = pseudo(3 * 1024 * 1024 + 17, 9);
+  assert.equal(await sha256Blob(new Blob([big]), 1024 * 1024 + 5), sha(big)); // cortes que no caen en bloques de 64 B
+});
+
+async function zipConSpill(spillBytes) {
+  const w = new ZipStreamWriter({ spillBytes }); await w.init(null);
+  const mtime = new Date(2026, 11, 14, 12, 0, 0);
+  const kn5 = pseudo(5 * 1024 * 1024 + 77, 4); for (let i = 0; i < kn5.length; i += 3) kn5[i] = 0; // comprimible
+  await w.writeEntry('t/x.kn5', new Blob([kn5]), { compression: 'DEFLATE', mtime }); // Blob DEFLATE (salida comprimida guardada aparte)
+  await w.writeEntry('t/obj.obj', new Blob(['v 1 2 3\n'.repeat(40000), 'f 1/1/1 2/2/2 3/3/3\n'.repeat(30000)]), { compression: 'DEFLATE', mtime });
+  await w.writeEntry('t/big.bin', new Blob([pseudo(2 * 1024 * 1024 + 5, 6)]), { compression: 'STORE', mtime });
+  await w.writeEntry('t/a.txt', 'hola ñ\n'.repeat(9000), { compression: 'DEFLATE', mtime });
+  const res = await w.close();
+  return { w, res, buf: await bytesOf(res) };
+}
+
+test('ZIP en memoria pasado a Blobs cada pocos bytes: mismo ZIP byte a byte y no retiene los trozos al terminar', async () => {
+  const sin = await zipConSpill(1 << 40), con = await zipConSpill(256 * 1024);
+  assert.ok(con.w.spilled.length === 0 && con.w.parts.length === 0 && con.w.partsBytes === 0, 'tras cerrar no quedan trozos vivos en el writer');
+  assert.ok(sin.w.parts.length === 0 && sin.w.spilled.length === 0);
+  assert.equal(con.buf.length, sin.buf.length);
+  assert.ok(con.buf.equals(sin.buf), 'mismo ZIP con y sin pasar a Blob');
+  assert.strictEqual(await con.w.close(), con.res, 'cerrar dos veces devuelve el mismo resultado (no un ZIP vacío)');
+  const py = pyCheck(con.buf); assert.equal(py.bad, null); assert.equal(Object.keys(py.files).length, 4);
+});
+
+test('el writer cuenta lo pendiente y lo pasa a Blob al llegar al umbral', async () => {
+  const w = new ZipStreamWriter({ spillBytes: 1000 }); await w.init(null);
+  await w.writeEntry('a.bin', pseudo(5000, 1), { compression: 'STORE' });
+  assert.ok(w.spilled.length >= 1 && w.partsBytes < 1000);
+  await w.abort(); assert.equal(w.spilled.length, 0); assert.equal(w.parts.length, 0);
+});

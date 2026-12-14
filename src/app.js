@@ -8223,11 +8223,8 @@ const EXPORT = {
   active: null, last: null, checkpoint: null, genSeq: 0,
   hasFSAccess() { return typeof window.showSaveFilePicker === 'function'; },
   mem() { const m = performance.memory; return m ? { used: Math.round(m.usedJSHeapSize / 1048576), total: Math.round(m.totalJSHeapSize / 1048576), limit: Math.round(m.jsHeapSizeLimit / 1048576) } : null; },
-  async sha256(blob) {
-    const buf = await blob.arrayBuffer();
-    const hash = await crypto.subtle.digest('SHA-256', buf);
-    return [...new Uint8Array(hash)].map(b => b.toString(16).padStart(2, '0')).join('');
-  },
+  // 14/12 (memoria): por trozos de 8 MB. Antes blob.arrayBuffer() + crypto.subtle juntaba el KN5 entero en un ArrayBuffer.
+  async sha256(blob) { return EXPORTKIT.sha256Blob(blob); },
   mark(stage, extra) {
     const e = this.active; if (!e) return;
     const now = performance.now();

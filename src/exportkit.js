@@ -9,13 +9,55 @@ const EXPORTKIT = (() => {
   // crc en estado "abierto" (sin invertir), para poder ir acumulando por trozos
   function crcUpdate(crc, u8) { let c = crc >>> 0; for (let i = 0; i < u8.length; i++) c = CRC_TABLE[(c ^ u8[i]) & 0xff] ^ (c >>> 8); return c >>> 0; }
   function crc32(u8) { return (crcUpdate(U32, u8) ^ U32) >>> 0; }
+  // SHA-256 incremental (FIPS 180-4) por trozos. crypto.subtle.digest pide el archivo ENTERO en un ArrayBuffer: con el KN5
+  // de un tramo largo (475–732 MB a 3–5 km) eso era otra copia completa en la memoria de la pestaña. Mismo resultado.
+  const SHA_K = new Uint32Array([0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2]);
+  function createSha256() {
+    const H = new Uint32Array([0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19]);
+    const W = new Uint32Array(64), blk = new Uint8Array(64); let bl = 0, total = 0;
+    const block = (b, o) => {
+      for (let i = 0; i < 16; i++) { const j = o + 4 * i; W[i] = (b[j] << 24) | (b[j + 1] << 16) | (b[j + 2] << 8) | b[j + 3]; }
+      for (let i = 16; i < 64; i++) { const x = W[i - 15], y = W[i - 2]; W[i] = (((x >>> 7) | (x << 25)) ^ ((x >>> 18) | (x << 14)) ^ (x >>> 3)) + W[i - 16] + (((y >>> 17) | (y << 15)) ^ ((y >>> 19) | (y << 13)) ^ (y >>> 10)) + W[i - 7]; }
+      let a = H[0], bb = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+      for (let i = 0; i < 64; i++) {
+        const t1 = (h + (((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7))) + ((e & f) ^ (~e & g)) + SHA_K[i] + W[i]) | 0;
+        const t2 = ((((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10))) + ((a & bb) ^ (a & c) ^ (bb & c))) | 0;
+        h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = bb; bb = a; a = (t1 + t2) | 0;
+      }
+      H[0] += a; H[1] += bb; H[2] += c; H[3] += d; H[4] += e; H[5] += f; H[6] += g; H[7] += h;
+    };
+    return {
+      update(u8) {
+        let i = 0; const n = u8.length; total += n;
+        if (bl) { while (bl < 64 && i < n) blk[bl++] = u8[i++]; if (bl < 64) return this; block(blk, 0); bl = 0; }
+        for (; i + 64 <= n; i += 64) block(u8, i);
+        while (i < n) blk[bl++] = u8[i++];
+        return this;
+      },
+      hex() {
+        const bits = total * 8, pad = new Uint8Array(((bl < 56) ? 56 - bl : 120 - bl) + 8); pad[0] = 0x80;
+        const dv = new DataView(pad.buffer); dv.setUint32(pad.length - 8, Math.floor(bits / 4294967296)); dv.setUint32(pad.length - 4, bits >>> 0);
+        this.update(pad);
+        return [...H].map(x => x.toString(16).padStart(8, '0')).join('');
+      },
+    };
+  }
+  // Blob → SHA-256 en hex leyendo de a `slice` bytes (nunca el archivo entero en memoria).
+  async function sha256Blob(blob, slice) {
+    const S = slice || 8 * 1024 * 1024, h = createSha256();
+    for (let i = 0; i < blob.size; i += S) h.update(new Uint8Array(await blob.slice(i, Math.min(blob.size, i + S)).arrayBuffer()));
+    return h.hex();
+  }
   const isBlob = (x) => typeof Blob !== 'undefined' && x instanceof Blob;
-  const SLICE = 8 * 1024 * 1024;
+  const SLICE = 8 * 1024 * 1024, SPILL = 32 * 1024 * 1024;
 
   class ZipStreamWriter {
     // opts.zip64Threshold: solo para tests (forzar ZIP64 con archivos chicos). Por defecto 0xFFFFFFFF.
     constructor(opts) {
       this.entries = []; this.offset = 0; this.closed = false; this.writer = null; this.handle = null; this.streamed = false; this.parts = [];
+      // Sin guardado a disco el ZIP se arma en memoria: cada `spillBytes` lo escrito pasa a un Blob (el navegador lo guarda fuera de
+      // la memoria de JS y lo puede llevar a disco) y se sueltan los trozos. Mismo contenido, solo cambia dónde vive.
+      this.spilled = []; this.partsBytes = 0; this.spillBytes = (opts && opts.spillBytes) || SPILL; this.result = null;
       this.initialized = false; this.onProgress = null; this.zip64 = false;
       this.limit = (opts && opts.zip64Threshold) || U32;
       this.checkAbort = (opts && opts.checkAbort) || ZipStreamWriter.defaultAbortCheck || null;
@@ -31,7 +73,7 @@ const EXPORTKIT = (() => {
       if (this.initialized) return;
       this.handle = fileHandle || null;
       if (this.handle && this.handle.createWritable) { this.writer = await this.handle.createWritable(); this.streamed = true; }
-      else { this.writer = null; this.streamed = false; this.parts = []; }
+      else { this.writer = null; this.streamed = false; this.parts = []; this.spilled = []; this.partsBytes = 0; }
       this.initialized = true;
     }
     async write(u8) {
@@ -39,10 +81,11 @@ const EXPORTKIT = (() => {
       const t0 = this.now();
       const chunk = u8 instanceof Uint8Array ? u8 : new Uint8Array(u8);
       if (this.streamed) await this.writer.write(chunk);
-      else this.parts.push(chunk);
+      else { this.parts.push(chunk); this.partsBytes += chunk.length; if (this.partsBytes >= this.spillBytes) this.spill(); }
       this.offset += chunk.length;
       if (this.clock) this.clock.since('[func] ZIP escritura (disco/memoria)', t0, 0);
     }
+    spill() { if (this.parts.length && typeof Blob !== 'undefined') { this.spilled.push(new Blob(this.parts)); this.parts = []; this.partsBytes = 0; } }
     dosDateTime(d = new Date()) {
       const year = Math.max(1980, d.getFullYear());
       const dosTime = ((d.getHours() & 31) << 11) | ((d.getMinutes() & 63) << 5) | ((Math.floor(d.getSeconds() / 2)) & 31);
@@ -64,12 +107,14 @@ const EXPORTKIT = (() => {
       const blobCrc = async (b) => { let c = U32; for (let i = 0; i < b.size; i += SLICE) { this.abortIfNeeded(); c = crcUpdate(c, new Uint8Array(await b.slice(i, Math.min(b.size, i + SLICE)).arrayBuffer())); } return (c ^ U32) >>> 0; };
       if (isBlob(src) && wantDeflate && src.size > 0 && typeof CompressionStream !== 'undefined' && typeof TransformStream !== 'undefined' && src.stream) {
         // Blob grande comprimido (OBJ fuente): CRC y deflate en streaming; solo se retiene la salida comprimida.
-        uncompressed = src.size; let c = U32, clen = 0, reader = null; const out = [];
+        // La salida comprimida se guarda hasta saber su tamaño (va en el encabezado, antes de los datos): cada `spillBytes`
+        // pasa a un Blob (fuera de la memoria de JS) en vez de quedar entera en trozos sueltos (el KN5: ~la mitad de su tamaño).
+        uncompressed = src.size; let c = U32, clen = 0, reader = null, cur = [], pend = 0; const out = [];
         try {
           const tap = new TransformStream({ transform(chunk, ctl) { c = crcUpdate(c, chunk); ctl.enqueue(chunk); } });
           reader = src.stream().pipeThrough(tap).pipeThrough(new CompressionStream('deflate-raw')).getReader();
-          for (;;) { const r = await reader.read(); if (r.done) break; out.push(r.value); clen += r.value.length; if (this.checkAbort && this.checkAbort()) { try { await reader.cancel(); } catch (_) { } this.abortIfNeeded(); } }
-          crc = (c ^ U32) >>> 0;
+          for (;;) { const r = await reader.read(); if (r.done) break; cur.push(r.value); clen += r.value.length; pend += r.value.length; if (pend >= this.spillBytes && typeof Blob !== 'undefined') { out.push(new Blob(cur)); cur = []; pend = 0; } if (this.checkAbort && this.checkAbort()) { try { await reader.cancel(); } catch (_) { } this.abortIfNeeded(); } }
+          crc = (c ^ U32) >>> 0; for (const x of cur) out.push(x); cur = null;
           if (clen < uncompressed) { compChunks = out; method = 8; } else blobStore = src;
         } catch (e) {
           if (this.checkAbort && this.checkAbort()) throw e;
@@ -115,7 +160,12 @@ const EXPORTKIT = (() => {
       const progress = (end) => { if (this.onProgress) try { this.onProgress({ name, bytes: end, total, entries: this.entries.length + 1 }); } catch (_) { } };
       if (compChunks) {
         let done = 0;
-        for (let k = 0; k < compChunks.length; k++) { this.abortIfNeeded(); await this.write(compChunks[k]); done += compChunks[k].length; compChunks[k] = null; progress(done); }
+        for (let k = 0; k < compChunks.length; k++) {
+          const x = compChunks[k]; compChunks[k] = null;
+          if (isBlob(x)) { for (let i = 0; i < x.size; i += CH) { this.abortIfNeeded(); await this.write(new Uint8Array(await x.slice(i, Math.min(x.size, i + CH)).arrayBuffer())); } done += x.size; }
+          else { this.abortIfNeeded(); await this.write(x); done += x.length; }
+          progress(done);
+        }
       } else {
         for (let i = 0; i < total; i += CH) {
           this.abortIfNeeded();
@@ -179,12 +229,15 @@ const EXPORTKIT = (() => {
       if (this.closed) return;
       try { if (this.streamed && this.writer && this.writer.abort) await this.writer.abort(); } catch (_) { }
       try { if (this.streamed && this.writer && this.writer.close) await this.writer.close(); } catch (_) { }
-      this.writer = null; this.parts = []; this.closed = true;
+      this.writer = null; this.parts = []; this.spilled = []; this.partsBytes = 0; this.closed = true;
     }
     finalizeResult() {
       if (this.streamed) return { streamed: true, size: this.offset, handle: this.handle, zip64: this.zip64 };
-      const blob = new Blob(this.parts, { type: 'application/zip' });
-      return { streamed: false, size: blob.size, blob, zip64: this.zip64 };
+      if (this.result) return this.result;
+      const blob = new Blob(this.spilled.concat(this.parts), { type: 'application/zip' });
+      this.parts = []; this.spilled = []; this.partsBytes = 0; // el Blob ya tiene todo: no retener una segunda copia (EXPORT.last guarda el writer)
+      this.result = { streamed: false, size: blob.size, blob, zip64: this.zip64 };
+      return this.result;
     }
   }
 
@@ -229,7 +282,7 @@ const EXPORTKIT = (() => {
     };
   }
 
-  return { ZipStreamWriter, crc32, meshSignature, sameSignature, createStageClock };
+  return { ZipStreamWriter, crc32, meshSignature, sameSignature, createStageClock, createSha256, sha256Blob };
 })();
 const ZipStreamWriter = EXPORTKIT.ZipStreamWriter;
 if (typeof module !== 'undefined') module.exports = EXPORTKIT;
