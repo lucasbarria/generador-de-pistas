@@ -276,9 +276,8 @@ test('F2-cordón triangular: se mantiene (0,25–0,5 m de alto, 0,8–1,5 m de b
 // Parche propuesto (no aplicado: core.js fuera del alcance; ver docs/auditorias/FASE3_DECISIONES_LUCAS.md):
 // buscar cresta y pies por geometría. Probado en una copia: secs 161, phys 502, vis 502, roots 227,
 // debris 478 → este test pasa, y los otros 23 archivos de tests que usan core.js siguen igual.
-test('F2-detalle del cordón: piedras 3D con colisión, rastreras/hoyas en el monte y determinismo', {
-  todo: 'regresión demostrada: CDET indexa k4/k6/k9 y el perfil K2 denso deja 5 secciones con detalle; parche propuesto en FASE3_DECISIONES_LUCAS.md',
-}, () => {
+// Fase 3: CDET corregido en core.js (pies y cresta por geometría) → el test vuelve a ser normal.
+test('F2-detalle del cordón: piedras 3D con colisión, rastreras/hoyas en el monte y determinismo', () => {
   const a = Core.buildRoute(opts({ profileOnly: false, sideVis: true }));
   const b = Core.buildRoute(opts({ profileOnly: false, sideVis: true }));
   const cd = a.cordonDetalle;

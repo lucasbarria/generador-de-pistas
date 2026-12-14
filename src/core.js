@@ -1393,7 +1393,12 @@ const Core = (() => {
       const cf = CF[si][i] ?? 1;
       if (cf < 0.15) { CDET_ST.cuts++; continue; }       // corte real: el triángulo desaparece
       // v10: pie interior k4, cresta redondeada k6/k7, pie exterior k9 (antes 4/5/6)
-      const pI = P[4], pC = P[6], pO = P[9], base = pO[0] - pI[0], crest = pC[1] - Math.max(pI[1], pO[1]);
+      // Fase 3 (CDET, regresión): con el perfil denso K2 (25/26 puntos) k4/k6/k9 caen en la primera cara. Se buscan por
+      // geometría: cresta = punto más alto antes del faldón de 2 puntos; pies = lo más bajo a cada lado.
+      const Lc = P.length - 2; let kC = 2; for (let k = 2; k < Lc; k++) if (P[k][1] > P[kC][1]) kC = k;
+      let kI = kC; while (kI > 1 && P[kI - 1][1] <= P[kI][1]) kI--;
+      let kO = kC; while (kO + 1 < Lc && P[kO + 1][1] <= P[kO][1]) kO++;
+      const pI = P[kI], pC = P[kC], pO = P[kO], base = pO[0] - pI[0], crest = pC[1] - Math.max(pI[1], pO[1]);
       if (!(base > 0.4) || crest < 0.08) continue;
       CDET_ST.secs++;
       if (cf > 0.9 && crest > 0.12) { // descarta los cortes (gap=0,2): el triángulo aplanado no es un cordón medible
