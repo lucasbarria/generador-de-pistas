@@ -421,6 +421,20 @@ const BIBLIOTECA = (() => {
     return 'bark'; // tronco, tallos, ramas, corteza
   }
   const LEAF_SCALE = 2.3;
+  // VEG-05 (13/12/2026): el tope de 400 era UNO para todo (rocas, troncos caídos y árboles) y las rocas del cordón
+  // (dr 5–8 m) entraban primero; buildTrees, en cambio, deja de dibujar su versión procedural en los 400 árboles más
+  // cercanos ⇒ los árboles que quedaban afuera de la fusión no tenían geometría (hueco junto al camino).
+  // Ahora: árboles con su propio tope y, si buildTrees los marcó (full: 1), se fusionan EXACTAMENTE esos (los que no
+  // dibujó); rocas y troncos caídos (L_CAI) van aparte, con su tope (otrosMax, por defecto el mismo número).
+  // Prueba: tests/veg05_veg01_arboles.test.js.
+  function seleccionCercana(inst, fullDist, fullMax, otrosMax) {
+    const esArbol = i => !!ARBOLES[i.tipo] && i.tipo !== 'L_CAI', porDr = (a, b) => a.dr - b.dr;
+    const cerca = inst.filter(i => i && i.dr != null && i.dr <= fullDist);
+    const arb = cerca.filter(esArbol), otros = cerca.filter(i => !esArbol(i));
+    const marcados = inst.some(i => i && esArbol(i) && i.full != null);
+    const arbSel = marcados ? arb.filter(i => i.full === 1) : arb.sort(porDr).slice(0, fullMax);
+    return arbSel.concat(otros.sort(porDr).slice(0, otrosMax != null ? otrosMax : fullMax));
+  }
   async function instanciasAMallas(tramo, opts) {
     const o = opts || {}, fullDist = o.fullDist != null ? o.fullDist : 40, fullMax = o.fullMax != null ? o.fullMax : 400;
     // 09/12 (Lucas): árboles inclinados por el viento dominante del oeste y barba de viejo (Usnea) colgando de las ramas.
@@ -429,7 +443,7 @@ const BIBLIOTECA = (() => {
     const inst = (tramo && tramo.bibInstancias) || [];
     if (!inst.length) return { meshes: [], fusionadas: 0, lejos: 0, faltantes: [] };
     // cerca del camino, las más cercanas primero (mismo criterio LOD que buildTrees)
-    const cerca = inst.filter(i => i.dr != null && i.dr <= fullDist).sort((a, b) => a.dr - b.dr).slice(0, fullMax);
+    const cerca = seleccionCercana(inst, fullDist, fullMax, o.otrosMax);
     const porTipo = new Map(), faltantes = [];
     for (const i of cerca) {
       const A = ARBOLES[i.tipo], rc = ROCAS[i.tipo];

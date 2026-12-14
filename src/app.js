@@ -5972,6 +5972,9 @@ async function rebuild(keepCam) {
       castorAt: o.castor > 0 ? ((memo) => (x, y) => { const key = Math.round(x / 10) + ',' + Math.round(y / 10); if (memo.has(key)) return memo.get(key); if (B.landAt(x, y) !== 'wood') { memo.set(key, 0); return 0; } let w = 0; for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; for (const r of [12, 25, 35]) { const l = B.landAt(x + Math.cos(a) * r, y + Math.sin(a) * r); if (l === 'water' || l === 'wetland') { w = Math.max(w, 1 - r / 45); } } } const r0 = w * (o.castor >= 2 ? 0.8 : 0.4); memo.set(key, r0); return r0; })(new Map()) : null,
       // Fase 2: grilla menos alineada y franja del camino con claros (evita "paredes" de arbustos).
       seed: vegSeed, jitter: 1.35, edgeBoost: 3, edgeShrub: 0.55,
+      // VEG-01 (13/12): límite del bosque (el mismo SIDECAT.treeline que usan costados y horizonte), solo en proyectos nuevos
+      // (S.patronesV2): una pista guardada antes conserva sus árboles.
+      treeline: S.patronesV2 !== false && Number.isFinite(B.lat0) ? { tl: SIDECAT.treeline(B.lat0), h0: B.h0 || 0 } : null,
       ter, bbox: B.bbox, res: o.res, segs: res.segs, base: 3, maxTrees: o.density <= 0 ? 0 : ({ 0.5: 30000, 1: 60000, 1.8: 100000 }[o.density] || 60000),
       spacingAt: (x, y) => { if (CARVE && CARVE(x, y) > 0.3) return 0; if (res && res.accessPts && res.accessPts.some(a => Math.abs(a.x - x) < a.r && Math.abs(a.y - y) < a.r)) return 0; if (obCleared(x, y)) return 0; if (OCC.some(q => Math.abs(q.c[0] - x) < q.R && Math.abs(q.c[1] - y) < q.R)) return 0; const sp = SP[B.landAt(x, y)]; return sp && o.density > 0 ? sp / Math.sqrt(o.density) : 0; }, // densidad 0 = sin árboles (estepa)
       kindAt: (x, y, h) => {
@@ -5988,6 +5991,7 @@ async function rebuild(keepCam) {
     if (tr.trunks) log(`${tr.trunks.toLocaleString()} árboles cerca del camino con tronco sólido (se choca).`);
     { const tris = tag => tr.meshes.filter(m => m.name.startsWith('TREES_' + tag)).reduce((q, m) => q + m.f.length, 0);
       log(`Bosque 3D: ${tr.n3d.toLocaleString()} árboles con tronco, ramas y racimos con volumen (hasta 40 m del camino), ${tr.nSimple.toLocaleString()} en 3D simplificado (hasta 200 m), ${tr.nShrub.toLocaleString()} arbustos con tallos y ${tr.nLogs} troncos caídos. Lejos (más de 320 m de la cámara) quedan láminas livianas, que a esa distancia no se distinguen. Assetto Corsa cambia de nivel solo con la distancia (lodIn/lodOut).`);
+    if (tr.nSobreLimite || tr.nFranja) log(`Límite del bosque (~${Math.round(SIDECAT.treeline(B.lat0))} m s. n. m.): sin árboles por encima; ${tr.nFranja.toLocaleString()} árboles más bajos y ralos en la franja de transición.`);
       log(`Control de calidad del bosque: troncos 3D ✓ · copas de racimos en varias direcciones ✓ · árboles de láminas visibles a menos de 320 m: ${tr.planesNear ? tr.planesNear + ' (de cerca se ven planos; no es un error)' : 'ninguno ✓'} · triángulos: cerca ${(tris('A0') / 1e3).toFixed(0)} mil, media ${((tris('A1') + tris('B1')) / 1e3).toFixed(0)} mil, lejos ${((tris('A2') + tris('B2') + tris('C2')) / 1e3).toFixed(0)} mil.`, tr.planesNear ? 'warn' : 'ok'); } // 10/12: aviso, no error (los usuarios lo leían como falla)
     log(`Vegetación: ${tr.count.toLocaleString()} árboles${tr.candidates > tr.count ? ' (se alcanzó el máximo; bajá la densidad o achicá la zona para más detalle)' : ''}.`);
     { const citadas = AB_REF.photos.filter(p => p.status === 'confirmada' && VEGCLASS.foto(p) && VEGCLASS.foto(p).nivel === 'identificada').length;

@@ -2272,6 +2272,12 @@ const Core = (() => {
     };
     const rd = roadDistFn(o.segs, true), base = o.base || 4, cand = [], CL = o.clear || 3;
     const seed = o.seed | 0; // Fase 2: semilla opcional por tramo; 0 conserva el patrón histórico
+    // VEG-01 (13/12/2026): límite del bosque. o.treeline = { tl: altura del límite (m s. n. m., SIDECAT.treeline), h0: altura
+    // del origen local }. Arriba de tl ± 60 m (ruido de ~150 m, el borde no es una curva de nivel) no hay árboles; en la franja
+    // de 80 m por debajo quedan cada vez menos y más bajos (hasta 0,4 de la altura) y, pegado al límite, achaparrados (forma
+    // de arbusto, como la lenga achaparrada del límite en Tierra del Fuego). Sin o.treeline (proyectos guardados antes) no cambia nada.
+    const TL = o.treeline && Number.isFinite(+o.treeline.tl) ? { tl: +o.treeline.tl, h0: +o.treeline.h0 || 0, franja: o.treeline.franja > 0 ? +o.treeline.franja : 80, ruido: o.treeline.ruido >= 0 ? +o.treeline.ruido : 60 } : null;
+    let nSobreLimite = 0, nFranja = 0;
     // Tarea B (24/11/2026): Biblioteca claude_v1. La DISTRIBUCIÓN no cambia: se sortea la
     // variante/escala/giro de cada árbol colocado y se registra SOLO la instancia
     // (posición/tipo/variante/escala/giro, regla de peso del catálogo); las mallas OBJ se
@@ -2289,7 +2295,12 @@ const Core = (() => {
         const r0 = hash2(gx, gy, 1 + seed), [x, y] = treeCell(gx, gy, base, seed, o.jitter);
         const t = hAt(x, y); if (!t || t.slope > 1.3) continue;
         const sp = o.spacingAt(x, y, t.h, t.slope); if (!sp) continue;
-        let kind = o.kindAt(x, y, t.h);
+        let kind = o.kindAt(x, y, t.h), hs = 1;
+        if (TL) { // VEG-01
+          const lim = TL.tl + (vn2c(x / 150, y / 150, 31 + seed) - 0.5) * 2 * TL.ruido, f = (t.h + TL.h0 - (lim - TL.franja)) / TL.franja;
+          if (f >= 1) { nSobreLimite++; continue; }
+          if (f > 0) { if (hash2(gx, gy, 7 + seed) < 0.75 * f) continue; hs = 1 - 0.6 * f; if (f > 0.6 && hash2(gx, gy, 8 + seed) < (f - 0.6) / 0.4) kind = 2; nFranja++; }
+        }
         const dr = rd(x, y, 120);
         // franja pegada al camino: monte bajo denso (como en los caminos de bosque reales)
         // dr = distancia desde la línea libre (fin de la cuneta, o la berma donde no hay cuneta)
@@ -2301,7 +2312,7 @@ const Core = (() => {
         if (r0 > dens) continue;
         if (edge && dr < CL + 0.7 && treeEdgeShrub(gx, gy, seed, o.edgeShrub)) kind = 2; else if (dr < CL) continue;
         if (dr < 0) continue; // no dentro de la cuneta
-        cand.push([x, y, t.h, kind, hash2(gx, gy, 4 + seed), hash2(gx, gy, 5 + seed), r0 * (1 + Math.max(0, Math.min(dr, 140) - 40) / 50), edge && kind === 2]);
+        cand.push([x, y, t.h, kind, hash2(gx, gy, 4 + seed), hash2(gx, gy, 5 + seed), r0 * (1 + Math.max(0, Math.min(dr, 140) - 40) / 50), edge && kind === 2, hs]);
       }
       if ((prv = yieldIfOver(t0v)) != null) { if (progress) progress(0.4 * gyI / gyTot); await prv; t0v = performance.now(); }
     }
@@ -2348,7 +2359,7 @@ const Core = (() => {
         if (back) M.f.push([b, b + 2, b + 1], [b, b + 3, b + 2]); else M.f.push([b, b + 1, b + 2], [b, b + 2, b + 3]); } };
     const leafSlot = (kind, r) => kind === 0 ? 3 : kind === 2 ? 2 : r < 0.5 ? 0 : 1;
     // lenga / ñire (latifoliada): tronco con base ensanchada, inclinación y curva; ramas principales en pisos; ramitas; racimos en las puntas
-    const broadleaf = (t, full, BM, LM) => { G0 = t[2]; const [x, y, h, , ra, rb] = t, age = R(x, y, 21), Ht = age < 0.3 ? 4 + ra * 4 : age < 0.9 ? 11 + ra * 9 : 19 + ra * 6, z0 = h - 0.25;
+    const broadleaf = (t, full, BM, LM) => { G0 = t[2]; const [x, y, h, , ra, rb] = t, age = R(x, y, 21), Ht = (age < 0.3 ? 4 + ra * 4 : age < 0.9 ? 11 + ra * 9 : 19 + ra * 6) * (t[8] || 1), z0 = h - 0.25;
       const r0 = 0.08 + Ht * (age > 0.9 ? 0.02 : 0.015), lx = (R(x, y, 22) - 0.5) * Ht * 0.07, ly = (R(x, y, 23) - 0.5) * Ht * 0.07, TT = Ht * 0.62, cb = Ht * (0.28 + 0.14 * rb), Wc = Ht * (0.6 + 0.3 * ra);
       const NS = full ? 6 : 3, spine = [], rad = []; for (let i = 0; i <= NS; i++) { const f = i / NS, bend = Math.sin(f * Math.PI) * 0.06 * Ht * (R(x, y, 24) - 0.5); spine.push([x + lx * f * f + bend, y + ly * f * f - bend * 0.5, z0 + TT * f]); rad.push(r0 * (i === 0 ? 1.35 : 1 - 0.55 * f)); }
       tube(BM, spine, rad, full ? 8 : 5, 2.5);
@@ -2371,7 +2382,7 @@ const Core = (() => {
       for (let j = 0; j < (full ? 9 : 6); j++) { const q = R(x, y, 150 + j), a = j * 2.4 + rb * 6, rr = RC * (0.15 + 0.35 * q); leaf(LM, [C[0] + Math.cos(a) * rr, C[1] + Math.sin(a) * rr, C[2] + (R(y, x, 160 + j) - 0.3) * (Ht - cb) * 0.4], sz0 * (1.1 + 0.4 * q), a + 1.2, 0.35 + 0.5 * R(x, j, 170), slot, C, RC); }
       return Ht; };
     // conífera (raras en Patagonia sur): tronco recto y verticilos de ramas que caen
-    const conifer = (t, full, BM, LM) => { G0 = t[2]; const [x, y, h, , ra, rb] = t, Ht = 7 + ra * 11, z0 = h - 0.25, r0 = 0.1 + Ht * 0.013;
+    const conifer = (t, full, BM, LM) => { G0 = t[2]; const [x, y, h, , ra, rb] = t, Ht = (7 + ra * 11) * (t[8] || 1), z0 = h - 0.25, r0 = 0.1 + Ht * 0.013;
       tube(BM, [[x, y, z0], [x, y, z0 + Ht * 0.5], [x, y, z0 + Ht]], [r0 * 1.3, r0 * 0.7, 0.02], full ? 7 : 4, 2.5);
       const C = [x, y, z0 + Ht * 0.55], NW = full ? Math.round(Ht / 1.1) : 4;
       for (let k = 0; k < NW; k++) { const f = 0.25 + 0.72 * k / NW, z = z0 + Ht * f, Rr = Ht * 0.24 * (1 - f) + 0.4, nwh = full ? 5 : 3;
@@ -2385,7 +2396,7 @@ const Core = (() => {
         for (let j = 0; j < 3; j++) { const u = 0.45 + 0.28 * j, c = [x + (e[0] - x) * u + (R(k, j, 120) - 0.5) * 0.4, y + (e[1] - y) * u + (R(j, k, 121) - 0.5) * 0.4, z0 + (e[2] - z0) * u]; leaf(LM, c, Ht * (0.45 + 0.25 * R(k, j, 122)), az + j, 0.5 + 0.9 * R(j, k, 123), 2, C, Ht * 0.5); } }
       return Ht; };
     // lámina cruzada para lo lejano (con normales de volumen, sin bordes negros)
-    const card = (t, M) => { const [x, y, h, kind, ra, rb, , edgeB] = t, Ht = kind === 2 ? (edgeB ? 2.2 + ra * 2.4 : 1.2 + ra * 1.5) : kind === 0 ? 7 + ra * 9 : 6 + ra * 7, W = kind === 0 ? Ht * 0.68 : kind === 1 ? Ht * 0.85 : Ht * 1.3;
+    const card = (t, M) => { const [x, y, h, kind, ra, rb, , edgeB] = t, Ht = kind === 2 ? (edgeB ? 2.2 + ra * 2.4 : 1.2 + ra * 1.5) : (kind === 0 ? 7 + ra * 9 : 6 + ra * 7) * (t[8] || 1), W = kind === 0 ? Ht * 0.68 : kind === 1 ? Ht * 0.85 : Ht * 1.3;
       const sl = kind === 1 ? (ra > 0.5 ? 3 : 1) : kind, u0 = sl / 4 + 0.006, u1 = (sl + 1) / 4 - 0.006, ang = rb * Math.PI, z0 = h - 0.3;
       for (const a of [ang, ang + Math.PI / 2]) { const dx = Math.cos(a) * W / 2, dy = Math.sin(a) * W / 2, b = M.v.length, nn = (px, py, pz) => { const ex = px - x, ey = py - y, ez = pz - (z0 + Ht * 0.55) + W * 0.3, L = Math.hypot(ex, ey, ez) || 1; return [ex / L, ey / L, ez / L]; };
         for (const back of [0, 1]) { const c = M.v.length; M.v.push([x - dx, y - dy, z0], [x + dx, y + dy, z0], [x + dx, y + dy, z0 + Ht], [x - dx, y - dy, z0 + Ht]); M.uv.push([u0, 0.004], [u1, 0.004], [u1, 0.992], [u0, 0.992]);
@@ -2411,10 +2422,13 @@ const Core = (() => {
       if (bib && bibRng) {
         try {
           let sw = bib.sortearArbol(kind === 2 || (!dead && bibRng() < 0.5) ? 'NIRE' : 'L_REN', bibRng); /* 10/12: ñire arreglado (UV de hojas y pie centrado): mitad ñire tupido, mitad lenga cerca del camino */ if (sw.tipo === 'L_REN' && !dead) sw.escala = +(sw.escala * 0.8).toFixed(3); if (dead) sw = bib.sortearArbol('L_REN', bibRng, { seca: true }); /* 08/12 (Lucas: árbol pelado feo): L_ADU sale ralo y espinoso, va L_REN tupido */ for (let k = 0; k < 6 && sw.seca && dr < 45 && !dead; k++) sw = bib.sortearArbol('L_REN', bibRng); // 03/12 (Lucas): nada de árboles secos pelados cerca del camino
-          bibInst.push({ x: +x.toFixed(2), y: +y.toFixed(2), z: +h.toFixed(2), tipo: sw.tipo, variante: sw.variante, escala: sw.escala, giro: sw.giro, dr: +dr.toFixed(1) });
+          if (t[8] < 1) sw.escala = +(sw.escala * t[8]).toFixed(3); // VEG-01: más bajos cerca del límite del bosque
+          const ins = { x: +x.toFixed(2), y: +y.toFixed(2), z: +h.toFixed(2), tipo: sw.tipo, variante: sw.variante, escala: sw.escala, giro: sw.giro, dr: +dr.toFixed(1) };
+          bibInst.push(ins);
           // v17 (Claude 30/11, Lucas: "los árboles no son los que hiciste"): dentro de 40 m (y hasta 400, mismo criterio que
           // BIBLIOTECA.instanciasAMallas) el árbol lo pone la biblioteca; no se dibuja ADEMÁS el procedural encima.
-          if (dr <= 40 && nBibFull < 400) { bibFull = true; nBibFull++; }
+          // VEG-05: la instancia queda marcada (full) y la fusión toma exactamente esas, con un tope aparte para rocas y troncos.
+          if (dr <= 40 && nBibFull < 400) { bibFull = true; nBibFull++; ins.full = 1; } else ins.full = 0;
           if (typeof window !== 'undefined' && window.__bibDebug) window.__bibDebug.pushed++; // dr: distancia al camino, para el LOD de la fusi?n
         } catch (e) { if (typeof window !== 'undefined' && window.__bibDebug) { window.__bibDebug.errors.push(String(e && e.message || e)); } }
       }
@@ -2451,7 +2465,7 @@ const Core = (() => {
     } finally { leanTree(t, leanMs); } }
     // control de calidad: dentro de 40 m del camino no debe quedar ningún árbol de láminas visible de cerca
     const planesNear = ranked.filter(([t, dr]) => dr <= 40).length - Math.min(AMAX, ranked.filter(([t, dr]) => dr <= 40).length);
-    return { meshes, count: list.length, candidates: cand.length, trunks: walls.reduce((a, m) => a + m.f.length / 16, 0), n3d, nLogs, nSimple, nCard, nShrub, planesNear, season, nCastor,
+    return { meshes, count: list.length, candidates: cand.length, trunks: walls.reduce((a, m) => a + m.f.length / 16, 0), nSobreLimite, nFranja, n3d, nLogs, nSimple, nCard, nShrub, planesNear, season, nCastor,
       bibInstancias: bibInst.length ? bibInst : undefined }; // Tarea B: SOLO posición/tipo/variante/escala/giro
   }
 
