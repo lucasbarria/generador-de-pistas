@@ -898,7 +898,8 @@ const TEXDEF = {
   banner: { col: [200, 200, 200], amp: 0 }, bconc: { col: [154, 152, 144], amp: 0 }, brail: { col: [190, 195, 198], amp: 0 }, bwall: { col: [217, 210, 194], amp: 0 }, broofr: { col: [150, 46, 36], amp: 0 }, broofb: { col: [44, 78, 130], amp: 0 }, broofg: { col: [52, 104, 64], amp: 0 }, broofs: { col: [150, 150, 146], amp: 0 }, fpost: { col: [107, 90, 68], amp: 0 }, fwire: { col: [74, 74, 70], amp: 0 }, fgate: { col: [123, 100, 72], amp: 0 }, ditch: { col: [74, 70, 46], amp: 24 }, verge: { col: [120, 112, 92], amp: 22 }, bark: { col: [84, 62, 44], amp: 20, rows: true }, boulder: { col: [128, 124, 116], amp: 30 },
 };
 const ROAD_KEYS = ['ROAD', 'STONY', 'GRAVEL', 'CLAY', 'WET', 'LOOSE', 'MUD', 'SNOW', 'ICE'];
-$('#surfKey').innerHTML = ROAD_KEYS.map(k => `<option value="${k}">${SURF[k].name} (agarre ${Math.round(SURF[k].mu * 100)}%)</option>`).join('');
+function surfKeyOpciones() { return ROAD_KEYS.map(k => `<option value="${k}">${escHtml(SURF[k].name)} (agarre ${Math.round(SURF[k].mu * 100)}%)</option>`).join(''); } // 14/12: se rearma después de cargar parametros_fisicos.json (mostraba agarres viejos)
+$('#surfKey').innerHTML = surfKeyOpciones();
 $('#surfKey').value = ROAD_KEYS.includes('GRAVEL') ? 'GRAVEL' : ROAD_KEYS[0]; $('#surfKey').addEventListener('change', () => { $('#surfKey').dataset.manual = '1'; });
 
 // ---------- Texturas procedurales ----------
@@ -4896,6 +4897,7 @@ if (PHYS && PHYS.pisos) RGMASK.loadFloors(PHYS.pisos);
 // superficies físicas de cada piso (Etapa 5, PROVISIONALES): agarre, frenado y vibración desde el archivo de parámetros
 if (PHYS && PHYS.superficies) for (const [k, v] of Object.entries(PHYS.superficies)) if (SURF[k] && v && typeof v === 'object' && 'friction' in v) {
   SURF[k].mu = +v.friction; SURF[k].damp = +v.damping; SURF[k].sin = [+v.sin_height, +v.sin_length]; if ('dirt_additive' in v) SURF[k].dirtAdd = +v.dirt_additive; if (v.tipo_csp) { SURF[k].csp = v.tipo_csp; SURF[k].cspMod = v.modificador_csp || 'REGULAR'; } if (MATDEF[k]) MATDEF[k].phys = SURF[k]; }
+{ const sk = typeof document !== 'undefined' ? $('#surfKey') : null; if (sk) { const v = sk.value; sk.innerHTML = surfKeyOpciones(); if (v) sk.value = v; } } // 14/12: agarres reales del json en el selector
 const PHYSG = {
   ent(k) { return (PHYS && ((PHYS.geometria && PHYS.geometria[k]) || (PHYS.costados && PHYS.costados[k]) || (k === 'curvas' && PHYS.curvas))) || {}; },
   val(k, f, def) { const o = this.ent(k)[f]; const v = o && typeof o === 'object' ? +o.valor : +o; return isFinite(v) ? v : def; },
