@@ -73,6 +73,10 @@ const DIAG = (function () {
 DIAG.instalar(typeof window !== 'undefined' ? window : null, m => logLinea(m, 'err'));
 const tick = () => new Promise(r => setTimeout(r, 0));
 // progreso de generar en la barra de estado (#prog), si existe
+// REN-05: memoria de JS de la pestaña (solo Chrome tiene performance.memory). Entre etapas de generar: si lo usado pasa el 92 %
+// del tope se corta con un mensaje claro (EXPORTKIT.memoriaGenerar) en vez de terminar en «Sin memoria» o una pestaña colgada.
+const memJS = () => { const m = typeof performance !== 'undefined' && performance.memory; return m && m.jsHeapSizeLimit ? { limiteMB: m.jsHeapSizeLimit / 1048576, usadoMB: m.usedJSHeapSize / 1048576 } : null; };
+function memGenCheck(etapa) { const m = memJS(); if (!m) return; const r = EXPORTKIT.memoriaGenerar({ km: LARGO.km, ...m }); if (r.nivel === 'corte') throw new Error(r.texto + ` (etapa: ${etapa})`); }
 const genProg = t => { const e = typeof document !== 'undefined' && document.getElementById('prog'); if (e) e.textContent = t; };
 const D2R = Math.PI / 180;
 
@@ -3281,7 +3285,8 @@ async function generate() {
   try { await REFS.load(); } catch (e) { }
   if (S.mode === 'route' && S.routeGeom && S.routeGeom.length > 1) { const km = routeLen(); kmCheck(km);
     if (km > MAX_KM) throw new Error(`El recorrido mide ${km.toFixed(1)} km y el máximo es ${MAX_KM} km por tramo: más largo, el navegador se queda sin memoria y se tilda. Acortalo o dividilo en dos tramos.`);
-    largoSet(km); if (km > WARN_KM) log(`Tramo largo (${km.toFixed(1)} km): perfil liviano (costados 256×4096, piedritas y matas 3D al 40 %). Puede tardar unos ${Math.ceil(km * 0.25)} min en generar y más en exportar. No cierres la pestaña.`); }
+    largoSet(km); { const mm = memJS(), mg = mm && EXPORTKIT.memoriaGenerar({ km, limiteMB: mm.limiteMB }); if (mg && mg.nivel === 'aviso') log(mg.texto, 'warn'); }
+    if (km > WARN_KM) log(`Tramo largo (${km.toFixed(1)} km): perfil liviano (costados 256×4096, piedritas y matas 3D al 40 %). Puede tardar unos ${Math.ceil(km * 0.25)} min en generar y más en exportar. No cierres la pestaña.`); }
   else largoSet(0);
   aplicarVariante(); autoRegion();
   await PRESETS.apply();
@@ -5916,7 +5921,7 @@ async function rebuild(keepCam) {
     { const ra = { ...routeArgs, ...editFns(o, S.lastTotal, B.closed), cache: S.live.cache }; res = await Core.buildRouteAsync(ra, () => genProg('Construyendo el camino…'));
       // v10: refuerzo desde la app (sin tocar core.js): piedras 3D que quedaron en el borde de la huella o
       // dentro de ella en curva se recortan con el mismo RGMASK que pinta y hunde el camino.
-      V10.pruneStones(res);
+      V10.pruneStones(res); memGenCheck('camino');
       if (res.sideBands) { const t0 = performance.now(); let npSide = 0; if (!DEFER.active) npSide = await paintSideBandsAsync(res); else DEFER.side = res; log(`Costados: ${DEFER.active ? 'pintado diferido al export' : npSide + ''} bandas de 100 m con las texturas de las fotos a escala real (ripio suelto, canal, cordón con terrones, banquina de tierra con piedras, pasto), límites irregulares en ${((performance.now() - t0) / 1000).toFixed(1)} s.`); }
       // Etapa 6: tipo de borde (A/B/C/D) de cada lado cada 2 m, para el mapa del tramo y las capturas
       if (ra.__bordesTipos) { res.bordes = { izq: ra.__bordesTipos[0], der: ra.__bordesTipos[1], dist: res.dist.slice(), seed: (typeof bordeSeed === 'function' ? bordeSeed() : 1), semilla_bordes: (typeof bordeSeed === 'function' ? bordeSeed() : 1) }; const cnt = { izq: {}, der: {} };
@@ -5943,6 +5948,7 @@ async function rebuild(keepCam) {
       if (!DEFER.active && st && st.lib) log(`Camino con la tira de tu biblioteca (${PACK.items.filter(i => i.role === 'road_strip' || i.role === 'road_loose').map(i => i.name).join(', ')}): las huellas de la textura caen sobre las huellas de la malla, y baches y charcos se pintan donde está la geometría.`, 'ok');
       if (TEX.bank && PACK.on) log(`Taludes con la tira de barranco de tu biblioteca (${(PACK.items.find(i => i.cv === TEX.bank.__src) || {}).name || ''}).`, 'ok');
       if (!DEFER.active && st) log(`Textura del camino: ${st.n} tramos de ${STRIP_LEN} m · ${Math.round(st.real * 100)}% de ortofoto real, ${Math.round((1 - st.real) * 100)}% generado (ripio sin patrón repetido, huellas y piedras en los bordes).`); } catch (e) { log('Textura del camino: ' + e.message, 'err'); } }
+    memGenCheck('textura del camino');
     meshes.push(...res.meshes, ...cattleMeshes(res), ...barrierMeshes(res), ...tunnelMeshes(res)); length = res.total; outline = [res.C];
     res.sideJ = [];
     if (S.side.length) {
@@ -6007,7 +6013,7 @@ async function rebuild(keepCam) {
       return LAND_SURF[lc] || null;
     },
   };
-  const ter = await Core.buildTerrain(terOpts, p => { $('#prog').textContent = `Terreno ${(p * 100).toFixed(0)}%`; });
+  const ter = await Core.buildTerrain(terOpts, p => { $('#prog').textContent = `Terreno ${(p * 100).toFixed(0)}%`; }); memGenCheck('terreno');
   if (B.mode === 'route') S.live.terOpts = terOpts; else S.live = null;
   meshes.push(...ter.meshes);
   // texturas del terreno: solo materiales internos, mezclados según suelo, pendiente, altura y cercanía a ríos
@@ -6020,7 +6026,7 @@ async function rebuild(keepCam) {
     S.terrMap = st.ml ? { x0: B.bbox.minx, y0: B.bbox.miny, res: o.res, CH: ter.CH, size: ter.CH * o.res } : null;
     if (S.terrMap) { const re = sideToTerrain(meshes); meshes.length = 0; meshes.push(...re); }
   } catch (e) { log('Texturas del terreno: ' + e.message, 'err'); }
-  let wallN = 0; const wallCounter = () => ++wallN;
+  memGenCheck('pintar el terreno'); let wallN = 0; const wallCounter = () => ++wallN;
   if (CARVE) { meshes.push(...waterMeshes(S.water, ter, B.bbox, o.res)); }
   if (B.mode === 'route' && S.crossings && S.crossings.some(b => b.bridge)) { meshes.push(...bridgeMeshes(res, S.crossings, wallCounter)); res.bridges = S.crossings.filter(b => b.bridge && b.d != null); info.notes = paceNotes(res, info.grip); }
   let rk = null;
@@ -6176,7 +6182,7 @@ async function rebuild(keepCam) {
   if (B.mode === 'route' && $('#horizonte') ? $('#horizonte').checked : B.mode === 'route') { try { await buildHorizon(B, o, res, ter, meshes); } catch (e) { log('Horizonte: ' + e.message, 'err'); console.error(e); } }
   let tr = null;
   if (o.veg) {
-    log('Plantando vegetación…'); await tick();
+    memGenCheck('piedras, matas y horizonte'); log('Plantando vegetación…'); await tick();
     const SP = { wood: 3.6, scrub: 11, wetland: 12, grass: 70, urban: 28, farmland: 150, rock: 70, none: 90 };
     const frac = (x, y) => { const s = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return s - Math.floor(s); };
     // Fase 2: semilla estable por tramo (lat/lon del centro) y evidencia fotográfica del piloto Aguas Blancas.
@@ -7661,7 +7667,7 @@ function pvAdd(m) {
   if (m.n && m.n.length === m.v.length) { const nr = new Float32Array(m.n.length * 3); m.n.forEach((q, i) => { nr[i * 3] = q[0]; nr[i * 3 + 1] = q[2]; nr[i * 3 + 2] = -q[1]; }); g.setAttribute('normal', new THREE.BufferAttribute(nr, 3)); } else g.computeVertexNormals();
   const mesh = new THREE.Mesh(g, pvMat(m.mat));
   // Fase 2: aoMap de Three.js r128 lee uv2. Se copia de uv sólo cuando el material lo necesita (no toca la geometría exportable).
-  if (mesh.material.aoMap && !g.getAttribute('uv2')) g.setAttribute('uv2', new THREE.BufferAttribute(new Float32Array(uv), 2));
+  if (mesh.material.aoMap && !g.getAttribute('uv2')) g.setAttribute('uv2', new THREE.BufferAttribute(uv, 2)); // REN-05: mismo arreglo que uv (nadie los escribe por separado): sin copia
   mesh.userData.src = m; if (m.pvHide || m.physOnly) mesh.visible = false; mesh.receiveShadow = true; mesh.castShadow = !/^(TERRAIN|terrain|WATER|SKY)/i.test(m.name || '') && m.mat !== 'line' && !isSideVisMesh(m); if (mesh.castShadow && mesh.material.alphaTest > 0 && mesh.material.map) mesh.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: mesh.material.map, alphaTest: mesh.material.alphaTest }); PV.group.add(mesh); PV.byMesh.set(m, mesh);
   if (m.terrain) PV.terrain.push({ mesh, src: m, mat: mesh.material });
   return mesh;
@@ -7744,7 +7750,7 @@ function pvSafeStep() {
 function pvRebuildMats() {
   if (!PV.byMesh) return;
   if (PV.mats) { for (const k in PV.mats) pvDispose(PV.mats[k]); PV.mats = {}; }
-  for (const [m, mesh] of PV.byMesh) { const nm = pvMat(m.mat); if (PV.satMat && mesh.material === PV.satMat) continue; mesh.material = nm; if (mesh.material.aoMap && !mesh.geometry.getAttribute('uv2') && mesh.geometry.getAttribute('uv')) mesh.geometry.setAttribute('uv2', new THREE.BufferAttribute(new Float32Array(mesh.geometry.getAttribute('uv').array), 2)); }
+  for (const [m, mesh] of PV.byMesh) { const nm = pvMat(m.mat); if (PV.satMat && mesh.material === PV.satMat) continue; mesh.material = nm; if (mesh.material.aoMap && !mesh.geometry.getAttribute('uv2') && mesh.geometry.getAttribute('uv')) mesh.geometry.setAttribute('uv2', new THREE.BufferAttribute(mesh.geometry.getAttribute('uv').array, 2)); }
   for (const t of PV.terrain || []) t.mat = pvMat(t.src.mat);
   PV.invalidate(3);
 }
