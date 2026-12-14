@@ -3285,51 +3285,72 @@ function raiseSection(e, dist, h, hAt) {
     else if (d > e.d1 && d < e.d1 + fz) { const w = sm5(1 - (d - e.d1) / fz); out[i] = h[i] + (B + s * (d - e.d1) - h[i]) * w; } }
   return out;
 }
-// GEO-07: salto con rampa de despegue real (forma 'rampa'). Los saltos sin `forma` (proyectos viejos) siguen con la loma
-// suavizada de antes, para no cambiar pistas guardadas. Parámetros (m y %): h = altura del labio, len = rampa de entrada,
-// lip = pendiente del labio (%), land = recepción, rec = pendiente al empezar la recepción (%).
+// GEO-07: salto con rampa de despegue real. Los saltos sin `forma` (o con una forma desconocida) siguen con la loma
+// suavizada de siempre: es la forma POR DEFECTO de los saltos nuevos y la de los proyectos guardados (no cambia la pista).
+// Formas opcionales (Fase 3: se eligen en el editor 3D):
+//  'rampa'      rampa de entrada hasta un labio con pendiente y recepción cúbica que arranca con la pendiente rec.
+//  'meseta'     igual que la rampa, con una meseta plana de `top` m entre el labio y la recepción (tabletop).
+//  'progresiva' rampa con labio y recepción quíntica: llega al camino con pendiente Y curvatura cero (la compresión entra
+//               de a poco, sin el escalón de curvatura al pie de la recepción cúbica).
+// Parámetros (m y %): h = altura del labio, len = rampa de entrada, lip = pendiente del labio (%), land = recepción,
+// rec = pendiente al empezar la recepción (%), top = meseta (m, solo 'meseta'; por defecto len / 4).
 // Rampa: cúbica de Hermite que arranca tangente al camino y sube hasta el labio con la pendiente pedida (siempre cóncava:
-// lip entre 1,5·h/len y 3·h/len; si se pide más empinado, la rampa se acorta). Recepción: cúbica que baja del labio con la
-// pendiente rec y llega al camino tangente; se alarga sola hasta que la curvatura no pase de SALTO_KMAX (quiebre ≤ 7 % cada 2 m).
+// lip entre 1,5·h/len y 3·h/len; si se pide más empinado, la rampa se acorta). Recepción: baja del labio con la pendiente
+// rec y llega al camino tangente; se alarga sola hasta que la curvatura no pase de SALTO_KMAX (quiebre ≤ 7 % cada 2 m).
 const SALTO_KMAX = 0.035;
+const SALTO_FORMAS = ['rampa', 'meseta', 'progresiva'];
 function saltoGeo(e) {
+  const prog = e.forma === 'progresiva';
   const h = Math.max(0, +e.h || 0), len0 = Math.max(1, +e.len || 24);
   let sLip = e.lip != null ? Math.max(0, +e.lip / 100) : 3 * h / len0; sLip = Math.max(sLip, 1.5 * h / len0);
   const len = Math.max(0.5, Math.min(len0, 3 * h / Math.max(1e-6, sLip)));
-  const kRec = (L, sL) => Math.max(Math.abs(-6 * h + 4 * sL * L), Math.abs(6 * h - 2 * sL * L)) / (L * L);
-  const sRec = L => { const v = e.rec != null ? Math.abs(+e.rec) / 100 : 1.5 * h / L; return Math.max(1.5 * h / L, Math.min(3 * h / L, v)); };
+  // curvatura máxima de la recepción (cúbica: en las puntas; quíntica: se busca en 41 puntos)
+  const q5 = (L, sL) => { const a1 = -sL * L; return [a1, -10 * h - 6 * a1, 15 * h + 8 * a1, -6 * h - 3 * a1]; };
+  const kRec = prog ? (L, sL) => { const [, a3, a4, a5] = q5(L, sL); let m = 0; for (let k = 0; k <= 40; k++) { const u = k / 40; m = Math.max(m, Math.abs(6 * a3 * u + 12 * a4 * u * u + 20 * a5 * u * u * u)); } return m / (L * L); }
+    : (L, sL) => Math.max(Math.abs(-6 * h + 4 * sL * L), Math.abs(6 * h - 2 * sL * L)) / (L * L);
+  const sMax = prog ? 1.5 : 3; // la quíntica deja de bajar siempre (monótona) con más de 1,5·h/L de entrada
+  const sRec = L => { const v = e.rec != null ? Math.abs(+e.rec) / 100 : 1.5 * h / L; return prog ? Math.max(0, Math.min(sMax * h / L, v)) : Math.max(1.5 * h / L, Math.min(3 * h / L, v)); };
   let land = Math.max(0.5, e.land != null ? +e.land : len0 * 0.3), sL = sRec(land);
   for (let k = 0; k < 200 && h > 0 && kRec(land, sL) > SALTO_KMAX; k++) { land *= 1.05; sL = sRec(land); }
-  e._lip = +(sLip * 100).toFixed(1); e._len = +len.toFixed(2); e._land = +land.toFixed(2); e._rec = +(sL * 100).toFixed(1);
-  return { h, len, sLip, land, sL };
+  const top = e.forma === 'meseta' ? Math.max(0, e.top != null ? +e.top : len0 / 4) : 0;
+  e._lip = +(sLip * 100).toFixed(1); e._len = +len.toFixed(2); e._land = +land.toFixed(2); e._rec = +(sL * 100).toFixed(1); if (e.forma === 'meseta') e._top = +top.toFixed(2);
+  return { h, len, sLip, land, sL, top, prog, q: prog ? q5(land, sL) : null };
 }
 function saltoAt(e, g, x) {
-  if (e.forma !== 'rampa') { // forma anterior (proyectos viejos): loma con smoothstep a los dos lados
+  if (!g) { // forma por defecto (y proyectos viejos): loma con smoothstep a los dos lados
     const ss = t => t * t * (3 - 2 * t), land = e.land != null ? e.land : e.len * 0.3;
     if (x <= 0 && x > -e.len) return e.h * ss(1 + x / e.len);
     if (x > 0 && x < land) return e.h * ss(1 - x / land);
     return 0; }
   if (x <= 0 && x > -g.len) { const t = 1 + x / g.len; return g.h * t * t * (3 - 2 * t) + g.sLip * g.len * t * t * (t - 1); }
-  if (x > 0 && x < g.land) { const u = x / g.land; return g.h * (2 * u * u * u - 3 * u * u + 1) - g.sL * g.land * u * (u - 1) * (u - 1); }
+  if (x > 0 && x <= g.top) return g.h; // meseta
+  const xr = x - g.top;
+  if (xr > 0 && xr < g.land) { const u = xr / g.land;
+    if (g.prog) { const [a1, a3, a4, a5] = g.q; return g.h + u * (a1 + u * u * (a3 + u * (a4 + u * a5))); }
+    return g.h * (2 * u * u * u - 3 * u * u + 1) - g.sL * g.land * u * (u - 1) * (u - 1); }
   return 0;
 }
+// GEO-06 (compatibilidad, Fase 3): ediciones que suman altura en offsetAt. Las de un proyecto guardado antes de GEO-06
+// llegan marcadas con muestreo: 'estaciones' (migrarEdits) y se siguen aplicando como antes (cada 2 m): la pista guardada
+// no cambia. Las nuevas (sin marca) van a la malla física de 0,5 m (offsetFinoAt).
+const ED_OFFSET = new Set(['raise', 'bump', 'pothole', 'jump', 'rasante', 'cattle']);
 function editFns(o, total, closed) {
   const wrap = (d, c) => { let x = d - c; if (closed && total) x = ((x + total / 2) % total + total) % total - total / 2; return x; };
   const bell = (x, half) => Math.abs(x) >= half ? 0 : 0.5 * (1 + Math.cos(Math.PI * x / half));
   const ss = t => t * t * (3 - 2 * t);
   const inSec = (d, e) => d >= e.d0 && d <= e.d1;
-  const JG = new Map(), jg = e => { let g = JG.get(e); if (!g) JG.set(e, g = e.forma === 'rampa' ? saltoGeo(e) : null); return g; };
+  const JG = new Map(), jg = e => { if (!JG.has(e)) JG.set(e, SALTO_FORMAS.includes(e.forma) ? saltoGeo(e) : null); return JG.get(e); };
+  const viejo = e => e.muestreo === 'estaciones'; // GEO-06: edición de un proyecto guardado antes de la malla fina
   // GEO-06: quiebres de las ediciones puntuales (la malla de la calzada pone una fila justo ahí: forma exacta)
   const md = d => (closed && total ? ((d % total) + total) % total : d), brk = [];
-  for (const e of S.edits) {
+  for (const e of S.edits) { if (viejo(e)) continue;
     if (e.kind === 'cattle') { const half = (e.len || 2.6) / 2; for (const x of [-half - 0.6, -half, half, half + 0.6]) brk.push(md(e.d + x)); }
-    else if (e.kind === 'jump' && e.forma === 'rampa') { const g = jg(e); for (const x of [-g.len, 0, g.land]) brk.push(md(e.d + x)); }
+    else if (e.kind === 'jump' && jg(e)) { const g = jg(e); for (const x of [-g.len, 0, ...(g.top > 0 ? [g.top] : []), g.top + g.land]) brk.push(md(e.d + x)); }
   }
-  return {
-    offsetBreaks: brk,
-    offsetAt: d => {
+  const offset = (d, soloFino) => {
       let s = 0;
       for (const e of S.edits) {
+        if (soloFino && viejo(e)) continue;
         if (e.kind === 'raise') {
           // punto: campana de radio r. Tramo: de h (inicio) a h1 (final) = pendiente, con transiciones f0 / f1 a cada lado
           // punto: campana de radio r. Los tramos se resuelven en levelApply (alturas absolutas, no sumadas al terreno)
@@ -3345,7 +3366,12 @@ function editFns(o, total, closed) {
         }
       }
       return s;
-    },
+    };
+  const hayViejas = S.edits.some(e => viejo(e) && ED_OFFSET.has(e.kind));
+  return {
+    offsetBreaks: brk,
+    offsetAt: d => offset(d, false),
+    ...(hayViejas ? { offsetFinoAt: d => offset(d, true) } : {}), // sin ediciones viejas: todas a la malla fina (igual que offsetAt)
     rutAt: d => (typeof RUTS !== 'undefined' ? RUTS.at(d) : PHOTOMAT.rutAt(d)),
     widthAt: d => { let w = S.autoW ? S.autoW(d) : o.width; for (const e of S.edits) if (e.kind === 'width' && inSec(d, e)) w = e.w; return w; },
     bankAt: (d, k) => { for (let i = S.edits.length - 1; i >= 0; i--) { const e = S.edits[i]; if (e.kind === 'bank' && inSec(d, e)) return e.abs ? { abs: e.deg } : e.deg; } return o.autoBank * Math.min(1, Math.abs(k) * 30); },
@@ -4504,8 +4530,14 @@ function origenes() { const o = {}; document.querySelectorAll('aside [data-orige
 function volverAlAutomatico(id) { const ids = []; (id ? [$('#' + id)].filter(Boolean) : document.querySelectorAll('aside [data-manual]')).forEach(el => { delete el.dataset.manual; el.dataset.origen = 'auto'; ids.push(el.id);
     const bset = (BIOMES[$('#biome') ? $('#biome').value : 'auto'] || BIOMES.auto).set; if (!(el.id in bset)) { if (el.type === 'checkbox') el.checked = el.defaultChecked; else if (el.tagName === 'SELECT') { const o = [...el.options].find(o => o.defaultSelected) || el.options[0]; if (o) el.value = o.value; } else el.value = el.defaultValue; el.dispatchEvent(new Event('change', { bubbles: true })); } }); if ($('#biome')) applyBiome($('#biome').value, true); log(ids.length ? `Volvieron al automático: ${ids.map(nombreCtl).join(', ')}.` : 'No había valores manuales.'); return ids; }
 // UX-022: el banco de ripio usaba kind:'bank' igual que el peralte. Proyectos viejos: {kind:'bank', d, int, side} sin d0/d1 = banco de ripio.
-function migrarEdits(ed) { let n = 0; const out = ed.map(e => { if (e && e.kind === 'bank' && e.d != null && e.d0 == null && e.d1 == null) { n++; return { ...e, kind: 'gbank', migrado: 'bank→gbank' }; } return e; });
-  if (n && typeof log === 'function') log(`Proyecto viejo: ${n} banco(s) de ripio migrados a su propio tipo (no cambia la pista).`); return out; }
+// edicionesV = campo `ediciones` del proyecto (2 = guardado con GEO-06: ediciones puntuales en la malla fina de 0,5 m).
+// Sin el campo (proyectos guardados antes): lomos, baches, saltos, guardaganados, rasantes y subidas puntuales quedan
+// marcados con muestreo: 'estaciones' y se siguen aplicando cada 2 m, como cuando se guardó la pista.
+function migrarEdits(ed, edicionesV) { let n = 0, m = 0; const out = ed.map(e => { if (e && e.kind === 'bank' && e.d != null && e.d0 == null && e.d1 == null) { n++; return { ...e, kind: 'gbank', migrado: 'bank→gbank' }; } return e; })
+    .map(e => { if (edicionesV !== 2 && e && ED_OFFSET.has(e.kind) && e.muestreo == null && !(e.kind === 'raise' && e.d1 - e.d0 >= 1)) { m++; return { ...e, muestreo: 'estaciones' }; } return e; });
+  if (n && typeof log === 'function') log(`Proyecto viejo: ${n} banco(s) de ripio migrados a su propio tipo (no cambia la pista).`);
+  if (m && typeof log === 'function') log(`Proyecto viejo: ${m} lomo(s), bache(s), salto(s) o guardaganado(s) conservan el muestreo anterior (cada 2 m) para que la pista no cambie. Los que agregues ahora van a la malla fina de 0,5 m.`);
+  return out; }
 function applyBiome(v, quiet) {
   const B0 = BIOMES[v] || BIOMES.auto;
   const kept = [];
@@ -8499,6 +8531,7 @@ function projectState() {
   return {
     v: 1, app: 'generador-de-pistas', schema: PROYECTO_SCHEMA, meta: ProyectoValida.metadatos(typeof BUILD !== 'undefined' ? BUILD : null, idGeneracionActual()), saved: new Date().toISOString(), mode: S.mode, inputs, ...(S.texOpt ? { texOpt: S.texOpt } : {}), ...(S.rodadas ? { rodadas: S.rodadas } : {}), origenes: origenes(), // UX-003: campo opcional; proyectos viejos sin él = nada marcado como manual
     exportMaterial: EXPORT_MATERIAL_MODE,
+    ediciones: 2, // Fase 3 (GEO-06): ediciones puntuales en la malla fina; las viejas viajan con muestreo: 'estaciones'
     ...(S.patronesV2 !== false ? { patrones: 2 } : {}), // 13/12 PROC-02/04: accesos y cunetas con la semilla del proyecto y el terreno (proyectos viejos sin el campo: como antes)
     renderOverrides: (typeof RenderProfiles !== 'undefined' ? RenderProfiles.serializeOverrides() : {}),
     entorno: (typeof ENTORNO_UI !== 'undefined' && ENTORNO_UI.valores) ? ENTORNO_UI.valores() : null, // tarea D
@@ -8543,7 +8576,7 @@ async function loadProject(st) {
   $('#snowOpts').style.display = $('#snow').checked ? '' : 'none';
   try { $('#season').onchange(); $('#grassType').onchange(); await $('#gravelStyle').onchange(); } catch (e) { }
   setMode(st.mode || 'route');
-  if (typeof S !== 'undefined' && S) { S.edits = migrarEdits(st.edits || []); S.texOpt = st.texOpt || null; S.rodadas = st.rodadas || null; { const dv = { rod_on: true, rod_pasadas: '', rod_disp: '1', rod_trocha: '1.5', rod_semilla: '0' }, IN = st.inputs || {}; // proyectos sin estos controles: valores por defecto (no los del proyecto anterior)
+  if (typeof S !== 'undefined' && S) { S.edits = migrarEdits(st.edits || [], st.ediciones); S.texOpt = st.texOpt || null; S.rodadas = st.rodadas || null; { const dv = { rod_on: true, rod_pasadas: '', rod_disp: '1', rod_trocha: '1.5', rod_semilla: '0' }, IN = st.inputs || {}; // proyectos sin estos controles: valores por defecto (no los del proyecto anterior)
     for (const [id, v] of Object.entries(dv)) if (!(id in IN)) { const el = document.getElementById(id); if (el) { if (el.type === 'checkbox') el.checked = v; else el.value = v; } } } /* experimental: sin campo = texturas originales */ S.base = null; S.sel = null; S.gpsTrack = st.gps || null; S.gpsRefTrack = st.gpsRef ? st.gpsRef.pts : null; S.gpsRef = st.gpsRef ? { name: st.gpsRef.name } : null; if (S.gpsRefTrack) setTimeout(() => drawGpsRef && drawGpsRef(), 0); }
   if (typeof ED !== 'undefined' && ED) { ED.active = null; ED.cpSel = null; ED.undo = []; ED.redo = []; ED.session = null; }
   if (typeof S !== 'undefined' && S && S.wps) { S.wps.forEach((p, i) => { try { map.removeLayer(S.markers[i]); } catch (e) { } }); S.wps = []; S.markers = []; }

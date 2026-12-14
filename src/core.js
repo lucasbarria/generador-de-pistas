@@ -324,11 +324,16 @@ const Core = (() => {
     // GEO-06: las ediciones puntuales (offsetAt) se muestrean en las estaciones (cada 2 m) para el eje y los costados, y
     // en las filas de 0,5 m de la calzada se suma el RESTO (valor exacto − interpolación lineal entre estaciones), ver edRes.
     const OFF = o.offsetAt ? dist.map(d => o.offsetAt(d)) : null, hs0 = hs;
+    // Fase 3 (compatibilidad GEO-06): o.offsetFinoAt = solo las ediciones que van a la malla fina. Las de proyectos guardados
+    // antes de GEO-06 (muestreo: 'estaciones', ver migrarEdits en app.js) entran en offsetAt pero no acá: quedan como antes
+    // (valor en las estaciones e interpolación lineal cada 2 m). Sin offsetFinoAt, todas van a la malla fina.
+    const offF = typeof o.offsetFinoAt === 'function' ? o.offsetFinoAt : o.offsetAt;
+    const OFFF = !offF ? null : offF === o.offsetAt ? OFF : dist.map(d => offF(d)), hayFino = !!(OFFF && OFFF.some(v => Math.abs(v) > 1e-6));
     if (OFF) hs = hs.map((h, i) => h + OFF[i]);
     // LAM[i] = cuánto de la edición puntual sobrevive en la estación i después de aplanar / pendiente / tramo elevado (0–1)
     let LAM = null;
     if (o.levelApply) { const hsOff = hs; hs = o.levelApply(dist, hsOff); // aplanar / pendiente constante (después de las demás ediciones de altura)
-      if (OFF && OFF.some(v => Math.abs(v) > 1e-6)) {
+      if (hayFino) {
         const B = o.levelApply(dist, hs0); o.levelApply(dist, hsOff); // la 3.ª llamada repone los datos auxiliares (_fa, _fz) de la 1.ª
         const ok = i => Math.abs(OFF[i]) > 1e-4;
         LAM = new Float32Array(n);
@@ -983,8 +988,14 @@ const Core = (() => {
     // GEO-02 "bajar": cerca de otro tramo, el costado no puede quedar por encima de esa calzada. Techo = altura de la calzada
     // vecina − 0,25 m junto a su borde, subiendo 0,6 m por metro al alejarse (el costado se entierra bajo la cuneta/talud
     // del otro tramo en vez de quedar como un alero sobre la calzada). Solo actúa donde hay tramo cercano.
+    // Fase 3 (validador de costuras): el techo no vale junto al borde de la calzada PROPIA. Antes, con la calzada propia
+    // mucho más alta que la vecina (ladera fuerte + horquilla), la primera columna del costado (e = 0, la que comparte el
+    // borde con la calzada) bajaba hasta 1,9 m: raja vertical entre calzada y costado (semillas 9, 19, 30, 48…). Ahora el
+    // costado puede bajar desde el borde propio a lo sumo 1:1 (CAP_TALUD m por metro) hasta llegar al techo.
+    const CAP_TALUD = 1;
     const hCapLat = (i, s, h) => { const si = s > 0 ? 0 : 1, L = LNB[si][i]; if (!(L < Infinity)) return h; const hn = HNB[si][i]; if (!Number.isFinite(hn)) return h;
-      const sp = Math.abs(latS(i, s)), gap = Math.max(0, L + 0.5 - sp); return Math.min(h, hn - 0.25 + 0.6 * gap); };
+      const sp = Math.abs(latS(i, s)), gap = Math.max(0, L + 0.5 - sp), hw = W[i] / 2, e = Math.max(0, Math.abs(s) - hw);
+      return Math.min(h, Math.max(hn - 0.25 + 0.6 * gap, surfH(i, s > 0 ? hw : -hw) - CAP_TALUD * e)); };
     // huellones (o.rutAt): dos surcos con bordes de barro levantado, tallados en la malla del camino (física real)
     const rutOff = (r, s) => { const rw = r.rw || 0.23, x = Math.abs(Math.abs(s - (r.c || 0)) - r.tw);
       if (x <= rw) { const t = x / rw; return -r.D * (1 - t * t); }                    // canal del surco (fondo redondeado)
@@ -1044,7 +1055,7 @@ const Core = (() => {
     // Se apaga en los últimos ED_BORDE m de la calzada: el borde sigue la interpolación de las estaciones, igual que los
     // costados (sin rajas entre la calzada y la banquina).
     const ED_BORDE = 0.35;
-    const edRes = OFF && OFF.some(v => Math.abs(v) > 1e-6) ? (d, a, b, t) => (o.offsetAt(d) - (OFF[a] * (1 - t) + OFF[b] * t)) * (LAM ? LAM[a] * (1 - t) + LAM[b] * t : 1) : null;
+    const edRes = hayFino ? (d, a, b, t) => (offF(d) - (OFFF[a] * (1 - t) + OFFF[b] * t)) * (LAM ? LAM[a] * (1 - t) + LAM[b] * t : 1) : null;
     const edTaper = (s, hw) => Math.max(0, Math.min(1, (hw - Math.abs(s)) / ED_BORDE));
     // filas intermedias de la calzada: cada 0,5 m y además en los quiebres de las ediciones (o.offsetBreaks: bordes del
     // guardaganado, labio y pie del salto), así la forma lineal por tramos queda exacta. Una fila de la grilla a menos de
@@ -1893,7 +1904,9 @@ const Core = (() => {
           nuevo(); } } }
     const segs = routeSegs();
     for (const m of meshes) m.route = true;
-    return { rodadas: ROD, meshH: meshHAt, meshHFis, hieloAt, meshes, segs, C, T, hs, raw, dist, total, n, K, W, SL, SURF, PAT, SCR, closed, CS, DL: DLs, DR: DRs, EX, surfH, SP, CKL, CKR, CF, cuts, CROWN, crownAt, tipos: BTT, pesos: BTW, variantes: VTT, patrones: PS ? { semilla: PS.seed, pista: PS.th, version: 2 } : null, HUM, HO, FOR, accessPts, ctxAt, stones: stats, cordonDetalle: stats.cordon, sideBands: o.sideVis ? sideBands : null, SB: { W: SB_W, P: SB_P, M: SB_M } };
+    const RES = { rodadas: ROD, meshH: meshHAt, meshHFis, hieloAt, meshes, segs, C, T, hs, raw, dist, total, n, K, W, SL, SURF, PAT, SCR, closed, CS, DL: DLs, DR: DRs, EX, surfH, SP, CKL, CKR, CF, cuts, CROWN, crownAt, tipos: BTT, pesos: BTW, variantes: VTT, patrones: PS ? { semilla: PS.seed, pista: PS.th, version: 2 } : null, HUM, HO, FOR, accessPts, ctxAt, stones: stats, cordonDetalle: stats.cordon, sideBands: o.sideVis ? sideBands : null, SB: { W: SB_W, P: SB_P, M: SB_M } };
+    RES.avisosTrazado = calzadasSePisan(RES); // Fase 3: zonas donde las calzadas se pisan (aviso, no bloquea)
+    return RES;
   }
 
   // ---------- Modo ZONA (mundo abierto) ----------
@@ -2573,6 +2586,28 @@ const Core = (() => {
   const AGARRE_REL_DIF = { asphalt: 1, gravel: 0.85, loose: 0.75, clay: 0.75, wet: 0.7, grass: 0.65, ditch: 0.6, mud: 0.55, snow: 0.45, powder: 0.4, ice: 0.25 };
   const CLIMA_DIF = { lluvia: 0.85, nieve: 0.6, hielo: 0.35 };
   const EVENTO_DIF = { jump: 1, rasante: 0.7, bump: 0.3, pothole: 0.3, cattle: 0.2 };
+  // Fase 3 · trazado imposible: dos partes NO contiguas del recorrido (más lejos que W + 2·EX por el eje) que en planta
+  // quedan a menos de (W_i + W_j) / 2 entre ejes: las calzadas se pisan. Ningún costado entra entre las dos y el solape que
+  // queda no lo puede arreglar el generador (zigzag o caracol dibujado más cerrado que el ancho del camino). No bloquea:
+  // devuelve las zonas para avisar. r = resultado de buildRoute (C, W, dist, total, n, closed, EX).
+  function calzadasSePisan(r) {
+    const { C, W, dist, n, closed, total } = r; if (!C || !W || n < 3) return [];
+    const Wm = Math.max(...W), Lnc = Wm + 2 * (r.EX || 15), CEL = Math.max(4, Wm), G = new Map(), gk = (x, y) => Math.floor(x / CEL) + ',' + Math.floor(y / CEL);
+    for (let j = 0; j < n; j++) { const q = gk(C[j][0], C[j][1]); let a = G.get(q); if (!a) G.set(q, a = []); a.push(j); }
+    const sep = (i, j) => { let d = Math.abs(dist[i] - dist[j]); if (closed) d = Math.min(d, total - d); return d; }, pares = [];
+    for (let i = 0; i < n; i++) { const cx = Math.floor(C[i][0] / CEL), cy = Math.floor(C[i][1] / CEL);
+      for (let gx = -1; gx <= 1; gx++) for (let gy = -1; gy <= 1; gy++) for (const j of G.get((cx + gx) + ',' + (cy + gy)) || []) {
+        if (j <= i || sep(i, j) <= Lnc) continue; const d = Math.hypot(C[i][0] - C[j][0], C[i][1] - C[j][1]), lim = (W[i] + W[j]) / 2;
+        if (d < lim) pares.push([i, j, lim - d]); } }
+    // zonas: pares seguidos (a ≤ 12 m por los dos ejes) van juntos
+    pares.sort((a, b) => a[0] - b[0] || a[1] - b[1]); const zonas = [];
+    for (const [i, j, m] of pares) { const z = zonas.find(q => dist[i] - q.d1 <= 12 && Math.min(Math.abs(dist[j] - q.e0), Math.abs(dist[j] - q.e1)) <= 12 + (q.e1 - q.e0));
+      if (z) { z.d1 = Math.max(z.d1, dist[i]); z.e0 = Math.min(z.e0, dist[j]); z.e1 = Math.max(z.e1, dist[j]); z.solape = Math.max(z.solape, m); }
+      else zonas.push({ d0: dist[i], d1: dist[i], e0: dist[j], e1: dist[j], solape: m }); }
+    const km = d => (d / 1000).toFixed(3).replace('.', ',');
+    return zonas.map(z => ({ d0: +z.d0.toFixed(1), d1: +z.d1.toFixed(1), otroD0: +z.e0.toFixed(1), otroD1: +z.e1.toFixed(1), solape: +z.solape.toFixed(2),
+      texto: `Las calzadas se pisan: km ${km(z.d0)}–${km(z.d1)} con km ${km(z.e0)}–${km(z.e1)} (hasta ${z.solape.toFixed(2).replace('.', ',')} m). El recorrido vuelve a pasar más cerca que el ancho del camino: separá los tramos o achicá el ancho ahí.` }));
+  }
   function dificultadTramo(res, opt = {}) {
     const cl = x => Math.max(0, Math.min(1, x)), r2 = x => Math.round(x * 100) / 100;
     const dist = res && res.dist, n = dist ? dist.length : 0;
@@ -2638,6 +2673,6 @@ const Core = (() => {
       pesos: DIF_PESOS, estimado: true };
   }
 
-  return { reliefAt, MAT, profileInterp, blocksOf, buildTrees, buildRocks, roadDistFn, patchTerrain, terrainHeightFn, makeProj, resample, smooth1D, buildRoute, buildArea, buildSideRoads, buildTerrain, toOBJ, toOBJParts, toMTL, computeNormals, clodN, yieldIfOver, GEO03: DESVIO, dificultadTramo };
+  return { reliefAt, MAT, profileInterp, blocksOf, buildTrees, buildRocks, roadDistFn, patchTerrain, terrainHeightFn, makeProj, resample, smooth1D, buildRoute, buildArea, buildSideRoads, buildTerrain, toOBJ, toOBJParts, toMTL, computeNormals, clodN, yieldIfOver, GEO03: DESVIO, dificultadTramo, calzadasSePisan };
 })();
 if (typeof module !== 'undefined') module.exports = Core;

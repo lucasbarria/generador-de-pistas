@@ -12,7 +12,7 @@ const Core = V.cargarCore();
 const app = fs.readFileSync(path.join(__dirname, '..', 'src', 'app.js'), 'utf8');
 const grab = start => { const i = app.indexOf(start); if (i < 0) throw new Error('no encuentro ' + start); let d = 0, j = app.indexOf('{', i);
   for (; j < app.length; j++) { if (app[j] === '{') d++; else if (app[j] === '}' && --d === 0) break; } return app.slice(i, j + 1); };
-const kmax = app.match(/const SALTO_KMAX = [\d.]+;/)[0];
+const kmax = app.match(/const SALTO_KMAX = [\d.]+;/)[0] + '\n' + app.match(/const SALTO_FORMAS = \[[^\]]*\];/)[0] + '\n' + app.match(/const ED_OFFSET = new Set\(\[[^\]]*\]\);/)[0];
 // editFns real de la app con S inyectado (sin DOM). Solo se usan offsetAt / offsetBreaks / levelApply.
 const appEditFns = edits => new Function('S', 'Core', `${kmax}\n${grab('function saltoGeo(e)')}\n${grab('function saltoAt(e, g, x)')}\n${grab('function raiseSection(')}\n${grab('function rasEase(')}\n${grab('function rasanteAt(')}\n${grab('function editFns(')}\nreturn editFns;`)({ edits, base: { h0: 0 } }, Core)({ width: 7 }, 400, false);
 

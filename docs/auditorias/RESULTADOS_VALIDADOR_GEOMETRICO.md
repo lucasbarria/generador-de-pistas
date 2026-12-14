@@ -164,3 +164,78 @@ Base: HEAD 505e5bc. Tests nuevos en `tests/geo_e4_costados.test.js`; en `escenar
 - El perfil `SP` (y `xe` en `routeSegs`) no cambia: solo se comprime su ubicación en planta y se baja su altura junto a otro tramo. `buildTerrain` sigue hundiendo el terreno hasta el `xe` sin comprimir; en el hueco entre el costado recortado y el tramo vecino lo cubre el costado del otro tramo, pero no se midió con terreno real.
 - Las piedras/ramas del cordón (`cordonMesh`, excluidas del validador) usan `pos()`, así que siguen la compresión en planta, pero no el techo de altura `hCapLat`.
 - Las calzadas que se pisan (separación entre ejes < ancho) siguen con solape: es un trazado de entrada imposible y se deja visible para el validador.
+
+## Fase 3 · geometría y realismo (14/12/2026)
+
+Base: `d81b1e8`. Todo medido en Node (`tools/geo_validador.js`, `Core.buildRoute` / `Core.buildTerrain`), sin navegador. Tests nuevos: `tests/geo_fase3_costuras.test.js`, `tests/geo06_compat.test.js`, `tests/geo07_formas_salto.test.js` (+ ajuste del extractor en `geo06_ediciones_puntuales.test.js`).
+
+### 1. Repetición: 17 escenarios + 50 semillas
+
+- Con el validador anterior: los 17 escenarios limpios; semillas 28 y 49 con `SOLAPE` (247 / 616 vértices encima, dz 1,00 / 0,84 m).
+- **Semillas 28 y 49 = trazado inválido, defecto del GENERADOR del barrido (no de `buildRoute`)**: separación mínima entre ejes 10,46 m con ancho 11,53 m (28) y 11,05 m con ancho 11,78 m (49): las dos calzadas se pisan 1,07 / 0,73 m. `aleatorio()` sorteaba la separación (10–40 m) sin mirar el ancho. Arreglo: separación ≥ ancho + 2 m (`construir.js`); cambian las semillas 27, 28 y 49, las otras 47 quedan idénticas.
+- **Aviso al usuario**: el validador marca `CALZADAS_SE_PISAN` (pares de estaciones no contiguas a menos de (W_i + W_j)/2) y `Core.buildRoute` devuelve `r.avisosTrazado` (`Core.calzadasSePisan(r)`): zonas km–km, solape en m y un texto listo para mostrar («Las calzadas se pisan: km 0,000–0,160 con km 0,292–0,451 (hasta 1,00 m)…»). No bloquea. **Falta conectarlo a la UI** (fuera de mi alcance): en `VALID.run` (`app.js`, junto a los chequeos 1–7) agregar `for (const z of r.avisosTrazado || []) add(i0, 'calzadas que se pisan', C.unk, z.solape, z.texto)` o mostrarlo en `CHEQ.report` (`entorno.js`).
+
+### 2. Costuras nuevas en el validador
+
+| chequeo | qué mide | defecto |
+|---|---|---|
+| rajas | borde libre de una malla sobre el borde libre de otra de la misma zona (≤ 4 m por el eje, < 3 mm en planta, también uniones en T) con > 1 cm de diferencia de altura | `RAJA` |
+| huecos | puntos entre el eje y el borde exterior (cada estación y a mitad, cada 0,25 m) sin ningún triángulo encima y a > 10 cm de todo borde | `HUECO` |
+| capas | mismo punto tapado dos veces por el mismo tramo con > 1 cm de diferencia (pliegue en planta) | métrica |
+| agujas | triángulos con un ángulo < 0,5° | métrica |
+| terreno | `terrenoDe()` / `bordeTerreno()` (async, `--terreno`): borde exterior de los costados contra `Core.buildTerrain` (grilla 4 m) 0,3 m más afuera | métrica |
+
+**Hallazgo y arreglo (core.js, `hCapLat`)**: el techo de altura de GEO-02 (costado que no puede quedar encima de la calzada vecina) también bajaba la PRIMERA columna del costado, la que comparte el borde con la calzada propia. Con ladera fuerte y la vecina mucho más baja quedaba una raja vertical calzada/costado: 17 semillas, hasta 3130 puntos y **2,39 m** (semillas 1, 5, 9, 13, 19, 27, 30, 48…). Ahora el costado baja desde el borde propio a lo sumo 1:1 hasta llegar al techo. Resultado: rajas 0 en las 67 corridas, el solape no cambia (0 salvo 28/49 viejas), los hashes de las rutas normales (`geo_e4_costados.test.js`) son los mismos.
+
+Barrido después de todo: **67/67 limpias** (17 escenarios + 50 semillas): 0 rajas, 0 huecos, 0 calzadas que se pisan, 0 agujas salvo `cambio_piso` (3, ángulo < 0,5° sin área nula); capas en las horquillas R5/R8 y en 9 semillas con horquilla cerrada (máx. 1,24 m en la 48, R ≈ 7 m: el talud interno comprimido se superpone en planta, sin caras invertidas). Tiempo del validador: ≈ 0,3–0,7 s por escenario (antes ≈ 0,1 s).
+
+**Limitación conocida (no arreglada, la anoto con números)**: el terreno (`buildTerrain`) baja TODO lo que queda debajo de un costado hasta el nivel del borde de la calzada − 0,45 m y la grilla de 4 m interpola entre ese punto hundido y el terreno de afuera: detrás del borde del contratalud queda una zanja. Plano: el borde queda hasta 0,20–0,28 m por encima del terreno (mediana 3 cm). Ladera 10 / 25 / 40 %: hasta 0,85 / 1,50 / 6,5 m (grilla de 2 m: 3,5 m con 25 %). Zigzags: hasta 4,2 m del lado de afuera. Desde la calzada casi no se ve (queda detrás de la cresta del talud), sí desde arriba o desde otro tramo. Propuesta: debajo del costado, terreno = mínimo del perfil del costado en ± 1,5·res − margen (en vez del nivel del borde de la calzada) para que la interpolación no cave. Afecta el terreno de todas las pistas: decisión de Lucas.
+
+### 3. GEO-06 compatibilidad (proyectos guardados)
+
+Fixtures mínimos `tests/fixtures/geo06_{guardaganado,bache,lomo,salto}_viejo.pista.json` (solo las ediciones, sobre la recta sintética de 400 m). «Antes» = `core.js` + `editFns` de `0e1fd76` (padre de `7158da0`; para rectas igual que `505e5bc`).
+
+| edición | antes (cada 2 m) | después sin compatibilidad (0,5 m) | dif. máx. colisión |
+|---|---|---|---|
+| guardaganado 2,6 m × 8 cm en 201,3 m | pozo de 5 m, quiebre 3,6 % (0,5 m) | pozo de 3 m, quiebre 13,3 % | 5,6 cm |
+| bache 6 m × 0,30 m en 200,77 m | 0,254 m de fondo, en 200 m | 0,296 m, en 201 m | 7,3 cm |
+| lomo 10 m × 0,50 m en 201 m | 0,452 m, en 200 m | 0,500 m, en 201 m | 4,8 cm |
+| salto (loma) 1,2 m en 200,3 m | 30,5 m de huella, quiebre 11,4 % | 30 m, quiebre 4,6 % | 4,4 cm |
+
+Continuidad (rajas calzada/costado) 0 en los tres casos. **Decisión implementada**: el cambio corrige un error (lo construido no coincidía con lo editado), pero cambia la colisión de pistas que Lucas ya manejó (hasta 7 cm, extremos corridos 1 m, el guardaganado pasa de suave a golpe). Igual que `patrones: 2`, lo guardado no cambia:
+
+- `migrarEdits(edits, st.ediciones)`: si el proyecto no tiene `ediciones: 2`, sus lomos, baches, saltos, guardaganados, rasantes y subidas puntuales se marcan `muestreo: 'estaciones'` y se avisa en el registro. El proyecto se guarda siempre con `ediciones: 2`; la marca viaja en cada edición.
+- `editFns` pasa `offsetFinoAt` (solo ediciones sin marca) y no agrega filas de quiebre para las marcadas; `core.js` usa `offsetFinoAt` para el resto fino. Lo que se agrega después a un proyecto viejo va fino.
+- Test: con la marca, la malla de la calzada tiene **el mismo hash** que el código anterior a GEO-06 en los 4 fixtures; sin la marca, cambia.
+- **Recomendación para Lucas**: dejarlo así y, si quiere pasar una pista vieja a la malla fina, borrar `"muestreo": "estaciones"` de esas ediciones (o pedir un botón «Pasar ediciones a la malla fina», no implementado) y volver a probar el guardaganado manejando.
+
+### 4. GEO-07: formas de salto
+
+Formas nuevas opcionales en `saltoGeo/saltoAt` (`app.js`) y selector «Forma» en el editor 3D (`editor3d.js`): **Loma suavizada (por defecto, sin cambios)**, Rampa con labio, Meseta (`top`, por defecto len/4), Rampa con recepción progresiva (quíntica: llega al camino con pendiente y curvatura cero). Con forma elegida aparecen «Pendiente del labio», «Pendiente al empezar la recepción» y, en la meseta, «Meseta». `edMake` sigue creando la loma; si el usuario eligió una forma en el selector antes de crear, la usa.
+
+Perfiles con los valores de `edMake` (h 1,2 m, rampa 24 m, recepción 8 m; la recepción de las formas nuevas se alarga sola hasta curvatura ≤ 0,035 1/m):
+
+| forma | largo total | labio | bajada máx. | quiebre máx. (cuerda 2 m) | curvatura cóncava máx. (compresión) | al pie de la recepción |
+|---|---|---|---|---|---|---|
+| loma (defecto) | 31,8 m | 0,3 % | 22,5 % | 14,1 % | **0,109 1/m** (en el pie) | salto de curvatura 0,109 → 0 |
+| rampa | 33,1 m (recepción 10,2 m) | 15 % | 17,6 % | 31 % en el labio (arista convexa) | 0,034 1/m | salto 0,034 → 0 |
+| meseta | 39,1 m (+ 6 m planos) | 15 % | 17,6 % | 17,4 % (borde de la meseta) | 0,034 1/m | salto 0,034 → 0 |
+| progresiva | 33,4 m (recepción 10,7 m) | 15 % | 17,2 % | 31 % en el labio | 0,033 1/m (adentro) | **0** (entra de a poco) |
+
+Vuelo estimado (masa puntual, sin rozamiento ni suspensión, g = 9,81; velocidades de ejemplo): «v normal» = velocidad contra el suelo al caer; «caída equiv.» = altura de caída libre con esa velocidad.
+
+| forma | 40 km/h | 60 km/h | 80 km/h |
+|---|---|---|---|
+| loma | vuela 1,6 m, cae en la recepción (0,1 m/s) | vuela 7,9 m, cae al pie: 4,7 m/s (1,1 m) | 10,7 m, en plano: 4,9 m/s (1,2 m) |
+| rampa | 6,1 m, en la recepción: 3,4 m/s (0,6 m) | 12,5 m, en plano: 5,4 m/s (1,5 m) | 19,8 m, en plano: 5,8 m/s (1,7 m) |
+| meseta | 3 m, sobre la meseta: 1,5 m/s (0,1 m) | 11,5 m, en la recepción: 2,8 m/s (0,4 m) | 19,8 m, en plano: 5,8 m/s (1,7 m) |
+| progresiva | igual que la rampa (± 0,1 m) | ídem | ídem |
+
+Con recepción de 20 m: la loma ya no despega a ninguna de esas velocidades (curvatura de cresta 0,018 1/m); rampa 60 km/h cae en la recepción con 3,9 m/s, meseta 2,0 m/s, progresiva 4,1 m/s; a 80 km/h solo la meseta cae en la recepción (4,4 m/s).
+
+Lectura técnica:
+- **Riesgo de dañar el auto**: lo decide sobre todo DÓNDE cae (recepción en bajada contra plano) y no la forma de la curva. Con 8 m de recepción, a 60–80 km/h todas caen en plano (equivalente a soltar el auto de 1,1–1,7 m). La loma, además, tiene al pie una compresión de 0,109 1/m: a 60 km/h siguiendo el suelo son ≈ 3 g extra (v²·κ), contra ≈ 1 g de las formas nuevas.
+- **Rampa**: despega por el labio (15 %), vuela más que la loma a igual velocidad → necesita recepción más larga.
+- **Meseta**: la más segura para quien se queda corto (cae sobre el plano o al principio de la recepción); más larga (+6 m) y con dos aristas convexas (labio y borde).
+- **Progresiva**: mismo vuelo que la rampa; solo saca el escalón de curvatura al pie (la compresión entra gradual). Diferencia chica con los valores por defecto; se nota con recepciones cortas y empinadas.
+- Recomendación (no aplicada, decisión de Lucas): para saltos de rally a 60–80 km/h, recepción de 20 m o más; la meseta es la opción más tolerante. Estimar el vuelo para una velocidad objetivo y avisar si cae en plano sigue pendiente (GEO-07, propuesta de la auditoría). Conducción humana obligatoria para validar sensaciones.
