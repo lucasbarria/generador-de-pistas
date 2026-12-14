@@ -33,11 +33,12 @@ def kn5(textures=None, mats=None, meshes=None, cortar=0, empties=()):
         i32(len(maps))
         for k, t in enumerate(maps): st('txDiffuse'); i32(k); st(t)
     i32(1); st('zz'); i32(len(meshes) + len(empties)); out.append(1); [f32(v) for v in (1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)]
-    for n, vs, mid in meshes:
+    for mesh in meshes:
+        n, vs, mid = mesh[:3]; radio = mesh[3] if len(mesh) > 3 else 1
         i32(2); st(n); i32(0); out.append(1); out.extend(b'\x01\x01\x00'); out.extend(struct.pack('<I', len(vs)))
         for x, y, z, nx, ny, nz, u, v in vs: [f32(a) for a in (x, y, z, nx, ny, nz, u, v, 1, 0, 0)]
         idx = [0, 1, 2, 0, 2, 3]; out.extend(struct.pack('<I', len(idx))); out.extend(struct.pack('<%dH' % len(idx), *idx))
-        out.extend(struct.pack('<2I', mid, 0)); [f32(a) for a in (0, 0, 0.5, 0, 0.5, 1)]; out.append(1)
+        out.extend(struct.pack('<2I', mid, 0)); [f32(a) for a in (0, 0, 0.5, 0, 0.5, radio)]; out.append(1)
     for n in empties:  # puntos de AC (AC_START_0…): nodo vacío con matriz
         i32(1); st(n); i32(0); out.append(1); [f32(v) for v in (1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)]
     return bytes(out[:len(out) - cortar] if cortar else out)
@@ -163,3 +164,11 @@ def test_layout_con_kn5_faltante_bloquea(tmp_path):
     r = kn5_preflight.revisar(str(z))
     assert not r['ok'] and r['layouts']['vuelta']['faltan_kn5'] == ['zz/zz_vuelta.kn5']
     out = correr(z); assert out.returncode == 1 and 'BLOQUEA  .kn5 del layout' in out.stdout
+
+
+def test_horizonte_far_no_es_aviso_pero_otra_malla_gigante_si(tmp_path):
+    # far_terreno (entorno.js) mide ~21 km de radio a propósito: se informa, no se avisa. Cualquier otra malla visible > 1,5 km sí avisa.
+    k = tmp_path / 'zz.kn5'; k.write_bytes(kn5(meshes=[('far_terreno', QUAD, 0, 21000.0), ('ZZ_GRANDE', QUAD, 0, 3000.0)]))
+    r = kn5_preflight.revisar(str(k))['kn5'][0]
+    assert r['info']['horizonte'] == ['far_terreno r=21000m']
+    assert r['avisos']['mallas visibles muy extendidas (no se descartan fuera de cámara)'] == ['ZZ_GRANDE r=3000m']

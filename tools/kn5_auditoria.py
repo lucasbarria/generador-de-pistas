@@ -120,7 +120,10 @@ def auditar(d, surf_ini_txt=None):
     if not (p2p or circ): probs['falta cronometraje'].append('AC_AB_START/FINISH_L/R o AC_TIME_0_L/R')
     # rendimiento
     tris = sum(m['nt'] for m in meshes); vis = [m for m in meshes if m['vis']]
-    big = [m for m in vis if m['r'] > 1500 and not re.match(r'^\d', m['name'])]
+    # Fase 3: far_* (horizonte, entorno.js buildHorizon: radio ≈ HZ.R 15 km + medio tramo) se ve SIEMPRE por diseño; va a info, no a avisos
+    lejos = [m for m in vis if m['r'] > 1500 and m['name'].startswith('far_')]
+    big = [m for m in vis if m['r'] > 1500 and not re.match(r'^\d', m['name']) and not m['name'].startswith('far_')]
+    if lejos: info['horizonte'] = [f"{m['name']} r={m['r']:.0f}m" for m in lejos]
     tiny = [m for m in vis if m['nt'] < 20]
     vram = sum(v[3] for v in tex.values())
     lods = collections.Counter(f"{m['lod'][0]:.0f}-{m['lod'][1]:.0f}" for m in meshes if m['lod'][1] > 0)
