@@ -54,7 +54,18 @@ var UIV2_HUELLA = (function () {
     if (!zip || !resultado || zip.result !== resultado) return 'pendiente';
     return desact || !zip.huella || zip.huella !== ahora ? 'aviso' : 'listo';
   }
-  return { FUERA: FUERA, SOLO_EXPORT: SOLO_EXPORT, clase: clase, calcular: calcular, estadoZip: estadoZip, fnv: fnv };
+  // ERR-E2E-01 (13/12): fuentes que cambian el resultado y no viven en un control. Identificador liviano (no el contenido entero):
+  // GPX de referencia → cantidad de puntos + sumas de lat/lon/altura + primero y último (cambia si cambia cualquier punto o altura);
+  // DEM propio → nombre, tamaño en píxeles, origen, resolución y rango de alturas de cada archivo (readGeoTIFF); notas del usuario (van al ZIP) → la lista.
+  // st: { gpsRefTrack, demCustom, userNotes } → { gen, exp }.
+  function fuentes(st) {
+    st = st || {}; var t = st.gpsRefTrack, ref = null;
+    if (t && t.length) { var sa = 0, so = 0, sh = 0; for (var i = 0; i < t.length; i++) { var q = t[i] || []; sa += +q[0] || 0; so += +q[1] || 0; sh += (+q[2] || 0) * (i % 7 + 1); }
+      ref = [t.length, sa.toFixed(7), so.toFixed(7), sh.toFixed(3), t[0], t[t.length - 1]]; }
+    var dem = (st.demCustom || []).map(function (r) { return r ? [r.name, r.W, r.H, r.ox, r.oy, r.sx, r.min, r.max] : null; });
+    return { gen: fnv(JSON.stringify([ref, dem])), exp: fnv(JSON.stringify(st.userNotes || null)) };
+  }
+  return { FUERA: FUERA, SOLO_EXPORT: SOLO_EXPORT, clase: clase, calcular: calcular, estadoZip: estadoZip, fnv: fnv, fuentes: fuentes };
 })();
 // FASE 3 (UX): rango de los campos numéricos. Antes opt() hacía «+campo.value»: un campo vacío o con texto que el
 // navegador no entiende (p. ej. «7,5» en un type=number da value '') daba 0 y un valor fuera de rango pasaba tal cual
@@ -292,7 +303,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { UIV2_NIE
     var ent = null; try { ent = typeof ENTORNO_UI !== 'undefined' && ENTORNO_UI.valores ? ENTORNO_UI.valores() : null; } catch (e) { diag(e, 'huella: entorno'); }
     var rend = null; try { rend = typeof RenderProfiles !== 'undefined' ? RenderProfiles.serializeOverrides() : null; } catch (e) { diag(e, 'huella: perfiles de render'); }
     var mat = typeof EXPORT_MATERIAL_MODE !== 'undefined' ? EXPORT_MATERIAL_MODE : null;
-    var p = UIV2_HUELLA.calcular(leerControles(), { gen: { rodadas: S.rodadas || null, texOpt: S.texOpt || null, entorno: ent }, exp: { render: rend, material: mat } });
+    var fu = UIV2_HUELLA.fuentes({ gpsRefTrack: S.gpsRefTrack, demCustom: typeof DEM !== 'undefined' ? DEM.custom : null, userNotes: S.userNotes }); // ERR-E2E-01
+    var p = UIV2_HUELLA.calcular(leerControles(), { gen: { rodadas: S.rodadas || null, texOpt: S.texOpt || null, entorno: ent, fuentes: fu.gen }, exp: { render: rend, material: mat, notas: fu.exp } });
     var gen = p.gen + '.' + huellaGeo() + '.' + fnv(JSON.stringify([S.edits || [], S.placed || []]));
     return { gen: gen, todo: gen + '|' + p.exp };
   }

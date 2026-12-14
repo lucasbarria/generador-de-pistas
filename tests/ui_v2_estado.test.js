@@ -63,3 +63,26 @@ test('UX-04: un ZIP guardado por streaming queda «listo» (antes dependía de #
   assert.equal(HU.estadoZip({ result: R, huella: h, streamed: true }, R, h, true), 'aviso'); // la pista quedó desactualizada
   assert.equal(HU.estadoZip({ result: R, huella: null }, R, h, false), 'aviso'); // sin huella: nunca «listo»
 });
+
+test('ERR-E2E-01: cambiar el GPX de referencia, el DEM propio o las notas cambia la huella (identificador liviano)', () => {
+  const ref = []; for (let i = 0; i < 41; i++) ref.push([-53.795 + i * 1e-4, -67.82, 100 + 0.5 * i]);
+  const st = { gpsRefTrack: ref, demCustom: [], userNotes: null };
+  assert.equal(typeof HU.fuentes, 'function', 'UIV2_HUELLA.fuentes');
+  const f0 = HU.fuentes(st);
+  assert.deepEqual(HU.fuentes(JSON.parse(JSON.stringify(st))), f0, 'misma fuente, misma huella');
+  // otro GPX con alturas +100 m (caso reproducido) y un solo punto del medio con otra altura
+  assert.notEqual(HU.fuentes({ ...st, gpsRefTrack: ref.map(p => [p[0], p[1], p[2] + 100]) }).gen, f0.gen);
+  const uno = ref.map(p => p.slice()); uno[20][2] += 1;
+  assert.notEqual(HU.fuentes({ ...st, gpsRefTrack: uno }).gen, f0.gen);
+  assert.notEqual(HU.fuentes({ ...st, gpsRefTrack: null }).gen, f0.gen);
+  // DEM propio (lo que deja readGeoTIFF): agregarlo o cambiarlo cambia la generación
+  const dem = { name: 'lidar.tif', W: 100, H: 80, ox: 1, oy: 2, sx: 1, min: 10, max: 50, grid: new Float32Array(8000) };
+  const fd = HU.fuentes({ ...st, demCustom: [dem] });
+  assert.notEqual(fd.gen, f0.gen); assert.notEqual(HU.fuentes({ ...st, demCustom: [{ ...dem, name: 'otro.tif' }] }).gen, fd.gen);
+  // notas: solo exportación
+  const fn = HU.fuentes({ ...st, userNotes: [{ d: 10, txt: 'izq 3' }] });
+  assert.equal(fn.gen, f0.gen); assert.notEqual(fn.exp, f0.exp);
+  // en la huella completa entran por extra.gen / extra.exp
+  const h0 = HU.calcular(base, { gen: { fuentes: f0.gen }, exp: { notas: f0.exp } }), h1 = HU.calcular(base, { gen: { fuentes: fd.gen }, exp: { notas: f0.exp } });
+  assert.notEqual(h1.gen, h0.gen);
+});
