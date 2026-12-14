@@ -117,3 +117,25 @@ Lo que quedaba (85 % de la exportación) era pintar las bandas. Se optimizó `pa
 - **Arreglo mínimo:** `TEXDEDUP.used = TEXREFS` en `buildKN5`, y `texDedupeIn` no deduplica ni registra texturas fuera de ese conjunto (las deja a `texUsed`, que igual las vuelve 4×4). Si el ensayo en seco falla (`TEXREFS = null`) el dedupe se comporta como antes.
 - **Casos probados:** dos idénticas igual tamaño (alias correcto), distinto tamaño con prefijo común (no alias), chica sin uso + grande usada, colisión FNV con contenido distinto (no alias), varias referencias a la misma y a sus duplicadas, sin referencias (`TEXREFS` null), orden invertido, `dedupe=false`. Antes del arreglo fallaban 2 (los que tienen una sin uso idéntica antes de una usada).
 - **Equivalencia:** 3000 casos al azar comparando código viejo vs. nuevo con el mismo arnés: en los 2272 sin el defecto, todas las texturas escritas y las referencias de materiales son byte a byte iguales; los otros 728 tienen el defecto y se excluyeron de la comparación (ahí el cambio es el buscado). No se corrió `buildKN5` completo en Chrome; no se verificó si el caso ocurre en `ux01`. Solo cambia el registro `S.texOptLog` (una sin uso duplicada figura como «sin uso» en vez de «dedupe»).
+
+## 9. Medición completa y dedupe en pistas reales
+Exportación COMPLETA (ZIP en memoria con paquete RBR, como en §3–4) con el código de `1389a27` (paintSideBands de §7 + dedupe de §8). Nube, Chrome headless SwiftShader, una corrida por vez; `python3 build.py` con `PISO_DDS=assets_fuente/texturas_rbr/det_ripio_T_tierra_8m_test33.dds` (el mismo que el valor por defecto). Misma página y misma generación: primero `EXPORT_PERF.original = true` (bandas con `paintSideBandsRef` dos veces, DXT de referencia) y después la ruta nueva.
+
+| Pista | Ruta | Exportación | RBR: pintar bandas | KN5: pintar bandas | KN5 (armar) | ZIP | SHA-256 del `.kn5` |
+|---|---|---|---|---|---|---|---|
+| `ux01` (0,47 km, 169 mallas) | original | 521,1 s | 239,9 s | 231,9 s | 247,8 s | 106 620 908 B | `1ec09886…2c0cf` (145 895 253 B) |
+| | nueva (después de la original) | **96,4 s** (−81,5 %) | 42,6 s | 0 s | 16,3 s | 106 639 606 B | idéntico |
+| | nueva (primera de la página, otra carga) | **70,9 s** | 34,5 s | 0 s | 8,7 s | 106 620 854 B | idéntico |
+| `rio_grande_ux103` (0,47 km, 11 objetos puestos, 194 mallas) | original | 480,4 s | 230,9 s | 204,7 s | 218,3 s | 105 879 662 B | `40b5148f…415694` (166 609 962 B) |
+| | nueva | **69,9 s** (−85,5 %) | 34,7 s | 0 s | 8,9 s | 105 898 221 B | idéntico |
+
+- Desde §4 (293,9 s): `ux01` 521 → 70–96 s. Lo que queda: pintar bandas en el paquete RBR (~35–43 s), DDS del RBR (7–16 s), DEFLATE del ZIP (~9–10 s), OBJ (~4–5 s). Generación aparte: 74–85 s.
+- El `.kn5` de `ux01` es el mismo que en §4 (`1ec09886…`): el arreglo del dedupe no lo cambió. CRC32 de todas las entradas del ZIP bien (113/113 y 114/114).
+- **Hallazgo lateral (no es de la ruta):** entre dos exportaciones seguidas en la misma página cambian `rbr_*/texturas/rs_0..5.dds` y `track_01.obj` (154 B menos), con el `.kn5` idéntico. Pasa igual con nueva→nueva que con original→nueva (mismas entradas, mismo +18,7 KB de ZIP), así que no lo causa la optimización: el paquete RBR depende de algo que la exportación anterior deja cambiado. Además `rs_*.dds` difiere entre cargas de página aun en la primera exportación. `rbr_datos.json` cambia siempre (`generado` = hora). Queda para otra tarea.
+- La segunda exportación de la página es más lenta en `rgbaToDDS/bleedRGB` (~12 s contra ~4,5 s), en las dos rutas.
+
+**Dedupe (caso de §8) en pistas reales:** se envolvió `texDedupeIn` en la página para correr EN PARALELO la lógica anterior a `a54f14a` (la de `bc7629b`: sin filtro por `TEXDEDUP.used`, con su propio mapa), sin tocar la salida, y marcar toda textura usada que con esa lógica quedaría alias de una sin uso. Mismo ensayo en las 5 exportaciones (las dos rutas):
+- `ux01`: **no**. 67 texturas al dedupe, 58 usadas. Con la lógica vieja: `ml_t_G/B/A → ml_t_R` (las cuatro sin uso), `ditchwall → ditchbot`, `rs_0..5 → loose` (todas usadas): ninguna usada apunta a una sin uso.
+- `rio_grande_ux103`: **no**. 68 al dedupe, 59 usadas; mismos alias.
+- Lo único que cambia es `S.texOptLog`: `ml_t_G/B/A` figuran como «sin uso» (antes «dedupe, alias de ml_t_R»). En estas pistas el defecto de §8 no ocurría; el arreglo queda como prevención.
+- Límite: se comparó la lógica vieja simulada en la misma página (mismas texturas, mismo orden), no un `index.html` armado con `bc7629b`, porque la generación cambia entre cargas de página (§2).
