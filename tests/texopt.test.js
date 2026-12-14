@@ -26,7 +26,7 @@ test('proyectos viejos: sin campo texOpt → null (texturas originales)', () => 
 // armada a mano: 8 bytes distintos y el resto en 0) no se tienen que confundir; con texOpt.dedupe = false no se toca nada.
 test('texDedupe (ejecutado): iguales → alias; colisión de hash con otro contenido → no; dedupe=false → nada', () => {
   const S = {}, PLACEHOLDER = new Uint8Array([1, 2, 3]);
-  const mk = () => new Function('S', 'canvasToDDS', 'const TEXDEDUP = { seen: new Map(), alias: new Map() };\n' + pick('texAlias') + '\n' + pick('texDedupe') + '\nreturn { texDedupe, texAlias, TEXDEDUP };')(S, () => PLACEHOLDER);
+  const mk = () => new Function('S', 'canvasToDDS', 'const TEXDEDUP = { seen: new Map(), alias: new Map() };\n' + pick('texAlias') + '\n' + pick('texDedupe') + '\n' + (/function texDedupeIn\(/.test(src) ? pick('texDedupeIn') : '') + '\nreturn { texDedupe, texAlias, TEXDEDUP };' /* 14/12: REN-05 separó el cuerpo en texDedupeIn (instrumentación por etapa) */)(S, () => PLACEHOLDER);
   const T = mk(), buf = pre => { const b = new Uint8Array(8192); b.set(pre); return b; };
   const a = buf([9, 9, 9]), a2 = buf([9, 9, 9]);
   assert.equal(T.texDedupe('a.dds', a), a, 'la primera se guarda tal cual');
