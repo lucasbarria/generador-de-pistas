@@ -245,3 +245,11 @@ Conteo: node 410 pass / 0 fail / 5 skip / 6 todo; pytest 95 pass / 2 skip.
 | zverif03 (18:11) | Mismo proyecto que barro24 (solo cambia el nombre) → `superficies_barro26` | Export **4,7 min** (zverif01: 8,0; test374: 13,4). KN5 236 335 167 B, 625 mallas, 91 texturas: igual a barro24. ZIP 175 MB, PREFLIGHT OK, install OK, captura `huellon_bajo` igual a zverif01. VALIDADO |
 | pub3 (18:21) | Publicación (condiciones de la Misión 2 cumplidas) | Build `2026.12.14+13b7bf7`, merge `--no-ff` en `main` (a9fba94 → 67fcd94), Pages sirve `2026.12.14+13b7bf7` (verificado) |
 | apagado | — | No se apagó: Lucas está usando la PC |
+
+## Pistas largas sin congelar (14/12 noche) — Lucas: «proba, una vez que ya esté todo subilo»
+| ID | Qué | Resultado |
+|---|---|---|
+| zverif04 (20:17) | Código de 8498d01 aplicado en la PC por diff (sin push previo), build | OK |
+| zverif04 a | Re-export del proyecto de `superficies_barro26` | 3,9 min; KN5 **idéntico** al instalado (SHA-256 `b0ce62a2…c4c4`, 236 335 167 B); PREFLIGHT OK |
+| zverif04 b | Generar + exportar `perf3_5km` (4,93 km), sin instalar | **17,1 min** (FASE3: 93,6 min); ZIP 953 MB, KN5 727 MB, 2401 mallas; PREFLIGHT OK. Export temporal borrado |
+| pub4 | Push de la rama + merge en `main` | ver version.json |
