@@ -8495,6 +8495,7 @@ async function buildKN5(R, slug, invert, opts) {
   TEXDEDUP.seen.clear(); TEXDEDUP.alias.clear();
   kl('preparar texturas extra');
   const TEXREFS = (() => { const r = { refs: new Set(), i32() { }, u8() { }, f32() { }, str(x) { if (/\.dds$/i.test(x)) this.refs.add(x); } }; try { writeMats(r); return r.refs; } catch (e) { console.warn('refs', e); return null; } })();
+  TEXDEDUP.used = TEXREFS; // 14/12: el dedupe solo toma como representante texturas USADAS (si no, una usada idéntica a una sin uso anterior quedaba alias de un 4×4)
   const texUsed = (name, bytes) => { if (!TEXREFS || TEXREFS.has(name) || !bytes || bytes.length < 4096) return bytes; (S.texOptLog = S.texOptLog || []).push({ name, op: 'sin uso', antes: bytes.length + 'B', despues: '4x4' }); return canvasToDDS({ width: 4, height: 4, __raw: new Uint8ClampedArray(64) }, null, true); };
   w.i32(mats.length + nmats.length + extra.length);
   let tEx = EXPORT_PERF.t();
@@ -8657,11 +8658,12 @@ function texOptApply(name, bytes) { const cfg = typeof S !== 'undefined' && S.te
   (S.texOptLog = S.texOptLog || []).push({ name, op, antes: before && `${before.w}x${before.h} ${before.fmt} ${before.mips}mips ${bytes.length}B`, despues: (i => i && `${i.w}x${i.h} ${i.fmt} ${i.mips}mips ${out.length}B`)(ddsInfo(out)) });
   return texDedupe(name, out); }
 // dedupe (activo por defecto desde el 10/12, sin pérdida): si una textura es BYTE A BYTE igual a otra ya escrita, el material apunta a la primera y en su lugar va un DDS de 4×4 sin uso
-const TEXDEDUP = { seen: new Map(), alias: new Map() };
+const TEXDEDUP = { seen: new Map(), alias: new Map(), used: null };
 function texAlias(n) { return TEXDEDUP.alias.get(n) || n; }
 function texDedupe(name, b) { const cfg = typeof S !== 'undefined' && S.texOpt; if ((cfg && cfg.dedupe === false) || !b || b.length < 4096) return b; // 10/12 (tramos largos, Lucas): sin pérdida → activo por defecto; texOpt.dedupe=false lo apaga
   const tP = typeof EXPORT_PERF !== 'undefined' ? EXPORT_PERF.t() : 0; try { return texDedupeIn(name, b); } finally { if (tP) EXPORT_PERF.add('[func] texDedupe', tP); } }
 function texDedupeIn(name, b) {
+  if (TEXDEDUP.used && !TEXDEDUP.used.has(name)) return b; // sin uso: no entra al dedupe (texUsed la vuelve 4×4); null = sin ensayo en seco → como antes
   let h = 0x811c9dc5; for (let i = 0; i < b.length; i += 1) { h ^= b[i]; h = Math.imul(h, 16777619); } const key = b.length + ':' + (h >>> 0);
   const prev = TEXDEDUP.seen.get(key); if (prev && prev.b.length === b.length && prev.b.every((v, i) => v === b[i])) { TEXDEDUP.alias.set(name, prev.name);
     (S.texOptLog = S.texOptLog || []).push({ name, op: 'dedupe', antes: b.length + 'B', despues: 'alias de ' + prev.name });
