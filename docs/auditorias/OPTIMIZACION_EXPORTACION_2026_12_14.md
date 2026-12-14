@@ -139,3 +139,67 @@ Exportación COMPLETA (ZIP en memoria con paquete RBR, como en §3–4) con el c
 - `rio_grande_ux103`: **no**. 68 al dedupe, 59 usadas; mismos alias.
 - Lo único que cambia es `S.texOptLog`: `ml_t_G/B/A` figuran como «sin uso» (antes «dedupe, alias de ml_t_R»). En estas pistas el defecto de §8 no ocurría; el arreglo queda como prevención.
 - Límite: se comparó la lógica vieja simulada en la misma página (mismas texturas, mismo orden), no un `index.html` armado con `bc7629b`, porque la generación cambia entre cargas de página (§2).
+
+## 10. Memoria (REN-05, pestaña «Out of Memory»)
+
+Lucas vio en Chrome «¡Oh, no! Código de error: Out of Memory» con la web publicada (`b954210`). Una pestaña tiene un tope de ~4 GB. Objetivo: medir la memoria del renderer por etapa y bajar el pico de la exportación **sin cambiar el resultado** (mismo SHA-256 del `.kn5`, mismas entradas del ZIP).
+
+### Método
+- Nube, Chrome headless con SwiftShader (**sin GPU**: lienzos y WebGL viven en el proceso renderer; con GPU real parte de eso va al proceso de la GPU). Un solo Chrome por vez. Scripts fuera del repo (`/tmp/oom_e`): `ab.py` (A/B en la misma página), `dump2.py` (memory-infra por asignador), `objprobe.py` (OBJ aislado).
+- **RSS del renderer** (`ps`, cada 0,25 s), JS heap (`Performance.getMetrics`) y volcados memory-infra (`canvas`, `partition_alloc`, `v8`, `malloc`…).
+- **A/B en la misma página y con la misma generación** (la generación cambia entre cargas de página, §2; también con la red grabada en HAR): se generó una vez y se exportó B (nuevo) → A (ruta anterior inyectada: `EXPORT.sha256` con `crypto.subtle`, `BinW` a 256 MB, writer sin pasar a Blob y reteniendo `parts`, `addRBRPackage` y `texDedupeIn` de `8520597`) → B. Se fuerza GC (`HeapProfiler.collectGarbage`) antes de cada exportación y, en las corridas «GC por etapa», también en cada etapa de `EXPORT_PERF` (sin eso la basura sin juntar mete ±150 MB de ruido entre corridas).
+- **Resultado:** SHA-256 del `.kn5` con `crypto.subtle` independiente + el de `kn5Meta`; nombre, CRC32 y tamaño de **cada** entrada del ZIP.
+
+### Qué ocupa la memoria (0,47 km, `ux01`, después de generar: 1,7 GB de RSS)
+| Asignador | Cargada | Generada | Comentario |
+|---|---|---|---|
+| `canvas` | 202–231 MB | 621–647 MB | Solo 190 MB son `TEX`/`NMAP`; el resto son cachés de lienzos (fotos, detalle, superficies). Crece con el largo (`tc_`, `fade_`, `sb_`, `mk_`). |
+| `partition_alloc` (ArrayBuffers) | 127–163 MB | 305–344 MB | |
+| `v8` (JS) | 49 MB | 150–155 MB | Geometría como arreglos de JS; a 5 km la FASE 3 midió 2,5 GB de heap. |
+| `parkable_strings` | 95 MB | 95 MB | El código de `index.html` (44 MB, base64 incluidos). Chrome lo comprime en reposo: no es una palanca. |
+| `discardable` / `cc` / `shared_memory` | 143 / 156 / 160 MB | 234 / 172 / 307 MB | Imágenes decodificadas y compositor (descartables). |
+
+Lo que **retenía la exportación** y ahora no:
+1. `EXPORT.sha256`: `blob.arrayBuffer()` + `crypto.subtle` = **otra copia entera del KN5**. Ahora SHA-256 incremental en trozos de 8 MB (`EXPORTKIT.sha256Blob`).
+2. `BinW` pasaba a Blob cada 256 MB: un KN5 de 140–222 MB quedaba entero en trozos de JS y se copiaba al Blob. Ahora cada 32 MB.
+3. ZIP sin guardado a disco: el ZIP entero en `writer.parts` (JS) y **seguía vivo después de exportar** en `EXPORT.last.writer` (92–108 MB a 0,47 km; ~1 GB a 5 km) hasta la exportación siguiente. Ahora pasa a Blobs cada 32 MB y `finalizeResult` suelta los trozos.
+4. Salida DEFLATE de un Blob (el KN5 ≤ 384 MB): quedaba en trozos sueltos hasta saber su tamaño; ahora también en Blobs de 32 MB.
+5. OBJ del paquete RBR: string entero + copia UTF-8 + copia del Blob. Ahora `Core.toOBJBlob` (mismo texto, Blob por partes). También el OBJ fuente.
+6. `TEXDEDUP.seen` guardaba los bytes de **todas** las texturas del KN5 (112 MB a 0,47 km) durante el armado y hasta la exportación siguiente. Ahora guarda solo la clave (largo + SHA-256).
+
+No se tocaron resoluciones, calidad ni el umbral `KN5_DEFLATE_MAX`.
+
+### Picos por etapa (RSS del renderer, MB)
+| Etapa | `ux01` 0,47 km, ZIP en memoria — antes | después | 1 km (`perf3_1km`), ZIP a disco simulado — antes | después |
+|---|---|---|---|---|
+| Página cargada | 882–887 | igual | 882 | igual |
+| Generar (pico) | 2 045–2 163 | igual | 2 595–2 712 | igual |
+| Generada (tras GC) | 1 719 | igual | 1 994 | igual |
+| Vista 3D (pico) | 1 714 | igual | 1 999 | igual |
+| Exportar: pico sobre lo generado (GC por etapa) | **+689** | **+493 / +526** | **+1 149** | **+539 / +973** |
+| · KN5 armar → Blob | — | — | +577 | < +150 |
+| · SHA-256 del checkpoint | +263 | +141 / +296 | +696 | +202 |
+| · copiar el KN5 al ZIP | +191 | +223 / +336 | +601 | +200 / +362 |
+| · OBJ del paquete RBR (etapa más alta) | +689 | +493 / +526 | +1 149 | +539 / +973 |
+| Exportar: pico absoluto | 2 449 | 2 106 / 2 230 | 2 904 | 2 518 / 2 879 |
+| Retenido tras exportar (ZIP en `EXPORT.last.writer`) | 92–108 | **0** | — (a disco) | — |
+
+- Las dos cifras de «después» son las dos corridas B de la misma página (antes y después de la A). Dentro de una etapa la basura que V8 todavía no juntó mete ±100–150 MB de diferencia entre corridas.
+- **OBJ aislado** (`objprobe.py`, una parte de 600 000 vértices, 76 MB de texto, `ux01`): string + DEFLATE **+440 MB** → `toOBJBlob` + DEFLATE **+226 MB**; string solo +215, string + `TextEncoder` +473, `toOBJBlob` solo +149.
+- Sin GC forzado (como en el navegador), corridas del mismo estilo dieron +830–960 antes y +755–970 después en `ux01`: ese ruido tapa la diferencia; por eso la tabla usa GC por etapa.
+- **Resultado idéntico:** en las 6 exportaciones A/B (`ux01` y 1 km) el `.kn5` tiene el mismo SHA-256 (`1ec09886…2c0cf`, 145 895 253 B en `ux01`; `65dba241…45772`, 221 899 228 B en 1 km), el de `kn5Meta` coincide con el de `crypto.subtle`, y las 113/134 entradas del ZIP tienen el mismo nombre, CRC32 y tamaño salvo `rbr_datos.json` (fecha `generado`). La primera exportación de la página difiere de las siguientes en `rbr_*/track_NN.obj` y `rs_N.dds` en las dos rutas (hallazgo lateral de §9); se comparó A contra la B posterior. Probable causa del OBJ: `buildKN5` deja en `R.meshes` las normales promediadas de las uniones (`m.n`) y el OBJ de la exportación siguiente las usa.
+- Tests: `tests/exportkit.test.js` (SHA-256 contra `node:crypto` con cortes raros; ZIP byte a byte igual con y sin paso a Blob; sin trozos vivos al cerrar; cerrar dos veces), `tests/export_memoria.test.js` (`BinW`: mismo archivo y nunca más de 32 MB sueltos; `toOBJBlob` = `toOBJ`; dedupe sin bytes retenidos y sin alias con contenido distinto).
+
+### Extrapolación a 3 y 5 km (**estimación**, no medido)
+Supuestos: lo generado crece lineal entre 0,47 y 1 km (~520 MB/km; son pistas distintas), KN5 475/732 MB y ZIP 655/1 004 MB (FASE 3), texturas del KN5 ~150/225 MB, la parte OBJ más grande acotada a 600 000 vértices (no crece con el largo). SwiftShader: con GPU real los números absolutos cambian.
+
+| | 3 km antes | 3 km después | 5 km antes | 5 km después |
+|---|---|---|---|---|
+| Generada (base) | ~3,0 GB | igual | ~4,1 GB | igual |
+| Generar (pico) | ~3,7 GB | igual | ~4,8 GB | igual |
+| Exportar, ZIP a disco: KN5 + SHA + dedupe en el pico | +KN5 (475) + texturas (150) + BinW (≤ 256) ≈ +0,9–1,1 GB → **~4,0 GB** | +0,5–1,0 GB (OBJ) → **~3,5–4,0 GB** | +732 + 225 + 256 ≈ +1,2 GB → **~5,3 GB** | +0,5–1,0 GB → **~4,6–5,1 GB** |
+| Exportar, ZIP en memoria: además el ZIP en JS | +655 MB → **~4,7 GB** | 0 (Blobs fuera de JS) | +1 004 MB → **~6,3 GB** | 0 |
+
+- A 3 km la exportación pasa de superar el tope a quedar en el límite (sobre todo sin guardado a disco).
+- **A 5 km el tope ya se pasa al generar** (base ~4,1 GB): lo que falta no está en la exportación sino en lo que queda vivo después de generar: geometría como arreglos de JS (`v8`), lienzos por tramo (`tc_`, `fade_`, `sb_`, `mk_`) y cachés de lienzos (~430 MB que no son `TEX`/`NMAP`). Próximo paso: medir esas cachés por nombre y pasar `R.meshes` a arreglos tipados (cambio grande, fuera de esta tarea).
+- La etapa más alta que queda en la exportación es el **OBJ del paquete RBR** (+0,5–1,0 GB, mayormente basura de strings por línea dentro de la etapa).
