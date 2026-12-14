@@ -57,6 +57,9 @@ const SIGN_T = {
 // casilla del atlas: 0–15 en la grilla de arriba (256 px); 16–23 al fondo (3584–4095)
 const signXY = i => i < 16 ? [(i % 4) * 256, Math.floor(i / 4) * 256] : [((i - 16) % 4) * 256, 3584 + Math.floor((i - 16) / 4) * 256];
 const SIGN_DEF_TXT = { km: 'KM 1', texto: 'PRUEBA ESPECIAL', public: 'TIERRA DEL FUEGO' };
+// SEG3-05: un proyecto manipulado puede traer un cartel con un tipo que no existe (ProyectoValida acepta cualquier texto):
+// se trata como «curva a la derecha» (igual que el render) en vez de romper el panel. Prueba: tests/seg3_escape_timeout.test.js.
+const signTipo = t => (Object.prototype.hasOwnProperty.call(SIGN_T, t) && SIGN_T[t]) || SIGN_T.curvaD;
 const SIGN_W = 1024, SIGN_H = 4096; // 09/12: 2048–4095 = 64 placas de kilómetro (no cuentan en el límite de 8 textos propios)
 const KM_MAX = 44, PIPE_XY = [0, 3456], kmNum = txt => { const m = /^\s*KM\s*(\d{1,3})\s*$/i.exec(txt || ''); const n = m ? +m[1] : 0; return n >= 1 && n <= KM_MAX ? n : 0; };
 function signSlotsCustom() { // hasta 8 textos distintos (estilo + texto)
@@ -278,7 +281,7 @@ function obMeshes(B, ter, meshes) {
       tri(walls, [...P(-L, -Wd), z1], [...P(-L, Wd), z1], [...P(-L, 0), ridge - 0.05], [x, y, z1]); tri(walls, [...P(L, -Wd), z1], [...P(L, Wd), z1], [...P(L, 0), ridge - 0.05], [x, y, z1]);  // hastiales
     } else if (o.k === 'sign') {
       const m = pool('sign', i => M('OBJECTS_SIGNS_' + i, 'bsign')), post = pool('signpost', i => M('OBJECTS_SIGNPOSTS_' + i, 'brail'));
-      const T = SIGN_T[o.t] || SIGN_T.curvaD, ci = T[1] < 0 ? Math.max(0, custom.indexOf(o.t + '|' + (o.txt || SIGN_DEF_TXT[o.t]))) : -1;
+      const T = signTipo(o.t), ci = T[1] < 0 ? Math.max(0, custom.indexOf(o.t + '|' + (o.txt || SIGN_DEF_TXT[o.t]))) : -1;
       const big = o.t === 'public', w = (big ? 3.2 : T[1] < 0 ? (o.t === 'km' ? 1.0 : 2.0) : 0.9) * s, hb = T[1] < 0 ? w / 2 : w, z0 = h + (big ? 1.2 : o.t === 'km' ? 0.5 : 0.9) * s;
       const ca = Math.cos(ang), sa = Math.sin(ang);
       const kn = o.t === 'km' ? kmNum(o.txt || SIGN_DEF_TXT.km) : 0;
@@ -443,7 +446,7 @@ function obNew(type, p) {
   if (type === 'sign' || type === 'tape') { // cerca del camino: al costado, mirando a los que vienen (o a lo largo, la cinta)
     const q = edNearestD(p.x, p.y), a = q.dist < 30 ? edAt(q.d) : null, ta = a ? Math.atan2(a.T[1], a.T[0]) / D2R : null;
     if (type === 'tape') return { k: 'tape', ll, rot: ta != null ? Math.round(ta) : yaw - 90, len: 20 };
-    const t = OB.signT || 'curvaD'; return { k: 'sign', ll, t, txt: SIGN_T[t][1] < 0 ? SIGN_DEF_TXT[t] : undefined, rot: ta != null ? Math.round(ta + 180) : yaw, s: 1 };
+    const t = OB.signT || 'curvaD'; return { k: 'sign', ll, t, txt: signTipo(t)[1] < 0 ? SIGN_DEF_TXT[t] : undefined, rot: ta != null ? Math.round(ta + 180) : yaw, s: 1 };
   }
   if (type === 'cone') return { k: 'cone', ll, rot: 0, s: 1 };
   if (type === 'fence' || type === 'gate' || type === 'culvert') { const q = edNearestD(p.x, p.y), a = q.dist < 40 ? edAt(q.d) : null, ta = a ? Math.atan2(a.T[1], a.T[0]) / D2R : yaw - 90;
@@ -547,7 +550,7 @@ function obPanel(light) {
     if (o.k === 'nat') html += natSel('obNt', o.t);
     if (o.k === 'nat' && o.t === 'charco') html += num('obProf', 'Profundidad del agua', o.prof ?? 6, 1, 'cm', 1, 40) + `<div class="mut">El agua se queda en lo bajo: llena el pozo, la huella o la cuneta donde hiciste clic. «Tamaño» = hasta dónde puede extenderse.</div>`;
     if (o.k !== 'lake' && o.k !== 'bridge') html += `<div class="row"><button class="b sm" id="obDup">⧉ Duplicar</button></div>`;
-    if (o.k === 'sign') { html += signSel('obSt', o.t) + num('obS', 'Tamaño', o.s || 1, 0.1, '×', 0.3, 4); if (SIGN_T[o.t][1] < 0) html += `<label class="vp-p">Texto <input type="text" id="obTxt" maxlength="40" value="${String(o.txt || '').replace(/"/g, '&quot;')}"></label>`; }
+    if (o.k === 'sign') { html += signSel('obSt', o.t) + num('obS', 'Tamaño', o.s || 1, 0.1, '×', 0.3, 4); if (signTipo(o.t)[1] < 0) html += `<label class="vp-p">Texto <input type="text" id="obTxt" maxlength="40" value="${String(o.txt || '').replace(/"/g, '&quot;')}"></label>`; }
     if (o.k === 'tape') html += num('obBl', 'Largo', o.len || 20, 1, 'm', 2, 300);
     if (o.k === 'fence') html += num('obBl', 'Largo', o.len || 60, 3, 'm', 3, 1500);
     if (o.k === 'culvert') html += num('obBw', 'Distancia entre cabeceras', o.w || 12, 0.5, 'm', 6, 40);
@@ -587,7 +590,7 @@ function obPanel(light) {
     on('obRot', ch(v => { o.rot = v; })); on('obTh', ch(v => { o.h = v; })); on('obS', ch(v => { o.s = v; }));
     on('obN', ch(v => { o.n = Math.round(v); })); on('obCr', ch(v => { o.r = v; }));
     on('obLr', ch(v => { o.r = v; }, true)); on('obLd', ch(v => { o.depth = v; }, true));
-    { const e = $('#obSt'); if (e) e.onchange = () => { edPushUndoPlaced(); o.t = e.value; OB.signT = e.value; if (SIGN_T[o.t][1] < 0 && !o.txt) o.txt = SIGN_DEF_TXT[o.t]; obRefresh(); obPanel(); }; }
+    { const e = $('#obSt'); if (e) e.onchange = () => { edPushUndoPlaced(); o.t = e.value; OB.signT = e.value; if (signTipo(o.t)[1] < 0 && !o.txt) o.txt = SIGN_DEF_TXT[o.t]; obRefresh(); obPanel(); }; }
     { const e = $('#obTxt'); if (e) e.onchange = () => { edPushUndoPlaced(); o.txt = e.value.trim().slice(0, 40) || SIGN_DEF_TXT[o.t]; obRefresh(); obPanel(); }; }
     on('obBl', ch(v => { o.len = v; })); on('obBw', ch(v => { o.w = v; })); on('obDiam', ch(v => { o.diam = v; })); on('obBt', ch(v => { o.top = v - S.result.h0; o.lift = 0; }));
   }

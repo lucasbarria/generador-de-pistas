@@ -3,6 +3,28 @@ const $ = s => document.querySelector(s);
 const logEl = () => $('#log');
 function log(msg, cls) { if (cls === 'err') DIAG.registrar(msg, 'log'); logLinea(msg, cls); }
 function logLinea(msg, cls) { const d = document.createElement('div'); d.textContent = msg; if (cls) d.className = cls; logEl().appendChild(d); logEl().scrollTop = 1e9; }
+// SEG3-06: fetch con tiempo de espera. Un servidor que acepta la conexión y no contesta dejaba colgada la generación
+// (la elevación baja teselas en serie). fetchT corta con AbortController a los `ms` (incluida la lectura del cuerpo si
+// se pasa `leer`) y tira un error claro; avisa una vez por servidor y por minuto en el registro (log → DIAG).
+// No reintenta: los reintentos quedan donde ya estaban (teselas de elevación, 3 intentos). Prueba: tests/seg3_escape_timeout.test.js.
+const FETCH_MS = { api: 30000, tesela: 30000, elevacion: 60000 };
+const FETCH_AVISOS = new Map();
+async function fetchT(url, opts) {
+  const { ms = FETCH_MS.api, leer = null, ...init } = opts || {};
+  const ctl = new AbortController(); let vencio = false;
+  const tm = setTimeout(() => { vencio = true; ctl.abort(); }, ms);
+  try {
+    const r = await fetch(url, Object.assign({}, init, { signal: ctl.signal }));
+    return leer ? await leer(r) : r;
+  } catch (e) {
+    if (!vencio) throw e;
+    let host = String(url); try { host = new URL(url).host; } catch (e2) { host = String(url).slice(0, 60); }
+    const err = new Error(`Sin respuesta de ${host} en ${Math.round(ms / 1000)} s (tiempo de espera agotado)`); err.timeout = true; err.url = String(url);
+    const ahora = Date.now(), ult = FETCH_AVISOS.get(host) || 0;
+    if (ahora - ult > 60000) { FETCH_AVISOS.set(host, ahora); try { log(err.message + '. Revisá la conexión; si sigue, probá más tarde.', 'err'); } catch (e3) { console.warn(err.message, e3); } }
+    throw err;
+  } finally { clearTimeout(tm); }
+}
 // UX-09 (13/12/2026): diagnóstico de errores. Guarda los últimos 50 errores (con hora) de cualquier lado: los que
 // escribe log(…, 'err'), los que nadie atrapó (manejador global de 'error', el mismo evento que window.onerror, y de
 // 'unhandledrejection') y los de los catch que llaman a DIAG.registrar. «Copiar diagnóstico» (abajo de la versión) arma
@@ -177,8 +199,7 @@ async function refreshRoute() {
   if (traceMode() === 'auto' && pts.length > 1) {
     try {
       const coords = pts.map(p => `${p[1].toFixed(6)},${p[0].toFixed(6)}`).join(';');
-      const r = await fetch(`https://router.project-osrm.org/route/v1/driving/${coords}?overview=full&geometries=geojson&continue_straight=true`);
-      const j = await r.json();
+      const j = await fetchT(`https://router.project-osrm.org/route/v1/driving/${coords}?overview=full&geometries=geojson&continue_straight=true`, { leer: r => r.json() });
       if (id !== routeReq) return;
       if (j.code === 'Ok') geom = j.routes[0].geometry.coordinates.map(c => [c[1], c[0]]);
       else setInfo('No se encontró ruta por calles; uso línea recta.');
@@ -306,7 +327,7 @@ function clipLine(pts, x0, y0, x1, y1) {
 }
 async function tileURL() {
   if (T.url) return T.url;
-  try { const j = await (await fetch('https://tiles.openfreemap.org/planet')).json(); T.url = j.tiles[0]; }
+  try { const j = await fetchT('https://tiles.openfreemap.org/planet', { leer: r => r.json() }); T.url = j.tiles[0]; }
   catch (e) { throw new Error('No se pudo conectar con el servidor de calles (OpenFreeMap). Revisá la conexión.'); }
   return T.url;
 }
@@ -324,10 +345,10 @@ async function loadTiles(bounds, maxTiles = 60) {
       const [tx, ty] = jobs.pop();
       for (let tries = 0; tries < 3; tries++) {
         try {
-          const r = await fetch(url.replace('{z}', TZ).replace('{x}', tx).replace('{y}', ty));
+          const r = await fetchT(url.replace('{z}', TZ).replace('{x}', tx).replace('{y}', ty), { ms: FETCH_MS.tesela, leer: async q => ({ status: q.status, ok: q.ok, buf: q.ok && q.status !== 204 ? await q.arrayBuffer() : null }) });
           if (r.status === 404 || r.status === 204) { T.cache.set(tx + '/' + ty, { lines: [], land: null }); break; }
           if (!r.ok) throw new Error(r.status);
-          const feats = decodeMVT(await r.arrayBuffer(), LAYERS), lines = [];
+          const feats = decodeMVT(r.buf, LAYERS), lines = [];
           for (const f of feats) {
             if (f.layer !== 'transportation' || f.type !== 2) continue;
             const c = ROAD_CLASS[f.props.class]; if (!c) continue;
@@ -673,8 +694,7 @@ $('#search').onsubmit = async e => {
   if (m) { map.setView([+m[1], +m[2]], 15); return; }
   const fail = t => { $('#q').value = ''; $('#q').placeholder = t; };
   try {
-    const r = await fetch('https://photon.komoot.io/api/?limit=1&q=' + encodeURIComponent(q));
-    const j = await r.json(), f = j.features && j.features[0];
+    const j = await fetchT('https://photon.komoot.io/api/?limit=1&q=' + encodeURIComponent(q), { leer: r => r.json() }), f = j.features && j.features[0];
     if (f) {
       const ext = f.properties.extent;
       if (ext) map.fitBounds([[ext[3], ext[0]], [ext[1], ext[2]]]); else map.setView([f.geometry.coordinates[1], f.geometry.coordinates[0]], 14);
@@ -682,8 +702,7 @@ $('#search').onsubmit = async e => {
     }
   } catch (err) { }
   try {
-    const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent(q));
-    const j = await r.json();
+    const j = await fetchT('https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent(q), { leer: r => r.json() });
     if (j.length) { const bb = j[0].boundingbox.map(Number); map.fitBounds([[bb[0], bb[2]], [bb[1], bb[3]]]); return; }
     fail('No encontrado');
   } catch (err) { fail('No encontrado (probá con coordenadas: -32.95, -60.65)'); }
@@ -699,10 +718,10 @@ const LOCAL = {
   async del(store, k) { const d = await this.open(); if (!d) return; return new Promise(res => { try { const t = d.transaction(store, 'readwrite'); t.objectStore(store).delete(k); t.oncomplete = () => res(); } catch (e) { res(); } }); },
   async clear(store) { const d = await this.open(); if (!d) return; return new Promise(res => { try { const t = d.transaction(store, 'readwrite'); t.objectStore(store).clear(); t.oncomplete = () => res(); } catch (e) { res(); } }); },
   // descarga con caché: la segunda vez (en cualquier proyecto) sale de la compu, sin volver a pedirla
-  async fetchBlob(url, { cache = true } = {}) {
+  async fetchBlob(url, { cache = true, ms = FETCH_MS.elevacion } = {}) {
     if (cache) { const hit = await this.get('tiles', url); if (hit) return hit; }
-    const r = await fetch(url); if (!r.ok) { const e = new Error('HTTP ' + r.status); e.status = r.status; throw e; }
-    const b = await r.blob(); if (cache) this.put('tiles', url, b); return b;
+    const b = await fetchT(url, { ms, leer: r => { if (!r.ok) { const e = new Error('HTTP ' + r.status); e.status = r.status; throw e; } return r.blob(); } });
+    if (cache) this.put('tiles', url, b); return b;
   },
 };
 // ---------- Fuentes abiertas del catálogo de OpenAerialMap (HOT): Copernicus DEM, imágenes de drones con licencia libre ----------
@@ -2169,9 +2188,11 @@ const photoReady = (async () => {
     if (window.BIBLIOTECA) BIBLIOTECA.cargarCatalogo().then(() => {
       if (!BIBLIOTECA.listo()) return;
       BIBLIOTECA.aplicarTexturasSuelo(TEX, TEX_DEFAULT).then(r => { const ok = Object.entries(r).filter(([, v]) => v).map(([k]) => k);
-        log('Suelo claude_v1: ' + (ok.length ? ok.join(', ') : 'ninguna aplicada (faltan los PNG de docs/arboles/claude_v1)'), ok.length ? 'ok' : 'err'); });
+        log('Suelo claude_v1: ' + (ok.length ? ok.join(', ') : 'ninguna aplicada (faltan los PNG de docs/arboles/claude_v1)'), ok.length ? 'ok' : 'err'); })
+        .catch(e => log('Suelo claude_v1: no se pudieron aplicar las texturas (' + (e && e.message || e) + '); quedan las procedurales.', 'err')); // SEG3-09
       BIBLIOTECA.aplicarTexturasVegetacion(TEX, TEX_DEFAULT).then(r => { const ok = Object.entries(r).filter(([, v]) => v).map(([k]) => k);
-        if (ok.length) log('Vegetación claude_v1: ' + ok.join(', '), 'ok'); });
+        if (ok.length) log('Vegetación claude_v1: ' + ok.join(', '), 'ok'); })
+        .catch(e => log('Vegetación claude_v1: no se pudieron aplicar las texturas (' + (e && e.message || e) + '); quedan las procedurales.', 'err')); // SEG3-09
     }).catch(e => console.warn('Biblioteca claude_v1:', e.message || e));
     try { renderPhotoMatPanel(); } catch (e) { console.warn(e); }
     if (typeof refreshPreviewTextures === 'function' && S.result) refreshPreviewTextures();
@@ -2274,8 +2295,8 @@ async function renderPhotoPanel() {
     ${R.disc.length ? `<details><summary class="mut">Por qué se descartaron</summary><div class="mut">${Object.entries(why).map(([w, n]) => `${n} × ${w}`).join('<br>')}</div></details>` : ''}
     <div>${R.sel.map(r => `<div style="display:flex;gap:8px;align-items:center;margin:6px 0;opacity:${r.use ? 1 : 0.5}"><img data-pthumb="${r.id}" style="width:96px;height:56px;object-fit:cover;border-radius:4px">
       <div style="font-size:12px;flex:1;min-width:0"><div><b>km ${r.km}</b> · a ${r.dist} m · ${r.role === 'camino' ? 'muestra el camino' : r.role === 'entorno' ? 'entorno' : 'regional'} · confianza ${r.conf}</div>
-      <div class="mut">${r.name} · ${r.date || 'sin fecha'} · ${r.license}${r.oriented === true ? ' · mira al camino' : r.oriented == null ? ' · sin orientación' : ''}</div>
-      <div><a href="${r.url}" target="_blank" rel="noopener">abrir</a> <button class="b" data-pgo="${r.id}">Comparar con el 3D</button> <button class="b" data-puse="${r.id}">${r.use ? 'Usar ✓' : 'No usar'}</button> ${r.role === 'camino' ? `<button class="b" data-prole="${r.id}" title="Corregir: no muestra este camino">No es el camino</button>` : ''}</div></div></div>`).join('')}</div>`;
+      <div class="mut">${escHtml(r.name)} · ${escHtml(r.date || 'sin fecha')} · ${escHtml(r.license)}${r.oriented === true ? ' · mira al camino' : r.oriented == null ? ' · sin orientación' : ''}</div>
+      <div>${urlSegura(r.url) ? `<a href="${escHtml(urlSegura(r.url))}" target="_blank" rel="noopener">abrir</a>` : ''} <button class="b" data-pgo="${r.id}">Comparar con el 3D</button> <button class="b" data-puse="${r.id}">${r.use ? 'Usar ✓' : 'No usar'}</button> ${r.role === 'camino' ? `<button class="b" data-prole="${r.id}" title="Corregir: no muestra este camino">No es el camino</button>` : ''}</div></div></div>`).join('')}</div>`;
   for (const r of R.sel) { const im = el.querySelector(`[data-pthumb="${r.id}"]`); if (im) im.src = URL.createObjectURL(r.blob); }
   const upd = async (id, f) => { const r = R.sel.find(q => q.id === id); f(r); r.manual = true; await LOCAL.put('refs', r.id, r); await REFS.load(); REFS.calibrate(true); renderPhotoPanel(); PHOTOS.showOnMap(); log('Corrección guardada. Volvé a generar para aplicarla al 3D.', 'ok'); };
   el.querySelectorAll('[data-puse]').forEach(b => b.onclick = () => upd(b.dataset.puse, r => r.use = !r.use));
@@ -2291,10 +2312,20 @@ async function renderRefs() {
   const el = $('#refList'); if (!el) return; await REFS.load(); const mine = REFS.list.filter(r => !r.auto);
   if (!mine.length) { el.innerHTML = '<div class="mut" style="margin:4px 0">Subí fotos del camino (tuyas, de Street View o de Google Earth): la app detecta sola el color del piso, las piedras, la humedad y los bordes, y arma los materiales.</div>'; return; }
   const tag = r => r.a && r.a.ok ? [r.a.mat && r.a.mat.dens > 150 ? 'mucha piedra' : 'ripio', r.a.mat && r.a.mat.wet > 0.04 ? 'húmedo' : 'seco'].join(' · ') : 'no se ve el camino';
-  el.innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0">${mine.map(r => `<div style="position:relative;width:88px" title="${r.name}"><img data-thumb="${r.id}" style="width:88px;height:56px;object-fit:cover;border-radius:4px;opacity:${r.a && r.a.ok ? 1 : 0.4}"><div class="mut" style="font-size:10px;line-height:1.2">${tag(r)}</div><button class="b" data-del="${r.id}" title="Quitar" style="position:absolute;top:2px;right:2px;padding:0 5px">×</button></div>`).join('')}</div>
+  el.innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0">${mine.map(r => refThumbHtml(r, tag(r))).join('')}</div>
     <div class="mut">${mine.filter(r => r.a && r.a.ok).length} de ${mine.length} fotos muestran el camino y se usan para los materiales.</div>`;
   for (const r of mine) { const im = el.querySelector(`[data-thumb="${r.id}"]`); if (im) im.src = URL.createObjectURL(r.blob); }
   el.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { await LOCAL.del('refs', b.dataset.del); PHOTOMAT.dirty = true; renderRefs(); });
+}
+// SEG3-03: el nombre de la foto viene del archivo (en macOS/Linux puede traer comillas o «<»): siempre escapado.
+function refThumbHtml(r, tag) {
+  const id = escHtml(r.id);
+  return `<div style="position:relative;width:88px" title="${escHtml(r.name)}"><img data-thumb="${id}" style="width:88px;height:56px;object-fit:cover;border-radius:4px;opacity:${r.a && r.a.ok ? 1 : 0.4}"><div class="mut" style="font-size:10px;line-height:1.2">${escHtml(tag)}</div><button class="b" data-del="${id}" title="Quitar" style="position:absolute;top:2px;right:2px;padding:0 5px">×</button></div>`;
+}
+// SEG3-02: ítem del «Pack de texturas»; el nombre es el del archivo elegido (persistido en IndexedDB 'pack'): escapado.
+function packItemHtml(it, k, roles) {
+  const nom = escHtml(it.name);
+  return `<div class="ctex" style="display:flex;gap:6px;align-items:center;margin:3px 0"><canvas data-th="${k}" width="40" height="40" style="width:40px;height:40px;border-radius:3px"></canvas><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${nom}">${nom}${it.pre ? ' <span class="mut">(preset)</span>' : ''}<br><span class="mut">${it.cv.width}×${it.cv.height}</span></span><select data-role="${k}">${roles.map(([r, t]) => `<option value="${r}"${r === it.role ? ' selected' : ''}>${t}</option>`).join('')}</select><button class="b" data-del="${k}">×</button></div>`;
 }
 if ($('#refFile')) $('#refFile').onchange = async ev => { for (const f of ev.target.files) { try { const r = await REFS.add(f); log(`Referencia "${f.name}": ${r.a.ok ? 'camino reconocido, colores medidos.' : 'no se reconoció el camino (sirve igual para comparar).'}`, r.a.ok ? 'ok' : ''); } catch (e) { log('No se pudo leer ' + f.name, 'err'); } } ev.target.value = ''; renderRefs(); };
 if ($('#refCal')) $('#refCal').onchange = () => renderRefs();
@@ -2333,9 +2364,9 @@ const MATLIB = {
     for (const c of this.CATALOG) {
       if (await LOCAL.get('mats', c.key)) { done++; continue; }
       try {
-        const [files, info] = await Promise.all([fetch(`https://api.polyhaven.com/files/${c.ph}`).then(r => r.json()), fetch(`https://api.polyhaven.com/info/${c.ph}`).then(r => r.json())]);
+        const [files, info] = await Promise.all([fetchT(`https://api.polyhaven.com/files/${c.ph}`, { leer: r => r.json() }), fetchT(`https://api.polyhaven.com/info/${c.ph}`, { leer: r => r.json() })]);
         const url = (m) => files[m] && files[m]['1k'] && files[m]['1k'].jpg && files[m]['1k'].jpg.url;
-        const diff = await (await fetch(url('Diffuse'))).blob(), nor = url('nor_gl') ? await (await fetch(url('nor_gl'))).blob() : null;
+        const diff = await fetchT(url('Diffuse'), { ms: FETCH_MS.elevacion, leer: r => r.blob() }), nor = url('nor_gl') ? await fetchT(url('nor_gl'), { ms: FETCH_MS.elevacion, leer: r => r.blob() }) : null;
         bytes += diff.size + (nor ? nor.size : 0);
         await LOCAL.put('mats', c.key, { key: c.key, name: c.name, cat: c.cat, tex: c.tex || null, source: 'Poly Haven', license: 'CC0', url: `https://polyhaven.com/a/${c.ph}`, authors: Object.keys(info.authors || {}).join(', '), sizeM: info.dimensions ? info.dimensions[0] / 1000 : 2, diff, nor, date: new Date().toISOString().slice(0, 10) });
       } catch (e) { console.warn('material', c.key, e); }
@@ -2369,8 +2400,9 @@ const MATLIB = {
     return zip.generateAsync({ type: 'blob' });
   },
   async importZip(file) {
-    const zip = await JSZip.loadAsync(file), man = JSON.parse(await zip.file('biblioteca.json').async('string')); let n = 0;
-    for (const m of man.materiales) { const d = zip.file(`${m.key}_diff.jpg`); if (!d) continue; const nf = zip.file(`${m.key}_nor.jpg`);
+    const zip = await JSZip.loadAsync(file), bj = zip.file('biblioteca.json'); if (!bj) throw new Error('el ZIP no trae biblioteca.json');
+    const man = JSON.parse(await bj.async('string')); let n = 0;
+    for (const m of matlibSanearManifiesto(man)) { const d = zip.file(`${m.key}_diff.jpg`); if (!d) continue; const nf = zip.file(`${m.key}_nor.jpg`);
       await LOCAL.put('mats', m.key, { ...m, diff: await d.async('blob'), nor: nf ? await nf.async('blob') : null }); n++; }
     this.cache.clear(); return n;
   },
@@ -2380,7 +2412,32 @@ async function renderLibInfo() {
   if (!recs.length) { el.innerHTML = 'Todavía no hay materiales guardados. "Descargar biblioteca básica" baja una sola vez unos 20 materiales libres (Poly Haven, licencia CC0: uso libre, también comercial) y quedan guardados en esta compu para todos los proyectos.'; return; }
   const mb = recs.reduce((a, r) => a + r.diff.size + (r.nor ? r.nor.size : 0), 0) / 1e6;
   el.innerHTML = `<div style="margin:4px 0">${recs.length} materiales guardados (${mb.toFixed(0)} MB). ${MATLIB.active ? '<b>En uso en la pista.</b>' : 'No están en uso (elegí "Biblioteca libre" o "Automático").'}</div>` +
-    ['camino', 'entorno'].map(cat => `<div style="margin:4px 0"><b>${cat === 'camino' ? 'Caminos' : 'Entorno'}:</b> ` + recs.filter(r => r.cat === cat).map(r => `<a href="${r.url}" target="_blank" rel="noopener">${r.name}</a> (${r.sizeM.toFixed(1)} m, ${r.license})`).join(' · ') + '</div>').join('');
+    ['camino', 'entorno'].map(cat => `<div style="margin:4px 0"><b>${cat === 'camino' ? 'Caminos' : 'Entorno'}:</b> ` + libInfoLista(recs, cat) + '</div>').join('');
+}
+// SEG3-01: un ZIP de biblioteca importado se guarda en IndexedDB y se dibuja en el panel cada vez: nada de lo que trae
+// se mete crudo en el HTML. Solo enlaces http(s) (fuera javascript:, data:, etc.) y texto escapado. Lógica pura:
+// tests/seg3_escape_timeout.test.js. Los registros viejos (guardados antes de este arreglo) también pasan por acá al dibujar.
+function urlSegura(u) {
+  if (typeof u !== 'string' || !u) return '';
+  try { const x = new URL(u.trim()); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch (e) { return ''; }
+}
+function matlibSanearManifiesto(man) {
+  const lista = man && Array.isArray(man.materiales) ? man.materiales : [], out = [], txt = (v, n) => typeof v === 'string' ? v.slice(0, n) : '';
+  for (const m of lista) {
+    if (!m || typeof m !== 'object' || typeof m.key !== 'string' || !/^[\w-]{1,64}$/.test(m.key)) continue;
+    const sizeM = +m.sizeM, cat = m.cat === 'camino' || m.cat === 'entorno' ? m.cat : 'entorno';
+    out.push({ key: m.key, name: txt(m.name, 120) || m.key, cat, tex: typeof m.tex === 'string' && /^[\w-]{1,32}$/.test(m.tex) ? m.tex : null,
+      source: txt(m.source, 120), license: txt(m.license, 60), url: urlSegura(m.url), authors: txt(m.authors, 200),
+      sizeM: isFinite(sizeM) && sizeM > 0 && sizeM < 1000 ? sizeM : 2, date: txt(m.date, 10) });
+  }
+  return out;
+}
+function libInfoLista(recs, cat) {
+  return recs.filter(r => r && r.cat === cat).map(r => {
+    const sz = +r.sizeM, nom = escHtml(r.name || r.key || ''), u = urlSegura(r.url);
+    const a = u ? `<a href="${escHtml(u)}" target="_blank" rel="noopener">${nom}</a>` : nom;
+    return `${a} (${isFinite(sz) ? sz.toFixed(1) : '?'} m, ${escHtml(r.license || '')})`;
+  }).join(' · ');
 }
 // texturas automáticas según la zona: bosque (Aguas Blancas) o estepa (norte, Río Grande), y pasto teñido con el color real del suelo
 async function applyAutoBiome(SV) {
@@ -2993,7 +3050,7 @@ const PACK = {
   render() {
     const host = $('#packList'); if (!host) return;
     $('#packOn').checked = this.on;
-    host.innerHTML = this.items.length ? this.items.map((it, k) => `<div class="ctex" style="display:flex;gap:6px;align-items:center;margin:3px 0"><canvas data-th="${k}" width="40" height="40" style="width:40px;height:40px;border-radius:3px"></canvas><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${it.name}">${it.name}${it.pre ? ' <span class="mut">(preset)</span>' : ''}<br><span class="mut">${it.cv.width}×${it.cv.height}</span></span><select data-role="${k}">${this.ROLES.map(([r, t]) => `<option value="${r}"${r === it.role ? ' selected' : ''}>${t}</option>`).join('')}</select><button class="b" data-del="${k}">×</button></div>`).join('')
+    host.innerHTML = this.items.length ? this.items.map((it, k) => packItemHtml(it, k, this.ROLES)).join('')
       : '<div class="mut">Sin texturas cargadas: se usan los detalles generados por la app.</div>';
     host.querySelectorAll('canvas[data-th]').forEach(c => c.getContext('2d').drawImage(this.items[+c.dataset.th].cv, 0, 0, 40, 40));
     host.querySelectorAll('select[data-role]').forEach(s => s.onchange = () => { const it = this.items[+s.dataset.role], r = s.value; if (r !== 'none') this.items.forEach(i => { if (i !== it && i.role === r) i.role = 'none'; }); it.role = r; this.changed(); });
@@ -6920,6 +6977,15 @@ function vegSectorRows(R) {
   }
   return rows;
 }
+// SEG3-04: GPX/KML del eje con el nombre de la pista escapado (un «&» o «<» en el nombre dejaba el XML inválido).
+// rows: [lat, lon, altitud, ...] ya formateados como texto. Prueba: tests/seg3_escape_timeout.test.js (parsea el XML).
+function escXml(s) { return String(s == null ? '' : s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c])); }
+function gpxEjeTexto(name, rows) {
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Generador de Pistas" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>${escXml(name)}</name><trkseg>\n` + rows.map(x => `<trkpt lat="${escXml(x[0])}" lon="${escXml(x[1])}"><ele>${escXml(x[2])}</ele></trkpt>`).join('\n') + '\n</trkseg></trk></gpx>';
+}
+function kmlEjeTexto(name, rows) {
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><Placemark><name>${escXml(name)}</name><LineString><altitudeMode>absolute</altitudeMode><coordinates>\n` + rows.map(x => `${x[1]},${x[0]},${x[2]}`).join('\n') + '\n</coordinates></LineString></Placemark></Document></kml>';
+}
 async function buildZip(R, opts) {
   const options = opts || {};
   const useCheckpoint = exportCheckpointMatches(options.kn5Meta, R) && !!options.kn5Blob;
@@ -7062,8 +7128,8 @@ async function buildZip(R, opts) {
     const tf = (v, d) => (v != null && typeof v.toFixed === 'function') ? v.toFixed(d) : '0';
   const rows = r.C.map((p, i) => [tf(ll[i] && ll[i][0], 7), tf(ll[i] && ll[i][1], 7), tf(r.hs[i] + R.h0, 2), tf(p && p[0], 2), tf(p && p[1], 2), tf(r.hs[i], 2), tf(r.dist[i], 1), tf(r.W[i], 2), tf(Math.atan(r.SL[i]) / D2R, 1), r.SURF[i], g.V[i] != null && typeof g.V[i].toFixed === 'function' ? g.V[i].toFixed(0) : '0']);
     await add(refPrefix + 'eje_camino.csv', 'lat,lon,altitud_m,x_este_m,y_norte_m,h_local_m,distancia_m,ancho_m,inclinacion_lateral_grados,superficie,vel_segura_kmh\n' + rows.map(x => x.join(',')).join('\n'), { compression: 'DEFLATE' });
-    await add(refPrefix + 'eje_camino.gpx', `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Generador de Pistas" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>${o.name}</name><trkseg>\n` + rows.map(x => `<trkpt lat="${x[0]}" lon="${x[1]}"><ele>${x[2]}</ele></trkpt>`).join('\n') + '\n</trkseg></trk></gpx>', { compression: 'DEFLATE' });
-    await add(refPrefix + 'eje_camino.kml', `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><Placemark><name>${o.name}</name><LineString><altitudeMode>absolute</altitudeMode><coordinates>\n` + rows.map(x => `${x[1]},${x[0]},${x[2]}`).join('\n') + '\n</coordinates></LineString></Placemark></Document></kml>', { compression: 'DEFLATE' });
+    await add(refPrefix + 'eje_camino.gpx', gpxEjeTexto(o.name, rows), { compression: 'DEFLATE' });
+    await add(refPrefix + 'eje_camino.kml', kmlEjeTexto(o.name, rows), { compression: 'DEFLATE' });
     const zr = []; let i0 = 0;
     for (let i = 1; i <= r.n; i++) if (i === r.n || r.SURF[i] !== r.SURF[i0]) { zr.push(`${r.dist[i0].toFixed(0)},${r.dist[i - 1].toFixed(0)},${r.SURF[i0]},${SURF[r.SURF[i0]].name},${SURF[r.SURF[i0]].mu}`); i0 = i; }
     await add(refPrefix + 'notas_de_ruta.txt', notesText(R), { compression: 'DEFLATE' });
@@ -7584,7 +7650,7 @@ async function satVegMask(B) {
   await Promise.all(Array.from({ length: 6 }, async () => {
     while (jobs.length) {
       const [x, y] = jobs.pop();
-      try { const r = await fetch(`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`); if (!r.ok) continue; ctx.drawImage(await createImageBitmap(await r.blob()), (x - tx0) * 256, (y - ty0) * 256); got[(y - ty0) * TW + (x - tx0)] = 1; } catch (err) { }
+      try { const bl = await fetchT(`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`, { ms: FETCH_MS.tesela, leer: r => r.ok ? r.blob() : null }); if (!bl) continue; ctx.drawImage(await createImageBitmap(bl), (x - tx0) * 256, (y - ty0) * 256); got[(y - ty0) * TW + (x - tx0)] = 1; } catch (err) { }
     }
   }));
   if (!got.some(v => v)) return null;
@@ -7659,7 +7725,7 @@ async function loadSat() {
   await Promise.all(Array.from({ length: 6 }, async () => {
     while (jobs.length) {
       const [x, y] = jobs.pop();
-      try { const r = await fetch(`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`); ctx.drawImage(await createImageBitmap(await r.blob()), (x - tx0) * 256, (y - ty0) * 256); } catch (err) { }
+      try { const bl = await fetchT(`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`, { ms: FETCH_MS.tesela, leer: r => r.blob() }); ctx.drawImage(await createImageBitmap(bl), (x - tx0) * 256, (y - ty0) * 256); } catch (err) { }
     }
   }));
   if (PV.satTex) PV.satTex.dispose();
@@ -9557,8 +9623,8 @@ const VER = {
       const key = 'verCheck', cached = !force && JSON.parse(sessionStorage.getItem(key) || 'null');
       let gh = cached && Date.now() - cached.t < 10 * 60e3 ? cached.gh : null;
       if (!gh) {
-        const c = await fetch(`https://api.github.com/repos/${this.repo}/commits?path=version.json&per_page=1`, { cache: 'no-store' }); if (!c.ok) throw new Error('GitHub ' + c.status);
-        const j = (await c.json())[0], v = await (await fetch(`https://raw.githubusercontent.com/${this.repo}/${j.sha}/version.json`, { cache: 'no-store' })).json();
+        const lista = await fetchT(`https://api.github.com/repos/${this.repo}/commits?path=version.json&per_page=1`, { cache: 'no-store', leer: c => { if (!c.ok) throw new Error('GitHub ' + c.status); return c.json(); } });
+        const j = lista[0], v = await fetchT(`https://raw.githubusercontent.com/${this.repo}/${j.sha}/version.json`, { cache: 'no-store', leer: r => r.json() });
         gh = { sha: j.sha, date: j.commit.committer.date, id: v.id }; sessionStorage.setItem(key, JSON.stringify({ t: Date.now(), gh }));
       }
       // lo que sirve ahora GitHub Pages (por si esta pestaña quedó abierta con una versión anterior)
