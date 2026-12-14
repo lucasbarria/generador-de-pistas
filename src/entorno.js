@@ -277,11 +277,17 @@ const CHEQ = {
       if (!tr) out.push(`${k}: sin transparencia`); else if (dark / tr > 0.5 && !cv.__raw) out.push(`${k}: borde transparente negro (sin sangrado de color)`);
       const pm = PV.mats && PV.mats[k]; if (pm && !(pm.alphaTest > 0) && !pm.transparent) out.push(`${k}: material sin alphaTest`); }
     return out; },
+  // nivel (13/12, UX-09): 'err' = geometría o datos rotos (caras, NaN, cambios fuera del tramo); 'warn' = calidad visual de los sprites
+  // o calzadas que se pisan (Fase 3: r.avisosTrazado de buildRoute; avisa, no bloquea la exportación); 'ok' = nada para mostrar.
+  // Antes todo iba como error y los sprites ensuciaban el diagnóstico en cada generación normal.
   run(R) { R = R || S.result; if (!R) return null; const total = R.res ? R.res.total : 0, f = this.faces(R.meshes), e = this.edits(total), n = this.nan(), s = this.sprites(R.meshes);
-    const ok = !f.deg && !f.cuchillas && !f.nan && !e.length && !n.length && !s.length;
-    return { ok, caras: f, fuera_del_tramo: e, nan: n, sprites: s }; },
+    const trazado = (R.res && R.res.avisosTrazado) || [];
+    const ok = !f.deg && !f.cuchillas && !f.nan && !e.length && !n.length && !s.length, roto = f.deg || f.cuchillas || f.nan || e.length || n.length;
+    return { ok, nivel: roto ? 'err' : (s.length || trazado.length) ? 'warn' : 'ok', caras: f, fuera_del_tramo: e, nan: n, sprites: s, trazado }; },
   report(R) { const r = this.run(R); if (!r) return; const f = r.caras;
-    log(`Chequeo automático: caras degeneradas ${f.deg} · cuchillas ${f.cuchillas} · vértices NaN ${f.nan} · cambios fuera del tramo ${r.fuera_del_tramo.length} · NaN en parámetros ${r.nan.length} · sprites con alfa mal ${r.sprites.length}${r.ok ? ' ✓' : ' — ' + [...f.malas.slice(0, 4), ...r.fuera_del_tramo, ...r.nan, ...r.sprites].join('; ')}`, r.ok ? 'ok' : 'err'); return r; },
+    log(`Chequeo automático: caras degeneradas ${f.deg} · cuchillas ${f.cuchillas} · vértices NaN ${f.nan} · cambios fuera del tramo ${r.fuera_del_tramo.length} · NaN en parámetros ${r.nan.length} · sprites con alfa mal ${r.sprites.length}${r.ok ? ' ✓' : ' — ' + [...f.malas.slice(0, 4), ...r.fuera_del_tramo, ...r.nan, ...r.sprites].join('; ')}`, r.nivel === 'err' ? 'err' : r.ok ? 'ok' : 'warn');
+    for (const z of r.trazado) log(z.texto + ' (aviso: la exportación no se bloquea)', 'warn');
+    return r; },
 };
 
 // ---------- Assetto Corsa + CSP: ext_config.ini (solo tiene efecto con Custom Shaders Patch) ----------

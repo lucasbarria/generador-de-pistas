@@ -6018,6 +6018,9 @@ const VALID = {
     for (const p of pts) { const z = zones[zones.length - 1];
       if (z && z.type === p.type && p.d - z.d1 <= 12) { z.d1 = p.d; z.n++; if (Math.abs(p.val) > Math.abs(z.val)) { z.val = p.val; z.why = p.why; z.cls = p.cls; z.i = p.i; } }
       else zones.push({ type: p.type, cls: p.cls, d0: p.d, d1: p.d, n: 1, val: p.val, why: p.why, i: p.i }); }
+    // Fase 3: calzadas que se pisan (Core.calzadasSePisan → r.avisosTrazado). Zona para revisar con su texto; no bloquea la exportación.
+    const idx = d => { let a = 0, b = n - 1; while (b - a > 1) { const m = (a + b) >> 1; if (D[m] <= d) a = m; else b = m; } return Math.abs(D[b] - d) < Math.abs(D[a] - d) ? b : a; };
+    for (const z of r.avisosTrazado || []) zones.push({ type: 'calzadas que se pisan', cls: C.unk, d0: z.d0, d1: z.d1, n: 1, val: z.solape, why: z.texto, i: idx(z.d0) });
     zones.sort((a, b) => a.d0 - b.d0); zones.forEach(z => { z.ll = ll(z.i); });
     const len = edits.reduce((a, e) => a + Math.max(0, e[1] - e[0]), 0), W = r.W ? Array.from(r.W) : [], SL = r.SL ? Array.from(r.SL).map(Math.abs) : [];
     const rep = { n, step, total: r.total, src, conf, nan, spikesFixed: DEM.spikes || 0, devMean: sumDev / n, devMax: maxDev, devMaxD: maxDevD, gradeDevMean: nG ? sumGd / nG : 0, gradeDevMax: maxGd,
