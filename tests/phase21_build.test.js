@@ -67,7 +67,7 @@ test('LOAD-1: el orden de build es explícito y model.js va primero', () => {
   assert.deepEqual([...order].sort(), reconFiles, 'todo módulo recon debe estar declarado');
 });
 
-test('BUILD-1: base sigue al commit real aunque no cambie el id del bundle', async t => {
+test('BUILD-1: base sigue al commit real aunque no cambie el id del bundle', () => {
   const dest = fs.mkdtempSync(path.join(os.tmpdir(), 'phase21-build-'));
   try {
     copyFixture(dest);
@@ -79,14 +79,13 @@ test('BUILD-1: base sigue al commit real aunque no cambie el id del bundle', asy
     const b = runBuild(dest, { BUILD_GIT: gitB, BUILD_NO_GIT: '1' });
     assert.equal(b.id, a.id, 'el id no debe cambiar si el código no cambió');
     assert.equal(b.base, 'b'.repeat(40), 'la base se actualiza aunque el id sea el mismo');
-    // SEG-06 (c), PARA DECISIÓN DE LUCAS: el id no llega a index.html. build.py reemplaza el marcador
-    // `/*BUILD*/null`, pero src/app.js (const BUILD, ~línea 9022) trae un literal fijo de 2026-11-25
-    // (id 05c9d68d9634) desde 65063f3: el aviso de versión de la app muestra siempre esa compilación.
-    // Es una regresión de src/ (fuera del alcance de tests/): se deja visible como todo, sin aflojarla.
+    // SEG-06: el id del bundle llega a index.html. Antes era un todo porque src/app.js traía un
+    // `const BUILD` fijo del 25/11 (desde 65063f3); adb8ee4 lo volvió al marcador `/*BUILD*/null`
+    // que build.py reemplaza. Fase 3: el todo se cerró con esa evidencia (el test pasa sin aflojarlo).
     const html = fs.readFileSync(path.join(dest, 'index.html'), 'utf8');
-    await t.test('index.html incrusta el id del bundle', {
-      todo: 'regresión: src/app.js tiene const BUILD fijo (sin el marcador /*BUILD*/null que reemplaza build.py)',
-    }, () => assert.match(html, new RegExp(b.id)));
+    assert.match(html, new RegExp(b.id), 'index.html incrusta el id del bundle');
+    assert.ok(!html.includes('/*BUILD*/null'), 'el marcador se reemplazó');
+    assert.ok(!html.includes('05c9d68d9634'), 'no queda el id fijo del 25/11');
 
     const badGit = fakeGit(dest, 'git-bad', false);
     const c = runBuild(dest, { BUILD_GIT: badGit, BUILD_NO_GIT: '1' });
