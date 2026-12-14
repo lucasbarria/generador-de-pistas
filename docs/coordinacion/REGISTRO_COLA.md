@@ -204,3 +204,20 @@ Conteo: node 324 pass / 0 fail / 5 skip / 9 todo.
 | e6-dif | PROC-07 (innovación 11.2) | src/core.js (`dificultadTramo`), src/app.js (línea en el log + sección en LEEME), tests/dificultad_tramo.test.js | Índice 1–10 por km y global; pesos estimados, no calibrados | node 6 | VALIDADO AUTOMÁTICAMENTE |
 | test374 | SUP-07, TER, PROC, licencias, UX | cola | Sync E5+UX (PC «Mision E5-UX»), export `superficies_barro23` (13,4 min para 0,53 km), preflight OK, install OK, captura | preflight | VALIDADO VISUALMENTE: las huellas del hielo se funden sobre el barro sin hueco (con reparo: quedan vetas blancas sobre el barro en ~3 m). Horizonte de estepa igual que antes |
 Conteo final: node 353 pass / 0 fail / 5 skip / 9 todo; pytest 87 pass / 2 skip. La PC no tiene todavía GEO-06/07 ni la dificultad (sync pendiente).
+
+## FASE 3 (13/12, 21:13–00:xx) — agentes y cola
+| ID | Agente / cola | Tarea | Resultado |
+|---|---|---|---|
+| fase3a | cola | Inventario de la PC + respaldo SEG-05 en `D:\respaldos_generador\respaldo_20261213_2114` | APROBADO: 11 054 archivos (15,0 GB), sha256 iguales, relectura OK; bundle de 854 MB verificado |
+| aud | Auditor independiente | 108 hallazgos re-verificados + recorrido completo con Chrome headless | 5 errores reproducidos y 2 hallazgos reabiertos (UX-03, AC-05) → corregidos por el agente de correcciones |
+| geo | Geometría | Semillas 28/49 (trazado inválido del generador del barrido), aviso de calzadas que se pisan, RAJA/HUECO en el validador, `hCapLat` (rajas de 2,39 m en 17 semillas), GEO-06 compatible con pistas guardadas, GEO-07 meseta/progresiva + selector | VALIDADO AUTOMÁTICAMENTE (67/67 corridas limpias) |
+| ui | Interfaz | 281 controles inventariados: 20 sin efecto (ocultos); rangos, guardado de `rgSect`, sincronización al cargar, 28 ayudas, responsive 380/390/1280 | VALIDADO AUTOMÁTICAMENTE + capturas headless |
+| con | Consola | 9 TODO (2 cerrados, CDET regresión, 4 de diseño); SIDEVIS duplicados corregidos; AC_START en layouts (falso aviso) | VALIDADO AUTOMÁTICAMENTE |
+| fix | Correcciones | ERR-E2E-01..04, CLI-04 en los extremos, SEG-08, GEO-07, PROC-02/04, UX-09, aviso de calzadas en VALID | VALIDADO AUTOMÁTICAMENTE |
+| vis | Auditoría visual y seguridad (solo lectura) | VEG/VIS/SEG3 | Documentado; SEG3-01..06/09, VEG-05 y VEG-01 corregidos después |
+| seg3 | Correcciones de seguridad y vegetación | XSS de la biblioteca, nombres de archivo, XML de GPX/KML, timeouts de fetch, carteles, promesas; VEG-05 árboles faltantes; VEG-01 límite del bosque (solo proyectos nuevos) | VALIDADO AUTOMÁTICAMENTE |
+| fase3b/c | cola | Rendimiento 1 km y 3 km: export 22,8 / 60,4 min, ZIP 306 / 655 MB, FPS de captura 316 / 310 de mediana | Medido |
+| fase3d | cola | Rendimiento 5 km | en curso |
+| fase3e | cola | Sync de la Fase 3 + pista de nieve `nieve_f04` (F-04, V-01) | en cola |
+| drive | — | Pistas a Drive: el conector limita a ~7 MB; zips entregados en el chat y en `_tmp_e2e\para_drive\`; LEEME de pruebas subido a la carpeta de Drive | PARCIAL |
+Conteo: node 410 pass / 0 fail / 5 skip / 6 todo; pytest 95 pass / 2 skip.
