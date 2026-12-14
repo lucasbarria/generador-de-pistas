@@ -201,3 +201,28 @@ def test_err_e2e_03_nombre_repetido_con_otro_contenido_bloquea(tmp_path):
 def test_zip_sin_repetidos_no_informa(tmp_path):
     z = tmp_path / 'zz.zip'; escribir_zip(z, kn5())
     assert 'duplicados' not in kn5_preflight.revisar(str(z))['zip']
+
+
+# AC-08 (14/12): el preflight mide la geometría de colisión (mallas <número><CLAVE>): triángulos, triángulos por km con el
+# largo de ui_track.json y caras físicas chicas (arista mayor < 10 cm). Solo informa: no hay umbral aprobado.
+def _quad(esc):
+    return [(x * esc, y * esc, z * esc, nx, ny, nz, u, v) for x, y, z, nx, ny, nz, u, v in
+            [(0, 0, 0, 0, 1, 0, 0, 0), (1, 0, 0, 0, 1, 0, 1, 0), (1, 0, 1, 0, 1, 0, 1, 1), (0, 0, 1, 0, 1, 0, 0, 1)]]
+
+
+def test_ac08_fisica_triangulos_por_km_y_caras_chicas(tmp_path):
+    datos = kn5(meshes=[('1ROAD', _quad(1), 0), ('2ROAD', _quad(0.05), 0), ('ZZ_1', _quad(0.01), 0)])
+    z = tmp_path / 'zz.zip'
+    with zipfile.ZipFile(z, 'w') as zf:
+        zf.writestr('zz/zz.kn5', datos); zf.writestr('zz/data/surfaces.ini', '[SURFACE_0]\nKEY=ROAD\n')
+        zf.writestr('zz/ui/ui_track.json', '{"name": "zz", "length": "500m"}')
+    r = kn5_preflight.revisar(str(z))
+    f = r['kn5'][0]['info']['fisica']
+    assert f['mallas'] == 2 and f['triangulos'] == 4          # la malla visual ZZ_1 no cuenta
+    assert f['largo_m'] == 500 and f['triangulos_por_km'] == 8
+    assert f['caras_menores_10cm'] == 2                         # los dos triángulos de la piedra de 5 cm
+    assert math.isclose(f['arista_min_m'], 0.05 * math.sqrt(2), rel_tol=1e-3)
+    assert f['mallas_con_caras_chicas'] == ['2ROAD']
+    assert r['ok']                                              # informa, no bloquea
+    out = correr(z).stdout
+    assert 'física   2 mallas · 4 triángulos (8/km) · 2 caras < 10 cm' in out
