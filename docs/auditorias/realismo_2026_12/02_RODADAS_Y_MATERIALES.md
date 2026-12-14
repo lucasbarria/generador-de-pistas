@@ -24,20 +24,25 @@ Motor general (no depende de pista, GPX, largo ni lugar; sin coordenadas ni nomb
 - **Trocha:** parámetro (1,5 m por defecto = la separación que ya usaba la máscara; editable 1,1–2,0 m). No se inventan medidas de un auto.
 - **Perfiles por superficie** (automáticos según la clave del piso y la humedad del sector + la lluvia del clima):
 
-| Perfil | Hundimiento (m) | Labio (m) | Calco | ¿Cambia la malla física? |
-|---|---|---|---|---|
-| asfalto | 0 | 0 | desgaste/suciedad suave | No |
-| asfalto mojado | 0 | 0 | más oscuro | No |
-| ripio | 0,010 | 0,005 | compactado claro | Sí (relieve) |
-| ripio húmedo | 0,016 | 0,007 | oscuro | Sí |
-| pedregoso | 0,006 | 0,004 | compactado claro | Sí (casi nada: piso rígido) |
-| tierra | 0,016 | 0,007 | compactado claro | Sí |
-| tierra húmeda | 0,026 | 0,010 | oscuro | Sí |
-| barro | 0,045 | 0,016 | oscuro | Sí |
-| nieve | 0,030 | 0,012 | nieve compactada gris-blanca | Sí |
-| hielo | 0 | 0 | pulido, apenas más brillante | No |
+<!-- tabla_huellas:inicio (generada con `node tools/tabla_huellas.js` desde RODADAS.PERFIL; HUE-11, 14/12: la tabla anterior tenía el barro en 0,045/0,016 y la nieve con labio 0,012) -->
+| Perfil | Hundimiento visual (m) | Hundimiento físico (m) | Labio visual (m) | Labio físico (m) | Principal extra vis./fís. (× hund.) | Secundarias (× hund.) | Calco | ¿Cambia la malla física? |
+|---|---|---|---|---|---|---|---|---|
+| `asfalto` | 0 | 0 | 0 | 0 | 0 / 0 | 1 | fade_rodada_asf | No |
+| `asfalto_mojado` | 0 | 0 | 0 | 0 | 0 / 0 | 1 | fade_rodada_asfm | No |
+| `ripio` | 0,01 | 0,01 | 0,005 | 0,005 | 0 / 0 | 1 | fade_rodada | Sí |
+| `ripio_humedo` | 0,016 | 0,016 | 0,007 | 0,007 | 0 / 0 | 1 | fade_rodada_h | Sí |
+| `pedregoso` | 0,006 | 0,006 | 0,004 | 0,004 | 0 / 0 | 1 | fade_rodada | Sí |
+| `tierra` | 0,016 | 0,016 | 0,007 | 0,007 | 0 / 0 | 1 | fade_rodada_tierra | Sí |
+| `tierra_humeda` | 0,026 | 0,026 | 0,01 | 0,01 | 0 / 0 | 1 | fade_rodada_tierra_h | Sí |
+| `barro` | 0,17 | 0,09 | 0,1 | 0,04 | 0,9 / 0,8 | 1,8 | fade_rodada_barro | Sí |
+| `nieve` | 0,03 | 0,03 | 0,02 | 0,02 | 0 / 0 | 1 | fade_rodada_nieve | Sí |
+| `hielo` | 0 | 0 | 0 | 0 | 0 / 0 | 1 | fade_rodada_hielo | No |
+| `hielo_clavos` | 0 | 0 | 0 | 0 | 0 / 0 | 1 | fade_rodada_clavos | No |
+<!-- tabla_huellas:fin -->
 
-Valores PROVISIONALES (a ojo de las fotos, sin medición). La principal sigue hundida por la máscara de siempre (RGMASK, 1,2–3 cm); las secundarias y los labios de todas suman su perfil en `RELIEF.at`. **No se toca ningún FRICTION/DAMPING**: el relieve cambia la malla (la suspensión lo copia), no el agarre.
+Tránsito (`app.js`, relieve de las pasadas): el hundimiento se multiplica por 0,6 + 0,4 × min(1,5; tránsito); en la malla VISIBLE sin tope (×1,2 con «Camiones»), en la FÍSICA acotado a ×1 (HUE-01). La pasada principal suma además la rodera de RGMASK (≤ 3 cm). Solo el barro tiene visual y físico distintos (piel `BARRO_SURCO` sobre la malla física del MUD).
+
+Valores PROVISIONALES (a ojo de las fotos, sin medición). La principal sigue hundida por la máscara de siempre (RGMASK, 1,2–3 cm) más su «principal extra»; las secundarias y los labios de todas suman su perfil en `RELIEF.at`. **No se toca ningún FRICTION/DAMPING**: el relieve cambia la malla (la suspensión lo copia), no el agarre.
 - **Transiciones:** el perfil se mezcla en los mismos 16 m que la geometría (`surfMix`); el calco cambia al del piso nuevo en el límite (una cinta por material).
 - **Calco visual** (`fade_rodada*`, atlas 512×2048 de 8 niveles de transparencia por antigüedad): bandas angostas por rueda (≈0,3–0,5 m), bordes irregulares, manchones (no cortes regulares), estrías en el sentido de marcha; apoyado sobre la **malla real** (`meshHAt`, interpolada entre columnas) + 8 mm. Antes el calco y los charcos usaban la altura sin el relieve y podían quedar flotando o enterrados hasta 3–4 cm.
 - **Material desplazado:** la gravilla visual sale de las bandas compactadas y se junta a sus costados en manchones (`placeStones`, factor por compactación/labio). Las piedras físicas no cambian.
