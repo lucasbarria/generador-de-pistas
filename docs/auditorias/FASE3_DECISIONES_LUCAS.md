@@ -1,5 +1,19 @@
 # Fase 3: decisiones para Lucas
 
+## Resumen para decidir rápido (14/12/2026)
+| Decisión | Qué afecta | Alternativas | Consecuencias | Evidencia que falta |
+|---|---|---|---|---|
+| **Color del barro** | Material MUD (visual) | (a) mantener el marrón grisáceo de IMG_7140, aprobado en test359–368; (b) marrón rojizo, como pedía un documento genérico | (a) sin cambios; (b) recolorear, perder lo aprobado y volver a capturar | Ninguna: la recomendación es (a), salvo que vos digas lo contrario |
+| **Forma del salto por defecto (D-3)** | Ediciones «salto» nuevas | loma (actual) / rampa / meseta / recepción progresiva | La loma comprime ~3 g al aterrizar; las nuevas ~1 g (estimación de masa puntual) | Manejar un salto de cada forma |
+| **Bombeo (TODO 1)** | Perfil transversal de la calzada | 0 % (actual, por los dos tonos de test45) / 2–4 % corrigiendo antes las normales | Más realismo y drenaje, con riesgo de que vuelvan los dos tonos | Captura en AC con sol bajo después de corregir las normales |
+| **Terreno detrás del talud (D-4)** | `buildTerrain`, todas las pistas | Dejarlo / arreglar la zanja (hasta 1,5 m, 4,2 m en zigzags) | Cambia el terreno de todas las pistas exportadas | Captura antes/después en una ladera |
+| **Controles sin función (D-5)** | 17 del panel «Entorno nuevo», `envSem`, `bordeOtra`, `gpsFile` (ocultos) | Conectarlos / quitarlos / dejarlos ocultos | Quitar limpia la interfaz; conectar requiere definir qué hacen | Tu definición del panel de entorno |
+| **GEO-06 en pistas guardadas (D-2)** | Guardaganado, bache, lomo y salto de pistas viejas | Dejar el muestreo viejo (actual) / botón «pasar a malla fina» / aplicar a todas | Lo viejo construye el guardaganado de 2,6 m como un pozo de 5 m | Manejar una pista vieja convertida |
+| **Agua del barro con seco (D-6)** | `aguaBarro` en clima «Seco» | Mantener (actual) / bajar al 29 % de «Húmedo» | Cambia los huellones aprobados | Tu preferencia |
+| **Cordón, contratalud, cresta, SHAPE_SIZE (TODO 3, 5, 6, 8)** | Perfil del costado y GrassFX | Ver la sección «9 TODO» | Cambios de forma o de pasto | Capturas comparativas |
+| **`rio_grande_produccion` (D-7)** | Respaldo y versionado | Decir dónde está; versionar o no | Sin el archivo no se puede respaldar | La ruta del archivo |
+| **Física F-01 a F-05 (D-8)** | DAMPING y FRICTION de barro, nieve, charcos e hielo | Según lo que sientas manejando | — | Manejar (ver `PRUEBAS_CONDUCCION_PENDIENTES.md`) |
+
 Fecha: 13/12/2026. Base: `d81b1e8`. Agente de consola (tests, tools, docs y escritura del KN5 en `src/app.js`).
 Todo lo de abajo se midió ejecutando el código (`Core.buildRoute` con el fixture de `tests/tarea_f_perfil.test.js`, semillas 3 y 7). No se repitieron valores de memoria.
 
