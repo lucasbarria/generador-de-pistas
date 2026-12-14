@@ -171,3 +171,15 @@ Nota sobre `docs/NIGHT_SESSION_STATUS.md:18`: dice que F1-continuidad, F2-cordó
 - `e77e18b`: `tests/tarea_f_perfil.test.js` (continuidad, colisión y cresta medidas de nuevo; comentario de CDET con el parche).
 - `217769d`: `src/app.js` (`kn5NodeNames` en buildKN5), `tools/kn5_preflight.py`, `tools/kn5_auditoria.py`, `tests/kn5_export_preflight.test.js` y `tests/test_kn5_preflight.py` (ver `VALIDACIONES_PENDIENTES_ASSETTO_CORSA.md`).
 - `1abf29f`: `tools/kn5_auditoria.py` y `tests/test_kn5_preflight.py` (el horizonte `far_*` pasa de aviso a info).
+
+## Otras decisiones pendientes (coordinador, 13/12 23:00)
+| # | Tema | Situación | Opciones | Recomendación |
+|---|---|---|---|---|
+| D-1 | Push de los commits locales y publicación en GitHub Pages | Todo está en la rama local; la web sigue con la vista 3D en blanco en tramos largos | Autorizar el push y publicar, o solo el push | Autorizar el push ya (respaldo), y publicar después de probar el `index.html` local en la PC |
+| D-2 | GEO-06 en pistas guardadas | Hoy las pistas guardadas conservan el muestreo viejo (marca por edición) | (a) dejarlo así; (b) botón «pasar a la malla fina»; (c) aplicar a todas | (b): con el muestreo viejo, el guardaganado de 2,6 m se construye como un pozo de 5 m |
+| D-3 | GEO-07 forma de salto por defecto | Hoy es «loma». Se agregaron rampa, meseta y recepción progresiva | Elegir la forma por defecto | Meseta o recepción progresiva: la loma comprime ~3 g al aterrizar y las nuevas ~1 g. Estimación de masa puntual, hay que probarlo manejando |
+| D-4 | Terreno detrás del talud (`buildTerrain`) | Zanja de hasta 1,5 m con ladera del 25 % y 4,2 m en zigzags | Arreglarlo (cambia el terreno de todas las pistas) o dejarlo | Arreglarlo con una prueba visual previa |
+| D-5 | Controles que no hacen nada (17 del panel «Entorno nuevo», `envSem`, `bordeOtra`, `gpsFile`) | Están ocultos; no se quitó ninguno | Conectarlos o quitarlos | Quitar `gpsFile` y `envSem`; decidir si el panel de entorno nuevo se conecta |
+| D-6 | CLI-10: agua del barro con clima «Seco» | Se propuso bajarla al 29 % de «Húmedo»; no se aplicó porque cambiaba los huellones que aprobaste | Mantener o bajar | Mantener, salvo que quieras el barro seco más seco |
+| D-7 | SEG-05: versionar `rio_grande_produccion.pista.json` y los assets aprobados | El `.pista.json` no aparece en el repo, en `C:\Users\Lucas` ni en `D:\` (búsqueda de 5 niveles); los assets ya están respaldados en D: | Decir dónde está; decidir LFS o no | Indicar la ruta. Los 15 GB de fotos en LFS no convienen; alcanza con los DDS aprobados (unos 28 MB) |
+| D-8 | Física (F-01 a F-05) | Valores nuevos sin manejar | Manejar y devolver comentarios | Ver `PRUEBAS_CONDUCCION_PENDIENTES.md` |

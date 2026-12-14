@@ -73,3 +73,14 @@ El preflight sobre los KN5 reales de test373 (`curvas_rodadas19`) y test374 (`su
 1. Exportar una pista con el código nuevo, pasar el preflight y confirmar: sin «nodo duplicado», con `layout ida/vuelta` y sin «falta nodo de AC».
 2. Medir la memoria de video con 10 km y con 20 km (bandas `sb_*`).
 3. Cargar en AC y confirmar que el renombrado `__2` no cambia nada visible (mismo material, misma geometría).
+
+## Visual y física (coordinador, 13/12 23:00)
+| ID | Qué | Dónde | Tipo | Estado |
+|---|---|---|---|---|
+| V-01 | CLI-01: «Nieve» en la UI simple produce nieve en el camino | pista nueva con «Nieve» | captura | PENDIENTE |
+| V-02 | TER-01: horizonte con bosque o montaña real (no estepa) | proyecto en zona de bosque | captura | PENDIENTE |
+| V-03 | GEO-06/07: guardaganado, bache y saltos (rampa, meseta, progresiva) | pista temporal con ediciones | captura y manejo | PENDIENTE |
+| V-04 | SUP-07: vetas blancas del hielo sobre ~3 m de barro | `superficies_barro23` | captura | VALIDADO VISUALMENTE con reparo (test374) |
+| V-05 | 10 km en la vista 3D (REN-01) | `index.html` local en la PC con la pista de 10 km | humano | PENDIENTE |
+| V-06 | VRAM y FPS manejando en tramos largos | AC | humano / cola | PARCIAL: FPS de captura en 1 km (fase3b) |
+| F-01…F-05 | Física de barro, huellones, hielo, nieve y charcos | ver `PRUEBAS_CONDUCCION_PENDIENTES.md` | conducción | PENDIENTE DE CONDUCCIÓN |

@@ -51,3 +51,23 @@ Para exportar hizo falta un build completo: `python3 build.py --permitir-faltant
 - La pendiente máx. 19 % del índice de dificultad cae en los 60 m de largada, fuera del GPX (DEM + desfase de 106 m contra alturas sintéticas que no coinciden con el terreno real). Con datos reales no debería pasar; no es reproducible como defecto.
 - «Chequeo automático… sprites con alfa mal 4» se registra como error en `DIAG` en una generación normal (ruido en «Copiar diagnóstico»; ver UX-09 en `ESTADO_108_HALLAZGOS.md`).
 - No se probó: pérdida real del contexto WebGL (REN-02), exportación por streaming con File System Access (UX-04), autoguardado con cuota llena (UX-06), nada en Assetto Corsa.
+
+## Estado de las correcciones (coordinador, 13/12 23:00)
+Cada corrección tiene un test que falla en `ca7d042` y pasa después, salvo donde se aclara.
+
+| Error | Corrección | Test | Estado |
+|---|---|---|---|
+| ERR-E2E-01 (UX-03) | La huella incluye un id liviano del GPX de referencia, del DEM propio y de las notas | `ui_v2_estado.test.js` | CORREGIDO, sin validación en la V2 real con un GPX |
+| ERR-E2E-02 (AC-05) | LEEME con rutas reales de layouts (`ida/data/surfaces.ini`, IA por layout) | `export_textos.test.js` | CORREGIDO |
+| ERR-E2E-03 | Cada nombre se escribe una vez en el ZIP; el preflight avisa si el duplicado es igual y bloquea si difiere | `zip_duplicados.test.js`, `test_kn5_preflight.py` | CORREGIDO (la causa de fondo está en `biblioteca.js`) |
+| ERR-E2E-04 | Se conserva el texto guardado del número (`1.10`) | `proyecto_formato_inputs.test.js` | CORREGIDO |
+| ERR-E2E-05 | Sin cambio: con `--permitir-faltantes` la exportación falla al final por falta de los `tf_*`. Es el comportamiento buscado, porque el modo es solo para la nube | — | NO SE CORRIGE (por diseño) |
+| CLI-04 en los extremos | Ventana simétrica para la hondonada: el hielo en los primeros 16 m de un arranque en subida pasa de 0,65 a 0,36 | `hielo_sitio_cli04.test.js` | CORREGIDO |
+| SEG-08 (hielo → foto de nieve) | Fuentes por piso real | `export_textos.test.js` | CORREGIDO |
+| GEO-07 (campos `_lip`… en `S.edits`) | Caché `saltoEf`; se limpian al guardar y al cargar | `geo07_formas_salto.test.js` | CORREGIDO |
+| PROC-02/04 (`patronesV2` pegado en false) | «Borrar todo» y «Nuevo proyecto» lo vuelven a true | `patrones_sesion_proc02.test.js` | CORREGIDO |
+| UX-09 (sprites como error) | Aviso, no error; el log `warn` tiene color | `avisos_trazado_cheq.test.js` | CORREGIDO |
+| Calzadas que se pisan (geometría, Fase 3) | Aviso no bloqueante en `VALID.run`, `VALIDACION.txt` y el chequeo de cada generación | `avisos_trazado_cheq.test.js` | CORREGIDO |
+| GEO-02: `hCapLat` despegaba la primera columna del costado (rajas de hasta 2,39 m en 17 semillas) | Encontrado y corregido por el agente de geometría | `geo_e4_costados` / barrido | CORREGIDO (67/67 corridas limpias) |
+| CDET: detalle del cordón casi perdido con el perfil denso K2 (regresión) | Pies y cresta por geometría: el detalle pasa de 5 secciones a ~161 | `tarea_f_perfil.test.js` (deja de ser `todo`) | CORREGIDO |
+| SIDEVIS duplicados en el KN5 | Sufijos `__2`, `__3`… | `kn5_export_preflight` | CORREGIDO |
