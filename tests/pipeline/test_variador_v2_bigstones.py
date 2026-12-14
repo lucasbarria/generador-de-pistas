@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -42,11 +43,10 @@ def _half_at(ai, half, d):
 class VariadorV2BigStonesTests(unittest.TestCase):
     @unittest.skipUnless(SPEC.exists(), "spec v2 local no disponible")
     def test_generated_big_stones_outside_calzada(self):
-        out = REPO / "_tmp_e2e" / "bigstones_test" / "test_gen"
-        out.mkdir(parents=True, exist_ok=True)
-        kn5 = out / "variable.kn5"
-        if kn5.exists():
-            kn5.unlink()
+        # Auditoría 14/12: el KN5 de prueba va a una carpeta temporal (antes: _tmp_e2e/bigstones_test dentro del repo)
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        kn5 = Path(tmp.name) / "variable.kn5"
         cmd = [
             sys.executable,
             "tools/variador/variador_v2.py",

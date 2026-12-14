@@ -20,3 +20,26 @@ test('dxt1DecodeTop: bloque de un color decodifica a ese color', () => {
   const img = H.dxt1DecodeTop(b, 4, 4); assert.equal(img[0], 255); assert.equal(img[1], 0); assert.equal(img[2], 0); assert.equal(img[3], 255); });
 test('sin S.texOpt: solo dedupe (sin pérdida); ninguna textura se achica', () => { assert.match(pick('texOptApply'), /if \(!cfg\) return texDedupe\(name, bytes\);/); assert.match(pick('texDedupe'), /cfg\.dedupe === false/); });
 test('proyectos viejos: sin campo texOpt → null (texturas originales)', () => { assert.match(src, /S\.texOpt = st\.texOpt \|\| null;/); });
+
+// Auditoría 14/12 (calidad de tests): el test de arriba solo mira el fuente con regex. Este EJECUTA texDedupe/texAlias
+// reales: dos texturas iguales → la segunda pasa a alias de la primera; dos distintas con el MISMO hash FNV (colisión
+// armada a mano: 8 bytes distintos y el resto en 0) no se tienen que confundir; con texOpt.dedupe = false no se toca nada.
+test('texDedupe (ejecutado): iguales → alias; colisión de hash con otro contenido → no; dedupe=false → nada', () => {
+  const S = {}, PLACEHOLDER = new Uint8Array([1, 2, 3]);
+  const mk = () => new Function('S', 'canvasToDDS', 'const TEXDEDUP = { seen: new Map(), alias: new Map() };\n' + pick('texAlias') + '\n' + pick('texDedupe') + '\nreturn { texDedupe, texAlias, TEXDEDUP };')(S, () => PLACEHOLDER);
+  const T = mk(), buf = pre => { const b = new Uint8Array(8192); b.set(pre); return b; };
+  const a = buf([9, 9, 9]), a2 = buf([9, 9, 9]);
+  assert.equal(T.texDedupe('a.dds', a), a, 'la primera se guarda tal cual');
+  assert.equal(T.texDedupe('b.dds', a2), PLACEHOLDER, 'la repetida se reemplaza por el marcador 4×4');
+  assert.equal(T.texAlias('b.dds'), 'a.dds'); assert.equal(T.texAlias('a.dds'), 'a.dds');
+  assert.ok(S.texOptLog.some(x => x.name === 'b.dds' && x.op === 'dedupe'));
+  // colisión FNV-1a de 32 bits: mismos largo y hash, distinto contenido
+  const c1 = buf([251, 164, 110, 147, 27, 139, 124, 180]), c2 = buf([203, 211, 129, 127, 87, 196, 65, 250]);
+  const fnv = b => { let h = 0x811c9dc5; for (const x of b) { h ^= x; h = Math.imul(h, 16777619); } return h >>> 0; };
+  assert.equal(fnv(c1), fnv(c2), 'la colisión armada sigue siendo colisión');
+  const T2 = mk(); assert.equal(T2.texDedupe('c1.dds', c1), c1); assert.equal(T2.texDedupe('c2.dds', c2), c2, 'misma firma, otro contenido: no es alias');
+  assert.equal(T2.texAlias('c2.dds'), 'c2.dds');
+  // chicas (< 4 KB) y con dedupe apagado: sin cambios
+  const T3 = mk(), chica = new Uint8Array(100); assert.equal(T3.texDedupe('x', chica), chica); assert.equal(T3.texDedupe('y', chica.slice()).length, 100);
+  S.texOpt = { dedupe: false }; const T4 = mk(); T4.texDedupe('a', a); assert.equal(T4.texDedupe('b', a2), a2); assert.equal(T4.texAlias('b'), 'b');
+});
