@@ -12,7 +12,7 @@ Fecha: 13/12/2026. Distingue **mediciones reales** (PC de Lucas, por la cola) de
 | 0,53 km (`superficies_barro23`, test374) | 13,4 min | ~320 MB* | ~236 MB | 623 | 60 | 91 (71) | no medido |
 | 1 km (`fase3b`) | 22,8 min | 306 MB | 222 MB | 625 | 72 | 100 (64) | 316 / 196 |
 | 3 km (`fase3c`) | 60,4 min | 655 MB | 475 MB | 1 459 | 158 | 210 (125) | 310 / 173 |
-| 5 km (`fase3d`) | en curso | | | | | | |
+| 5 km (`fase3d`) | 93,6 min | 1 004 MB | 732 MB | 2 405 | 244 | 320 (189) | 292 / 164 |
 | 8 km | no medido (ver §4) | | | | | | |
 
 \* El ZIP de 0,53 km es de test371/372, que fallaron por disco; la misma pista exportada en la nube pesó 171 MB (auditor, `/tmp/aud3`), así que el tamaño depende de la versión del código y de los recursos.
@@ -21,11 +21,11 @@ Fecha: 13/12/2026. Distingue **mediciones reales** (PC de Lucas, por la cola) de
 - Se midieron con `_tmp_e2e\fps_muestra.py` (`acpmf_graphics.packetId`) durante la captura automática, con las cámaras fijas de `vistas_huellon`.
 - En las pistas sintéticas esas cámaras miran en buena parte al pasto, así que **no son FPS manejando**.
 - Las ventanas en 0 son la carga de AC y no cuentan como frames.
-- Con esas reservas, la mediana no cae de 1 a 3 km (316 → 310) y el p10 baja un 12 % (196 → 173).
+- Con esas reservas: mediana 316 → 310 → 292 y p10 196 → 173 → 164 de 1 a 3 a 5 km (−8 % y −16 %).
 
 **Escala (hecho, de la tabla):**
-- El tiempo de exportación crece casi lineal: ~20 min/km a partir de 1 km.
-- El ZIP crece ~175 MB/km y el KN5 ~125 MB/km entre 1 y 3 km.
+- El tiempo de exportación crece casi lineal: ~19 min/km a partir de 1 km (22,8 → 60,4 → 93,6 min).
+- El ZIP crece ~175 MB/km y el KN5 ~125 MB/km (1 → 5 km: 306 → 1 004 MB y 222 → 732 MB).
 - **Estimación:** 10 km tardaría ~3,3 h y pesaría ~2 GB de ZIP. Eso explica, al menos en parte, por qué la exportación de 20 km nunca terminó (REN-05). No se subió `MAX_KM`.
 
 ## 2. Visor 3D (medido en la nube, SwiftShader)
