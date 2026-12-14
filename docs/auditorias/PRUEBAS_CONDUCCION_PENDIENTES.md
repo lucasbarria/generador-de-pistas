@@ -11,7 +11,7 @@ Actualizado: 13/12/2026. Nada de esta lista está validado físicamente. Una cap
 
 | ID | Qué | Pista temporal | Cómo | Qué mirar | Criterio |
 |---|---|---|---|---|---|
-| F-01 SUP-01 | Frenado del barro (DAMPING 0,12 → 0,02) | `superficies_barro22` (instalada en test372, física nueva) | Entrar al tramo de barro a ~60 km/h en 4.ª, soltar el acelerador | Cuánto baja la velocidad en 100 m | Frena claramente más que el ripio, pero no «como pared» (antes ≈ 1 g) |
+| F-01 SUP-01 | Frenado del barro (DAMPING 0,12 → 0,02) | `superficies_barro22` o `superficies_barro23` (instaladas en test372/374, física nueva; barro23 e hielo_fisa/b también en zip en `_tmp_e2e\para_drive\`) | Entrar al tramo de barro a ~60 km/h en 4.ª, soltar el acelerador | Cuánto baja la velocidad en 100 m | Frena claramente más que el ripio, pero no «como pared» (antes ≈ 1 g) |
 | F-02 HUE-01 | Huellones del barro (surco 9 cm + labio 4 cm, máx. 15 cm) | `superficies_barro22` | Pasar por el barro con un auto de calle, dentro y fuera de las huellas | ¿Toca la panza? ¿Se encaja? ¿Se sienten? | No toca el piso; los huellones se notan al cruzarlos |
 | F-03 SUP-09 | Agarre del hielo (FRICTION 0,25) | `hielo_fisa` / `hielo_fisb` (ya instaladas) | Frenar y doblar a 40–60 km/h | ¿Es manejable con cubiertas de calle? | Decidir 0,25 o subirlo (no se elige sin manejar) |
 | F-04 SUP-01 | Nieve en el camino (DAMPING 0,04 → 0,004) | pendiente (pista con «Nieve» en la UI simple) | Recta de 300 m | Que no frene como arena | Velocidad final parecida al ripio, agarre bajo |
