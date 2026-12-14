@@ -3049,15 +3049,21 @@ function pvDispose(mat) {
 
 
 // ---------- Opciones ----------
+// FASE3 (UX): número de un campo acotado a los min/max del template (UI_RANGOS, ui_v2.js). Vacío o inválido = el valor por
+// defecto del campo (antes daba 0: ancho 0 m, suavizado 0…); fuera de rango = el límite (antes pasaba tal cual: margen 5000 m).
+function numCtl(id, def) { const el = typeof document !== 'undefined' ? $('#' + id) : null; if (!el) return def;
+  const d0 = el.defaultValue !== '' && isFinite(+el.defaultValue) ? +el.defaultValue : def;
+  if (typeof UI_RANGOS === 'undefined') { const v = +el.value; return el.value !== '' && isFinite(v) ? v : d0; }
+  const x = UI_RANGOS.acotar(el.value, { min: el.min, max: el.max, def: d0 }); return x.valor == null ? def : x.valor; }
 function opt() {
   return {
-    name: $('#tname').value.trim() || 'Mi pista', width: +$('#width').value, surface: $('#surface').value,
-    lines: $('#lines').checked, margin: +$('#margin').value, res: +$('#res').value, hSmooth: +$('#hsmooth').value,
+    name: $('#tname').value.trim() || 'Mi pista', width: numCtl('width', 7), surface: $('#surface').value,
+    lines: $('#lines').checked, margin: numCtl('margin', 150), res: +$('#res').value, hSmooth: numCtl('hsmooth', 40),
     z: +$('#zoom').value, pits: Math.max(1, Math.min(24, +$('#pits').value | 0)), closed: $('#closed').checked, zones: !!($('#rallyZones') && $('#rallyZones').checked), objects: AUTO_OBJ() && (!$('#objects') || $('#objects').checked), water: !$('#water') || $('#water').checked, bridgeRamp: $('#bridgeRamp') ? $('#bridgeRamp').value : 'steep', autoWidth: !$('#autoWidth') || $('#autoWidth').checked, edgeFix: !$('#edgeFix') || $('#edgeFix').checked, realTex: 'none', roadTex: !$('#roadTex') || $('#roadTex').checked, clay: $('#clay') ? ($('#clay').value === 'auto' ? 'auto' : +$('#clay').value) : 'auto', gpsAlt: !$('#gpsAlt') || $('#gpsAlt').checked, fences: !AUTO_OBJ() ? 'none' : $('#fences') ? $('#fences').value : 'auto',
     autoBank: Math.max(0, Math.min(20, +$('#autobank').value || 0)),
-    snow: $('#snow').checked, snowAlt: +$('#snowAlt').value, snowRoad: $('#snowRoad').checked,
+    snow: $('#snow').checked, snowAlt: numCtl('snowAlt', 2500), snowRoad: $('#snowRoad').checked,
     veg: $('#veg').checked, density: +$('#density').value, treeHit: $('#treeHit').checked,
-    treeClear: Math.max(0.3, +$('#treeClear').value || 0.8), forest: $('#forest').value,
+    treeClear: numCtl('treeClear', 0.8), forest: $('#forest').value,
     treeLean: $('#treeLean') ? +$('#treeLean').value || 0 : 0, usnea: $('#usnea') ? +$('#usnea').value || 0 : 0, // 09/12: viento y barba de viejo
     castor: $('#castor') ? +$('#castor').value || 0 : 0,
     ditch: $('#ditch') ? $('#ditch').value : 'none', autoMargin: !!($('#autoMargin') && $('#autoMargin').checked), freeImg: false, autoRefs: false, rocks: +$('#rocks').value, autoObj: AUTO_OBJ(),
@@ -3176,6 +3182,17 @@ function resetDefaults() {
   log(cambios.length ? `Valores por defecto: ${cambios.length} cambio(s) (${cambios.slice(0, 12).map(nombreCtl).join(', ')}${cambios.length > 12 ? '…' : ''}). El nombre, el token y el recorrido no se tocan.` : 'Ya estaba todo en los valores por defecto.');
   if (prev.length) { const u = document.createElement('button'); u.className = 'b'; u.textContent = 'Deshacer el reset'; u.onclick = () => { for (const [el, v, m, o] of prev) { if (el.type === 'checkbox' || el.type === 'radio') el.checked = v; else el.value = v; if (m) el.dataset.manual = m; if (o) el.dataset.origen = o; el.dispatchEvent(new Event('change', { bubbles: true })); } u.remove(); log('Reset deshecho.'); }; try { logEl().after(u); setTimeout(() => u.remove(), 30000); } catch (e) { } }
   return cambios; }
+// FASE3 (UX): al salir de un campo numérico del panel con min/max, si quedó fuera de rango o ilegible se lleva al límite (o al
+// valor por defecto) y se avisa en el log, en lugar de mandar a la generación un número que no sirve. Fase de captura: los
+// manejadores propios del campo (entorno, sectores rg_*, perfiles de luz) ya ven el valor corregido. Vacío = «automático»: no se toca.
+function rangoCampo(el) { return { min: el.min, max: el.max, def: el.defaultValue !== '' && isFinite(+el.defaultValue) ? +el.defaultValue : null }; }
+if (typeof document !== 'undefined') document.addEventListener('change', ev => { const el = ev.target;
+  if (!el || el.tagName !== 'INPUT' || el.type !== 'number' || typeof UI_RANGOS === 'undefined' || !el.closest || !el.closest('aside')) return;
+  const malo = !!(el.validity && el.validity.badInput); if (el.min === '' && el.max === '' && !malo) return;
+  const r = rangoCampo(el), res = malo ? { valor: r.def, motivo: 'invalido' } : UI_RANGOS.acotar(el.value, r);
+  if (!res.motivo || res.motivo === 'vacio' || res.valor == null) return;
+  const nom = nombreCtl(el.id) !== el.id ? nombreCtl(el.id) : (el.title || el.placeholder || el.id).replace(/[:(].*$/, '').trim();
+  const txt = el.value; el.value = String(res.valor); log(UI_RANGOS.aviso(nom, txt, r, res), 'warn'); }, true);
 if (typeof document !== 'undefined' && $('#resetDefaults')) $('#resetDefaults').onclick = () => { if (confirm('¿Volver los controles a los valores por defecto? (Se puede deshacer)')) resetDefaults(); };
 
 // ---------- UX-013/030: accesibilidad básica (cargas de archivo con teclado, nombres accesibles, estados anunciados) ----------
@@ -6395,7 +6412,7 @@ const SOIL_GRADE = SOIL_DEFAULT
 // noche 07/12 (tarea 8): suelo húmedo = albedo más oscuro y algo más saturado. Se aplica a los extremos RGB565 de cada
 // bloque DXT1 (copia nueva; la textura de origen no cambia). hum 0 = seco (sin cambios) … 1 = lluvia (≈ −22 %).
 // sesión 2 (07/12): perfil regional del paisaje exterior (core.js reliefAt). 'off' = como antes.
-function paisajeCfg() { const e = typeof document !== 'undefined' && document.getElementById('paisaje'), t = e ? e.value : 'off'; if (!t || t === 'off') return null; const s = document.getElementById('paisajeSeed'), k = document.getElementById('paisajeK'); return { tipo: t, seed: s ? (+s.value || 1) : 1, k: k ? Math.max(0, +k.value || 1) : 1 }; }
+function paisajeCfg() { const e = typeof document !== 'undefined' && document.getElementById('paisaje'), t = e ? e.value : 'off'; if (!t || t === 'off') return null; const s = document.getElementById('paisajeSeed'), k = document.getElementById('paisajeK'); return { tipo: t, seed: s ? (+s.value || 1) : 1, k: k ? numCtl('paisajeK', 1) : 1 /* FASE3: antes «+k.value || 1» convertía la intensidad 0 en 1 */ }; }
 // test171 (Lucas: 'se ve una línea donde cortan los colores'; foto modelo): el fondo de cuneta salía gris-violáceo, oscuro y muy
 // moteado (medido: 136/117/94, desvío 40) contra la foto (marrón cálido ~0,84 del camino, desvío 27). Calienta, aclara y baja el moteado.
 // test172: recolorear (no multiplicar): conserva la luminancia media de la foto ×1,18, baja el moteado al 75 % y lleva el tono a marrón cálido de la foto (1 : 0,79 : 0,55)
@@ -8543,7 +8560,8 @@ function idGeneracionActual() {
 }
 function projectState() {
   const inputs = {};
-  document.querySelectorAll('aside input[id], aside select[id]').forEach(el => { if (el.type === 'file' || el.type === 'password' || el.id === 'mlyToken') return; inputs[el.id] = el.type === 'checkbox' ? el.checked : el.value; });
+  // FASE3: también los textarea (los puntos de sector rg_* no se guardaban en el proyecto); #diagTexto es el diagnóstico, no un ajuste
+  document.querySelectorAll('aside input[id], aside select[id], aside textarea[id]').forEach(el => { if (el.id === 'diagTexto' || el.type === 'file' || el.type === 'password' || el.id === 'mlyToken') return; inputs[el.id] = el.type === 'checkbox' ? el.checked : el.value; });
   const b = S.rectBounds;
   return {
     v: 1, app: 'generador-de-pistas', schema: PROYECTO_SCHEMA, meta: ProyectoValida.metadatos(typeof BUILD !== 'undefined' ? BUILD : null, idGeneracionActual()), saved: new Date().toISOString(), mode: S.mode, inputs, ...(S.texOpt ? { texOpt: S.texOpt } : {}), ...(S.rodadas ? { rodadas: S.rodadas } : {}), origenes: origenes(), // UX-003: campo opcional; proyectos viejos sin él = nada marcado como manual
@@ -8563,6 +8581,17 @@ function projectState() {
     view: map.getCenter ? [map.getCenter().lat, map.getCenter().lng, map.getZoom()] : null,
   };
 }
+// FASE3 (UX): loadProject() escribe el valor de cada control pero no dispara sus eventos. Los controles cuyo efecto vive en un
+// estado propio quedaban mostrando el valor del proyecto mientras la generación usaba el anterior (en silencio):
+//   packOn → PACK.on · rgSect/rgTrans/rgStones/rgTracks → RGLIB.cfg · rpDestino → perfil activo de RenderProfiles.
+// Además los números al lado de cada deslizador (.rngv, cordon_piedras_val) quedaban con el valor viejo.
+function sincronizarControlesCargados(IN) { if (typeof document === 'undefined') return;
+  const disp = (id, tipo) => { const el = document.getElementById(id); if (el) el.dispatchEvent(new Event(tipo)); };
+  if ('packOn' in IN) disp('packOn', 'change');
+  if (['rgSect', 'rgTrans', 'rgStones', 'rgTracks'].some(id => id in IN)) disp('rgSect', 'change'); // un solo upd() lee los cuatro
+  if ('rpDestino' in IN) disp('rpDestino', 'change'); // RenderProfiles escucha en captura: setActive + refresco del panel
+  // números visibles de los deslizadores (los del panel de luz los redibuja RenderProfiles; no se les manda «input» para no crear ajustes)
+  document.querySelectorAll('aside input[type=range]').forEach(r => { if (!(r.id in IN) || r.closest('#renderProfilesPanel')) return; r.dispatchEvent(new Event('input')); }); }
 async function loadProject(st) {
   // Tarea J (24/11/2026): cede el hilo una vez para que el bundle termine de
   // evaluarse (las declaraciones let/const de app.js/core.js/objetos.js/editor3d.js
@@ -8577,6 +8606,7 @@ async function loadProject(st) {
   if (typeof RenderProfiles !== 'undefined') RenderProfiles.setOverrides(st.renderOverrides || {});
   for (const [id, v] of Object.entries(st.inputs || {})) { const el = document.getElementById(id); if (!el) continue; if (SECRET_INPUT(id, el)) continue; delete el.dataset.manual; const og = st.origenes && st.origenes[id]; if (og) el.dataset.origen = og; if (og === 'usuario') el.dataset.manual = '1'; if (el.type === 'checkbox') el.checked = v; else el.value = v; }
   if (st.entorno && typeof ENTORNO_UI !== 'undefined') ENTORNO_UI.restaurar(st); // tarea D: panel de entorno
+  sincronizarControlesCargados(st.inputs || {}); // FASE3: estado interno y números visibles de lo que se acaba de cargar
   // Tarea J (24/11/2026): si el proyecto trae una densidad explícita (inputs o entorno),
   // se respeta como elección manual: PRESETS.apply() pone density='0' cuando el preset
   // tiene arboles===0 (p. ej. ripio_rio_grande es estepa), lo que borraba la densidad

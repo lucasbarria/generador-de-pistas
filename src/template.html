@@ -32,8 +32,8 @@ input[type=checkbox]{width:auto}
 #hint{background:#1c2025;border-left:3px solid var(--acc);padding:8px 10px;border-radius:4px;font-size:13px;margin-top:10px}
 #gen{width:100%;padding:13px;border:0;border-radius:9px;background:var(--acc);color:#111;font:700 18px 'Barlow Condensed',sans-serif;letter-spacing:1px;text-transform:uppercase;cursor:pointer}
 #gen:disabled{opacity:.5;cursor:wait}
-#prog{position:sticky;bottom:64px;z-index:5;font:600 14px 'Barlow Condensed',sans-serif;color:var(--acc);text-shadow:0 1px 2px #000;margin:4px 0} #prog:empty{display:none} /* v18 UI P2-12: progreso visible junto al botón */
-#gen{position:sticky;bottom:8px;z-index:5;box-shadow:0 4px 14px rgba(0,0,0,.35)} /* v18 UI P1-8: siempre a mano */
+#prog{position:sticky;bottom:120px;z-index:6;font:600 14px 'Barlow Condensed',sans-serif;color:var(--acc);text-shadow:0 1px 2px #000;margin:4px 0} #prog:empty{display:none} /* v18 UI P2-12: progreso visible junto al botón */
+#gen{position:sticky;bottom:64px;z-index:6;box-shadow:0 4px 14px rgba(0,0,0,.35)} /* v18 UI P1-8: siempre a mano · FASE3: por encima de #helpbar (fijo, ~56 px abajo), que antes lo tapaba */
 .rngv{display:inline-block;min-width:34px;margin-left:6px;font:600 12px monospace;opacity:.85}
 #dl{display:none;margin-top:10px;text-align:center;padding:11px;border-radius:9px;background:var(--ok);color:#06210f;font-weight:700;text-decoration:none}
 #log{margin-top:10px;max-height:170px;overflow:auto;font:12px ui-monospace,Consolas,monospace;color:#b9c0c7}
@@ -108,7 +108,9 @@ button:disabled{opacity:.45;cursor:not-allowed}
 #renderProfilesPanel .rp-grid span:last-child{text-align:right;color:var(--mut);font:12px ui-monospace,Consolas,monospace}
 #renderProfilesPanel button{font-size:12px;padding:6px 8px}
 footer{padding:14px 20px;color:var(--mut);font-size:11.5px;margin-top:auto}
-@media(max-width:800px){#app{flex-direction:column}aside{width:100%;height:55vh}#search input{width:180px}}
+@media(max-width:800px){#app{flex-direction:column}aside{width:100%;height:55vh}#search input{width:180px}
+  /* FASE3 (móvil): la barra de ayuda medía 390 px fijos y en pantallas de 380 px quedaba cortada a la izquierda; ahora ocupa el ancho y no pasa de 3 líneas */
+  #helpbar{left:0;right:0;width:auto;min-height:0;max-height:4.6em;overflow:hidden;padding:6px 12px;font-size:12px}}
 /* Modo simple (03/12): una sola pantalla con lo justo */
 .modebar{display:flex;gap:4px;margin-top:8px}.modebar button{flex:1;padding:6px 8px;border-radius:6px;border:1px solid #444;background:#222;color:#ccc;cursor:pointer;font-weight:600}.modebar button.on{background:#f5c400;color:#111;border-color:#f5c400}
 body.simple .adv{display:none!important}body:not(.simple) .simple-only{display:none!important}
@@ -161,16 +163,16 @@ body.simple .adv{display:none!important}body:not(.simple) .simple-only{display:n
   </div>
   <aside>
     <header><h1>Generador de <span>Pistas</span></h1><p>Elegí cualquier camino del mundo y convertilo en una pista para Assetto Corsa, RBR u otro simulador.</p><div class="modebar"><button type="button" id="modeSimple" title="Sólo lo necesario: marcar el tramo, generar y descargar">Simple</button><button type="button" id="modeAdv" title="Todas las opciones">Avanzado</button></div></header>
-    <section id="recover" style="display:none;background:#1f2a1f"><div id="recoverInfo" class="mut"></div><div class="row"><button class="b" id="recoverYes">Recuperar</button><button class="b" id="recoverNo">Descartar</button></div></section>
+    <section id="recover" style="display:none;background:#1f2a1f"><div id="recoverInfo" class="mut"></div><div class="row"><button class="b" id="recoverYes" title="Abre el último trabajo guardado en este navegador">Recuperar</button><button class="b" id="recoverNo" title="Descarta el autoguardado (se puede recuperar desde el aviso de abajo del log)">Descartar</button></div></section>
     <section class="row" style="padding-top:10px;padding-bottom:10px"><button class="b" id="saveProj">💾 Guardar proyecto</button><label class="b" style="cursor:pointer">📂 Abrir proyecto<input type="file" id="openProj" accept=".json" hidden></label></section>
     <section id="reconProject" class="texbox adv">
       <h2>0 · Proyecto de reconstrucción</h2>
-      <label class="f">Nombre del proyecto<input id="reconName" placeholder="Ej. Aguas Blancas · Tolhuin"></label>
-      <div class="row"><button class="b" id="reconNew">Nuevo proyecto</button><button class="b" id="reconPilot">Cargar piloto Aguas Blancas</button></div>
+      <label class="f" title="Nombre del proyecto de reconstrucción (procedencia de los datos). Se guarda en el .pista.json; no cambia la pista generada.">Nombre del proyecto<input id="reconName" placeholder="Ej. Aguas Blancas · Tolhuin"></label>
+      <div class="row"><button class="b" id="reconNew" title="Empieza un proyecto de reconstrucción vacío (pide confirmación si ya hay datos). No borra el recorrido.">Nuevo proyecto</button><button class="b" id="reconPilot" title="Carga los datos de procedencia del piloto Aguas Blancas (pide confirmación si ya hay datos).">Cargar piloto Aguas Blancas</button></div>
       <div class="mut" id="reconStatus" style="margin-top:6px">Elegí el recorrido en el paso 1. Acá se guarda de dónde viene cada dato; no se inventan coordenadas.</div>
       <details class="texbox"><summary>Datos reales y procedencia</summary>
-        <div class="row"><button class="b" id="reconElev">Descargar elevación</button><button class="b" id="reconPhotos" style="display:none">Buscar fotos</button></div>
-        <div class="row"><button class="b" id="reconValidate">Validar tramo</button></div>
+        <div class="row"><button class="b" id="reconElev" title="Descarga la elevación del recorrido marcado y la registra con su fuente. Necesita conexión y un recorrido de al menos 2 puntos.">Descargar elevación</button><button class="b" id="reconPhotos" style="display:none">Buscar fotos</button></div>
+        <div class="row"><button class="b" id="reconValidate" title="Revisa que el proyecto de reconstrucción tenga los datos y la procedencia completos. No cambia la pista.">Validar tramo</button></div>
         <div class="mut" id="reconEvidence" style="margin-top:6px">Todavía no hay datos geográficos incorporados.</div>
         <details class="texbox"><summary>GeoTIFF local (base geográfica)</summary>
           <div class="mut">Se lee tu archivo sin subirlo. Se registran CRS, unidades, resolución, NoData y procedencia. Es solo la base del terreno: no genera cunetas, roderas ni baches.</div>
@@ -236,7 +238,7 @@ body.simple .adv{display:none!important}body:not(.simple) .simple-only{display:n
       <div class="mut" id="biomeInfo" style="margin:2px 0 6px"></div>
       <div data-only="route">
         <label class="f">Relieve del piso (baches, surcos, morros) <select id="relief"><option value="0">Liso</option><option value="0.6">Suave</option><option value="1" selected>Real (según humedad)</option><option value="1.6">Muy roto</option></select></label>
-        <label class="f">Desgaste del camino (0 = nuevo · 2 = muy castigado) <span><input type="range" id="wear" min="0" max="2" step="0.1" value="1" style="width:110px"></span></label>
+        <label class="f" title="Multiplica el desgaste del piso: baches, serrucho y huellas a lo largo del tramo. 1 = normal.">Desgaste del camino (0 = nuevo · 2 = muy castigado) <span><input type="range" id="wear" min="0" max="2" step="0.1" value="1" style="width:110px"></span></label>
         <details class="f" title="Cada irregularidad del piso se puede apagar. Las medidas están en config/parametros_fisicos.json y son PROVISIONALES."><summary>Irregularidades del piso (PROVISIONALES)</summary><label style="display:inline-block;min-width:47%"><input type="checkbox" id="geo_ondulacion_general" checked> Ondulación general</label><label style="display:inline-block;min-width:47%"><input type="checkbox" id="geo_ondulacion_longitudinal" checked> Ondulación longitudinal</label><label style="display:inline-block;min-width:47%"><input type="checkbox" id="geo_roderas" checked> Roderas (huellas hundidas)</label><label style="display:inline-block;min-width:47%"><input type="checkbox" id="geo_lomo_central" checked> Lomo central</label><label style="display:inline-block;min-width:47%"><input type="checkbox" id="geo_cordones" checked> Cordones de ripio</label><label style="display:inline-block;min-width:47%"><input type="checkbox" id="geo_serrucho" checked> Serrucho (calaminas)</label><label style="display:inline-block;min-width:47%"><input type="checkbox" id="geo_baches" checked> Baches (húmedo)</label><label style="display:inline-block;min-width:47%"><input type="checkbox" id="geo_baches_sueltos" checked> Baches sueltos</label><label style="display:inline-block;min-width:47%"><input type="checkbox" id="geo_pozos_hondos" checked> Pozos hondos</label><label style="display:inline-block;min-width:47%"><input type="checkbox" id="geo_montoncitos" checked> Montoncitos</label><label style="display:inline-block;min-width:47%"><input type="checkbox" id="geo_erosion" checked> Surcos de erosión</label><label style="display:inline-block;min-width:47%"><input type="checkbox" id="geo_surcos_agua" checked> Surcos de agua</label><label style="display:inline-block;min-width:47%"><input type="checkbox" id="geo_morros" checked> Morros</label><label style="display:inline-block;min-width:47%"><input type="checkbox" id="geo_deformaciones_locales" checked> Deformaciones locales (grava)</label><label style="display:inline-block;min-width:47%"><input type="checkbox" id="geo_cunetas" checked> Cunetas (profundidad automática)</label><label style="display:inline-block;min-width:47%"><input type="checkbox" id="geo_serrucho_zonas" checked> Serrucho en zonas al azar</label><label style="display:inline-block;min-width:47%"><input type="checkbox" id="geo_cunetas_v5" checked> Cuneta con caída suave (fotos)</label><label style="display:inline-block;min-width:47%"><input type="checkbox" id="geo_taludes" checked> Taludes (encajonado / terraplén)</label><label style="display:inline-block;min-width:47%"><input type="checkbox" id="geo_terreno" checked> Terreno: suavizado y microrrelieve</label><label style="display:inline-block;min-width:47%"><input type="checkbox" id="geo_curvas" checked> Curvas: banco de ripio y huellas adentro</label></details>
         <details class="f" id="rodadasBox" title="Huellas de muchas pasadas de vehículos: una línea principal y otras que cortan o abren las curvas, se superponen y se borran por tramos. Se arman solas según el piso de cada sector; acá solo se ajustan."><summary>Rodadas (huellas de muchas pasadas)</summary>
           <label class="f" title="Apagado: sin rodadas (queda la huella hundida de la máscara del piso)">Rodadas <span><input type="checkbox" id="rod_on" checked></span></label>
@@ -245,7 +247,7 @@ body.simple .adv{display:none!important}body:not(.simple) .simple-only{display:n
           <label class="f" title="Distancia entre las ruedas de cada pasada, en metros (auto chico 1,40 · camioneta 1,60 · camión 1,85)">Trocha (m) <input type="number" id="rod_trocha" value="1.5" min="1.1" max="2" step="0.05" style="width:70px"></label>
           <label class="f" title="Otro número = otro patrón de rodadas con el mismo camino">Semilla de las rodadas <input type="number" id="rod_semilla" value="0" step="1" style="width:70px"></label>
         </details>
-        <label class="f">Tránsito <select id="traffic"><option value="0.6">Poco (camino rural)</option><option value="1" selected>Normal</option><option value="1.6">Camiones / mucho tránsito</option></select></label>
+        <label class="f" title="Más tránsito = roderas y rodadas más hondas y marcadas.">Tránsito <select id="traffic"><option value="0.6">Poco (camino rural)</option><option value="1" selected>Normal</option><option value="1.6">Camiones / mucho tránsito</option></select></label>
         <label class="f" title="Piedras 3D incrustadas en el ripio: las que sobresalen tienen colisión (la suspensión las siente); la gravilla fina es sólo visual">Piedras en el ripio (0 = sin · 1 = normal · 2 = muchas) <span><input type="range" id="stones" min="0" max="2" step="0.1" value="1" style="width:110px"></span></label>
         <label class="f" style="display:none">Semilla del desgaste (mismo número = mismos baches) <span><input type="number" id="wearSeed" value="1" step="1" style="width:70px"></span></label>
       </div>
@@ -276,7 +278,7 @@ body.simple .adv{display:none!important}body:not(.simple) .simple-only{display:n
 </details>
 <details class="texbox"><summary>Objetos al costado</summary>
 <label class="f">Piedras al costado <select id="rocks"><option value="0">Ninguna</option><option value="0.6">Pocas</option><option value="1" selected>Según el terreno</option><option value="1.8">Muchas</option></select></label>
-<label class="f">Piedras del cordón de ripio (por metro) <input type="range" id="cordon_piedras" min="0" max="3" step="0.1" value="1.2"><span id="cordon_piedras_val">1.2</span></label>
+<label class="f" title="Cantidad de piedras en el cordón (morro) de ripio del costado. Cada tramo se puede cambiar en el editor (Cuneta → piedras ×).">Piedras del cordón de ripio (por metro) <input type="range" id="cordon_piedras" min="0" max="3" step="0.1" value="1.2"><span id="cordon_piedras_val">1.2</span></label>
 </details>
 </details>
       <details class="texbox"><summary>Avanzado: vegetación y objetos</summary>
@@ -329,18 +331,18 @@ body.simple .adv{display:none!important}body:not(.simple) .simple-only{display:n
       <details class="texbox"><summary>Avanzado / Materiales</summary>
 <div class="mut">Todas las texturas salen de la app: materiales internos mezclados según el bioma, la altura, la pendiente y la cercanía a ríos. No se descargan fotos ni se suben imágenes.</div>
 <details class="texbox"><summary>Materiales internos de Aguas Blancas</summary><div class="mut">Materiales del camino que vienen dentro de la app (armados una vez con medidas de Aguas Blancas: colores, piedras, huellas, humedad, bordes). El satélite solo decide dónde va cada uno; no se descarga ni se usa ninguna foto.</div>
-<label style="display:block;margin:6px 0">Usar materiales de fotos reales <select id="photoMat"><option value="auto">Sí, en cualquier lugar</option><option value="on">Siempre</option><option value="off">No</option></select></label>
+<label style="display:block;margin:6px 0" title="«Sí» y «Siempre» usan los materiales internos en cualquier lugar (con «Sí», las zonas húmedas medidas solo cerca de Aguas Blancas). «No» usa los materiales generados por la app.">Usar materiales de fotos reales <select id="photoMat"><option value="auto">Sí, en cualquier lugar</option><option value="on">Siempre</option><option value="off">No</option></select></label>
 <div id="abPanel"></div></details>
 <label class="f">Textura continua del camino <span><input type="checkbox" id="roadTex" checked></span></label>
 <details class="texbox"><summary>Pack de texturas DDS (opcional)</summary><div class="mut">Cargá las texturas de un tramo que tengas (.dds, .png, .jpg; varios archivos o la carpeta entera). La app reconoce sola cuáles son detalle de ripio, de pasto, de tierra y colores base, y las usa en la vista 3D y en el .kn5. Quedan guardadas solo en esta compu: no se suben ni se publican. Si compartís la pista exportada, revisá la licencia de esas texturas.</div>
-<div class="row" style="margin-top:6px"><label class="b">Elegir archivos<input type="file" id="packFiles" multiple accept=".dds" style="display:none"></label> <label class="b">Elegir carpeta<input type="file" id="packDir" webkitdirectory multiple style="display:none"></label> <button class="b" id="packClear">Quitar todas</button></div>
-<label class="f">Usar el pack <span><input type="checkbox" id="packOn"></span></label><div id="packList"></div>
+<div class="row" style="margin-top:6px"><label class="b" title="Cargá texturas .dds de un tramo propio (quedan solo en esta compu).">Elegir archivos<input type="file" id="packFiles" multiple accept=".dds" style="display:none"></label> <label class="b" title="Cargá una carpeta entera de texturas .dds (quedan solo en esta compu).">Elegir carpeta<input type="file" id="packDir" webkitdirectory multiple style="display:none"></label> <button class="b" id="packClear" title="Quita todas las texturas del pack de esta compu. Volvé a generar para ver el cambio.">Quitar todas</button></div>
+<label class="f" title="Usa las texturas cargadas en la vista 3D y en el .kn5. Volvé a generar para aplicarlo.">Usar el pack <span><input type="checkbox" id="packOn"></span></label><div id="packList"></div>
 <div id="rgBox" style="margin-top:8px;border-top:1px solid #444;padding-top:6px"><b>Sectores de suelo (biblioteca rg_*)</b>
 <div class="mut">Puntos MEDIDOS: km del tramo y sector (O = oeste, E = este), uno por línea (ej. "0,545 E"). Entre dos puntos de distinto sector el cambio es progresivo e irregular; no se inventa dónde cambia. Sin puntos: todo con el suelo oeste.</div>
-<textarea id="rgSect" rows="4" style="width:100%;box-sizing:border-box" placeholder="0,545 E&#10;0,996 E&#10;2,148 O&#10;2,568 O"></textarea>
-<label class="f">Largo de la transición (m; 0 = todo el tramo sin datos) <span><input type="number" id="rgTrans" min="0" step="10" value="0" style="width:70px"></span></label>
+<textarea id="rgSect" rows="4" title="Un punto medido por línea: km del tramo y sector (O u E), por ejemplo «0,545 E». Se aplica al salir del cuadro." style="width:100%;box-sizing:border-box" placeholder="0,545 E&#10;0,996 E&#10;2,148 O&#10;2,568 O"></textarea>
+<label class="f" title="Metros en los que el suelo pasa de un sector al otro. 0 = la transición ocupa todo el tramo sin datos.">Largo de la transición (m; 0 = todo el tramo sin datos) <span><input type="number" id="rgTrans" min="0" step="10" value="0" style="width:70px"></span></label>
 <label class="f" title="Piedras reales recortadas de la foto 6902, agregadas a las que ya trae la textura del este. Referencia medida: la textura tiene 67/m² de 25 mm o más y la foto 77/m².">Piedras sueltas extra del este (por m²) <span><input type="number" id="rgStones" min="0" max="80" step="1" value="10" style="width:60px"></span></label>
-<label class="f">Intensidad de las huellas <span><input type="range" id="rgTracks" min="0" max="1.5" step="0.05" value="1"></span></label>
+<label class="f" title="Cuánto se marcan las huellas en la textura del suelo rg_* (0 = sin huellas, 1 = como se midió, 1,5 = más marcadas).">Intensidad de las huellas <span><input type="range" id="rgTracks" min="0" max="1.5" step="0.05" value="1"></span></label>
 <div id="rgInfo" class="mut"></div></div></details>
 </details>
       <details class="texbox"><summary>Datos de elevación y fuentes</summary>
@@ -358,7 +360,7 @@ body.simple .adv{display:none!important}body:not(.simple) .simple-only{display:n
       <div id="prog" title="Progreso de la generación / exportación"></div>
       <button type="button" class="b adv" id="resetDefaults" title="Vuelve todos los controles del panel a sus valores iniciales (no borra el mapa ni el tramo dibujado)">Volver a los valores por defecto</button>
       <div class="f adv" style="display:block;margin:6px 0"><button class="b" id="valBtn" title="Compara el camino con la altura medida y marca en el mapa saltos, pendientes, desvíos, picos del dato y huecos con el terreno">Validar contra los datos</button>
-        <label style="margin-left:6px"><input type="checkbox" id="valOk"> Revisé las zonas y apruebo el tramo</label><div class="mut" id="valOut" style="font-size:12px"></div></div>
+        <label style="margin-left:6px" title="Queda anotado en VALIDACION.txt dentro del ZIP (aprobado o exportado sin aprobar). No bloquea la exportación."><input type="checkbox" id="valOk"> Revisé las zonas y apruebo el tramo</label><div class="mut" id="valOut" style="font-size:12px"></div></div>
       <button class="b wide" id="zipBtn" style="display:none">Preparar descarga (ZIP)</button>
       <a id="dl" href="#">Descargar</a>
       <div id="exportSafe" class="mut" style="font-size:12px;margin-top:6px;display:none"></div>
@@ -409,20 +411,20 @@ body.simple .adv{display:none!important}body:not(.simple) .simple-only{display:n
       <div class="row"><select id="rpDestino" title="Perfil aplicado automaticamente segun el destino de exportacion"><option value="ac">Assetto Corsa (ZIP)</option><option value="rbr">Richard Burns Rally</option></select><span id="rpEstado" class="mut"></span></div>
       <details class="texbox" open>
         <summary>Global por destino</summary>
-        <div class="rp-grid"><span>Brillo</span><input type="range" id="rpGlobalBrightness" data-rp-global="brightness" min="0.5" max="1.5" step="0.01" value="1"><span data-rp-out="global.brightness">1</span></div>
-        <div class="rp-grid"><span>Contraste</span><input type="range" id="rpGlobalContrast" data-rp-global="contrast" min="-0.5" max="0.5" step="0.01" value="0"><span data-rp-out="global.contrast">0</span></div>
-        <div class="rp-grid"><span>Saturacion</span><input type="range" id="rpGlobalSaturation" data-rp-global="saturation" min="0.5" max="1.5" step="0.01" value="1"><span data-rp-out="global.saturation">1</span></div>
-        <div class="rp-grid"><span>Calidez</span><input type="range" id="rpGlobalWarmth" data-rp-global="warmth" min="-0.25" max="0.25" step="0.01" value="0"><span data-rp-out="global.warmth">0</span></div>
+        <div class="rp-grid"><span>Brillo</span><input type="range" id="rpGlobalBrightness" title="Brillo global para este destino (1 = el del perfil)" data-rp-global="brightness" min="0.5" max="1.5" step="0.01" value="1"><span data-rp-out="global.brightness">1</span></div>
+        <div class="rp-grid"><span>Contraste</span><input type="range" id="rpGlobalContrast" title="Contraste global para este destino (0 = el del perfil)" data-rp-global="contrast" min="-0.5" max="0.5" step="0.01" value="0"><span data-rp-out="global.contrast">0</span></div>
+        <div class="rp-grid"><span>Saturacion</span><input type="range" id="rpGlobalSaturation" title="Saturación global para este destino (1 = la del perfil)" data-rp-global="saturation" min="0.5" max="1.5" step="0.01" value="1"><span data-rp-out="global.saturation">1</span></div>
+        <div class="rp-grid"><span>Calidez</span><input type="range" id="rpGlobalWarmth" title="Calidez global: negativo = más frío, positivo = más cálido (0 = el del perfil)" data-rp-global="warmth" min="-0.25" max="0.25" step="0.01" value="0"><span data-rp-out="global.warmth">0</span></div>
       </details>
       <details class="texbox">
         <summary>Por clase de material</summary>
-        <label class="f">Clase <select id="rpClase"><option value="calzada">calzada</option><option value="banquina">banquina</option><option value="cordon">cordon</option><option value="cuneta">cuneta</option><option value="talud">talud</option><option value="pasto">pasto</option><option value="campo_lejano">campo_lejano</option><option value="objeto_madera">objeto_madera</option><option value="objeto_metal">objeto_metal</option><option value="vegetation">vegetation</option><option value="wet">wet</option></select></label>
-        <div class="rp-grid"><span>Brillo</span><input type="range" id="rpClassBrightness" data-rp-class="brightness" min="0.5" max="1.5" step="0.01" value="1"><span data-rp-out="class.brightness">1</span></div>
-        <div class="rp-grid"><span>Contraste</span><input type="range" id="rpClassContrast" data-rp-class="contrast" min="-0.5" max="0.5" step="0.01" value="0"><span data-rp-out="class.contrast">0</span></div>
-        <div class="rp-grid"><span>Tinte</span><input type="range" id="rpClassTint" data-rp-class="tint" min="-0.25" max="0.25" step="0.01" value="0"><span data-rp-out="class.tint">0</span></div>
+        <label class="f" title="Elige qué clase de material ajustar con los controles de abajo. Por sí solo no cambia nada.">Clase <select id="rpClase"><option value="calzada">calzada</option><option value="banquina">banquina</option><option value="cordon">cordon</option><option value="cuneta">cuneta</option><option value="talud">talud</option><option value="pasto">pasto</option><option value="campo_lejano">campo_lejano</option><option value="objeto_madera">objeto_madera</option><option value="objeto_metal">objeto_metal</option><option value="vegetation">vegetation</option><option value="wet">wet</option></select></label>
+        <div class="rp-grid"><span>Brillo</span><input type="range" id="rpClassBrightness" title="Brillo de la clase elegida (1 = el del perfil)" data-rp-class="brightness" min="0.5" max="1.5" step="0.01" value="1"><span data-rp-out="class.brightness">1</span></div>
+        <div class="rp-grid"><span>Contraste</span><input type="range" id="rpClassContrast" title="Contraste de la clase elegida (0 = el del perfil)" data-rp-class="contrast" min="-0.5" max="0.5" step="0.01" value="0"><span data-rp-out="class.contrast">0</span></div>
+        <div class="rp-grid"><span>Tinte</span><input type="range" id="rpClassTint" title="Tinte de la clase elegida (0 = el del perfil)" data-rp-class="tint" min="-0.25" max="0.25" step="0.01" value="0"><span data-rp-out="class.tint">0</span></div>
         <div class="mut" id="rpEfectivo" style="font-size:11.5px"></div>
       </details>
-      <div class="row"><button class="b" id="rpUpdateLight" title="Genera solo extension/ext_config.ini para probar luz sin reexportar el KN5">Actualizar solo luz (AC)</button><button class="b" id="rpRestore">Restaurar perfil</button></div>
+      <div class="row"><button class="b" id="rpUpdateLight" title="Genera solo extension/ext_config.ini para probar luz sin reexportar el KN5">Actualizar solo luz (AC)</button><button class="b" id="rpRestore" title="Borra todos los ajustes de luz y color y vuelve al perfil de cada destino">Restaurar perfil</button></div>
       <div id="rpError" class="mut" style="display:none;color:var(--err);font-weight:600"></div>
     </section>
     <section id="editor" style="display:none">

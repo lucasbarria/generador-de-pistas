@@ -30,7 +30,7 @@ var UIV2_NIEVE = (function () {
 var UIV2_HUELLA = (function () {
   // no cambian el resultado: nombre (va aparte), archivos, token, buscador y modo de trazado (el recorrido entra por
   // su geometría), la marca «ya revisé», la vista del agarre y el selector de clase del panel de luz (solo elige qué editar).
-  var FUERA = ['tname', 'openProj', 'gpsFile', 'demFile', 'packFiles', 'packDir', 'mlyToken', 'traceMode', 'stA', 'stB', 'freePts', 'valOk', 'showGrip', 'rpClase'];
+  var FUERA = ['tname', 'openProj', 'gpsFile', 'demFile', 'packFiles', 'packDir', 'mlyToken', 'traceMode', 'stA', 'stB', 'freePts', 'valOk', 'showGrip', 'rpClase', 'diagTexto'];
   var SOLO_EXPORT = ['withRBRs', 'withRBR', 'layouts', 'aiRacing', 'invertSpawn', 'withSrc', 'mlDetail', 'rpDestino'];
   // c: { id, type, zona } con zona 'editor' (parámetros de herramientas: entran por S.edits al aplicarlas), 'recon'
   // (procedencia/evidencia), 'render' (luz y color por destino: solo exportación) o vacía.
@@ -56,7 +56,32 @@ var UIV2_HUELLA = (function () {
   }
   return { FUERA: FUERA, SOLO_EXPORT: SOLO_EXPORT, clase: clase, calcular: calcular, estadoZip: estadoZip, fnv: fnv };
 })();
-if (typeof module !== 'undefined' && module.exports) module.exports = { UIV2_NIEVE: UIV2_NIEVE, UIV2_HUELLA: UIV2_HUELLA };
+// FASE 3 (UX): rango de los campos numéricos. Antes opt() hacía «+campo.value»: un campo vacío o con texto que el
+// navegador no entiende (p. ej. «7,5» en un type=number da value '') daba 0 y un valor fuera de rango pasaba tal cual
+// (ancho 0 m, margen de 5000 m…) sin ningún aviso. Los límites son los min/max del propio template (no se inventan).
+// Lógica pura (tests/fase3_controles.test.js); la usan opt() y el aviso al salir del campo (app.js).
+var UI_RANGOS = (function () {
+  function lim(x) { if (x === '' || x == null) return null; var n = +x; return isFinite(n) ? n : null; }
+  // texto: valor del campo · r: { min, max, def } (min/max como vienen del atributo; def = valor por defecto del campo).
+  // Devuelve { valor, motivo }: motivo = null (bien) | 'vacio' | 'invalido' | 'bajo' | 'alto'.
+  function acotar(texto, r) {
+    r = r || {}; var min = lim(r.min), max = lim(r.max), def = lim(r.def), s = texto == null ? '' : String(texto).trim();
+    if (s === '') return { valor: def, motivo: 'vacio' };
+    var n = +s; if (!isFinite(n)) return { valor: def, motivo: 'invalido' };
+    if (min != null && n < min) return { valor: min, motivo: 'bajo' };
+    if (max != null && n > max) return { valor: max, motivo: 'alto' };
+    return { valor: n, motivo: null };
+  }
+  // Texto del aviso (español rioplatense) o null si no hay nada que avisar. nombre: rótulo del control.
+  function aviso(nombre, texto, r, res) {
+    if (!res || !res.motivo || res.motivo === 'vacio') return null;
+    var rango = (lim(r.min) != null ? lim(r.min) : '…') + '–' + (lim(r.max) != null ? lim(r.max) : '…'), v = String(res.valor).replace('.', ',');
+    if (res.motivo === 'invalido') return '«' + nombre + '»: el valor no es un número válido (escribilo por ejemplo como 7.5); se usa' + v + '.';
+    return '«' + nombre + '»: ' + String(texto).trim().replace('.', ',') + ' está fuera del rango ' + rango.replace(/\./g, ',') + '; se usa ' + v + '.';
+  }
+  return { acotar: acotar, aviso: aviso };
+})();
+if (typeof module !== 'undefined' && module.exports) module.exports = { UIV2_NIEVE: UIV2_NIEVE, UIV2_HUELLA: UIV2_HUELLA, UI_RANGOS: UI_RANGOS };
 
 (function () {
   'use strict';
@@ -260,7 +285,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { UIV2_NIE
   // ---------- estados (UX_V2_STATE_MODEL.md): huellas baratas, sin regenerar ----------
   // UX-03: la huella sale de UIV2_HUELLA (todos los controles que cambian el resultado + estado fuera de los controles)
   var fnv = UIV2_HUELLA.fnv;
-  function leerControles() { return $$('aside input[id], aside select[id]').map(function (e) {
+  function leerControles() { return $$('aside input[id], aside select[id], aside textarea[id]').map(function (e) { // FASE3: + textarea (sectores rg_*)
     return { id: e.id, type: e.type, value: e.value, checked: e.checked, zona: e.closest('#editor') ? 'editor' : e.closest('#reconProject') ? 'recon' : e.closest('#renderProfilesPanel') ? 'render' : '' }; }); }
   function huellaGeo() { return fnv(JSON.stringify([G.path, (S.wps || []).map(function (p) { return [p.lat, p.lng]; }), S.rectBounds ? S.rectBounds.toBBoxString() : null, S.side, S.spawn ? [S.spawn.lat, S.spawn.lng] : null])); }
   function huellas() {
