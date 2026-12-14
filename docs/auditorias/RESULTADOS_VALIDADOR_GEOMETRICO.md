@@ -239,3 +239,35 @@ Lectura técnica:
 - **Meseta**: la más segura para quien se queda corto (cae sobre el plano o al principio de la recepción); más larga (+6 m) y con dos aristas convexas (labio y borde).
 - **Progresiva**: mismo vuelo que la rampa; solo saca el escalón de curvatura al pie (la compresión entra gradual). Diferencia chica con los valores por defecto; se nota con recepciones cortas y empinadas.
 - Recomendación (no aplicada, decisión de Lucas): para saltos de rally a 60–80 km/h, recepción de 20 m o más; la meseta es la opción más tolerante. Estimar el vuelo para una velocidad objetivo y avisar si cae en plano sigue pendiente (GEO-07, propuesta de la auditoría). Conducción humana obligatoria para validar sensaciones.
+
+## Integridad de mallas y del eje (14/12/2026)
+
+Base: `7a8a8e2`. Chequeos nuevos en `tools/geo_validador.js` → `integridad(r)` (lo llama `validar` salvo `{ integridad: false }`; la CLI `--md` imprime una segunda tabla). Test: `tests/geo_integridad.test.js` (6 tests, ≈ 30 s). Todo en Node.
+
+| chequeo | qué mide | defecto |
+|---|---|---|
+| índices | caras con índice no entero, < 0 o ≥ cantidad de vértices; aristas usadas por > 2 caras (métrica) | `INDICE_FUERA_RANGO` |
+| bordes abiertos | aristas de 1 cara que no son el borde de la malla: lazos que no son el más largo de su componente (en un anillo, los dos más largos son borde), agujeros por Euler (χ = V − A + C; detecta también el agujero que toca el borde en un vértice) y costuras sin soldar (arista abierta en la misma posición que otra de la misma malla; con UV distinto es costura de textura y se cuenta aparte) | `BORDE_ABIERTO` |
+| duplicados | vértices en la misma posición (0,1 mm) y mismo UV; caras con la misma terna (por índice o por posición) | `DUPLICADOS` |
+| mallas repetidas | mismo nombre, o misma geometría (vértices a 1 mm + caras) | `MALLA_REPETIDA` |
+| z-fighting | mallas visibles no calcomanía (sin `blend`, `DECAL_`, `LINES_`, `physOnly`, piedras): centro de un triángulo dentro de otro de otra malla, los 3 vértices a < 2 mm de su plano y normales paralelas (> 0,99). Distinto material = defecto; mismo material = métrica. Dos superficies que se CRUZAN no cuentan (antes de exigir los 3 vértices aparecían 1–9 falsos positivos en 11 semillas, todos cruces de costados de tramos distintos) | `ZFIGHT` |
+| precisión | coordenada máxima (> 1e5 m = defecto), error al pasar a float32, saltos del eje (paso > 3 × la mediana o `dist` ≠ distancia en planta) | `PRECISION` |
+| segmentos cortos | pasos del eje < 5 cm; aristas < 1 mm en caras no degeneradas (métrica) | `PASO_CORTO` |
+| pendiente | quiebre de rasante en el eje (cambio de pendiente entre pasos seguidos de ≥ 0,4 m) > 15 % (`QUIEBRE_MAX`): métrica con el km; el test exige que solo aparezca a ≤ 20 m de una edición puntual | — |
+
+### Resultados (17 escenarios + 50 semillas)
+
+- **Antes de corregir**: `cambio_piso` 286 vértices repetidos / 288 aristas de costura sin soldar, `nieve_tierra` y `barro_ripio` 102 / 104 cada uno (mallas `nGRAVEL`, `nROAD`, `nLOOSE`, `nSNOW`, `nCLAY`, `nMUD` en los ±3 m del cambio de piso). Todo lo demás en 0: índices, aristas no variedad, agujeros, caras/mallas repetidas, saltos y pasos cortos del eje, aristas < 1 mm.
+- **Precisión**: coordenada máxima 400 m (escenarios) / 271 m (semillas); error float32 máx. 1,5e‑5 m. Sin riesgo hasta ≈ 1e4 m del origen (a 2e5 m el error llega a 8 mm: el test lo inyecta).
+- **Quiebres de rasante**: sin ediciones el máximo es 2,7 % (escenarios) y 3,7 % (semillas). Con ediciones: bache 22,5 %, lomo 20 %, rampa 31,2 %, loma de salto 11,3 %, guardaganado 4 %; semillas con lomo/bache/salto hasta 53 % (semilla 4, lomo). Todos a ≤ 20 m de la edición: son la forma pedida, no se tocan.
+- **z-fighting conocido (no corregido, decisión de Lucas)**: en TODOS los escenarios y semillas con cuneta, el talud partido en parte baja (tierra) y parte alta (pasto) se superpone: `highU = cols.slice(bi − 1)` arranca una columna antes del límite `bi`, mientras `lowU = cols.slice(0, bi + 1)` llega hasta él (`core.js`, bloque «test35» de `routeSegs`; el comentario dice «columna límite COMPARTIDA»). La franja entre las columnas `bi − 1` y `bi` (≈ 0,25 m de ancho en la cresta) existe dos veces, idéntica, con materiales `verge`/`ditchside`/`ditchmud` y `grass`: 1160–1260 triángulos por escenario, 114 648 en las 50 semillas. Lo tapa en parte el fundido `DWALLG`. Arreglarlo (`slice(bi)`) cambia la malla de todas las pistas y los hashes de no regresión de `geo_e4_costados.test.js`, y no se sabe qué material se ve hoy en AC (depende del orden de dibujo): no se tocó. El test lo cuenta aparte (`zfightTaludPartido`) y avisa si desaparece.
+- Otros z-fighting con distinto material: **0**.
+
+### Corrección en `core.js` (CLIP, transición entre pisos)
+
+`CLIP` recorta las celdas que corta la línea del cambio de piso y agregaba los vértices de cada polígono por separado: la malla de la transición era una sopa de polígonos sueltos (costuras sin soldar, el doble de vértices; las normales suaves de cada polígono no se promedian con las del vecino). Ahora los vértices con la misma posición y el mismo UV (1e‑5) se reutilizan y se descartan los triángulos que quedan con un vértice repetido.
+
+- Forma: **la misma** (firma de triángulos por posición a 1 mm idéntica a `7a8a8e2` en los tres escenarios); vértices 21 119 → 20 833 (`cambio_piso`), 20 371 → 20 269.
+- Las rutas sin cambio de piso no pasan por `CLIP`: los hashes de `geo_e4_costados.test.js` no cambian.
+- El test `core.js: la transición entre pisos comparte vértices…` falla con el `core.js` de `7a8a8e2` y pasa ahora.
+- `escenarios_geo.test.js` (barrido de 50 semillas) corre sin `integridad` para no pasar su límite de 45 s; el barrido de integridad está en `geo_integridad.test.js`.
