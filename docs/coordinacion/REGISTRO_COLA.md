@@ -221,3 +221,10 @@ Conteo final: node 353 pass / 0 fail / 5 skip / 9 todo; pytest 87 pass / 2 skip.
 | fase3e | cola | Sync de la Fase 3 + pista de nieve `nieve_f04` (F-04, V-01) | en cola |
 | drive | — | Pistas a Drive: el conector limita a ~7 MB; zips entregados en el chat y en `_tmp_e2e\para_drive\`; LEEME de pruebas subido a la carpeta de Drive | PARCIAL |
 Conteo: node 410 pass / 0 fail / 5 skip / 6 todo; pytest 95 pass / 2 skip.
+
+## PUBLICACIÓN (14/12, 00:16–00:50) — autorizada por Lucas («Subí lo que tengamos a github y a la rama main, para que lo puedan probar»)
+- Build completo en la nube con los 3 DDS opcionales traídos de la PC (cuneta, talud, banquina): sin recursos faltantes, versión `2026.12.14+3c4f425`; node 410 pass / 0 fail.
+- Push de `integration/phase-2-final` (34c05a8 → 52d074e) y merge `--no-ff` en `main` (eb0a996 → 0a988b0 → 825c44c). El árbol de main quedó igual al de la rama, sin conflictos (main era el árbol de 65063f3 + el merge del PR #3).
+- GitHub Pages ya sirve `2026.12.14+3c4f425` (verificado con version.json).
+- **Error propio:** el commit `5282c7d` («Registro: E1, E3…») hizo `git add docs` y versionó `docs/audits/UX_INTEGRAL_2026/` (37 archivos), `docs/PRUEBA_PRODUCCION.md` y `docs/evidence/prueba_produccion/` (4 PNG), que no debían subirse. Se sacaron del árbol (`git rm --cached`, quedan locales, agregados a `.git/info/exclude`) y se volvió a publicar; **siguen en el historial de GitHub**. Borrarlos del historial requiere reescribirlo y forzar el push: pendiente de decisión de Lucas.
+- Pendiente de publicar: correcciones del agente SEG3/VEG (en curso).
