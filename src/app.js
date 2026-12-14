@@ -4522,7 +4522,66 @@ function bakeTerrainTextures(B, ter, meshes, res, S2, rd) {
   return { chunks: n, pO: stats.O / tot, pS: stats.S / tot, pG: stats.G / tot };
 }
 // compresión DXT1 (texturas grandes del terreno: 8 veces más livianas)
+// 14/12/2026 (optimización de la exportación): dxt1Encode/dxt5Encode hacen EXACTAMENTE las mismas cuentas que las versiones
+// de referencia (dxt1EncodeRef/dxt5EncodeRef, sin cambios), en el mismo orden y con los mismos desempates, pero sin crear
+// arreglos por píxel ni BigInt por bloque. Salida byte a byte idéntica (tests/export_perf.test.js lo comprueba con imágenes
+// aleatorias y de textura, y en Chrome con un KN5 entero). EXPORT_PERF.original = true vuelve a la referencia.
+const dxtRef = () => typeof EXPORT_PERF !== 'undefined' && EXPORT_PERF.original;
 function dxt1Encode(img, w, h) {
+  if (dxtRef()) return dxt1EncodeRef(img, w, h);
+  const t0 = typeof EXPORT_PERF !== 'undefined' ? EXPORT_PERF.t() : 0;
+  const bw = Math.max(1, (w + 3) >> 2), bh = Math.max(1, (h + 3) >> 2), out = new Uint8Array(bw * bh * 8); let o = 0;
+  const R = new Float64Array(16), G = new Float64Array(16), B = new Float64Array(16);
+  for (let by = 0; by < bh; by++) for (let bx = 0; bx < bw; bx++) {
+    let mn0 = 255, mn1 = 255, mn2 = 255, mx0 = 0, mx1 = 0, mx2 = 0;
+    for (let k = 0; k < 16; k++) { const x = Math.min(w - 1, bx * 4 + (k & 3)), y = Math.min(h - 1, by * 4 + (k >> 2)), i = (y * w + x) * 4; const r = img[i], g = img[i + 1], b = img[i + 2]; R[k] = r; G[k] = g; B[k] = b;
+      mn0 = Math.min(mn0, r); mx0 = Math.max(mx0, r); mn1 = Math.min(mn1, g); mx1 = Math.max(mx1, g); mn2 = Math.min(mn2, b); mx2 = Math.max(mx2, b); }
+    let c0 = ((mx0 >> 3) << 11) | ((mx1 >> 2) << 5) | (mx2 >> 3), c1 = ((mn0 >> 3) << 11) | ((mn1 >> 2) << 5) | (mn2 >> 3); if (c0 < c1) { const t = c0; c0 = c1; c1 = t; }
+    let idx = 0;
+    if (c0 !== c1) {
+      const a0 = ((c0 >> 11) & 31) * 255 / 31, a1 = ((c0 >> 5) & 63) * 255 / 63, a2 = (c0 & 31) * 255 / 31, b0 = ((c1 >> 11) & 31) * 255 / 31, b1 = ((c1 >> 5) & 63) * 255 / 63, b2 = (c1 & 31) * 255 / 31;
+      const p20 = (2 * a0 + b0) / 3, p21 = (2 * a1 + b1) / 3, p22 = (2 * a2 + b2) / 3, p30 = (a0 + 2 * b0) / 3, p31 = (a1 + 2 * b1) / 3, p32 = (a2 + 2 * b2) / 3;
+      for (let k = 0; k < 16; k++) { const r = R[k], g = G[k], b = B[k]; let best = 0, bd = (r - a0) ** 2 + (g - a1) ** 2 + (b - a2) ** 2, d;
+        d = (r - b0) ** 2 + (g - b1) ** 2 + (b - b2) ** 2; if (d < bd) { bd = d; best = 1; }
+        d = (r - p20) ** 2 + (g - p21) ** 2 + (b - p22) ** 2; if (d < bd) { bd = d; best = 2; }
+        d = (r - p30) ** 2 + (g - p31) ** 2 + (b - p32) ** 2; if (d < bd) { bd = d; best = 3; }
+        idx |= best << (k * 2); }
+    }
+    out[o++] = c0 & 255; out[o++] = c0 >> 8; out[o++] = c1 & 255; out[o++] = c1 >> 8; out[o++] = idx & 255; out[o++] = (idx >> 8) & 255; out[o++] = (idx >> 16) & 255; out[o++] = (idx >>> 24) & 255;
+  }
+  if (t0) EXPORT_PERF.add('[func] dxt1Encode', t0);
+  return out;
+}
+function dxt5Encode(img, w, h) {
+  if (dxtRef()) return dxt5EncodeRef(img, w, h);
+  const t0 = typeof EXPORT_PERF !== 'undefined' ? EXPORT_PERF.t() : 0;
+  const bw = Math.max(1, (w + 3) >> 2), bh = Math.max(1, (h + 3) >> 2), out = new Uint8Array(bw * bh * 16); let o = 0;
+  const R = new Float64Array(16), G = new Float64Array(16), B = new Float64Array(16), AL = new Float64Array(16), A = new Float64Array(8);
+  for (let by = 0; by < bh; by++) for (let bx = 0; bx < bw; bx++) {
+    let mn0 = 255, mn1 = 255, mn2 = 255, mx0 = 0, mx1 = 0, mx2 = 0, a0 = 0, a1 = 255;
+    for (let k = 0; k < 16; k++) { const x = Math.min(w - 1, bx * 4 + (k & 3)), y = Math.min(h - 1, by * 4 + (k >> 2)), i = (y * w + x) * 4; const r = img[i], g = img[i + 1], b = img[i + 2], a = img[i + 3]; R[k] = r; G[k] = g; B[k] = b; AL[k] = a;
+      a0 = Math.max(a0, a); a1 = Math.min(a1, a); mn0 = Math.min(mn0, r); mx0 = Math.max(mx0, r); mn1 = Math.min(mn1, g); mx1 = Math.max(mx1, g); mn2 = Math.min(mn2, b); mx2 = Math.max(mx2, b); }
+    if (a0 === a1) { if (a0 === 255) a1 = 254; else a0 = Math.min(255, a1 + 1); }
+    A[0] = a0; A[1] = a1; for (let k = 1; k < 7; k++) A[k + 1] = ((7 - k) * a0 + k * a1) / 7;
+    let lo = 0, hi = 0; // 48 bits de índices de alfa: 24 + 24 (antes un BigInt)
+    for (let k = 0; k < 16; k++) { const v = AL[k]; let best = 0, bd = Infinity; for (let p = 0; p < 8; p++) { const d = Math.abs(v - A[p]); if (d < bd) { bd = d; best = p; } } if (k < 8) lo |= best << (3 * k); else hi |= best << (3 * (k - 8)); }
+    out[o++] = a0; out[o++] = a1; out[o++] = lo & 255; out[o++] = (lo >> 8) & 255; out[o++] = (lo >> 16) & 255; out[o++] = hi & 255; out[o++] = (hi >> 8) & 255; out[o++] = (hi >> 16) & 255;
+    let c0 = ((mx0 >> 3) << 11) | ((mx1 >> 2) << 5) | (mx2 >> 3), c1 = ((mn0 >> 3) << 11) | ((mn1 >> 2) << 5) | (mn2 >> 3); if (c0 < c1) { const t = c0; c0 = c1; c1 = t; } if (c0 === c1) { if (c0 < 65535) c0++; else c1--; }
+    const q0 = ((c0 >> 11) & 31) * 255 / 31, q1 = ((c0 >> 5) & 63) * 255 / 63, q2 = (c0 & 31) * 255 / 31, s0 = ((c1 >> 11) & 31) * 255 / 31, s1 = ((c1 >> 5) & 63) * 255 / 63, s2 = (c1 & 31) * 255 / 31;
+    const p20 = (2 * q0 + s0) / 3, p21 = (2 * q1 + s1) / 3, p22 = (2 * q2 + s2) / 3, p30 = (q0 + 2 * s0) / 3, p31 = (q1 + 2 * s1) / 3, p32 = (q2 + 2 * s2) / 3;
+    let idx = 0;
+    for (let k = 0; k < 16; k++) { const r = R[k], g = G[k], b = B[k]; let best = 0, bd = (r - q0) ** 2 + (g - q1) ** 2 + (b - q2) ** 2, d;
+      d = (r - s0) ** 2 + (g - s1) ** 2 + (b - s2) ** 2; if (d < bd) { bd = d; best = 1; }
+      d = (r - p20) ** 2 + (g - p21) ** 2 + (b - p22) ** 2; if (d < bd) { bd = d; best = 2; }
+      d = (r - p30) ** 2 + (g - p31) ** 2 + (b - p32) ** 2; if (d < bd) { bd = d; best = 3; }
+      idx |= best << (2 * k); }
+    out[o++] = c0 & 255; out[o++] = c0 >> 8; out[o++] = c1 & 255; out[o++] = c1 >> 8; out[o++] = idx & 255; out[o++] = (idx >> 8) & 255; out[o++] = (idx >> 16) & 255; out[o++] = (idx >>> 24) & 255;
+  }
+  if (t0) EXPORT_PERF.add('[func] dxt5Encode', t0);
+  return out;
+}
+// versiones de referencia (las de antes del 14/12/2026, sin tocar): ruta original para comparar
+function dxt1EncodeRef(img, w, h) {
   const bw = Math.max(1, (w + 3) >> 2), bh = Math.max(1, (h + 3) >> 2), out = new Uint8Array(bw * bh * 8); let o = 0;
   const to565 = (r, g, b) => ((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3), from565 = c => [((c >> 11) & 31) * 255 / 31, ((c >> 5) & 63) * 255 / 63, (c & 31) * 255 / 31];
   const blk = new Array(16);
@@ -4538,7 +4597,7 @@ function dxt1Encode(img, w, h) {
   return out;
 }
 // DXT5: color como DXT1 (siempre 4 colores) + bloque de alfa de 8 niveles. Para texturas con transparencia (RBR).
-function dxt5Encode(img, w, h) {
+function dxt5EncodeRef(img, w, h) {
   const bw = Math.max(1, (w + 3) >> 2), bh = Math.max(1, (h + 3) >> 2), out = new Uint8Array(bw * bh * 16); let o = 0;
   const to565 = (r, g, b) => ((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3), from565 = c => [((c >> 11) & 31) * 255 / 31, ((c >> 5) & 63) * 255 / 63, (c & 31) * 255 / 31];
   const blk = new Array(16), al = new Array(16);
@@ -4575,11 +4634,19 @@ function bleedRGB(img, w, h, umbral = 8) {
   return out;
 }
 function rgbaToDDS(img, W0, H0, five) {
+  const tP = typeof EXPORT_PERF !== 'undefined' ? EXPORT_PERF.t() : 0;
   if (five) img = bleedRGB(img, W0, H0);
+  if (tP) EXPORT_PERF.add('[func] rgbaToDDS/bleedRGB', tP);
   const levels = []; let w = W0, h = H0;
   for (;;) {
     levels.push(five ? dxt5Encode(img, w, h) : dxt1Encode(img, w, h)); if (w <= 4 || h <= 4) break;
     const nw = Math.max(1, w >> 1), nh = Math.max(1, h >> 1), nd = new Uint8ClampedArray(nw * nh * 4);
+    if (!dxtRef()) { // misma cuenta que el bloque de referencia de abajo (sumas desde 0 en el mismo orden), sin reduce() ni arreglos por píxel
+      for (let y = 0; y < nh; y++) for (let x = 0; x < nw; x++) { const x0 = x * 2, y0 = y * 2, q0 = (y0 * w + x0) * 4, q1 = (y0 * w + x0 + 1) * 4, q2 = ((y0 + 1) * w + x0) * 4, q3 = ((y0 + 1) * w + x0 + 1) * 4, o = (y * nw + x) * 4;
+        const A0 = img[q0 + 3], A1 = img[q1 + 3], A2 = img[q2 + 3], A3 = img[q3 + 3], aS = 0 + A0 + A1 + A2 + A3; nd[o + 3] = aS / 4;
+        for (let c = 0; c < 3; c++) nd[o + c] = five && aS > 0 ? (0 + img[q0 + c] * A0 + img[q1 + c] * A1 + img[q2 + c] * A2 + img[q3 + c] * A3) / aS : (0 + img[q0 + c] + img[q1 + c] + img[q2 + c] + img[q3 + c]) / 4; }
+      img = nd; w = nw; h = nh; continue;
+    }
     for (let y = 0; y < nh; y++) for (let x = 0; x < nw; x++) { const x0 = x * 2, y0 = y * 2, q = [(y0 * w + x0) * 4, (y0 * w + x0 + 1) * 4, ((y0 + 1) * w + x0) * 4, ((y0 + 1) * w + x0 + 1) * 4], o = (y * nw + x) * 4;
       const aS = q.reduce((a, k) => a + img[k + 3], 0); nd[o + 3] = aS / 4; // color promediado pesando por el alfa (sin halo oscuro); si todo es transparente, promedio simple
       for (let c = 0; c < 3; c++) nd[o + c] = five && aS > 0 ? q.reduce((a, k) => a + img[k + c] * img[k + 3], 0) / aS : q.reduce((a, k) => a + img[k + c], 0) / 4; }
@@ -4591,6 +4658,7 @@ function rgbaToDDS(img, W0, H0, five) {
   head.setUint32(76, 32, true); head.setUint32(80, 0x4, true); head.setUint32(84, five ? 0x35545844 : 0x31545844, true); // 'DXT5' / 'DXT1'
   head.setUint32(108, 0x1000 | 0x400000 | 0x8, true);
   const total = 128 + levels.reduce((a, l) => a + l.length, 0), out = new Uint8Array(total); out.set(new Uint8Array(head.buffer), 0); let p = 128; for (const l of levels) { out.set(l, p); p += l.length; }
+  if (tP) EXPORT_PERF.add('[func] rgbaToDDS', tP);
   return out;
 }
 // ---------- Textura continua del camino ----------
@@ -6022,6 +6090,7 @@ async function rebuild(keepCam) {
   $('#editor').style.display = B.mode === 'route' ? '' : 'none';
   if (B.mode === 'route') { drawProfile(); drawHeat(); renderCrit(); renderEdits(); drawSel(); renderNotes(); edRefresh(); }
   $('#zipBtn').style.display = 'block'; $('#dl').style.display = 'none'; if (PACK.items.length && !PACK.on) log('Ojo: tenés la biblioteca de texturas cargada pero apagada ("Usar el pack"): la pista sale con las texturas internas.', 'err');
+  if (typeof EXPORT_PERF !== 'undefined') EXPORT_PERF.genMs = performance.now() - t0; // solo medición: el export lo muestra en su desglose
   log(`Listo en ${((performance.now() - t0) / 1000).toFixed(1)} s · ${(length / 1000).toFixed(2)} km · ${vcount.toLocaleString()} vértices, ${fcount.toLocaleString()} triángulos.`, 'ok');
   try { if (typeof CHEQ !== 'undefined') S.lastCheck = CHEQ.report({ meshes, res }); } catch (e) { console.warn('chequeo', e); }
 }
@@ -6155,17 +6224,20 @@ async function runExportZip(opts) {
   const zipResult = S.result; let zipHuella = null; try { zipHuella = (window.UIV2 && typeof window.UIV2.huella === 'function') ? window.UIV2.huella() : null; } catch (e) { DIAG.registrar(e, 'huella del ZIP'); }
   try {
     EXPORT.begin('zip-export', (m) => { if (m.stage === 'kn5_blob' || m.stage === 'zip_done') console.log('[export]', m); });
+    EXPORT_PERF.begin();
     if (!options.reuseCheckpoint) picked = await exportPickZipHandle(slug);
     if (picked.reason === 'cancelled') { log('Exportación cancelada antes de empezar.', 'err'); EXPORT.end(false, { reason: 'picker-cancelled' }); return; }
     if (!EXPORT.hasFSAccess()) log('Este navegador no soporta guardado streaming a disco (File System Access API). Se usará fallback en memoria para el ZIP; el KN5 se checkpoint-ea antes de empaquetar.', 'err');
     else if (picked.reason === 'error') log('No se pudo abrir guardado en disco: ' + (picked.error?.message || picked.reason) + '. Se usará fallback en memoria.', 'err');
     writer = new ZipStreamWriter();
+    writer.clock = EXPORT_PERF.clock; // sub-etapas zip/crc, zip/deflate, zip/escritura
     writer.onProgress = (p) => { if (p && p.name) $('#prog').textContent = `ZIP: ${p.entries} archivos · ${p.name}${p.done ? '' : ''}`; };
     if (EXPORT.active) EXPORT.active.writer = writer;
     await writer.init(picked.handle || null);
     EXPORT.mark('writer_ready', { streamed: !!writer.streamed, fallbackReason: picked.reason });
     exportSetStatus(writer.streamed ? 'Exportación en modo streaming a disco: el ZIP no se acumula completo en RAM.' : 'Exportación en fallback: el ZIP se arma en memoria; el KN5 queda checkpoint-eado antes del empaquetado.', !!EXPORT.checkpoint);
 
+    EXPORT_PERF.lap('elegir destino');
     const res = await buildZip(S.result, { writer, kn5Blob: options.kn5Blob, kn5Meta: options.kn5Meta, fileHandle: picked.handle || null });
     if (EXPORT.isAborted()) throw new Error(EXPORT.active?.abortReason || 'Exportación cancelada');
     if (res.streamed) {
@@ -6178,6 +6250,7 @@ async function runExportZip(opts) {
       a.textContent = `Descargar ${a.download} (${(res.size / 1e6).toFixed(1)} MB)`;
       log(`ZIP listo en memoria (fallback): ${(res.size / 1e6).toFixed(1)} MB.`, 'ok');
     }
+    EXPORT_PERF.lap('entregar ZIP');
     // el botón queda visible: se puede volver a exportar el mismo resultado sin regenerar (hallazgo H1, Stage 5)
     EXPORT.end(true, { size: res.size, streamed: !!res.streamed });
     S.lastZip = { seq: (S.lastZip ? S.lastZip.seq : 0) + 1, at: Date.now(), nombre: slug + '.zip', size: res.size, streamed: !!res.streamed, result: zipResult, huella: zipHuella };
@@ -6189,6 +6262,8 @@ async function runExportZip(opts) {
     else log('Error al empaquetar: ' + (e?.message || e) + (EXPORT.checkpoint?.kn5 ? ' El checkpoint KN5 se conserva; podés reanudar el ZIP sin regenerar.' : ''), 'err');
     exportUpdateRecovery();
   } finally {
+    SBKN5.reset(false);
+    { const pr = EXPORT_PERF.end(); if (pr) { log(pr.texto); console.log('[export:etapas]', JSON.stringify(pr.stages)); } }
     btn.disabled = false; btn.textContent = 'Preparar descarga (ZIP)';
     if (!EXPORT.isAborted()) $('#prog').textContent = '';
     if (S.result) $('#zipBtn').style.display = 'block';
@@ -6671,17 +6746,21 @@ async function addRBRPackage(R, target, slug) {
     if (cat === 'omitir') omit++; else used.add(m.mat);
   }
   const keep = R.meshes.filter(m => objetos[m.name].rbr !== 'omitir');
+  let tRb = EXPORT_PERF.t(); const rl = k => { if (!EXPORT_PERF.clock) return; const t = EXPORT_PERF.t(); EXPORT_PERF.clock.add('paquete RBR (OBJ + DDS)/' + k, t - tRb); tRb = t; }; // solo medición
   $('#prog').textContent = 'RBR: escribiendo el modelo…'; await tick();
   // el modelo en varias partes: un .obj de un tramo largo pasa el límite de texto del navegador (~500 millones de caracteres)
   const modelo = []; { let part = [], nv = 0; const flush = async () => { if (!part.length) return; const nm = `track_${String(modelo.length + 1).padStart(2, '0')}.obj`; await f.file(nm, Core.toOBJ(part, 'track.mtl'), { compression: 'DEFLATE' }); modelo.push(nm); part = []; nv = 0; await tick(); };
     for (const m of keep) { part.push(m); nv += m.v.length; if (nv > 600000) await flush(); } await flush(); }
+  rl('modelo OBJ (texto + deflate)');
   const texturas = {};
   let k = 0;
   for (const mat of used) {
     if (!TEX[mat]) continue;
     $('#prog').textContent = `RBR: texturas DDS ${++k}/${used.size}…`; await tick();
-    const sbSt = sbFullBegin(mat); let t; try { t = rbrTexture(mat); } finally { sbFullEnd(sbSt); } let alfa = false; for (let i = 3; i < t.d.length; i += 16) if (t.d[i] < 245) { alfa = true; break; }
-    await f.file(`texturas/${mat}.dds`, rgbaToDDS(t.d, t.w, t.h, alfa), { compression: 'STORE' });
+    const sbSt = sbFullBegin(mat); rl('texturas: pintar bandas sb_ a resolución completa'); let t; try { t = rbrTexture(mat); if (sbSt && SBKN5.on) { rl('texturas: rbrTexture ' + perfClase(mat)); SBKN5.put(mat, kn5MatTexData(mat)); rl('texturas: bytes KN5 de la banda sb_ (se reusan en el KN5)'); } } finally { sbFullEnd(sbSt); } rl('texturas: rbrTexture ' + perfClase(mat)); let alfa = false; for (let i = 3; i < t.d.length; i += 16) if (t.d[i] < 245) { alfa = true; break; }
+    rl('texturas: otros');
+    await f.file(`texturas/${mat}.dds`, rgbaToDDS(t.d, t.w, t.h, alfa), { compression: 'DEFLATE' }); // 14/12: DXT con mipmaps se achica ~40 % (medido); si no achica, el ZIP lo guarda igual sin comprimir
+    rl('texturas: DDS + ZIP');
     texturas[mat] = { dds: `texturas/${mat}.dds`, alfa, w: t.w, h: t.h };
   }
   await f.file('track.mtl', Core.toMTL([...used].filter(m => texturas[m]).map(m => [m, texturas[m].dds, '1 1 1'])), { compression: 'DEFLATE' });
@@ -6695,9 +6774,12 @@ async function addRBRPackage(R, target, slug) {
       const Mn = box(box(L, 12, 1), 12, 0), out = new Uint8ClampedArray(d.length);
       for (let i = 0; i < L.length; i++) { const a = Math.max(0.2, Math.min(0.85, 0.3 + Math.abs(L[i] - Mn[i]) / 255 * 3.2)); out[i * 4] = d[i * 4]; out[i * 4 + 1] = d[i * 4 + 1]; out[i * 4 + 2] = d[i * 4 + 2]; out[i * 4 + 3] = a * 255; }
       return out; };
+    rl('otros');
     const tP = mk(RGLIB.item('det_road_e') || RGLIB.item('det_road'), 5101, true), tR = mk(RGLIB.item('det_road'), 5103, false);
+    rl('detalle de calzada: generar');
     if (tP && tR) { $('#prog').textContent = 'RBR: detalle fino de la calzada…'; await tick();
-      for (const [nm, a] of [['det_pedregoso', tP], ['det_ripio', tR]]) { await f.file(`texturas/${nm}.dds`, rgbaToDDS(a, W2, W2, true), { compression: 'STORE' }); texturas[nm] = { dds: `texturas/${nm}.dds`, alfa: true, detalle: true, w: W2, h: W2 }; }
+      for (const [nm, a] of [['det_pedregoso', tP], ['det_ripio', tR]]) { await f.file(`texturas/${nm}.dds`, rgbaToDDS(a, W2, W2, true), { compression: 'DEFLATE' }); texturas[nm] = { dds: `texturas/${nm}.dds`, alfa: true, detalle: true, w: W2, h: W2 }; }
+      rl('detalle de calzada: DDS + ZIP');
       detalle = { tile_m: 2, por_superficie: { STONY: 'det_pedregoso', STONYN: 'det_pedregoso', STONYL: 'det_pedregoso', STONYB: 'det_pedregoso', GRAVEL: 'det_ripio', GRAVELN: 'det_ripio', LOOSE: 'det_ripio', BANK: 'det_ripio' }, nota: 'segunda textura (DOUBLE_TEXTURE) sólo en la calzada; alfa = máscara de piedras' }; } }
   // driveline: el eje del camino con su altimetría final, cada ~6 m
   const st = Math.max(1, Math.round(6 / ((r.dist[1] - r.dist[0]) || 2))), idx = []; for (let i = 0; i < n; i += st) idx.push(i); if (idx[idx.length - 1] !== n - 1) idx.push(n - 1);
@@ -6727,6 +6809,7 @@ async function addRBRPackage(R, target, slug) {
     pais: 'AR', autor: 'Generador de Pistas', superficie_rbr: main === 'ROAD' ? 'TARMAC' : main === 'SNOW' || main === 'ICE' ? 'SNOW' : 'GRAVEL', luz_vertices: 0.82,
     modelo, largo_driveline_m: +c3[c3.length - 1].toFixed(1), largo_eje_m: +T.toFixed(1), driveline, eventos, notas, auto, texturas, objetos, detalle_calzada: detalle, escalones_esperados: esperados,
     nota: 'Coordenadas en metros: x = este, y = norte, z = altura (Blender, Z arriba). La driveline es el eje del camino del generador.' };
+  rl('otros');
   await f.file('rbr_datos.json', JSON.stringify(datos), { compression: 'DEFLATE' });
   if (RBR_FILES) for (const [name, txt] of Object.entries(RBR_FILES)) await f.file(name, /\.bat$/i.test(name) ? txt.replace(/\r?\n/g, '\r\n') : txt, { compression: 'DEFLATE' });
   log(`RBR: paquete rbr_${slug} con ${keep.length} mallas (${omit} duplicados de distancia omitidos), ${Object.keys(texturas).length} texturas DDS, ${eventos.length} eventos y ${notas.length} notas de ruta.`);
@@ -7024,6 +7107,8 @@ async function buildZip(R, opts) {
     await writer.init(options.fileHandle || null);
   }
   EXPORT.mark('zip_start', { slug, streamed: !!writer.streamed, hasCheckpoint: !!useCheckpoint });
+  SBKN5.reset(!useCheckpoint); // con checkpoint no se arma el KN5: no hace falta guardar bandas
+  EXPORT_PERF.lap('preparación (biblioteca, perfiles)');
   const srcPrefix = $('#withSrc').checked ? `fuente_${slug}/` : null;
   const refPrefix = `referencia_rbr_btb/`;
   const usedMats = [...new Set(R.meshes.map(m => m.mat))];
@@ -7039,19 +7124,22 @@ async function buildZip(R, opts) {
     await add(srcPrefix + 'track.mtl', Core.toMTL(usedMats.map(m => [m, m + '.png', kd(m)])).replace('map_Kd tree.png', 'map_Kd tree.png\nmap_d tree.png'), { compression: 'DEFLATE' });
     for (const m of usedMats) { if (EXPORT.isAborted()) throw new Error(EXPORT.active?.abortReason || 'Exportación cancelada'); await add(srcPrefix + m + '.png', await canvasBlob(TEX[m]), { compression: 'STORE' }); }
     await add(srcPrefix + 'blender_a_fbx.py', blenderScript(R), { compression: 'DEFLATE' });
+    EXPORT_PERF.lap('fuente OBJ/PNG');
   }
   if ($('#withRBR') && $('#withRBR').checked && R.mode === 'route' && R.res) {
     if (typeof RenderProfiles !== 'undefined') RenderProfiles.guardExport(RP_RBR);
     else throw new Error('Falta el módulo de perfiles de render (config/render/rbr.json). Exportación bloqueada.');
     await addRBRPackage(R, (name, data, opts) => add(name, data, opts), slug);
+    EXPORT_PERF.lap('paquete RBR (OBJ + DDS)');
   }
-  if (PHOTOMAT.on) { $('#prog').textContent = 'Agregando materiales de fotos reales…'; await tick(); await addPhotoMatFiles((name, data, opts) => add(name, data, opts), refPrefix + 'materiales_aguas_blancas/'); }
+  if (PHOTOMAT.on) { $('#prog').textContent = 'Agregando materiales de fotos reales…'; await tick(); await addPhotoMatFiles((name, data, opts) => add(name, data, opts), refPrefix + 'materiales_aguas_blancas/'); EXPORT_PERF.lap('materiales de fotos (PNG)'); }
   // Biblioteca claude_v1 (Tarea B, 24/11/2026): copiar al ZIP solo las mallas OBJ que usa
   // este tramo + el manifiesto (posición/tipo/variante/escala/giro). Lo pesado va al ZIP, no a la app.
   if (window.BIBLIOTECA && BIBLIOTECA.listo() && R.bibInstancias && R.bibInstancias.length) {
     $('#prog').textContent = 'Biblioteca: copiando mallas claude_v1…'; await tick();
     const repBib = await BIBLIOTECA.exportarMallasZIP(R, (n, d, o2) => add('biblioteca/' + n, d, o2), { prefijo: '' });
     log('Biblioteca: ' + repBib.copiados.length + ' archivos (mallas + texturas + manifiesto) para ' + repBib.instancias + ' instancias' + (repBib.faltantes.length ? ' — FALTAN (no se pudieron leer): ' + repBib.faltantes.join(', ') : ''), repBib.faltantes.length ? 'err' : 'ok');
+    EXPORT_PERF.lap('biblioteca al ZIP');
   }
   const AK = acKeyMap(keys);
   // layouts (03/12, "como TreCorsa"): un tramo abierto sale con dos variantes en el mismo .kn5: ida y vuelta
@@ -7064,15 +7152,22 @@ async function buildZip(R, opts) {
     $('#prog').textContent = 'Creando el modelo .kn5 para Assetto Corsa…'; await tick();
     const ren = []; for (const m of R.meshes) { const mm = /^(\d+)([A-Z_]+)$/.exec(m.name); if (mm && AK[mm[2]] && AK[mm[2]] !== mm[2]) { ren.push([m, m.name]); m.name = mm[1] + AK[mm[2]]; } }
     const invert = $('#invertSpawn').checked;
+    EXPORT_PERF.lap('otros (antes del KN5)');
     try { kn5Blob = await buildKN5(R, slug, invert, { noEmpties: useLayouts }); } finally { for (const [m, n] of ren) m.name = n; }
+    EXPORT_PERF.lap('KN5 (armar)');
     kn5Meta = { slug, name: o.name, bytes: kn5Blob.size, sha256: await EXPORT.sha256(kn5Blob), createdAt: new Date().toISOString(), meshes: R.meshes.length, genId: R.genId, signature: exportSignature(R), invertSpawn: invert, layouts: useLayouts };
+    EXPORT_PERF.lap('KN5 sha256 + firma (checkpoint)');
     EXPORT.checkpoint = { slug, kn5: kn5Blob, kn5Meta, genId: R.genId, zipDone: false, updatedAt: new Date().toISOString() };
     exportUpdateRecovery();
     EXPORT.mark('kn5_checkpoint', kn5Meta);
   } else {
     EXPORT.mark('kn5_checkpoint_reused', kn5Meta);
   }
-  await add(trPrefix + slug + '.kn5', kn5Blob, { compression: 'STORE' });
+  // 14/12/2026: el KN5 va con DEFLATE (medido: 146 → 70 MB, +6 s en headless; el .kn5 que se extrae es el mismo, lo controla el CRC).
+  // Arriba de KN5_DEFLATE_MAX sigue en STORE: el ZIP necesita el tamaño comprimido antes de los datos y la salida comprimida
+  // quedaría entera en memoria (≈ la mitad del KN5) en los tramos largos.
+  await add(trPrefix + slug + '.kn5', kn5Blob, { compression: kn5Blob.size <= KN5_DEFLATE_MAX ? 'DEFLATE' : 'STORE' });
+  EXPORT_PERF.lap('ZIP: copiar el KN5');
   kn5Blob = null; // allow GC of blob reference after writing to ZIP/stream
   EXPORT.mark('kn5_written_to_zip');
   await add(trPrefix + 'data/surfaces.ini', surfacesIni(keys, AK), { compression: 'DEFLATE' });
@@ -7155,9 +7250,11 @@ async function buildZip(R, opts) {
   await add(refPrefix + 'relieve_info.txt', `Relieve natural del terreno (sin aplanar el camino).\nAncho: ${nx} px, alto: ${ny} px, ${hr} m por pixel => ${((nx - 1) * hr).toFixed(0)} x ${((ny - 1) * hr).toFixed(0)} m\nAltura mínima: ${gmin.toFixed(1)} m, máxima: ${gmax.toFixed(1)} m (negro = mínima, blanco = máxima)\nCentro geográfico: ${R.lat0.toFixed(6)}, ${R.lon0.toFixed(6)}\nOrigen local (0,0) = ese centro. Altura base restada en el OBJ: ${R.h0} m\n`, { compression: 'DEFLATE' });
   if (ZN.repetidos.length) { const dif = ZN.repetidos.filter(x => !x.igual); log(`ZIP: ${ZN.repetidos.length} archivo(s) pedidos más de una vez se escribieron una sola vez` + (dif.length ? ` — ${dif.length} con OTRO contenido (quedó el primero): ${dif.slice(0, 5).map(x => x.nombre).join(', ')}` : '.'), dif.length ? 'err' : ''); }
   { const td = new TextDecoder(); await add('LEEME.txt', readme(R, slug, keys, writer.entries.map(en => td.decode(en.nameBytes))), { compression: 'DEFLATE' }); } // AC-05: el LEEME describe lo que de verdad quedó en el ZIP
+  EXPORT_PERF.lap('auxiliares (mapa, IA, layouts, referencias)');
   EXPORT.mark('zip_files_ready', { entries: writer.entries.length, bytes: writer.offset });
   $('#prog').textContent = writer.streamed ? 'Cerrando ZIP en disco…' : 'Comprimiendo ZIP…';
   const res = await writer.close();
+  EXPORT_PERF.lap('ZIP: cerrar');
   EXPORT.mark('zip_done', { size: res.size, streamed: !!res.streamed, entries: writer.entries.length });
   if (EXPORT.checkpoint && EXPORT.checkpoint.slug === slug) { EXPORT.checkpoint.zipDone = true; EXPORT.checkpoint.updatedAt = new Date().toISOString(); exportUpdateRecovery(); }
   return res;
@@ -8012,6 +8109,27 @@ const EXPORT = {
   isAborted() { return !!(this.active && this.active.aborted); },
 };
 
+// Tiempos por etapa de la exportación (14/12/2026, docs/auditorias/OPTIMIZACION_EXPORTACION_2026_12_14.md). Solo mide:
+// no cambia ningún byte. Al terminar deja el desglose en el registro y en EXPORT_PERF.last. Con EXPORT_PERF.original = true
+// la exportación usa los codificadores DXT anteriores (ruta de referencia para comprobar que el KN5 sale idéntico).
+// 14/12/2026: cada banda de costado sb_ a resolución completa se pintaba DOS veces por exportación (paquete RBR y KN5).
+// Ahora, mientras el paquete RBR la tiene pintada, se calculan también los bytes del KN5 (kn5MatTexData, el mismo código que usa
+// buildKN5) y se guardan en un Blob (el navegador lo puede bajar a disco) hasta que buildKN5 los toma, una sola vez.
+// Vale solo dentro de una exportación: buildZip lo arma y runExportZip lo vacía siempre al terminar. EXPORT_PERF.original lo apaga.
+const SBKN5 = { map: new Map(), on: false,
+  reset(on) { this.map.clear(); this.on = !!on && !EXPORT_PERF.original; },
+  put(m, bytes) { if (this.on && bytes) this.map.set(m, new Blob([bytes])); },
+  async take(m) { const b = this.map.get(m); if (!b) return null; this.map.delete(m); return new Uint8Array(await b.arrayBuffer()); } };
+const KN5_DEFLATE_MAX = 384 * 1048576; // ver buildZip: KN5 más grande → STORE (memoria)
+const perfClase = m => { const x = /^(sb_|tc_|rs_|fade_|mk_|ml_)/.exec(String(m)); return x ? x[1] + '*' : String(m); }; // agrupa materiales numerados en el desglose
+const EXPORT_PERF = {
+  clock: null, last: null, original: false, genMs: null, lapT: 0,
+  begin() { this.clock = EXPORTKIT.createStageClock(); this.lapT = this.clock.now(); if (this.genMs != null) this.clock.add('generación (previa, no suma)', this.genMs, 1); },
+  t() { return this.clock ? this.clock.now() : 0; },
+  add(k, t0, n) { if (this.clock) this.clock.since(k, t0, n); },
+  lap(k) { if (!this.clock) return; const t = this.clock.now(); this.clock.add(k, t - this.lapT, 1); this.lapT = t; },
+  end() { const c = this.clock; if (!c) return null; this.clock = null; const r = c.report(); r.texto = c.text(); this.last = r; return r; },
+};
 ZipStreamWriter.defaultAbortCheck = () => EXPORT.isAborted() ? (EXPORT.active?.abortReason || 'Exportación cancelada') : null;
 // El checkpoint solo se reutiliza si es de este mismo resultado: mismo nombre, misma generación,
 // mismas mallas (el editor las cambia sin regenerar) y misma orientación de salida.
@@ -8147,6 +8265,7 @@ async function buildKN5(R, slug, invert, opts) {
   SPLIT_N = 0; const w = new BinW();
   let t0k = performance.now(), prk = null; // ceder el hilo seguido: un tramo largo tarda minutos en exportar
   if (prof) EXPORT.mark('kn5_start');
+  let tkl = EXPORT_PERF.t(); const kl = k => { if (!EXPORT_PERF.clock) return; const t = EXPORT_PERF.t(); EXPORT_PERF.clock.add('KN5 (armar)/' + k, t - tkl); tkl = t; }; // sub-etapas (solo medición)
   w.ascii('sc6969'); w.i32(5);
   // v10/photo: ancla local (centro del camino) para modular el período del tile sin desplazar el paisaje lejano.
   const RD = R.res && R.res.dist, RC = R.res && R.res.C;
@@ -8167,6 +8286,7 @@ async function buildKN5(R, slug, invert, opts) {
     let seams = 0; for (const m of G) { const N = own.get(m); if (!m.__seamN) m.__nOrig = m.n || null; m.__seamN = true; m.n = m.v.map((v, i) => { const q = acc.get(key(v)); if (!q || q[3] < 2) return N[i]; const L = Math.hypot(q[0], q[1], q[2]) || 1, a = [q[0] / L, q[1] / L, q[2] / L];
       if (a[0] * N[i][0] + a[1] * N[i][1] + a[2] * N[i][2] < 0.5) return N[i]; seams++; return a; }); }
     log(`Normales: ${seams.toLocaleString()} vértices de unión suavizados entre ${G.length} mallas de suelo.`); }
+  kl('normales de uniones');
   // v4b: compuerta dura antes de escribir nada. v4a tuvo 12.155 normales nulos en
   // SIDEVIS_* por rellenar columnas duplicando la última → franja negra en S2.
   // Si vuelve a pasar, abortar la exportación en vez de emitir un KN5 defectuoso.
@@ -8186,6 +8306,7 @@ async function buildKN5(R, slug, invert, opts) {
   // SEG-11 / AC-02: posiciones finitas en TODAS las mallas antes de escribir (un NaN hace que AC cargue mal o se cuelgue
   // sin diagnóstico). Normales y UV se controlan al serializar cada malla (ahí se calculan y se sabe qué UV usa).
   for (const m of meshes) kn5MeshFinite(m, null, false);
+  kl('controles (SIDEVIS, finitos)');
   const mats = [...new Set(meshes.map(m => m.mat))];
   for (const m of mats) if (String(m).startsWith('fade_')) { if (!TEX[m]) TEX[m] = fadeCanvas(m); MAT_SHADER[m] = { shader: 'ksPerPixelAT', alpha: true, blend: true }; } // v15: franjas de fundido; test170 (Lucas: 'se ve una línea donde cortan los colores'): mezcla alfa real, antes recorte binario al 50 %
   // detalle fino (ksMultilayer_fresnel_nm): esos materiales llevan máscara + detalle + normal del detalle en vez de su normal propio
@@ -8245,40 +8366,36 @@ async function buildKN5(R, slug, invert, opts) {
   // AC-01: limpiar el dedupe ANTES del ensayo en seco. Si no, writeMats(r) resolvía texAlias() con los alias de la
   // exportación anterior: una textura que dejó de estar duplicada quedaba fuera de TEXREFS y salía como DDS 4×4 negro.
   TEXDEDUP.seen.clear(); TEXDEDUP.alias.clear();
+  kl('preparar texturas extra');
   const TEXREFS = (() => { const r = { refs: new Set(), i32() { }, u8() { }, f32() { }, str(x) { if (/\.dds$/i.test(x)) this.refs.add(x); } }; try { writeMats(r); return r.refs; } catch (e) { console.warn('refs', e); return null; } })();
   const texUsed = (name, bytes) => { if (!TEXREFS || TEXREFS.has(name) || !bytes || bytes.length < 4096) return bytes; (S.texOptLog = S.texOptLog || []).push({ name, op: 'sin uso', antes: bytes.length + 'B', despues: '4x4' }); return canvasToDDS({ width: 4, height: 4, __raw: new Uint8ClampedArray(64) }, null, true); };
   w.i32(mats.length + nmats.length + extra.length);
+  let tEx = EXPORT_PERF.t();
   for (const [nm, cv, dxt] of extra) { if (EXPORT.isAborted()) throw new Error(EXPORT.active?.abortReason || 'Exportación cancelada'); const data = texUsed(nm, texOptApply(nm, canvasToDDS(cv, null, dxt))); w.i32(1); w.str(nm); w.i32(data.length); w.bytes(data); if ((prk = Core.yieldIfOver(t0k)) != null) { await prk; t0k = performance.now(); } }
+  if (tEx) { EXPORT_PERF.add('KN5 (armar)/texturas DDS (todas)/extra (ml_, refl_, mk_)', tEx); tEx = EXPORT_PERF.t(); }
   for (const m of nmats) { if (EXPORT.isAborted()) throw new Error(EXPORT.active?.abortReason || 'Exportación cancelada'); const nm = normalOf(m), data = texUsed(m + '_nm.dds', texOptApply(m + '_nm.dds', canvasToDDS(nm, null, m === 'fade_hielo' || m.startsWith('rs_') || (PISO_NM[m] != null && !!(pisoFoto(m) || m === 'mud'))))); w.i32(1); w.str(m + '_nm.dds'); w.i32(data.length); w.bytes(data); if ((prk = Core.yieldIfOver(t0k)) != null) { await prk; t0k = performance.now(); } }
+  if (tEx) EXPORT_PERF.add('KN5 (armar)/texturas DDS (todas)/mapas normales _nm', tEx);
   for (const m of mats) {
     if (EXPORT.isAborted()) throw new Error(EXPORT.active?.abortReason || 'Exportación cancelada');
-    const sbSt = sbFullBegin(m); // tramos largos: banda a resolución completa solo mientras se escribe
-    // en Assetto Corsa el sol pega más fuerte que en la vista previa y la luz ambiente es azulada:
-    // oscurecemos y entibiamos las texturas de suelo para que el ripio no quede blanco y las banquinas no se vean azules
-    const G = m === 'tree' || m === 'tuft' || m === 'lenga' || m === 'leaves' || m === 'leavesb' || m === 'leavesc' || m === 'usnea' || m === 'line' ? null : ['gravel', 'loose', 'asphalt', 'wet', 'ice', 'snow', 'powder'].includes(m) ? [0.7, 0.68, 0.62] : [0.8, 0.79, 0.72];
-    // v9: banquina, cordón, cuneta y cualquier otro suelo llevan la MISMA curva que la calzada;
-    // antes usaban 0,86 y salían blancos al lado del ripio calibrado.
-    const soil = EXPORT_MATERIAL_MODE === 'photo' && !/^(tree|tuft|lenga|leaves|leavesb|leavesc|usnea|line|wet|ice|snow|powder|puddle_barro)$/.test(m); // 12/12: puddle_barro ya viene en su color (con el grado de suelo salía casi negro: [92,70,48] → [27,13,0])
-    const GD = soil ? SOIL_GRADE : (m.startsWith('rs_') ? [0.72, 0.7, 0.64] : [0.86, 0.85, 0.8]);
-    // v8b: la calzada lleva la MISMA foto tileada de RBR 7006 (det_ripio_T.dds), no el macro low-pass rs_*.
-    // v10: los materiales de borde/cordón/cuneta llevan los tiles de las fotos de Lucas, con
-    // UV de metros de mundo y la MISMA curva de suelo que la calzada. La calzada sigue con la
-    // foto exacta de det_ripio_T.dds (v9, sin cambios).
-    const tf = EXPORT_MATERIAL_MODE === 'photo' ? tfMatExportBytes(m) : null;
-    const OLV = EXPORT_MATERIAL_MODE === 'photo' && /^(tc_|side_c|grass|ditchwall$)/.test(m) && TEX[m] ? (m === 'grass' || m === 'ditchwall' /* test92: el verde liso pegado al cordón es ditchwall */ ? taludMix(oliveCanvas(TEX[m]), m === 'ditchwall' ? 0.18 : 0.30) /* 06/12: talud tierra+pasto corto como la foto de Lucas */ /* test93: pared más tierra que pasto */ : oliveCanvas(TEX[m])) : null; // test58; test91: talud = pasto con manchas de tierra (transición cordón→pasto)
-    const surfGen = EXPORT_MATERIAL_MODE === 'photo' && SURFGEN[m] ? surfGenCanvas(m) : null; // 10/12: piso propio (asfalto, mojado, nieve, hielo, tierra, barro)
-    const data = surfGen ? canvasToDDS(surfGen, null, true, false) : (RODADA_VAR[m] || /^fade_(tr|mancha)_/.test(m) || m === 'fade_hielo') && TEX[m] && TEX[m].__raw ? rgbaToDDS(TEX[m].__raw, TEX[m].width, TEX[m].height, true) /* 10/12: calcos de rodadas en DXT5 (5,6 → 1,4 MB c/u) */ : EXPORT_MATERIAL_MODE === 'photo' && (m === 'grass' || m === 'side_c') && taludBytes() ? (taludTonedBytes() || taludBytes()) /* test210 */ : EXPORT_MATERIAL_MODE === 'photo' && m === 'verge' && banqBytes() ? banqBytes() : EXPORT_MATERIAL_MODE === 'photo' && /^(ditchwall|ditchbot)$/.test(m) && cunetaBytes() ? cunetaBytes() : OLV ? canvasToDDS(OLV, null, true, false) : EXPORT_MATERIAL_MODE === 'photo' && m.startsWith('rs_') ? rbrPhotoBytes() /* test191: sb_* exporta la banda PINTADA */ /* test46: banquina = misma foto que la calzada */
-      : String(m).startsWith('fade_') ? canvasToDDS(TEX[m], null) : EXPORT_MATERIAL_MODE === 'photo' && m === 'tuft' ? canvasToDDS(tuftMuted(TEX[m]), null) : EXPORT_MATERIAL_MODE === 'photo' && String(m).startsWith('tc_') && TEX[m].__dxt ? canvasToDDS(TEX[m], tcGrade(TEX[m]), true, false) : tf ? tf : EXPORT_MATERIAL_MODE === 'photo' && String(m).startsWith('sb_') && TEX[m].__sb ? dxt4Color(canvasToDDS(TEX[m], null, true, false)) /* test191: el canvas ya está en la escala de la foto del camino (calibrada): sin segundo grado (188 salía negra) */ : TEX[m].__dxt ? canvasToDDS(TEX[m], GD, true, soil) : canvasToDDS(TEX[m], soil ? SOIL_GRADE : G, undefined, soil);
+    const cachedSb = await SBKN5.take(m); // banda ya pintada y codificada durante el paquete RBR (misma exportación)
+    const tTx = EXPORT_PERF.t(); const sbSt = cachedSb ? null : sbFullBegin(m); // tramos largos: banda a resolución completa solo mientras se escribe
+    if (tTx) EXPORT_PERF.add('KN5 (armar)/texturas DDS (todas)/pintar bandas sb_ a resolución completa', tTx);
+    const tTx2 = EXPORT_PERF.t();
+    const soil = EXPORT_MATERIAL_MODE === 'photo' && !/^(tree|tuft|lenga|leaves|leavesb|leavesc|usnea|line|wet|ice|snow|powder|puddle_barro)$/.test(m); // igual que en kn5MatTexData (decide el mojado de abajo)
+    const data = cachedSb || kn5MatTexData(m);
     const dataT = EXPORT_MATERIAL_MODE === 'photo' && /^(ditchbot|ditchmud|ditchwall)$/.test(m) && DITCH_TINT.on ? dxtTint(data) : data;
     const dataW = soil && !/^(water|puddle|puddle_barro|mud|clay|fade_hielo)$/.test(m) /* 10/12: el barro generado ya viene mojado; 11/12: la tierra (tierraMix) también */ && typeof aguaCfg === 'function' ? dxtWet(dataT, aguaCfg().hum) : dataT; // noche: suelo mojado según el clima
     const SEAS = ($('#season') && $('#season').value) || 'summer', dataS = /^(tree|leaves|leavesb|leavesc|usnea|lenga|line|water|puddle|puddle_barro|people|bsign|senal)$/.test(m) ? dataW : ddsSeason(dataW, SEAS);
     const dataO = texUsed(m + '.dds', texOptApply(m + '.dds', dataS)); w.i32(1); w.str(m + '.dds'); w.i32(dataO.length); w.bytes(dataO); sbFullEnd(sbSt);
+    if (tTx2) EXPORT_PERF.add('KN5 (armar)/texturas DDS (todas)/material ' + perfClase(m), tTx2);
     if ((prk = Core.yieldIfOver(t0k)) != null) { await prk; t0k = performance.now(); }
   }
+  kl('texturas DDS (todas)');
   if (prof) EXPORT.mark('kn5_textures', { textures: mats.length + nmats.length + extra.length, bytes: w.size });
   // materiales
   writeMats(w);
   if (prof) EXPORT.mark('kn5_materials', { materials: mats.length, bytes: w.size });
+  kl('materiales');
   // nodos: raíz con las mallas y los puntos de salida/tiempo
   const empties = opts && opts.noEmpties ? [] : R.spawnList; // con layouts los puntos de salida van en un .kn5 chico por layout
   w.i32(1); w.str(slug); w.i32(meshes.length + empties.length); w.u8(1);
@@ -8348,12 +8465,37 @@ async function buildKN5(R, slug, invert, opts) {
     // filas: eje X, eje Y (arriba), eje Z (hacia adelante), posición
     for (const v of [fz, 0, -fx, 0, 0, 1, 0, 0, fx, 0, fz, 0, p[0], p[2], -p[1], 1]) w.f32(v);
   }
+  kl('mallas (vértices, caras)');
   if (prof) EXPORT.mark('kn5_nodes', { nodes: 2 + meshes.length + (empties ? empties.length : 0), bytes: w.size });
   EXPORT.mark('kn5_serialized', { bytes: w.size, meshes: meshes.length, materials: mats.length });
   const blob = w.blob();
   w.reset();
+  kl('blob');
   EXPORT.mark('kn5_blob', { bytes: blob.size });
   return blob;
+}
+
+// Bytes DDS del albedo de un material del KN5 (antes en línea dentro de buildKN5; 14/12/2026 se sacó a función para poder
+// calcularlo también mientras el paquete RBR tiene pintada la banda sb_ a resolución completa: ver SBKN5). Solo depende de m y
+// del estado global (TEX, modo de material, grados): mismo código, mismo resultado.
+function kn5MatTexData(m) {
+  // en Assetto Corsa el sol pega más fuerte que en la vista previa y la luz ambiente es azulada:
+  // oscurecemos y entibiamos las texturas de suelo para que el ripio no quede blanco y las banquinas no se vean azules
+  const G = m === 'tree' || m === 'tuft' || m === 'lenga' || m === 'leaves' || m === 'leavesb' || m === 'leavesc' || m === 'usnea' || m === 'line' ? null : ['gravel', 'loose', 'asphalt', 'wet', 'ice', 'snow', 'powder'].includes(m) ? [0.7, 0.68, 0.62] : [0.8, 0.79, 0.72];
+  // v9: banquina, cordón, cuneta y cualquier otro suelo llevan la MISMA curva que la calzada;
+  // antes usaban 0,86 y salían blancos al lado del ripio calibrado.
+  const soil = EXPORT_MATERIAL_MODE === 'photo' && !/^(tree|tuft|lenga|leaves|leavesb|leavesc|usnea|line|wet|ice|snow|powder|puddle_barro)$/.test(m); // 12/12: puddle_barro ya viene en su color (con el grado de suelo salía casi negro: [92,70,48] → [27,13,0])
+  const GD = soil ? SOIL_GRADE : (m.startsWith('rs_') ? [0.72, 0.7, 0.64] : [0.86, 0.85, 0.8]);
+  // v8b: la calzada lleva la MISMA foto tileada de RBR 7006 (det_ripio_T.dds), no el macro low-pass rs_*.
+  // v10: los materiales de borde/cordón/cuneta llevan los tiles de las fotos de Lucas, con
+  // UV de metros de mundo y la MISMA curva de suelo que la calzada. La calzada sigue con la
+  // foto exacta de det_ripio_T.dds (v9, sin cambios).
+  const tf = EXPORT_MATERIAL_MODE === 'photo' ? tfMatExportBytes(m) : null;
+  const OLV = EXPORT_MATERIAL_MODE === 'photo' && /^(tc_|side_c|grass|ditchwall$)/.test(m) && TEX[m] ? (m === 'grass' || m === 'ditchwall' /* test92: el verde liso pegado al cordón es ditchwall */ ? taludMix(oliveCanvas(TEX[m]), m === 'ditchwall' ? 0.18 : 0.30) /* 06/12: talud tierra+pasto corto como la foto de Lucas */ /* test93: pared más tierra que pasto */ : oliveCanvas(TEX[m])) : null; // test58; test91: talud = pasto con manchas de tierra (transición cordón→pasto)
+  const surfGen = EXPORT_MATERIAL_MODE === 'photo' && SURFGEN[m] ? surfGenCanvas(m) : null; // 10/12: piso propio (asfalto, mojado, nieve, hielo, tierra, barro)
+  const data = surfGen ? canvasToDDS(surfGen, null, true, false) : (RODADA_VAR[m] || /^fade_(tr|mancha)_/.test(m) || m === 'fade_hielo') && TEX[m] && TEX[m].__raw ? rgbaToDDS(TEX[m].__raw, TEX[m].width, TEX[m].height, true) /* 10/12: calcos de rodadas en DXT5 (5,6 → 1,4 MB c/u) */ : EXPORT_MATERIAL_MODE === 'photo' && (m === 'grass' || m === 'side_c') && taludBytes() ? (taludTonedBytes() || taludBytes()) /* test210 */ : EXPORT_MATERIAL_MODE === 'photo' && m === 'verge' && banqBytes() ? banqBytes() : EXPORT_MATERIAL_MODE === 'photo' && /^(ditchwall|ditchbot)$/.test(m) && cunetaBytes() ? cunetaBytes() : OLV ? canvasToDDS(OLV, null, true, false) : EXPORT_MATERIAL_MODE === 'photo' && m.startsWith('rs_') ? rbrPhotoBytes() /* test191: sb_* exporta la banda PINTADA */ /* test46: banquina = misma foto que la calzada */
+    : String(m).startsWith('fade_') ? canvasToDDS(TEX[m], null) : EXPORT_MATERIAL_MODE === 'photo' && m === 'tuft' ? canvasToDDS(tuftMuted(TEX[m]), null) : EXPORT_MATERIAL_MODE === 'photo' && String(m).startsWith('tc_') && TEX[m].__dxt ? canvasToDDS(TEX[m], tcGrade(TEX[m]), true, false) : tf ? tf : EXPORT_MATERIAL_MODE === 'photo' && String(m).startsWith('sb_') && TEX[m].__sb ? dxt4Color(canvasToDDS(TEX[m], null, true, false)) /* test191: el canvas ya está en la escala de la foto del camino (calibrada): sin segundo grado (188 salía negra) */ : TEX[m].__dxt ? canvasToDDS(TEX[m], GD, true, soil) : canvasToDDS(TEX[m], soil ? SOIL_GRADE : G, undefined, soil);
+  return data;
 }
 
 // ---------- Texturas DDS con mipmaps (formato nativo de Assetto Corsa) ----------
@@ -8391,14 +8533,18 @@ function texOptApply(name, bytes) { const cfg = typeof S !== 'undefined' && S.te
 const TEXDEDUP = { seen: new Map(), alias: new Map() };
 function texAlias(n) { return TEXDEDUP.alias.get(n) || n; }
 function texDedupe(name, b) { const cfg = typeof S !== 'undefined' && S.texOpt; if ((cfg && cfg.dedupe === false) || !b || b.length < 4096) return b; // 10/12 (tramos largos, Lucas): sin pérdida → activo por defecto; texOpt.dedupe=false lo apaga
+  const tP = typeof EXPORT_PERF !== 'undefined' ? EXPORT_PERF.t() : 0; try { return texDedupeIn(name, b); } finally { if (tP) EXPORT_PERF.add('[func] texDedupe', tP); } }
+function texDedupeIn(name, b) {
   let h = 0x811c9dc5; for (let i = 0; i < b.length; i += 1) { h ^= b[i]; h = Math.imul(h, 16777619); } const key = b.length + ':' + (h >>> 0);
   const prev = TEXDEDUP.seen.get(key); if (prev && prev.b.length === b.length && prev.b.every((v, i) => v === b[i])) { TEXDEDUP.alias.set(name, prev.name);
     (S.texOptLog = S.texOptLog || []).push({ name, op: 'dedupe', antes: b.length + 'B', despues: 'alias de ' + prev.name });
     return canvasToDDS({ width: 4, height: 4, __raw: new Uint8ClampedArray(64) }, null, true); }
   TEXDEDUP.seen.set(key, { name, b }); return b; }
 function canvasToDDS(cv, grade, dxt, soilContrast) {
+  const tP = typeof EXPORT_PERF !== 'undefined' ? EXPORT_PERF.t() : 0;
   let w = cv.width, h = cv.height;
   let img = cv.__raw || canvasPixels(cv);
+  if (tP) EXPORT_PERF.add('[func] canvasToDDS/leer píxeles', tP);
   if (!dxt && !cv.__raw) { let tr = false; for (let i = 3; i < img.length; i += 4 * 97) if (img[i] < 250) { tr = true; break; } if (tr) img = bleedRGB(img, w, h, 8); } // con transparencia: color sin bordes negros
   if (grade) {
     const SC = soilContrast ? rpResolveAc('calzada') : null, SD = soilContrast ? rpResolveAc('default') : null;
@@ -8419,9 +8565,14 @@ function canvasToDDS(cv, grade, dxt, soilContrast) {
     levels.push(bgra);
     if (w === 1 && h === 1) break; }
     const nw = Math.max(1, w >> 1), nh = Math.max(1, h >> 1), nd = new Uint8ClampedArray(nw * nh * 4);
-    for (let y = 0; y < nh; y++) for (let x = 0; x < nw; x++) for (let c = 0; c < 4; c++) {
+    if (dxtRef()) for (let y = 0; y < nh; y++) for (let x = 0; x < nw; x++) for (let c = 0; c < 4; c++) {
       const x0 = Math.min(w - 1, x * 2), x1 = Math.min(w - 1, x * 2 + 1), y0 = Math.min(h - 1, y * 2), y1 = Math.min(h - 1, y * 2 + 1);
       nd[(y * nw + x) * 4 + c] = (img[(y0 * w + x0) * 4 + c] + img[(y0 * w + x1) * 4 + c] + img[(y1 * w + x0) * 4 + c] + img[(y1 * w + x1) * 4 + c]) / 4;
+    }
+    else for (let y = 0; y < nh; y++) { // misma cuenta (mismo orden de suma), índices calculados una vez por píxel
+      const y0 = Math.min(h - 1, y * 2) * w, y1 = Math.min(h - 1, y * 2 + 1) * w;
+      for (let x = 0; x < nw; x++) { const x0 = Math.min(w - 1, x * 2), x1 = Math.min(w - 1, x * 2 + 1), i00 = (y0 + x0) * 4, i01 = (y0 + x1) * 4, i10 = (y1 + x0) * 4, i11 = (y1 + x1) * 4, q = (y * nw + x) * 4;
+        for (let c = 0; c < 4; c++) nd[q + c] = (img[i00 + c] + img[i01 + c] + img[i10 + c] + img[i11 + c]) / 4; }
     }
     img = nd; w = nw; h = nh;
   }
@@ -8435,6 +8586,7 @@ function canvasToDDS(cv, grade, dxt, soilContrast) {
   head.setUint32(108, 0x1000 | 0x400000 | 0x8, true);
   const total = 128 + levels.reduce((a, l) => a + l.length, 0), out = new Uint8Array(total);
   out.set(new Uint8Array(head.buffer), 0); let o = 128; for (const l of levels) { out.set(l, o); o += l.length; }
+  if (tP) EXPORT_PERF.add('[func] canvasToDDS', tP);
   return out;
 }
 

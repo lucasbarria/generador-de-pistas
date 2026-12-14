@@ -20,7 +20,10 @@ const EXPORTKIT = (() => {
       this.limit = (opts && opts.zip64Threshold) || U32;
       this.checkAbort = (opts && opts.checkAbort) || ZipStreamWriter.defaultAbortCheck || null;
       this.crcTable = CRC_TABLE;
+      this.clock = (opts && opts.clock) || null; // reloj por etapa (createStageClock): solo mide
     }
+    tick(k, t0) { if (this.clock) this.clock.since(k, t0); }
+    now() { return this.clock ? this.clock.now() : 0; }
     static crcTable() { return CRC_TABLE; }
     crc32(u8, crc) { return crc === undefined ? crc32(u8) : ((crcUpdate(crc, u8) ^ U32) >>> 0); }
     abortIfNeeded() { const r = this.checkAbort ? this.checkAbort() : null; if (r) throw new Error(typeof r === 'string' ? r : 'Exportación cancelada'); }
@@ -33,10 +36,12 @@ const EXPORTKIT = (() => {
     }
     async write(u8) {
       if (this.closed) throw new Error('ZIP ya cerrado');
+      const t0 = this.now();
       const chunk = u8 instanceof Uint8Array ? u8 : new Uint8Array(u8);
       if (this.streamed) await this.writer.write(chunk);
       else this.parts.push(chunk);
       this.offset += chunk.length;
+      if (this.clock) this.clock.since('[func] ZIP escritura (disco/memoria)', t0, 0);
     }
     dosDateTime(d = new Date()) {
       const year = Math.max(1980, d.getFullYear());
@@ -55,6 +60,7 @@ const EXPORTKIT = (() => {
       const wantDeflate = !(opts && opts.compression === 'STORE');
       let src = data, crc, uncompressed, method = 0, comp = null, blobStore = null, compChunks = null;
       if (typeof src === 'string') src = enc.encode(src);
+      const tE = this.now(), kind = wantDeflate ? 'DEFLATE' : 'STORE';
       const blobCrc = async (b) => { let c = U32; for (let i = 0; i < b.size; i += SLICE) { this.abortIfNeeded(); c = crcUpdate(c, new Uint8Array(await b.slice(i, Math.min(b.size, i + SLICE)).arrayBuffer())); } return (c ^ U32) >>> 0; };
       if (isBlob(src) && wantDeflate && src.size > 0 && typeof CompressionStream !== 'undefined' && typeof TransformStream !== 'undefined' && src.stream) {
         // Blob grande comprimido (OBJ fuente): CRC y deflate en streaming; solo se retiene la salida comprimida.
@@ -73,19 +79,21 @@ const EXPORTKIT = (() => {
       } else if (isBlob(src) && !wantDeflate) {
         // Blob guardado sin comprimir (el .kn5): CRC en una pasada por trozos y copia en otra;
         // nunca se materializa el archivo completo en un único ArrayBuffer.
-        blobStore = src; uncompressed = src.size; crc = await blobCrc(src);
+        const tC = this.now(); blobStore = src; uncompressed = src.size; crc = await blobCrc(src); if (this.clock) this.clock.since('[func] ZIP crc32 (Blob STORE, p. ej. el KN5)', tC);
       } else {
         if (isBlob(src)) src = new Uint8Array(await src.arrayBuffer());
         if (src instanceof ArrayBuffer) src = new Uint8Array(src);
         if (!(src instanceof Uint8Array)) src = new Uint8Array(src);
-        crc = crc32(src); uncompressed = src.length; comp = src;
+        const tC = this.now(); crc = crc32(src); uncompressed = src.length; comp = src; if (this.clock) this.clock.since('[func] ZIP crc32 (en memoria)', tC);
         if (wantDeflate && uncompressed > 0 && typeof CompressionStream !== 'undefined') {
+          const tD = this.now();
           try {
             const cs = new CompressionStream('deflate-raw');
             const ab = await new Response(new Blob([src]).stream().pipeThrough(cs)).arrayBuffer();
             const deflated = new Uint8Array(ab);
             if (deflated.length < src.length) { comp = deflated; method = 8; }
           } catch (_) { comp = src; method = 0; }
+          if (this.clock) this.clock.since('[func] ZIP deflate (en memoria)', tD);
         }
       }
       const compressed = blobStore ? uncompressed : comp.length;
@@ -117,6 +125,7 @@ const EXPORTKIT = (() => {
         }
       }
       this.entries.push({ nameBytes, crc, compressed, uncompressed, method, dosTime, dosDate, flags, localOffset });
+      if (this.clock) this.clock.since(`[func] ZIP entrada ${kind} (crc+comprimir+escribir)`, tE);
       if (this.onProgress) try { this.onProgress({ name, bytes: total, total, entries: this.entries.length, done: true }); } catch (_) { }
       src = null; comp = null; blobStore = null; compChunks = null;
     }
@@ -206,7 +215,21 @@ const EXPORTKIT = (() => {
   }
   const sameSignature = (a, b) => !!a && !!b && a.meshes === b.meshes && a.vertices === b.vertices && a.faces === b.faces && a.hash === b.hash;
 
-  return { ZipStreamWriter, crc32, meshSignature, sameSignature };
+  // Reloj por etapa de la exportación (solo mide: no cambia el resultado). add() acumula ms y cantidad por clave;
+  // las claves con «/» son sub-etapas (su tiempo ya está incluido en la etapa padre). report() ordena por tiempo.
+  function createStageClock(now) {
+    const clk = now || (() => (typeof performance !== 'undefined' ? performance : Date).now());
+    const t0 = clk(), st = new Map();
+    return {
+      now: clk,
+      add(k, ms, n) { const e = st.get(k) || { ms: 0, n: 0 }; e.ms += ms; e.n += (n == null ? 1 : n); st.set(k, e); },
+      since(k, t, n) { this.add(k, clk() - t, n); },
+      report() { const total = clk() - t0; return { totalMs: Math.round(total), stages: [...st].map(([k, e]) => ({ etapa: k, ms: Math.round(e.ms), n: e.n, pct: total > 0 ? Math.round(1000 * e.ms / total) / 10 : 0 })).sort((a, b) => b.ms - a.ms) }; },
+      text() { const r = this.report(); return [`Tiempos de exportación por etapa (total ${(r.totalMs / 1000).toFixed(1)} s; las sub-etapas «a/b» ya están dentro de «a»):`].concat(r.stages.map(s => `  ${s.etapa.padEnd(30)} ${(s.ms / 1000).toFixed(2).padStart(8)} s ${String(s.pct).padStart(5)} %  ×${s.n}`)).join('\n'); },
+    };
+  }
+
+  return { ZipStreamWriter, crc32, meshSignature, sameSignature, createStageClock };
 })();
 const ZipStreamWriter = EXPORTKIT.ZipStreamWriter;
 if (typeof module !== 'undefined') module.exports = EXPORTKIT;
