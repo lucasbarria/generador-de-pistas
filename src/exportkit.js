@@ -282,7 +282,28 @@ const EXPORTKIT = (() => {
     };
   }
 
-  return { ZipStreamWriter, crc32, meshSignature, sameSignature, createStageClock, createSha256, sha256Blob };
+  // Memoria de GENERAR (REN-05, 14/12/2026; docs/auditorias/FASE3_RENDIMIENTO_ESCALABILIDAD.md §6). La pestaña tiene un tope
+  // de memoria de JS (performance.memory.jsHeapSizeLimit, solo Chrome; ~4 GB en una PC de 64 bits). Estimación del pico de JS de
+  // generar + exportar según el largo: base + MB por km. Medido en la nube (Chrome, tope 4 308 MB): 1 km → pico 1 821 MB al
+  // exportar (296 MB quedan después de generar); 5 km → 1 245 MB después de generar y 2 466 MB de pico al generar; la exportación
+  // de 5 km no se pudo medir (la máquina de 8 GB se quedó sin RAM): ~3 000 MB es una ESTIMACIÓN. Con eso:
+  //  · antes de generar: 'aviso' si el pico estimado pasa el 80 % del tope (se avisa en el log, no se baja nada);
+  //  · entre etapas: 'corte' si lo usado pasa el 92 % del tope (se corta con un mensaje claro en vez de colgar la pestaña).
+  const MEM_GEN = { baseMB: 1500, mbPorKm: 300, aviso: 0.8, corte: 0.92 };
+  function memoriaGenerar(o = {}) {
+    const km = Math.max(0, +o.km || 0), lim = +o.limiteMB, us = o.usadoMB == null ? null : +o.usadoMB;
+    const estimadoMB = Math.round(MEM_GEN.baseMB + MEM_GEN.mbPorKm * km);
+    if (!(lim > 0)) return { nivel: 'sin_dato', estimadoMB, kmMax: null, texto: '' };
+    const kmMax = Math.max(0, Math.floor((MEM_GEN.aviso * lim - MEM_GEN.baseMB) / MEM_GEN.mbPorKm * 10) / 10);
+    const gb = mb => (mb / 1024).toFixed(1).replace('.', ',');
+    if (us != null && isFinite(us) && us > MEM_GEN.corte * lim)
+      return { nivel: 'corte', estimadoMB, kmMax, texto: `La pestaña se está quedando sin memoria (${gb(us)} de ${gb(lim)} GB): se cortó la generación para que no se cuelgue. Con este navegador entran unos ${String(kmMax).replace('.', ',')} km por tramo: acortalo o dividilo en dos y volvé a generar.` };
+    if (estimadoMB > MEM_GEN.aviso * lim)
+      return { nivel: 'aviso', estimadoMB, kmMax, texto: `Tramo de ${String(Math.round(km * 10) / 10).replace('.', ',')} km: generar y exportar necesitan unos ${gb(estimadoMB)} GB de memoria y esta pestaña tiene ${gb(lim)} GB. Puede quedarse sin memoria; con este navegador entran unos ${String(kmMax).replace('.', ',')} km. Si se corta, dividilo en dos tramos.` };
+    return { nivel: 'ok', estimadoMB, kmMax, texto: '' };
+  }
+
+  return { ZipStreamWriter, crc32, meshSignature, sameSignature, createStageClock, createSha256, sha256Blob, memoriaGenerar, MEM_GEN };
 })();
 const ZipStreamWriter = EXPORTKIT.ZipStreamWriter;
 if (typeof module !== 'undefined') module.exports = EXPORTKIT;

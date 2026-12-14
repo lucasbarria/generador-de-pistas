@@ -50,3 +50,63 @@ Ver `MEDICIONES_VISOR_REN.md`:
 2. Medir la VRAM en AC con 3 y 5 km.
 3. Probar el visor con 10 km en la PC.
 4. No subir `MAX_KM` hasta que una exportación de 10 km termine en menos de 2 h.
+
+## 6. Generar 5 km sin congelar la pestaña (REN-05, 14/12/2026)
+
+**Reporte de Lucas** (web publicada `2026.12.14+13b7bf7`, Chrome en Windows con GPU): «al intentar hacer una pista de más de 5 km se queda freezado»; antes había visto «Out of Memory» en la pestaña.
+
+### Método
+- Nube, Chrome headless con SwiftShader (**sin GPU**: lienzos y WebGL viven en el proceso de la página), un solo Chrome por vez, máquina de 8 GB. Scripts fuera del repo (`/tmp/wtf_m`): `gen.py` (sirve `index.html` + `assets_ui`, `loadProject`, `generate()` y, opcional, `runExportZip` con escritura a disco simulada), `prof.py` (perfil de CPU de `generate()`).
+- **Hilo principal:** un latido cada 50 ms dentro de la página (hueco más largo sin correr = tiempo congelado) y `PerformanceObserver('longtask')`. **Etapas:** hora de cada línea del log. **Memoria:** JS heap (`performance.memory`, pico del latido y después de un GC forzado) y RSS de los procesos `renderer` (`ps`, cada 0,5 s).
+- **Pistas:** `perf3_1km` (1,05 km) y `perf3_5km` (4,93 km), las mismas de §1 (Tierra del Fuego, vegetación 1,8, RBR), y `ux01` (Río Grande, 0,47 km). Antes = `6c3d9b1`; después = esta tarea.
+- **Mismo KN5:** la generación cambia entre cargas de página con la red en vivo, así que el A/B del SHA-256 se hizo con la red **grabada** (HAR de Playwright; las texturas del preset de GitHub, que el HAR no guarda, servidas desde una copia local): misma entrada para antes y después.
+
+### Diagnóstico: congelado, no falta de memoria
+A 5 km la generación **terminaba** (432 s) pero el hilo quedaba bloqueado:
+
+| Etapa (5 km, antes) | Bloqueo |
+|---|---|
+| `Core.buildRoute` + pintar las 100 bandas de costados (`paintSideBands`), seguidos | **42–46 s** sin soltar el hilo (Chrome muestra «La página no responde») |
+| Textura continua del camino: 62 tramos de 80 m | **62 tareas de ~5 s** (5 min con la pestaña casi muerta) |
+| Terreno, horizonte, vegetación, vista previa | ≤ 4 s cada una (ya cedían) |
+
+No hay algoritmos O(n²): `buildRoute` crece lineal (3,1 s a 1 km; perfil: `bandClass` y `reliefAt` por celda), las bandas ~0,15 s cada una y los tramos de textura ~5 s cada uno (~200 000 píxeles con máscara de huellas). El 10 % del tiempo de CPU de generar era armar una clave de texto por píxel en `RGMASK.norm`.
+
+La memoria de JS **no** llega al tope al generar 5 km (pico 2,5–2,7 GB contra 4,3 GB de tope); lo que se queda sin memoria es la **exportación** de 5 km en esta máquina (ver abajo).
+
+### Cambios (mismo resultado)
+1. `Core.buildRouteG` / `Core.buildRouteAsync` (`src/core.js`): la misma cuenta de `buildRoute`, cortada en pasos (eje, tramos, secciones cada 64 estaciones, relieve, franjas, cordón, huellas, cierre). `generate` usa la versión asincrónica, que suelta el hilo cada ~40 ms; `buildRoute` sigue sincrónica para el editor y los tests.
+2. `paintSideBandsG` / `paintSideBandsAsync` (`src/app.js`): las bandas de costados ceden cada 64 filas; las medias de las fotos (`sbMeans`, ~1,5 s la primera vez) van en una tarea aparte.
+3. Textura continua del camino (`buildRoadStrips`): `paintG` cede cada 32 filas y la barra de estado muestra «Textura del camino: tramo k de n».
+4. `RGMASK.norm`: lista corta comparada campo a campo delante del Map (sin armar texto por píxel).
+5. **Memoria** (`EXPORTKIT.memoriaGenerar`, `memGenCheck`): antes de generar, si el pico estimado de generar + exportar pasa el 80 % del tope de la pestaña (`performance.memory.jsHeapSizeLimit`, solo Chrome) se avisa en el log con los km que entran; entre etapas, si lo usado pasa el 92 % se corta con un mensaje claro («se cortó la generación para que no se cuelgue… dividilo en dos») en vez de terminar en «Sin memoria». Estimación: 1 500 MB + 300 MB/km (con tope de 4,3 GB avisa desde ~5,9 km; no baja nada).
+6. Vista previa: `uv2` (oclusión) usa el mismo arreglo que `uv` en vez de una copia.
+
+**No se bajó calidad ni resolución** (el perfil liviano sigue arrancando con más de 10 km, REN-06).
+
+### Antes / después (red en vivo)
+| | 1 km antes | 1 km después | 5 km antes | 5 km después |
+|---|---|---|---|---|
+| Generar | 131 s | 122 s | 432 s | 391 s |
+| Tarea más larga del hilo | **11,6 s** | **3,7 s** | **41,7 s** | **3,7 s** |
+| Hueco más largo del latido | 11,7 s | 3,8 s | 46,3 s | 3,9 s |
+| Tareas de más de 1 s | 25 | 10 | 78 | 18 |
+| JS heap, pico al generar | 975 MB | 889 MB | 2 708 MB | 2 466 MB |
+| RSS del renderer, pico al generar | 2 581 MB | 2 516 MB | 4 770 MB | 4 185 MB |
+| Después de generar (GC forzado): heap / RSS | — | 296 / 1 898 MB | — | 1 245 / 3 351 MB |
+| Exportar (escritura a disco simulada): pico heap / RSS | — | 1 821 / 3 244 MB | — | **no entra** en la máquina de 8 GB |
+
+- Lo que queda de más de 1 s son la vegetación (~3,7 s), la vista previa final y el horizonte (1–2 s cada una): no escalan con el largo.
+- **Mismo KN5** (red grabada, `index.html` antes y después, exportación completa): `ux01` `879ed37a…ee326a` (144 020 684 B) en las dos; `perf3_1km` `d69d4c1e…894464` (214 597 041 B) en las dos. Con la red grabada el hilo también dejó de trabarse: tarea más larga 11,3 → 4,1 s (`ux01`) y 16,1 → 3,8 s (1 km). Además, en Node, `buildRoute` de `6c3d9b1` = `buildRoute` nuevo = `buildRouteAsync` en los 17 escenarios sintéticos, con y sin franjas físicas (firma de mallas y arreglos del resultado).
+
+### Exportar 5 km en la nube: sin memoria (de la máquina, no de la pestaña)
+Con la generación de 5 km terminada (heap 1,25 GB, RSS 3,35 GB tras GC), la exportación llevó el renderer a **4,96 GB de RSS** y el sistema (8 GB, cgroup) lo mató. Sin GPU, los lienzos (455 lienzos, 114 Mpx ≈ 450 MB), las mallas de la vista previa y sus copias «de GPU» (SwiftShader) están todos en ese proceso; con GPU real gran parte va al proceso de la GPU. En la PC de Lucas la exportación de 5 km **terminó** (§1, `fase3d`, 93,6 min). **Estimación** para la pestaña (no medida a 5 km): heap ≈ 1,25 GB + lo que suma exportar (1,5 GB a 1 km) ≈ 2,8–3,3 GB contra 4,3 GB de tope.
+
+### Qué ocupa la memoria después de generar 5 km (medido)
+- **Geometría en arreglos de JS: ~90 % del heap.** 6,5 M vértices (`v` y `uv` como arreglos de 3 y 2 números), 6,5 M caras, 3,0 M normales. **Matas 3D (`TREES_tufts`): 44 % de los vértices** (una sola malla de 2,9 M vértices con normales) y **piedras (`STONES`): 32 %**; la calzada y los costados juntos, menos del 15 %. A 1 km las proporciones son las mismas (43 % y 32 %).
+- No hay geometría duplicada retenida: la suma de las mallas de `S.result` explica el heap medido.
+- Pasar las mallas a arreglos tipados bajaría el heap a menos de la mitad, pero hoy ~170 lugares del código leen `m.v[i][k]` (exportación KN5/OBJ, vista previa, editor, chequeos, biblioteca): **no es un cambio localizado**. Lo más rentable sería empezar por las matas y las piedras, con un lector común para los consumidores.
+
+### Pendiente
+- El editor 3D sigue llamando a `Core.buildRoute` sincrónica al rehacer el tramo entero (a 5 km, ~10 s sin soltar el hilo).
+- Medir en la PC de Lucas (con GPU) el pico de la pestaña al generar y exportar 5–6 km.

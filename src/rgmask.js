@@ -16,7 +16,13 @@ const RGMASK = (() => {
     for (let o = 0; o < oct; o++) { acc += amp * vnz(x / s, y / s, seed + o * 101); tot += amp; amp *= rough; s /= 2; } return acc / tot; };
   // normalización como en numpy (media 0,5 y desvío 0,16): se mide una vez por combinación, con una muestra fija
   const NORM = new Map();
-  const norm = (scale, oct, rough, warp, seed) => { const k = `${scale}|${oct}|${rough}|${warp}|${seed}`; let v = NORM.get(k); if (v) return v;
+  // 14/12 (REN, generar 5 km): delante del Map, una lista corta comparada campo a campo. Armar la clave de texto en cada
+  // píxel era ~10 % del tiempo de generar; con argumentos raros (NaN, textos) se sigue por el Map de siempre: mismo valor.
+  const NORML = [];
+  const norm = (scale, oct, rough, warp, seed) => {
+    for (let i = 0; i < NORML.length; i++) { const e = NORML[i]; if (e[0] === scale && e[1] === oct && e[2] === rough && e[3] === warp && e[4] === seed) return e[5]; }
+    const v = normMap(scale, oct, rough, warp, seed); if (NORML.length < 64) NORML.push([scale, oct, rough, warp, seed, v]); return v; };
+  const normMap = (scale, oct, rough, warp, seed) => { const k = `${scale}|${oct}|${rough}|${warp}|${seed}`; let v = NORM.get(k); if (v) return v;
     let m = 0, m2 = 0; const N = 3000; for (let i = 0; i < N; i++) { const x = (h32(i, 1, 77) - 0.5) * 40, y = h32(i, 2, 77) * 400, z = raw(x, y, scale, oct, rough, warp, seed); m += z; m2 += z * z; }
     m /= N; v = { m, sd: Math.sqrt(Math.max(1e-9, m2 / N - m * m)) }; NORM.set(k, v); return v; };
   const raw = (x, y, scale, oct, rough, warp, seed) => { if (warp > 0) { const w1 = fbmRaw(x, y, scale * 1.7, 3, 0.5, seed + 7001), w2 = fbmRaw(x + 31.3, y, scale * 1.7, 3, 0.5, seed + 7002);
@@ -55,7 +61,7 @@ const RGMASK = (() => {
     setCurves(o) { if (!o) { CV.n = 0; return; } Object.assign(CV, o); CV.n = o.B ? o.B.length : 0; },
     cvAt,
     // carga los valores del archivo de parámetros (cada entrada { valor, unidad, estado, ... } o un número)
-    load(cfg) { if (!cfg) return this; for (const k in DEF) { const v = cfg[k]; const x = v && typeof v === 'object' ? v.valor : v; if (x != null && isFinite(+x)) this.P[k] = +x; } NORM.clear(); NY.clear(); return this; },
+    load(cfg) { if (!cfg) return this; for (const k in DEF) { const v = cfg[k]; const x = v && typeof v === 'object' ? v.valor : v; if (x != null && isFinite(+x)) this.P[k] = +x; } NORM.clear(); NORML.length = 0; NY.clear(); return this; },
     FL,
     // configuración de pisos: el bloque "pisos" del archivo de parámetros
     loadFloors(cfg) { if (!cfg) return this; const v = (o, def) => o && typeof o === 'object' && 'valor' in o ? o.valor : (o ?? def);
