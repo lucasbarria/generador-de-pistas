@@ -55,22 +55,22 @@ test('cortePorMemoria: null debajo del corte; arriba, un error marcado con la et
   assert.match(e.message, /se cortó la generación/); assert.match(e.message, /etapa: vegetación/); assert.match(e.message, /dividilo/);
 });
 
-test('vigiaMemoria: una pasada arriba del corte (basura antes del GC) no corta; si sigue arriba 1,5 s o pasa el 97 %, sí', () => {
+test('vigiaMemoria: una pasada arriba del corte (basura antes del GC) no corta; si sigue arriba 3 s o pasa el 125 %, sí', () => {
   const lim = 4396, m = f => ({ km: 5, limiteMB: lim, usadoMB: f * lim });
   let v = vigiaMemoria();
   assert.equal(v(m(0.5), 'matas', 0), null);
-  assert.equal(v(m(0.94), 'matas', 100), null, 'la primera pasada arriba espera');
+  assert.equal(v(m(1.18), 'matas', 100), null, 'la primera pasada arriba espera');
   assert.equal(v(m(0.6), 'matas', 400), null, 'el GC bajó lo usado: se olvida');
-  assert.equal(v(m(0.94), 'matas', 500), null);
-  assert.equal(v(m(0.94), 'matas', 1500), null, 'arriba hace 1 s: todavía no');
-  const e = v(m(0.94), 'matas', 2100); assert.ok(e && e.memCorte, 'arriba hace 1,6 s: corta'); assert.equal(e.etapa, 'matas');
-  v = vigiaMemoria(); const d = v(m(0.98), 'vegetación', 0); assert.ok(d && d.memCorte, 'al 97 % corta enseguida');
+  assert.equal(v(m(1.18), 'matas', 500), null);
+  assert.equal(v(m(1.18), 'matas', 3000), null, 'arriba hace 2,5 s: todavía no');
+  const e = v(m(1.18), 'matas', 3600); assert.ok(e && e.memCorte, 'arriba hace 3,1 s: corta'); assert.equal(e.etapa, 'matas');
+  v = vigiaMemoria(); const d = v(m(1.27), 'vegetación', 0); assert.ok(d && d.memCorte, 'al 125 % corta enseguida');
   v = vigiaMemoria(); assert.equal(v({ km: 5, limiteMB: undefined, usadoMB: 1e9 }, 'x', 0), null, 'sin dato del navegador no corta');
 });
 
 test('el corte por memoria dentro de la vegetación detiene buildTrees con ese error', async () => {
   let avisos = 0, despues = 0, cortado = false;
-  const e = cortePorMemoria({ km: 5, limiteMB: 4000, usadoMB: 3900 }, 'vegetación');
+  const e = cortePorMemoria({ km: 5, limiteMB: 4000, usadoMB: 4900 }, 'vegetación');
   await assert.rejects(arboles(1, () => { if (cortado) { despues++; return; } if (++avisos === 2) { cortado = true; throw e; } }), err => err === e);
   assert.equal(avisos, 2); assert.equal(despues, 0, 'después del corte no siguió avisando progreso');
 });
@@ -79,6 +79,6 @@ test('el corte por memoria dentro del terreno detiene buildTerrain con ese error
   const segs = []; for (let x = 0; x < 1000; x += 10) segs.push([x, 0, x + 10, 0, 0, 0, 3, 0, 0, 0, 0]);
   const o = { bbox: { minx: 0, miny: -300, maxx: 1000, maxy: 300 }, res: 2, segs, height: x => Math.sin(x * 0.01) * 5, flat: 3, blend: 10 };
   let n = 0; await Core.buildTerrain(o, () => { n++; }); assert.ok(n >= 3, 'el terreno avisa progreso varias veces: ' + n);
-  const e = cortePorMemoria({ km: 5, limiteMB: 4000, usadoMB: 3900 }, 'terreno'); let k = 0;
+  const e = cortePorMemoria({ km: 5, limiteMB: 4000, usadoMB: 4900 }, 'terreno'); let k = 0;
   await assert.rejects(Core.buildTerrain(o, () => { if (++k === 2) throw e; }), err => err === e && err.memCorte === true);
 });

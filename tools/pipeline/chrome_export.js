@@ -166,6 +166,10 @@ async function main() {
   })()`;
   const res = await S('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true });
   if (res.exceptionDetails) console.log('runExportZip exception:', JSON.stringify(res.exceptionDetails).slice(0, 1500));
+  if (res.exceptionDetails) { // 15/12: mostrar las últimas líneas del log de la página (p. ej. el corte por memoria) para saber por qué no hubo ZIP
+    const u = await S('Runtime.evaluate', { expression: "(() => { const l = document.getElementById('log'); return l ? l.textContent.trim().split('\\n').slice(-6).join(' | ').slice(-1500) : '' })()", returnByValue: true }).catch(() => null);
+    console.log('LOG DE LA PAGINA: ' + (u && u.result ? u.result.value : '(no se pudo leer)'));
+  }
   console.log('runExportZip result:', JSON.stringify(res.result?.value || res).slice(0, 800));
   // wait for zip
   const bad = res.exceptionDetails || (res.result && res.result.value && res.result.value.status && res.result.value.status !== 200); // Claude 8/12: POST con error (ej. ENOSPC) = fallo inmediato

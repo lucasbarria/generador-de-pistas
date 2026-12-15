@@ -289,7 +289,10 @@ const EXPORTKIT = (() => {
   // de 5 km no se pudo medir (la máquina de 8 GB se quedó sin RAM): ~3 000 MB es una ESTIMACIÓN. Con eso:
   //  · antes de generar: 'aviso' si el pico estimado pasa el 80 % del tope (se avisa en el log, no se baja nada);
   //  · entre etapas: 'corte' si lo usado pasa el 92 % del tope (se corta con un mensaje claro en vez de colgar la pestaña).
-  const MEM_GEN = { baseMB: 1500, mbPorKm: 300, aviso: 0.8, corte: 0.92 };
+  // 15/12 (PC, zverif09–11): performance.memory.usedJSHeapSize INCLUYE los ArrayBuffer y puede pasar el «tope»: la de 8 km llegó al
+  // 104 % del tope y terminó bien; la de 20 km se colgó recién arriba de ~120 %. Con 92 %/97 % se cortaba la de 8 km (zverif11):
+  // el corte pasa a 115 % sostenido 3 s (o 125 % enseguida). El aviso previo sigue en 80 % del tope.
+  const MEM_GEN = { baseMB: 1500, mbPorKm: 300, aviso: 0.8, corte: 1.15 };
   function memoriaGenerar(o = {}) {
     const km = Math.max(0, +o.km || 0), lim = +o.limiteMB, us = o.usadoMB == null ? null : +o.usadoMB;
     const estimadoMB = Math.round(MEM_GEN.baseMB + MEM_GEN.mbPorKm * km);
@@ -316,7 +319,7 @@ const EXPORTKIT = (() => {
   // no alcanza para cortar. vigiaMemoria() corta si sigue arriba del corte durante `ms` (1,5 s, varias pasadas: lo vivo de verdad
   // no baja) o enseguida si pasa `duro` (97 %: ya no hay margen para esperar). Devuelve una función (m, etapa, ahoraMs) → Error | null.
   function vigiaMemoria(o = {}) {
-    const ms = o.ms != null ? +o.ms : 1500, duro = o.duro != null ? +o.duro : 0.97; let desde = null;
+    const ms = o.ms != null ? +o.ms : 3000, duro = o.duro != null ? +o.duro : 1.25; let desde = null;
     return (m, etapa, ahora) => {
       const e = cortePorMemoria(m, etapa); if (!e) { desde = null; return null; }
       if (+m.usadoMB > duro * +m.limiteMB) return e;
@@ -333,7 +336,7 @@ const EXPORTKIT = (() => {
   // estimado pasa el corte (92 %). Durante la exportación el corte es el mismo de generar (vigiaMemoria con fase 'exportar':
   // 92 % sostenido 1,5 s o 97 % enseguida), con la etapa en el mensaje. performance.memory incluye los ArrayBuffer (texturas,
   // Blobs leídos): el control es conservador.
-  const MEM_EXP = { baseMB: 150, mbPorKm: 160, aviso: 0.92 };
+  const MEM_EXP = { baseMB: 150, mbPorKm: 160, aviso: 1.05 };
   function memoriaExportar(o = {}) {
     const km = Math.max(0, +o.km || 0), lim = +o.limiteMB, us = +o.usadoMB;
     const extraMB = Math.round(MEM_EXP.baseMB + MEM_EXP.mbPorKm * km);

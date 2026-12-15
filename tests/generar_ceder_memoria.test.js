@@ -44,8 +44,8 @@ test('memoriaGenerar: ok, aviso y corte según el largo y lo usado', () => {
   assert.equal(av.nivel, 'aviso'); assert.match(av.texto, /km/); assert.match(av.texto, /GB/); assert.match(av.texto, /dividilo/);
   assert.ok(av.texto.includes(String(kmMax).replace('.', ',')), 'el aviso dice cuántos km entran');
   // el corte depende de lo USADO, no del largo
-  assert.equal(memoriaGenerar({ km: 1, limiteMB: lim, usadoMB: 0.9 * lim }).nivel, 'ok');
-  const co = memoriaGenerar({ km: 1, limiteMB: lim, usadoMB: 0.95 * lim });
+  assert.equal(memoriaGenerar({ km: 1, limiteMB: lim, usadoMB: 1.1 * lim }).nivel, 'ok');
+  const co = memoriaGenerar({ km: 1, limiteMB: lim, usadoMB: 1.2 * lim });
   assert.equal(co.nivel, 'corte'); assert.match(co.texto, /sin memoria/); assert.match(co.texto, /se cortó/);
   // un tope más chico deja menos km
   assert.ok(memoriaGenerar({ km: 1, limiteMB: 2048 }).kmMax < kmMax);
