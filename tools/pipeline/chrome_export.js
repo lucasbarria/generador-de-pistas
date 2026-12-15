@@ -120,7 +120,7 @@ async function main() {
   const S = (method, params) => send(method, params || {}, sessionId);
   await S('Page.enable'); await S('Runtime.enable'); await S('Inspector.enable').catch(() => {});
   // 15/12: tope total (timeout-ms + 10 min para cargar y generar) y latido cada 60 s con la última línea del log y la memoria
-  const topeTotal = (opt['timeout-ms'] || 1200000) + 600000, t0 = Date.now();
+  const topeTotal = (Number(opt['timeout-ms']) || 1200000) + 600000, t0 = Date.now();
   setTimeout(() => { console.log('TIEMPO AGOTADO: ' + Math.round(topeTotal / 60000) + ' min sin terminar'); finalizar(3); }, topeTotal).unref();
   setInterval(async () => {
     const r = await Promise.race([S('Runtime.evaluate', { expression: "(() => { const l = document.getElementById('log'); const t = l ? l.textContent.trim().split('\\n').pop() : ''; const m = performance.memory; return (m ? Math.round(m.usedJSHeapSize / 1e6) + '/' + Math.round(m.jsHeapSizeLimit / 1e6) + ' MB · ' : '') + t.slice(-160); })()", returnByValue: true }).catch(e => ({ e })), sleep(20000).then(() => null)]);
@@ -169,7 +169,7 @@ async function main() {
   console.log('runExportZip result:', JSON.stringify(res.result?.value || res).slice(0, 800));
   // wait for zip
   const bad = res.exceptionDetails || (res.result && res.result.value && res.result.value.status && res.result.value.status !== 200); // Claude 8/12: POST con error (ej. ENOSPC) = fallo inmediato
-  const deadline = Date.now() + (bad ? 5000 : (opt['timeout-ms'] || 1200000)); // Claude 7/12: con excepcion no esperar 25 min
+  const deadline = Date.now() + (bad ? 5000 : (Number(opt['timeout-ms']) || 1200000)); // Claude 7/12: con excepcion no esperar 25 min
   while (Date.now() < deadline) {
     const names = fs.readdirSync(outputDir).filter(n => n.endsWith('.zip') && !n.endsWith('.crdownload'));
     if (names.length) { console.log('ZIP:', path.join(outputDir, names[names.length - 1])); break; }
