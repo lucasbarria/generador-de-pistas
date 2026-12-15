@@ -8402,15 +8402,29 @@ function kn5MatProps(mat, cfg) {
 // distancia (pieza = d/100 m) dentro de cada tramo de costado (cambia con piso, humedad o cuneta/banquina): si dos tramos
 // comparten una pieza, el nombre se repite. AC carga igual, pero un nombre
 // repetido es ambiguo para todo lo que busca un nodo por nombre (ext_config de CSP, editores, la auditoría). Se le agrega
-// __2, __3… a la 2ª, 3ª… aparición. Las mallas físicas (<número><CLAVE>) y los puntos AC_* no se tocan: su nombre es la
-// clave de superficie o el nombre que AC exige, y ya salen únicos de los contadores de core.js.
+// __2, __3… a la 2ª, 3ª… aparición. Los puntos AC_* no se tocan (nombre que AC exige).
+// Fase 3 (preflight perf3_5km/8km: «38LOOSE ×2», «10015GRAVEL ×2», «10023LOOSE ×2»…): las mallas físicas <número><CLAVE> TAMBIÉN
+// se repiten en tramos largos, porque varias fuentes numeran con contadores o rangos propios que se pisan:
+//  - core.js, accesos: la malla es LOOSE pero toma el número del contador de GRAVEL (`${cnt('GRAVEL')}LOOSE`) → choca con el
+//    contador de LOOSE del camino cuando los dos llegan al mismo número (reproducido: 5 km → «20LOOSE ×2», 8 km → «33LOOSE ×2»);
+//  - app.js: rangos de números que se superponen. La textura pintada del camino (paso de franjas) renumera cada pedazo como
+//    9600 + nn (nn crece con cada malla × franja: pasa 400 en tramos largos → 100xx), chunkMesh/splitMesh usan 10000 + SPLIT_N,
+//    la huella de la estancia 7000 + edificios + índice del punto del camino y sideToTerrain 8000 + k: «10015GRAVEL», «10023LOOSE».
+// La clave no cambia (el nombre repetido siempre trae la misma CLAVE), así que AC les da la misma superficie; el riesgo es que un
+// nombre de nodo repetido es ambiguo: CSP (ext_config, MESHES=…), ksEditor y la auditoría eligen una sola de las dos mallas.
+// A la 2ª, 3ª… aparición se le da otro número libre (desde 90001) con la MISMA clave: sigue siendo <número><CLAVE> para
+// surfaces.ini. Sin repetidos (tramos cortos) ningún nombre cambia y el KN5 queda igual.
 function kn5NodeNames(meshes, reservados) {
-  const usados = new Set(reservados || []), visto = new Set(), out = [];
+  const usados = new Set(reservados || []), visto = new Set(), out = []; let libre = 90001; // primer número para las mallas físicas renumeradas
   for (const m of meshes) usados.add(m.name);
   for (const m of meshes) {
     let nom = m.name;
-    if (visto.has(nom) && !/^\d/.test(nom) && !/^AC_/.test(nom)) { let k = 2; while (usados.has(`${m.name}__${k}`)) k++; nom = `${m.name}__${k}`; usados.add(nom); }
-    visto.add(nom); out.push(nom);
+    if (visto.has(nom) && !/^AC_/.test(nom)) {
+      const fis = /^\d+(\D.*)$/.exec(nom);
+      if (fis) { while (usados.has(`${libre}${fis[1]}`)) libre++; nom = `${libre++}${fis[1]}`; }
+      else if (!/^\d/.test(nom)) { let k = 2; while (usados.has(`${m.name}__${k}`)) k++; nom = `${m.name}__${k}`; }
+    }
+    usados.add(nom); visto.add(nom); out.push(nom);
   }
   return out;
 }
