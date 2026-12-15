@@ -8441,11 +8441,14 @@ async function buildKN5(R, slug, invert, opts) {
   if (prof) EXPORT.mark('kn5_meshes_split', { meshes: meshes.length, sourceMeshes: R.meshes.length });
   // spec3 (Lucas: "superficies que parecen piezas independientes"): normales promediadas en las UNIONES entre mallas
   // de suelo (camino, banquina, cuneta, talud, terreno). Cada cinta calculaba las suyas y la luz cortaba en cada costura.
+  // 15/12 (exportación no determinista): antes se guardaban en m.n de R.meshes y quedaban ahí; la exportación siguiente armaba el
+  // OBJ del paquete RBR (que va ANTES del KN5) con estas normales y track_NN.obj cambiaba. Ahora viven solo en este KN5.
+  const seamN = new Map();
   { const GROUND = m => !/^(TREES|OBJECTS|ROCKS|STONES|BIB|SIDEVIS|DECAL|far)/.test(m.name) && !/^(tuft|tree|leaves|leavesb|leavesc|usnea|bark|boulder|stone|fpost|brail|bsign|line)$/.test(m.mat) && !String(m.mat).startsWith('fade_');
     const key = v => Math.round(v[0] * 50) + ',' + Math.round(v[1] * 50) + ',' + Math.round(v[2] * 50), acc = new Map(), G = meshes.filter(GROUND), own = new Map();
-    for (const m of G) { const N = m.__seamN ? (m.__nOrig && m.__nOrig.length === m.v.length ? m.__nOrig : Core.computeNormals({ v: m.v, f: m.f })) /* 10/12: sin esto cada export volvía a promediar las normales ya promediadas (el KN5 cambiaba export tras export) */ : Core.computeNormals(m); own.set(m, N); m.v.forEach((v, i) => { const k = key(v), q = acc.get(k); if (q) { q[0] += N[i][0]; q[1] += N[i][1]; q[2] += N[i][2]; q[3]++; } else acc.set(k, [N[i][0], N[i][1], N[i][2], 1]); }); }
-    let seams = 0; for (const m of G) { const N = own.get(m); if (!m.__seamN) m.__nOrig = m.n || null; m.__seamN = true; m.n = m.v.map((v, i) => { const q = acc.get(key(v)); if (!q || q[3] < 2) return N[i]; const L = Math.hypot(q[0], q[1], q[2]) || 1, a = [q[0] / L, q[1] / L, q[2] / L];
-      if (a[0] * N[i][0] + a[1] * N[i][1] + a[2] * N[i][2] < 0.5) return N[i]; seams++; return a; }); }
+    for (const m of G) { const N = Core.computeNormals(m) /* 15/12: las normales de unión ya no se escriben en la malla (seamN): cada exportación parte de las mismas */; own.set(m, N); m.v.forEach((v, i) => { const k = key(v), q = acc.get(k); if (q) { q[0] += N[i][0]; q[1] += N[i][1]; q[2] += N[i][2]; q[3]++; } else acc.set(k, [N[i][0], N[i][1], N[i][2], 1]); }); }
+    let seams = 0; for (const m of G) { const N = own.get(m); seamN.set(m, m.v.map((v, i) => { const q = acc.get(key(v)); if (!q || q[3] < 2) return N[i]; const L = Math.hypot(q[0], q[1], q[2]) || 1, a = [q[0] / L, q[1] / L, q[2] / L];
+      if (a[0] * N[i][0] + a[1] * N[i][1] + a[2] * N[i][2] < 0.5) return N[i]; seams++; return a; })); }
     log(`Normales: ${seams.toLocaleString()} vértices de unión suavizados entre ${G.length} mallas de suelo.`); }
   kl('normales de uniones');
   // v4b: compuerta dura antes de escribir nada. v4a tuvo 12.155 normales nulos en
@@ -8498,7 +8501,7 @@ async function buildKN5(R, slug, invert, opts) {
   const flatLike = (cv) => { try { const x = cv.getContext('2d'), d = x.getImageData(0, 0, cv.width, cv.height).data; let r = 0, g = 0, b = 0, n = 0; for (let i = 0; i < d.length; i += 64) { r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; }
     const c = document.createElement('canvas'); c.width = c.height = 64; const y = c.getContext('2d'); y.fillStyle = `rgb(${Math.round(r / n)},${Math.round(g / n)},${Math.round(b / n)})`; y.fillRect(0, 0, 64, 64); return c; } catch (e) { return cv; } };
   if (Object.values(ML).some(D => D.chan) && EXPORT_MATERIAL_MODE === 'photo') { const F = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const y = c.getContext('2d'); y.fillStyle = 'rgb(98,98,98)' /* 128 salía blanco */; y.fillRect(0, 0, 64, 64); return c; })(); /* gris 128 = promedio exacto del detalle anterior (medido en el KN5) */ extra.push(['ml_flat.dds', F, true], ['ml_flat_nm.dds', flatNormalCanvas(), false]); } /* solo la calzada (rs_*) usa ml_flat; cordón/cuneta siguen con ml_t_* */
-  if (Object.values(ML).some(D => D.chan)) { const T = DETAIL.terrain(); if (EXPORT_MATERIAL_MODE === 'photo' && DET_CUNETA_CV) { T.R = T.G = T.B = T.A = DET_CUNETA_CV; } extra.push(['ml_t_R.dds', T.R, true], /* test71 bisección: sin macro, solo mult */ /* test70: en photo ml_t_R = manchas grandes anti-repetición (mismo nombre de textura; test68 con nombre nuevo rompía el export) */ ['ml_t_G.dds', T.G, true], ['ml_t_B.dds', T.B, true], ['ml_t_A.dds', T.A, true], ['ml_t_nm.dds', T.nm, false]); }
+  if (Object.values(ML).some(D => D.chan)) { const T0 = DETAIL.terrain(), T = EXPORT_MATERIAL_MODE === 'photo' && DET_CUNETA_CV ? { ...T0, R: DET_CUNETA_CV, G: DET_CUNETA_CV, B: DET_CUNETA_CV, A: DET_CUNETA_CV } : T0; /* 15/12: copia; antes se pisaba la caché de DETAIL y desde la 2.ª exportación el paquete RBR (rs_N.dds) y la vista 3D usaban la foto de cuneta */ extra.push(['ml_t_R.dds', T.R, true], /* test71 bisección: sin macro, solo mult */ /* test70: en photo ml_t_R = manchas grandes anti-repetición (mismo nombre de textura; test68 con nombre nuevo rompía el export) */ ['ml_t_G.dds', T.G, true], ['ml_t_B.dds', T.B, true], ['ml_t_A.dds', T.A, true], ['ml_t_nm.dds', T.nm, false]); }
   // materiales (en función: se corre una vez «en seco» para saber qué texturas se usan de verdad)
   const writeMats = w => {
   w.i32(mats.length);
@@ -8565,7 +8568,7 @@ async function buildKN5(R, slug, invert, opts) {
   const nodeNames = kn5NodeNames(meshes, empties.map(e => e[0])); let nodeIx = 0; // Fase 3: nombres de nodo únicos (SIDEVIS repetidos)
   for (const m of meshes) {
     if (EXPORT.isAborted()) throw new Error(EXPORT.active?.abortReason || 'Exportación cancelada');
-    const N = Core.computeNormals(m);
+    const N = seamN.get(m) || Core.computeNormals(m);
     w.i32(2); w.str(nodeNames[nodeIx++]); w.i32(0); w.u8(1);
     const photoUv = EXPORT_MATERIAL_MODE === 'photo' && (m.mat.startsWith('rs_') /* test191: sb_* con su UV de banda */ || ((m.mat === 'grass' || m.mat === 'side_c') && TALUD_DDS) || (TF_SOIL_EXPORT.has(m.mat) && !(m.mat === 'mud' && m.ds && m.ds.length === m.v.length) /* chunk/splitMesh conservan ds (no road) */)); // 12/12: el barro del camino usa su UV de 4 m (surfGenUV), no la del ripio (8 m)
     // test43 (Lucas: 'un tono más oscuro a la izquierda y otro a la derecha'): el bombeo de la calzada inclina las normales ±2–3°

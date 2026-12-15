@@ -203,3 +203,27 @@ Supuestos: lo generado crece lineal entre 0,47 y 1 km (~520 MB/km; son pistas di
 - A 3 km la exportación pasa de superar el tope a quedar en el límite (sobre todo sin guardado a disco).
 - **A 5 km el tope ya se pasa al generar** (base ~4,1 GB): lo que falta no está en la exportación sino en lo que queda vivo después de generar: geometría como arreglos de JS (`v8`), lienzos por tramo (`tc_`, `fade_`, `sb_`, `mk_`) y cachés de lienzos (~430 MB que no son `TEX`/`NMAP`). Próximo paso: medir esas cachés por nombre y pasar `R.meshes` a arreglos tipados (cambio grande, fuera de esta tarea).
 - La etapa más alta que queda en la exportación es el **OBJ del paquete RBR** (+0,5–1,0 GB, mayormente basura de strings por línea dentro de la etapa).
+
+## 11. Exportación determinista: la 2.ª exportación ya no cambia `rs_N.dds` ni `track_NN.obj` (15/12/2026)
+
+**Síntoma (§9–10):** dos exportaciones seguidas en la misma página daban el mismo `.kn5` pero distintos `rbr_*/texturas/rs_0..5.dds` y `rbr_*/track_NN.obj`.
+
+**Método:** nube, Chrome headless SwiftShader, un Chrome por vez, `ux01` con la red **grabada** (`hux01.har` + texturas del preset desde copia local, como FASE3 §6). Script fuera del repo (`/tmp/g_m/bprobe.py`): genera, sondea en la página los insumos del paquete RBR (píxeles de `TEX.rs_N`, `TEX.mk_rs_N`, los cuatro canales de `DETAIL.terrain()` y `rbrTexture(rs_N)`, SHA-256) y exporta (ZIP a escritura simulada) comparando nombre, CRC32 y tamaño de **cada** entrada.
+
+**Causas (las dos dentro de `buildKN5`, que corre DESPUÉS del paquete RBR):**
+1. **`rs_N.dds`:** `buildKN5` hacía `T = DETAIL.terrain(); T.R = T.G = T.B = T.A = DET_CUNETA_CV` (modo foto): pisaba la **caché** de `DETAIL`. Medido: antes de exportar los cuatro canales tienen hashes distintos (`af04dd…`, `b2c00c…`, `e46f00…`, `d3c1db…`); después de la 1.ª exportación los cuatro dan `bc7ad9…` (la foto de cuneta), y `rbrTexture(rs_0)` pasa de `95f119…` a `cbe53a…`. Desde la 2.ª exportación el horneado de la calzada del RBR (`rbrBakeChan`) usaba la foto de cuneta como detalle; también la vista 3D que se abriera después. **Arreglo:** el KN5 usa una copia (`{ ...T0, R/G/B/A: DET_CUNETA_CV }`); la caché no se toca.
+2. **`track_NN.obj`:** las normales promediadas de las uniones (spec3) se escribían en `m.n` de `R.meshes` (con `__seamN`/`__nOrig` para que el KN5 siguiente no las volviera a promediar). `Core.computeNormals(m)` devuelve `m.n` si existe, así que el OBJ del RBR de la exportación siguiente salía con las normales de unión (154 B menos en §9; 63 B en `ux01` hoy). **Arreglo:** viven en un `Map` local del KN5 (`seamN`); `R.meshes` no se toca y se quitaron `__seamN`/`__nOrig`.
+
+**Resultado (mismo `index.html` salvo el arreglo; 109 entradas):**
+
+| Comparación | `.kn5` | Entradas distintas |
+|---|---|---|
+| Antes: 1.ª vs 2.ª exportación (misma página) | igual (`879ed37a…ee326a`, 144 020 684 B) | `rs_0..5.dds`, `track_01.obj`, `rbr_datos.json` |
+| Después: 1.ª vs 2.ª exportación (misma página) | igual | solo `rbr_datos.json` (`generado` = hora) |
+| 1.ª exportación antes vs 1.ª después (otra carga) | igual | solo `rbr_datos.json` |
+| 1.ª antes vs 2.ª después | igual | solo `rbr_datos.json` |
+
+- **La 1.ª exportación de una página recién cargada no cambió** (mismo CRC32 y tamaño en las 108 entradas fijas y el mismo `.kn5`): el paquete RBR siempre se armó antes del KN5, con la caché intacta y sin `m.n`; el KN5 usa las mismas normales y la misma foto de cuneta que antes. Lo que salía distinto era lo de las exportaciones siguientes, que ahora dan lo mismo que la primera.
+- **Entre cargas de página** `rs_N.dds` dio igual en las tres cargas medidas con la red grabada (dos con sondeo previo y una sin sondeo: así se descarta también el ±1 de la primera lectura de un lienzo, ver `canvasPixels`). La diferencia entre cargas que vio §9 **no se reprodujo** con la red grabada; hipótesis no confirmada: con la red en vivo `DETAIL.terrain()` se cachea con lo que haya cargado de las fotos en ese momento.
+- `rbr_datos.json` sigue cambiando siempre: lleva la hora (`generado`) y la versión del build. Es a propósito.
+- Test: `tests/kn5_export_preflight.test.js` («buildKN5 no cambia R.meshes ni DETAIL.terrain()»): en Chrome headless con el `buildKN5` del fuente, dos mallas de suelo con unión y una de `loose` (multicapa): después de armar el KN5 ninguna malla tiene `m.n`, el OBJ es el mismo antes y después, los canales de `DETAIL.terrain()` son los mismos objetos y dos KN5 seguidos son byte a byte iguales. Con el `buildKN5` anterior falla («buildKN5 dejó normales (m.n) en R.meshes»).
