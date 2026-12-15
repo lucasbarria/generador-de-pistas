@@ -85,6 +85,12 @@ function memGenCheck(etapa) { const m = memJS(); if (!m) return; const e = EXPOR
 const MEMGEN = { activo: 0, vigia: null };
 function memGenPaso(etapa) { if (!MEMGEN.activo || !MEMGEN.vigia) return; const m = memJS(); if (!m) return; const e = MEMGEN.vigia({ km: LARGO.km, ...m }, etapa, performance.now()); if (e) throw e; }
 const memCorteSigue = e => { if (e && e.memCorte) throw e; };
+// FASE3 §10: el mismo control durante la EXPORTACIÓN (KN5, bandas, texturas, OBJ de RBR, ZIP). Lo prende runExportZip; las etapas
+// llaman memExpPaso(etapa) cuando ceden el hilo y el escritor del ZIP lo consulta en cada trozo (memExpRazon). Corta con un Error
+// marcado (memCorte) con la etapa en el texto, en vez de dejar la pestaña colgada con el recolector de basura al límite.
+const MEMEXP = { activo: 0, vigia: null, km: 0, ultimo: null };
+function memExpRazon(etapa) { if (!MEMEXP.activo || !MEMEXP.vigia) return null; const m = memJS(); if (!m) return null; const e = MEMEXP.vigia({ km: MEMEXP.km, fase: 'exportar', ...m }, etapa, performance.now()); if (e) MEMEXP.ultimo = e; return e; }
+function memExpPaso(etapa) { const e = memExpRazon(etapa); if (e) throw e; }
 const genProg = t => { const e = typeof document !== 'undefined' && document.getElementById('prog'); if (e) e.textContent = t; };
 const D2R = Math.PI / 180;
 
@@ -227,8 +233,13 @@ async function refreshRoute() {
 const MAX_KM = 60, WARN_KM = 10;
 // Perfil «tramo largo» (Lucas 10/12: tramos de 20–50 km; acepta menos detalle en costados y menos piedritas/matas 3D):
 // por encima de WARN_KM las bandas de costado se exportan a 256×4096 (en vez de 512×8192) y piedras y matas en 3D van al 40 %.
+// FASE3 §10 (15/12/2026; en la PC 20 km llegó al tope de memoria ya al generar: ~4,8 GB en la vegetación): escalonado más fuerte
+// SOLO por encima de WARN_KM. Las matas de pasto 3D y las piedras 3D son ~75 % de los vértices de un tramo (2 km: 1,32 M de matas
+// y 0,79 M de piedras de 2,79 M); arriba de 10 km su densidad es 40 % × 10/km: la CANTIDAD total queda como la de 10 km con el
+// perfil liviano (20 km → 20 %, 30 km → 13 %) en vez de crecer con el largo. Hasta 10 km no cambia nada (1 = todo).
 const LARGO = { on: false, km: 0, stones: 1, tuft: 1, SB: { NU: 256, NV: 4096 } };
-function largoSet(km) { LARGO.km = km; LARGO.on = km > WARN_KM; LARGO.stones = LARGO.on ? 0.4 : 1; LARGO.tuft = LARGO.on ? 0.4 : 1; return LARGO; }
+function largoSet(km) { LARGO.km = km; LARGO.on = km > WARN_KM; const f = LARGO.on ? 0.4 * Math.min(1, WARN_KM / km) : 1; LARGO.stones = f; LARGO.tuft = f; return LARGO; }
+const largoTexto = L => L.on ? `Perfil liviano (${L.km.toFixed(1).replace('.', ',')} km, más de ${WARN_KM} km): costados con menos detalle (bandas 256×4096) y matas de pasto y piedras 3D al ${Math.round(L.tuft * 100)} % (en total, las mismas que un tramo de ${WARN_KM} km). Hasta ${WARN_KM} km se genera con todo el detalle.` : '';
 function kmCheck(km) {
   const el = $('#kmWarn'); if (!el) return;
   if (km > MAX_KM) { el.style.display = 'block'; el.style.background = '#7f1d1d'; el.style.color = '#fff';
@@ -1467,10 +1478,14 @@ function nieveMix() {
     d[o] = r; d[o + 1] = g; d[o + 2] = b; }
   x.putImageData(im, 0, 0); cv.__src = F; NMIX = cv; return cv;
 }
-function surfGenUV(m) {
-  if (EXPORT_MATERIAL_MODE !== 'photo' || !SURFGEN[m.mat] || !m.road || !m.ds || m.ds.length !== m.v.length) return m;
-  const T = pisoFoto(m.mat) ? PISO_FOTO[m.mat][1] : SURFGEN_TILE_M; return Object.assign({}, m, { uv: m.ds.map(([d, s2]) => [s2 / T, d / T]) });
+// FASE3 §10: la decisión (tile en metros, 0 = no cambia la UV) separada de la copia: buildKN5 la toma una vez antes de las texturas
+// y arma la copia recién cuando escribe esa malla (así no quedan todas las UV nuevas vivas durante la exportación).
+function surfGenT(m) {
+  if (EXPORT_MATERIAL_MODE !== 'photo' || !SURFGEN[m.mat] || !m.road || !m.ds || m.ds.length !== m.v.length) return 0;
+  return pisoFoto(m.mat) ? PISO_FOTO[m.mat][1] : SURFGEN_TILE_M;
 }
+function surfGenUV(m) { return surfGenUVT(m, surfGenT(m)); }
+function surfGenUVT(m, T) { return T ? Object.assign({}, m, { uv: m.ds.map(([d, s2]) => [s2 / T, d / T]) }) : m; }
 function surfGenCanvas(m, sinFoto) {
   const G = SURFGEN[m]; if (!G) return null; if (m === 'mud' && !sinFoto) { const BM = barroMix(); if (BM) return BM; } const PF = sinFoto ? null : pisoFoto(m); if (PF) return PF; const ck = m + '|' + (G.soil && typeof RGLIB !== 'undefined' && RGLIB.item('det_dirt') ? 1 : 0); if (SURFGEN_CACHE[ck]) return SURFGEN_CACHE[ck]; const N = SURFGEN_N, cv = document.createElement('canvas'); cv.width = cv.height = N; const x = cv.getContext('2d');
   const h = (i, j, s) => { const v = Math.sin(i * 127.1 + j * 311.7 + s * 91.3) * 43758.5453; return v - Math.floor(v); };
@@ -3293,7 +3308,7 @@ async function generate() {
   try { await REFS.load(); } catch (e) { }
   if (S.mode === 'route' && S.routeGeom && S.routeGeom.length > 1) { const km = routeLen(); kmCheck(km);
     if (km > MAX_KM) throw new Error(`El recorrido mide ${km.toFixed(1)} km y el máximo es ${MAX_KM} km por tramo: más largo, el navegador se queda sin memoria y se tilda. Acortalo o dividilo en dos tramos.`);
-    largoSet(km); { const mm = memJS(), mg = mm && EXPORTKIT.memoriaGenerar({ km, limiteMB: mm.limiteMB }); if (mg && mg.nivel === 'aviso') log(mg.texto, 'warn'); }
+    largoSet(km); if (LARGO.on) log(largoTexto(LARGO), 'warn'); { const mm = memJS(), mg = mm && EXPORTKIT.memoriaGenerar({ km, limiteMB: mm.limiteMB }); if (mg && mg.nivel === 'aviso') log(mg.texto, 'warn'); }
     if (km > WARN_KM) log(`Tramo largo (${km.toFixed(1)} km): perfil liviano (costados 256×4096, piedritas y matas 3D al 40 %). Puede tardar unos ${Math.ceil(km * 0.25)} min en generar y más en exportar. No cierres la pestaña.`); }
   else largoSet(0);
   aplicarVariante(); autoRegion();
@@ -6392,7 +6407,7 @@ async function runExportZip(opts) {
   const btn = $('#zipBtn');
   btn.disabled = false; btn.textContent = 'Cancelar exportación';
   $('#prog').textContent = 'Preparando exportación…';
-  let writer = null;
+  let writer = null, memActivo = false;
   let picked = { handle: null, streamed: false, reason: 'fallback' };
   // UX-04: la V2 marca el ZIP como listo con este registro (antes leía #dl, que en modo streaming queda oculto).
   // La huella se toma al EMPEZAR: si se cambia algo durante la exportación, el ZIP queda «de una versión anterior».
@@ -6404,6 +6419,10 @@ async function runExportZip(opts) {
     if (picked.reason === 'cancelled') { log('Exportación cancelada antes de empezar.', 'err'); EXPORT.end(false, { reason: 'picker-cancelled' }); return; }
     if (!EXPORT.hasFSAccess()) log('Este navegador no soporta guardado streaming a disco (File System Access API). Se usará fallback en memoria para el ZIP; el KN5 se checkpoint-ea antes de empaquetar.', 'err');
     else if (picked.reason === 'error') log('No se pudo abrir guardado en disco: ' + (picked.error?.message || picked.reason) + '. Se usará fallback en memoria.', 'err');
+    // FASE3 §10: antes de exportar, estimar el pico (lo usado ahora + lo que agrega exportar según el largo) y avisar si no entra
+    MEMEXP.km = (S.result.length || 0) / 1000; MEMEXP.ultimo = null;
+    { const mm = memJS(), me = mm && EXPORTKIT.memoriaExportar({ km: MEMEXP.km, ...mm }); if (me && me.nivel === 'aviso') log(me.texto, 'warn'); }
+    MEMEXP.activo++; MEMEXP.vigia = EXPORTKIT.vigiaMemoria(); memActivo = true;
     writer = new ZipStreamWriter();
     writer.clock = EXPORT_PERF.clock; // sub-etapas zip/crc, zip/deflate, zip/escritura
     writer.onProgress = (p) => { if (p && p.name) $('#prog').textContent = `ZIP: ${p.entries} archivos · ${p.name}${p.done ? '' : ''}`; };
@@ -6430,13 +6449,16 @@ async function runExportZip(opts) {
     EXPORT.end(true, { size: res.size, streamed: !!res.streamed });
     S.lastZip = { seq: (S.lastZip ? S.lastZip.seq : 0) + 1, at: Date.now(), nombre: slug + '.zip', size: res.size, streamed: !!res.streamed, result: zipResult, huella: zipHuella };
   } catch (e) {
-    const aborted = EXPORT.isAborted() || /cancelad/i.test(e?.message || '');
+    const memCorte = !!(e && e.memCorte) || (!!MEMEXP.ultimo && e?.message === MEMEXP.ultimo.message); // el escritor del ZIP la relanza sin la marca
+    const aborted = !memCorte && (EXPORT.isAborted() || /cancelad/i.test(e?.message || ''));
     try { if (writer) await writer.abort(); } catch (_) { }
-    EXPORT.end(false, { error: e?.message || String(e), aborted });
-    if (aborted) log('Exportación cancelada. ' + (EXPORT.checkpoint?.kn5 ? 'El checkpoint KN5 se conserva para reanudar el ZIP.' : ''), 'err');
+    EXPORT.end(false, { error: e?.message || String(e), aborted, memCorte });
+    if (memCorte) log(e.message + (EXPORT.checkpoint?.kn5 ? ' El KN5 ya armado quedó guardado: podés reanudar el ZIP sin regenerar.' : ''), 'err');
+    else if (aborted) log('Exportación cancelada. ' + (EXPORT.checkpoint?.kn5 ? 'El checkpoint KN5 se conserva para reanudar el ZIP.' : ''), 'err');
     else log('Error al empaquetar: ' + (e?.message || e) + (EXPORT.checkpoint?.kn5 ? ' El checkpoint KN5 se conserva; podés reanudar el ZIP sin regenerar.' : ''), 'err');
     exportUpdateRecovery();
   } finally {
+    if (memActivo) MEMEXP.activo--;
     SBKN5.reset(false);
     { const pr = EXPORT_PERF.end(); if (pr) { log(pr.texto); console.log('[export:etapas]', JSON.stringify(pr.stages)); } }
     btn.disabled = false; btn.textContent = 'Preparar descarga (ZIP)';
@@ -6925,13 +6947,13 @@ async function addRBRPackage(R, target, slug) {
   $('#prog').textContent = 'RBR: escribiendo el modelo…'; await tick();
   // el modelo en varias partes: un .obj de un tramo largo pasa el límite de texto del navegador (~500 millones de caracteres)
   const modelo = []; { let part = [], nv = 0; const flush = async () => { if (!part.length) return; const nm = `track_${String(modelo.length + 1).padStart(2, '0')}.obj`; await f.file(nm, Core.toOBJBlob(part, 'track.mtl'), { compression: 'DEFLATE' }); /* 14/12 (memoria): Blob por partes, mismo texto que toOBJ; antes el string entero + su copia UTF-8 + la del Blob */ modelo.push(nm); part = []; nv = 0; await tick(); };
-    for (const m of keep) { part.push(m); nv += m.v.length; if (nv > 600000) await flush(); } await flush(); }
+    for (const m of keep) { part.push(m); nv += m.v.length; if (nv > 600000) { memExpPaso('RBR: modelo OBJ'); await flush(); } } await flush(); }
   rl('modelo OBJ (texto + deflate)');
   const texturas = {};
   let k = 0;
   for (const mat of used) {
     if (!TEX[mat]) continue;
-    $('#prog').textContent = `RBR: texturas DDS ${++k}/${used.size}…`; await tick();
+    $('#prog').textContent = `RBR: texturas DDS ${++k}/${used.size}…`; memExpPaso('RBR: texturas ' + mat); await tick();
     const sbSt = sbFullBegin(mat); rl('texturas: pintar bandas sb_ a resolución completa'); let t; try { t = rbrTexture(mat); if (sbSt && SBKN5.on) { rl('texturas: rbrTexture ' + perfClase(mat)); SBKN5.put(mat, kn5MatTexData(mat)); rl('texturas: bytes KN5 de la banda sb_ (se reusan en el KN5)'); } } finally { sbFullEnd(sbSt); } rl('texturas: rbrTexture ' + perfClase(mat)); let alfa = false; for (let i = 3; i < t.d.length; i += 16) if (t.d[i] < 245) { alfa = true; break; }
     rl('texturas: otros');
     await f.file(`texturas/${mat}.dds`, rgbaToDDS(t.d, t.w, t.h, alfa), { compression: 'DEFLATE' }); // 14/12: DXT con mipmaps se achica ~40 % (medido); si no achica, el ZIP lo guarda igual sin comprimir
@@ -7297,7 +7319,7 @@ async function buildZip(R, opts) {
   const kd = m => (m === 'line' || m === 'tree' || m === 'tuft' || m === 'lenga' || m === 'leaves' || m === 'leavesb' || m === 'leavesc' || m === 'usnea' || m === 'bark' || m.startsWith('side_') || m === 'people' || m.startsWith('tc_') || m.startsWith('rs_')) ? '1 1 1' : (TEXDEF[m] || SURF[MAT2KEY[m]] || { col: [128, 128, 128] }).col.map(v => (v / 255).toFixed(2)).join(' ');
   let rootSkip = null; // con layouts, los archivos de un solo layout no van en la raíz (AC armaría un layout extra roto)
   const ZN = filtroNombresZip(); // ERR-E2E-03: un nombre se escribe una sola vez (la Biblioteca pide la misma textura por cada tipo que la usa)
-  const add = async (name, data, eopts) => { if (rootSkip && rootSkip(name)) return; if (!ZN.nuevo(name, data)) return; await writer.writeEntry(name, data, eopts); };
+  const add = async (name, data, eopts) => { if (rootSkip && rootSkip(name)) return; if (!ZN.nuevo(name, data)) return; memExpPaso('ZIP: ' + String(name).split('/').pop()); await writer.writeEntry(name, data, eopts); };
   EXPORT.mark('zip_aux_start');
   $('#prog').textContent = 'Escribiendo modelo 3D…'; await tick();
   if (srcPrefix) {
@@ -8309,7 +8331,7 @@ const EXPORT_PERF = {
   lap(k) { if (!this.clock) return; const t = this.clock.now(); this.clock.add(k, t - this.lapT, 1); this.lapT = t; },
   end() { const c = this.clock; if (!c) return null; this.clock = null; const r = c.report(); r.texto = c.text(); this.last = r; return r; },
 };
-ZipStreamWriter.defaultAbortCheck = () => EXPORT.isAborted() ? (EXPORT.active?.abortReason || 'Exportación cancelada') : null;
+ZipStreamWriter.defaultAbortCheck = () => EXPORT.isAborted() ? (EXPORT.active?.abortReason || 'Exportación cancelada') : (memExpRazon('ZIP: escribir') || {}).message || null; // FASE3 §10: también corta por memoria
 // El checkpoint solo se reutiliza si es de este mismo resultado: mismo nombre, misma generación,
 // mismas mallas (el editor las cambia sin regenerar) y misma orientación de salida.
 // Clave de texturas/materiales que van dentro del KN5: tamaño de cada textura usada y una fila de
@@ -8418,6 +8440,52 @@ function partVisMesh(m, size = 400, rMin = 600) { // size = celda (VIS_PART_M), 
     return o;
   });
 }
+// FASE3 §10 (15/12/2026, memoria de exportar): las piezas del KN5 de a una malla de origen por vez. Da EXACTAMENTE las mismas
+// mallas, en el mismo orden y con los mismos nombres que src.map(surfGenUV).flatMap(chunkMesh).flatMap(partVisMesh).flatMap(splitMesh),
+// pero sin tenerlas todas a la vez (antes las copias de todo el tramo quedaban vivas mientras se escribían las texturas y los nodos).
+// Los números nuevos salen de SPLIT_N: en la cadena original corren primero TODOS los chunkMesh y después TODOS los splitMesh, así que
+// acá cada uno lleva su contador y el de splitMesh arranca donde terminan los de chunkMesh (nChunk = kn5ChunkCount).
+// uvT[k] = tile de surfGenT para src[k] (0 = la UV no cambia), tomado una vez al empezar.
+function kn5ChunkCount(src) { let n = 0; for (const m of src) { SPLIT_N = n; chunkMesh(m); n = SPLIT_N; } return n; }
+function* kn5Piezas(src, uvT, nChunk) {
+  let cN = 0, sN = nChunk;
+  for (let k = 0; k < src.length; k++) {
+    SPLIT_N = cN; const ch = chunkMesh(uvT && uvT[k] ? surfGenUVT(src[k], uvT[k]) : src[k]); cN = SPLIT_N;
+    for (const c of ch) for (const p of partVisMesh(c)) { SPLIT_N = sN; const sp = splitMesh(p); sN = SPLIT_N; yield* sp; }
+  }
+  SPLIT_N = sN;
+}
+// Normales planas (Float64Array, x y z por vértice; los mismos valores que Core.computeNormals): fuera del montículo de JS.
+function kn5NormalesPlanas(N) { const F = new Float64Array(N.length * 3); for (let i = 0; i < N.length; i++) { const n = N[i]; if (n) { F[3 * i] = n[0]; F[3 * i + 1] = n[1]; F[3 * i + 2] = n[2]; } else F[3 * i] = F[3 * i + 1] = F[3 * i + 2] = NaN; } return F; }
+// Suma de normales por posición (redondeada a 2 cm) para suavizar las uniones entre mallas de suelo. Antes: un Map con clave de texto
+// y un arreglo por posición (~150 B por vértice en el montículo de JS, todo el tramo vivo durante la exportación). Ahora una tabla
+// con direccionamiento abierto en arreglos tipados (40 B por casilla, fuera del montículo). Misma agrupación (las claves son los mismos
+// enteros Math.round(x·50); -0 y 0 juntos, como en el texto) y las sumas se hacen en el mismo orden: mismas normales, mismo KN5.
+// Una posición no entera de 32 bits (NaN/Infinity) no se agrupa: esa malla igual corta en el control de posiciones finitas.
+function kn5SumaUniones(cap0) {
+  let cap = Math.max(1024, Math.ceil((cap0 || 0) / 0.7) + 1), K = new Int32Array(cap * 3), A = new Float64Array(cap * 3), C = new Uint32Array(cap), n = 0;
+  const h = (x, y, z) => ((Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791)) >>> 0) % cap;
+  const slot = (x, y, z, crear) => { let i = h(x, y, z); for (;;) { if (!C[i]) { if (!crear) return -1; K[3 * i] = x; K[3 * i + 1] = y; K[3 * i + 2] = z; n++; return i; } if (K[3 * i] === x && K[3 * i + 1] === y && K[3 * i + 2] === z) return i; if (++i === cap) i = 0; } };
+  const crecer = () => { const K0 = K, A0 = A, C0 = C, c0 = cap; cap = Math.ceil(cap * 1.5); K = new Int32Array(cap * 3); A = new Float64Array(cap * 3); C = new Uint32Array(cap); n = 0;
+    for (let j = 0; j < c0; j++) if (C0[j]) { const i = slot(K0[3 * j], K0[3 * j + 1], K0[3 * j + 2], true); A[3 * i] = A0[3 * j]; A[3 * i + 1] = A0[3 * j + 1]; A[3 * i + 2] = A0[3 * j + 2]; C[i] = C0[j]; } };
+  const clave = v => { const x = Math.round(v[0] * 50), y = Math.round(v[1] * 50), z = Math.round(v[2] * 50); return x === (x | 0) && y === (y | 0) && z === (z | 0) ? [x | 0, y | 0, z | 0] : null; };
+  return {
+    get size() { return n; }, get bytes() { return cap * 40; },
+    sumar(v, nx, ny, nz) { const k = clave(v); if (!k) return; if (n + 1 > cap * 0.8) crecer(); const i = slot(k[0], k[1], k[2], true); if (C[i]) { A[3 * i] += nx; A[3 * i + 1] += ny; A[3 * i + 2] += nz; } else { A[3 * i] = nx; A[3 * i + 1] = ny; A[3 * i + 2] = nz; } C[i]++; },
+    // [sx, sy, sz, cuántas] o null (igual que acc.get(key(v)) antes)
+    leer(v, out) { const k = clave(v); if (!k) return null; const i = slot(k[0], k[1], k[2], false); if (i < 0) return null; out[0] = A[3 * i]; out[1] = A[3 * i + 1]; out[2] = A[3 * i + 2]; out[3] = C[i]; return out; },
+  };
+}
+// Normales de una malla de suelo con las uniones suavizadas (Float64Array plano). Mismo cálculo que el de antes en buildKN5:
+// promedio de las mallas que comparten la posición si son ≥ 2 y el promedio no se aparta más de ~60° de la normal propia.
+function kn5NormalesUnion(m, N, U, cuenta) {
+  const F = new Float64Array(m.v.length * 3), q = [0, 0, 0, 0];
+  for (let i = 0; i < m.v.length; i++) { const n = N[i]; let a0 = n[0], a1 = n[1], a2 = n[2];
+    if (U.leer(m.v[i], q) && q[3] >= 2) { const L = Math.hypot(q[0], q[1], q[2]) || 1, b0 = q[0] / L, b1 = q[1] / L, b2 = q[2] / L;
+      if (!(b0 * n[0] + b1 * n[1] + b2 * n[2] < 0.5)) { a0 = b0; a1 = b1; a2 = b2; cuenta.n++; } }
+    F[3 * i] = a0; F[3 * i + 1] = a1; F[3 * i + 2] = a2; }
+  return F;
+}
 const MAT_SHADER = { leaves: { shader: 'ksPerPixelAT', alpha: true }, usnea: { shader: 'ksPerPixelAT', alpha: true }, leavesb: { shader: 'ksPerPixelAT', alpha: true }, leavesc: { shader: 'ksPerPixelAT', alpha: true }, lenga: { shader: 'ksPerPixelAT', alpha: true }, tuft: { shader: 'ksPerPixelAT', alpha: true }, people: { shader: 'ksPerPixelAT', alpha: true }, tree: { shader: 'ksPerPixelAT', alpha: true }, fwire: { shader: 'ksPerPixelAT', alpha: true }, fgate: { shader: 'ksPerPixelAT', alpha: true } };
 // OC-V2: propiedades de los materiales del KN5 desde config/parametros_fisicos.json → materiales_kn5.
 // El bloque se incrusta al compilar (PHYS). Si falta, se conservan los valores históricos: perfiles antiguos siguen funcionando.
@@ -8481,7 +8549,8 @@ function kn5MeshFinite(m, N, checkUv) {
   const nom = (m && m.name) || '(sin nombre)', fin = Number.isFinite;
   const v = m && m.v; if (!Array.isArray(v)) throw new Error(`Malla «${nom}»: sin vértices`);
   for (let i = 0; i < v.length; i++) { const p = v[i]; if (!p || !fin(p[0]) || !fin(p[1]) || !fin(p[2])) throw new Error(`Malla «${nom}»: posición no finita en el vértice ${i} (${p && p.slice(0, 3).join(', ')}); no se escribe el KN5`); }
-  if (N) for (let i = 0; i < N.length; i++) { const n = N[i]; if (!n || !fin(n[0]) || !fin(n[1]) || !fin(n[2])) throw new Error(`Malla «${nom}»: normal no finita en el vértice ${i}; no se escribe el KN5`); }
+  if (N && ArrayBuffer.isView(N)) { for (let i = 0; i < N.length; i++) if (!fin(N[i])) throw new Error(`Malla «${nom}»: normal no finita en el vértice ${Math.floor(i / 3)}; no se escribe el KN5`); } // FASE3 §10: normales planas (x y z seguidos)
+  else if (N) for (let i = 0; i < N.length; i++) { const n = N[i]; if (!n || !fin(n[0]) || !fin(n[1]) || !fin(n[2])) throw new Error(`Malla «${nom}»: normal no finita en el vértice ${i}; no se escribe el KN5`); }
   if (!checkUv) return true;
   const uv = m.uv; if (!uv || uv.length < v.length) throw new Error(`Malla «${nom}»: ${uv ? uv.length : 0} UV para ${v.length} vértices; no se escribe el KN5`);
   for (let i = 0; i < v.length; i++) { const t = uv[i]; if (!t || !fin(t[0]) || !fin(t[1])) throw new Error(`Malla «${nom}»: UV no finita en el vértice ${i}; no se escribe el KN5`); }
@@ -8503,41 +8572,38 @@ async function buildKN5(R, slug, invert, opts) {
     return [RC[i - 1][0] + (RC[i][0] - RC[i - 1][0]) * t, RC[i - 1][1] + (RC[i][1] - RC[i - 1][1]) * t];
   } : null;
   // texturas (PNG embebidos)
-  const meshes = R.meshes.filter(m => !(EXPORT_MATERIAL_MODE === 'photo' && (/^fade_(grass|verge|ditchbot|side)/.test(String(m.mat)) || (/^fade_ditchwall/.test(String(m.mat)) && !/BLEND_WOUT/.test(m.name) /* test208: sin GRASS (franja rojiza) */) /* test206: la tierra de la cuneta entra en manchas sobre el pasto del talud (sin línea recta) */ || /BLEND_(I\d|GRASSI|GBAND)/.test(m.name))) /* test222: GBAND (shader AT) siempre queda como franja: fuera */ /* test182: solo WOUT de cuneta; I#/GRASSI/fade_ditchbot/grass tapaban el camino de ocre y verde (test181) */ /* test181: fade_ditchwall/ditchbot/grass vuelven (ahora usan las fotos de cuneta y talud, no oliva liso) */ /* 06/12 v2: con cuneta/pasto de fotos, los fundidos viejos (oliva liso) tapaban las texturas nuevas */ /* 06/12 (Lucas: no le gusta el difuminado de la cuneta): sin fundidos pasto/cuneta; quedan huella, pozo y road. test97 (Lucas: 'no tiene que notarse las líneas'): vuelven los fundidos fade_* entre franjas en modo foto */).map(surfGenUV).flatMap(m => chunkMesh(m)).flatMap(m => partVisMesh(m)).flatMap(m => splitMesh(m)); // test47: en photo calzada/banquina/cordón usan la MISMA foto; las franjas fade_ (textura propia, ~25 % más oscura) eran la línea marcada
-  if (prof) EXPORT.mark('kn5_meshes_split', { meshes: meshes.length, sourceMeshes: R.meshes.length });
+  const src = R.meshes.filter(m => !(EXPORT_MATERIAL_MODE === 'photo' && (/^fade_(grass|verge|ditchbot|side)/.test(String(m.mat)) || (/^fade_ditchwall/.test(String(m.mat)) && !/BLEND_WOUT/.test(m.name) /* test208: sin GRASS (franja rojiza) */) /* test206: la tierra de la cuneta entra en manchas sobre el pasto del talud (sin línea recta) */ || /BLEND_(I\d|GRASSI|GBAND)/.test(m.name))) /* test222: GBAND (shader AT) siempre queda como franja: fuera */ /* test182: solo WOUT de cuneta; I#/GRASSI/fade_ditchbot/grass tapaban el camino de ocre y verde (test181) */ /* test181: fade_ditchwall/ditchbot/grass vuelven (ahora usan las fotos de cuneta y talud, no oliva liso) */ /* 06/12 v2: con cuneta/pasto de fotos, los fundidos viejos (oliva liso) tapaban las texturas nuevas */ /* 06/12 (Lucas: no le gusta el difuminado de la cuneta): sin fundidos pasto/cuneta; quedan huella, pozo y road. test97 (Lucas: 'no tiene que notarse las líneas'): vuelven los fundidos fade_* entre franjas en modo foto */); // test47: en photo calzada/banquina/cordón usan la MISMA foto; las franjas fade_ (textura propia, ~25 % más oscura) eran la línea marcada
+  // FASE3 §10: las piezas (chunkMesh/partVisMesh/splitMesh) ya no se arman todas juntas: kn5Piezas las da de a una malla de origen.
+  // Primera pasada (acá, como antes): nombres, materiales, controles y la suma de normales de las uniones; la segunda (al escribir
+  // los nodos) vuelve a armar cada pieza, la escribe y la suelta. Mismas piezas, mismo orden, mismos nombres: mismo KN5.
+  const GROUND = m => !/^(TREES|OBJECTS|ROCKS|STONES|BIB|SIDEVIS|DECAL|far)/.test(m.name) && !/^(tuft|tree|leaves|leavesb|leavesc|usnea|bark|boulder|stone|fpost|brail|bsign|line)$/.test(m.mat) && !String(m.mat).startsWith('fade_');
+  const uvT = src.map(surfGenT), nChunk = kn5ChunkCount(src);
+  const nombres = [], matSet = new Set(), U = kn5SumaUniones(src.reduce((a, m) => a + (m.v && GROUND(m) ? m.v.length : 0), 0));
   // spec3 (Lucas: "superficies que parecen piezas independientes"): normales promediadas en las UNIONES entre mallas
   // de suelo (camino, banquina, cuneta, talud, terreno). Cada cinta calculaba las suyas y la luz cortaba en cada costura.
   // 15/12 (exportación no determinista): antes se guardaban en m.n de R.meshes y quedaban ahí; la exportación siguiente armaba el
   // OBJ del paquete RBR (que va ANTES del KN5) con estas normales y track_NN.obj cambiaba. Ahora viven solo en este KN5.
-  const seamN = new Map();
-  { const GROUND = m => !/^(TREES|OBJECTS|ROCKS|STONES|BIB|SIDEVIS|DECAL|far)/.test(m.name) && !/^(tuft|tree|leaves|leavesb|leavesc|usnea|bark|boulder|stone|fpost|brail|bsign|line)$/.test(m.mat) && !String(m.mat).startsWith('fade_');
-    const key = v => Math.round(v[0] * 50) + ',' + Math.round(v[1] * 50) + ',' + Math.round(v[2] * 50), acc = new Map(), G = meshes.filter(GROUND), own = new Map();
-    for (const m of G) { const N = Core.computeNormals(m) /* 15/12: las normales de unión ya no se escriben en la malla (seamN): cada exportación parte de las mismas */; own.set(m, N); m.v.forEach((v, i) => { const k = key(v), q = acc.get(k); if (q) { q[0] += N[i][0]; q[1] += N[i][1]; q[2] += N[i][2]; q[3]++; } else acc.set(k, [N[i][0], N[i][1], N[i][2], 1]); }); }
-    let seams = 0; for (const m of G) { const N = own.get(m); seamN.set(m, m.v.map((v, i) => { const q = acc.get(key(v)); if (!q || q[3] < 2) return N[i]; const L = Math.hypot(q[0], q[1], q[2]) || 1, a = [q[0] / L, q[1] / L, q[2] / L];
-      if (a[0] * N[i][0] + a[1] * N[i][1] + a[2] * N[i][2] < 0.5) return N[i]; seams++; return a; })); }
-    log(`Normales: ${seams.toLocaleString()} vértices de unión suavizados entre ${G.length} mallas de suelo.`); }
-  kl('normales de uniones');
   // v4b: compuerta dura antes de escribir nada. v4a tuvo 12.155 normales nulos en
   // SIDEVIS_* por rellenar columnas duplicando la última → franja negra en S2.
   // Si vuelve a pasar, abortar la exportación en vez de emitir un KN5 defectuoso.
-  {
-    let bad = 0, first = null;
-    for (const m of meshes) {
-      if (!isSideVisMesh(m)) continue;
-      const N = Core.computeNormals(m);
-      for (let i = 0; i < N.length; i++) {
-        if (Math.hypot(N[i][0], N[i][1], N[i][2]) < 0.5) {
-          if (++bad === 1) first = `${m.name}[${i}]`;
-        }
-      }
-    }
-    if (bad) throw new Error(`SIDEVIS con ${bad} normales nulos (ej. ${first}); revisar relleno de columnas antes de exportar`);
-  }
   // SEG-11 / AC-02: posiciones finitas en TODAS las mallas antes de escribir (un NaN hace que AC cargue mal o se cuelgue
   // sin diagnóstico). Normales y UV se controlan al serializar cada malla (ahí se calculan y se sabe qué UV usa).
-  for (const m of meshes) kn5MeshFinite(m, null, false);
+  // (Se revisan en la misma pasada; si hay de los dos, corta primero por SIDEVIS, como antes.)
+  let nG = 0, bad = 0, first = null, errFin = null;
+  for (const m of kn5Piezas(src, uvT, nChunk)) {
+    nombres.push(m.name); matSet.add(m.mat);
+    if (GROUND(m)) { nG++; const N = Core.computeNormals(m) /* 15/12: las normales de unión ya no se escriben en la malla */; for (let i = 0; i < m.v.length; i++) U.sumar(m.v[i], N[i][0], N[i][1], N[i][2]); }
+    if (isSideVisMesh(m)) { const N = Core.computeNormals(m); for (let i = 0; i < N.length; i++) if (Math.hypot(N[i][0], N[i][1], N[i][2]) < 0.5) { if (++bad === 1) first = `${m.name}[${i}]`; } }
+    if (!errFin) try { kn5MeshFinite(m, null, false); } catch (e) { errFin = e; }
+    if ((prk = Core.yieldIfOver(t0k)) != null) { memExpPaso('KN5: partir mallas'); await prk; t0k = performance.now(); }
+  }
+  const nMallas = nombres.length;
+  if (prof) EXPORT.mark('kn5_meshes_split', { meshes: nMallas, sourceMeshes: R.meshes.length });
+  kl('normales de uniones'); memExpPaso('KN5: normales de uniones');
+  if (bad) throw new Error(`SIDEVIS con ${bad} normales nulos (ej. ${first}); revisar relleno de columnas antes de exportar`);
+  if (errFin) throw errFin;
   kl('controles (SIDEVIS, finitos)');
-  const mats = [...new Set(meshes.map(m => m.mat))];
+  const mats = [...matSet];
   for (const m of mats) if (String(m).startsWith('fade_')) { if (!TEX[m]) TEX[m] = fadeCanvas(m); MAT_SHADER[m] = { shader: 'ksPerPixelAT', alpha: true, blend: true }; } // v15: franjas de fundido; test170 (Lucas: 'se ve una línea donde cortan los colores'): mezcla alfa real, antes recorte binario al 50 %
   // detalle fino (ksMultilayer_fresnel_nm): esos materiales llevan máscara + detalle + normal del detalle en vez de su normal propio
   const extra = []; // [nombre, canvas, dxt]
@@ -8602,9 +8668,9 @@ async function buildKN5(R, slug, invert, opts) {
   const texUsed = (name, bytes) => { if (!TEXREFS || TEXREFS.has(name) || !bytes || bytes.length < 4096) return bytes; (S.texOptLog = S.texOptLog || []).push({ name, op: 'sin uso', antes: bytes.length + 'B', despues: '4x4' }); return canvasToDDS({ width: 4, height: 4, __raw: new Uint8ClampedArray(64) }, null, true); };
   w.i32(mats.length + nmats.length + extra.length);
   let tEx = EXPORT_PERF.t();
-  for (const [nm, cv, dxt] of extra) { if (EXPORT.isAborted()) throw new Error(EXPORT.active?.abortReason || 'Exportación cancelada'); const data = texUsed(nm, texOptApply(nm, canvasToDDS(cv, null, dxt))); w.i32(1); w.str(nm); w.i32(data.length); w.bytes(data); if ((prk = Core.yieldIfOver(t0k)) != null) { await prk; t0k = performance.now(); } }
+  for (const [nm, cv, dxt] of extra) { if (EXPORT.isAborted()) throw new Error(EXPORT.active?.abortReason || 'Exportación cancelada'); const data = texUsed(nm, texOptApply(nm, canvasToDDS(cv, null, dxt))); w.i32(1); w.str(nm); w.i32(data.length); w.bytes(data); if ((prk = Core.yieldIfOver(t0k)) != null) { memExpPaso('KN5: texturas extra'); await prk; t0k = performance.now(); } }
   if (tEx) { EXPORT_PERF.add('KN5 (armar)/texturas DDS (todas)/extra (ml_, refl_, mk_)', tEx); tEx = EXPORT_PERF.t(); }
-  for (const m of nmats) { if (EXPORT.isAborted()) throw new Error(EXPORT.active?.abortReason || 'Exportación cancelada'); const nm = normalOf(m), data = texUsed(m + '_nm.dds', texOptApply(m + '_nm.dds', canvasToDDS(nm, null, m === 'fade_hielo' || m.startsWith('rs_') || (PISO_NM[m] != null && !!(pisoFoto(m) || m === 'mud'))))); w.i32(1); w.str(m + '_nm.dds'); w.i32(data.length); w.bytes(data); if ((prk = Core.yieldIfOver(t0k)) != null) { await prk; t0k = performance.now(); } }
+  for (const m of nmats) { if (EXPORT.isAborted()) throw new Error(EXPORT.active?.abortReason || 'Exportación cancelada'); const nm = normalOf(m), data = texUsed(m + '_nm.dds', texOptApply(m + '_nm.dds', canvasToDDS(nm, null, m === 'fade_hielo' || m.startsWith('rs_') || (PISO_NM[m] != null && !!(pisoFoto(m) || m === 'mud'))))); w.i32(1); w.str(m + '_nm.dds'); w.i32(data.length); w.bytes(data); if ((prk = Core.yieldIfOver(t0k)) != null) { memExpPaso('KN5: mapas normales'); await prk; t0k = performance.now(); } }
   if (tEx) EXPORT_PERF.add('KN5 (armar)/texturas DDS (todas)/mapas normales _nm', tEx);
   for (const m of mats) {
     if (EXPORT.isAborted()) throw new Error(EXPORT.active?.abortReason || 'Exportación cancelada');
@@ -8619,7 +8685,7 @@ async function buildKN5(R, slug, invert, opts) {
     const SEAS = ($('#season') && $('#season').value) || 'summer', dataS = /^(tree|leaves|leavesb|leavesc|usnea|lenga|line|water|puddle|puddle_barro|people|bsign|senal)$/.test(m) ? dataW : ddsSeason(dataW, SEAS);
     const dataO = texUsed(m + '.dds', texOptApply(m + '.dds', dataS)); w.i32(1); w.str(m + '.dds'); w.i32(dataO.length); w.bytes(dataO); sbFullEnd(sbSt);
     if (tTx2) EXPORT_PERF.add('KN5 (armar)/texturas DDS (todas)/material ' + perfClase(m), tTx2);
-    if ((prk = Core.yieldIfOver(t0k)) != null) { await prk; t0k = performance.now(); }
+    if ((prk = Core.yieldIfOver(t0k)) != null) { memExpPaso('KN5: texturas de materiales'); await prk; t0k = performance.now(); }
   }
   kl('texturas DDS (todas)');
   if (prof) EXPORT.mark('kn5_textures', { textures: mats.length + nmats.length + extra.length, bytes: w.size });
@@ -8629,12 +8695,13 @@ async function buildKN5(R, slug, invert, opts) {
   kl('materiales');
   // nodos: raíz con las mallas y los puntos de salida/tiempo
   const empties = opts && opts.noEmpties ? [] : R.spawnList; // con layouts los puntos de salida van en un .kn5 chico por layout
-  w.i32(1); w.str(slug); w.i32(meshes.length + empties.length); w.u8(1);
+  w.i32(1); w.str(slug); w.i32(nMallas + empties.length); w.u8(1);
   for (const v of [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]) w.f32(v);
-  const nodeNames = kn5NodeNames(meshes, empties.map(e => e[0])); let nodeIx = 0; // Fase 3: nombres de nodo únicos (SIDEVIS repetidos)
-  for (const m of meshes) {
+  const nodeNames = kn5NodeNames(nombres.map(name => ({ name })), empties.map(e => e[0])); let nodeIx = 0; nombres.length = 0; // Fase 3: nombres de nodo únicos (SIDEVIS repetidos)
+  const uniones = { n: 0 };
+  for (const m of kn5Piezas(src, uvT, nChunk)) { // FASE3 §10: cada pieza se arma, se escribe y se suelta
     if (EXPORT.isAborted()) throw new Error(EXPORT.active?.abortReason || 'Exportación cancelada');
-    const N = seamN.get(m) || Core.computeNormals(m);
+    const N0 = Core.computeNormals(m), N = GROUND(m) ? kn5NormalesUnion(m, N0, U, uniones) : kn5NormalesPlanas(N0); // planas: x y z seguidos
     w.i32(2); w.str(nodeNames[nodeIx++]); w.i32(0); w.u8(1);
     const photoUv = EXPORT_MATERIAL_MODE === 'photo' && (m.mat.startsWith('rs_') /* test191: sb_* con su UV de banda */ || ((m.mat === 'grass' || m.mat === 'side_c') && TALUD_DDS) || (TF_SOIL_EXPORT.has(m.mat) && !(m.mat === 'mud' && m.ds && m.ds.length === m.v.length) /* chunk/splitMesh conservan ds (no road) */)); // 12/12: el barro del camino usa su UV de 4 m (surfGenUV), no la del ripio (8 m)
     // test43 (Lucas: 'un tono más oscuro a la izquierda y otro a la derecha'): el bombeo de la calzada inclina las normales ±2–3°
@@ -8646,7 +8713,9 @@ async function buildKN5(R, slug, invert, opts) {
     w.i32(m.v.length);
     let mnx = Infinity, mny = Infinity, mnz = Infinity, mxx = -Infinity, mxy = -Infinity, mxz = -Infinity;
     for (let i = 0; i < m.v.length; i++) {
-      const v = m.v[i], n0 = N[i], n = flatN && !(wallMat && n0[2] < 0.85) ? (() => { const a0 = n0[0], a1 = n0[1], a2 = n0[2] + 4, L = Math.hypot(a0, a1, a2) || 1; return [a0 / L, a1 / L, a2 / L]; })() : n0, X = v[0], Y = v[2], Z = -v[1], nx = n[0], ny = n[2], nz = -n[1];
+      const v = m.v[i], n00 = N[3 * i], n01 = N[3 * i + 1], n02 = N[3 * i + 2]; let q0 = n00, q1 = n01, q2 = n02;
+      if (flatN && !(wallMat && n02 < 0.85)) { const a2 = n02 + 4, L = Math.hypot(n00, n01, a2) || 1; q0 = n00 / L; q1 = n01 / L; q2 = a2 / L; }
+      const X = v[0], Y = v[2], Z = -v[1], nx = q0, ny = q2, nz = -q1;
       if (X < mnx) mnx = X; if (X > mxx) mxx = X; if (Y < mny) mny = Y; if (Y > mxy) mxy = Y; if (Z < mnz) mnz = Z; if (Z > mxz) mxz = Z;
       w.f32(X); w.f32(Y); w.f32(Z); w.f32(nx); w.f32(ny); w.f32(nz);
       // v8b/v9: UV de mundo / 2 m para la calzada, igual que UV_DIFFUSE_2 en rbr_construir.py.
@@ -8672,11 +8741,11 @@ async function buildKN5(R, slug, invert, opts) {
     // El follaje alfa (normales de volumen, hoy se ve bien) no se toca.
     const flipWinding = !(MAT_SHADER[m.mat] || {}).alpha;
     for (const f of m.f) {
-      const va = m.v[f[0]], vb = m.v[f[1]], vc = m.v[f[2]], na = N[f[0]], nb = N[f[1]], nc = N[f[2]];
+      const va = m.v[f[0]], vb = m.v[f[1]], vc = m.v[f[2]], ia = 3 * f[0], ib = 3 * f[1], ic = 3 * f[2];
       const e1x = vb[0] - va[0], e1y = vb[2] - va[2], e1z = va[1] - vb[1];
       const e2x = vc[0] - va[0], e2y = vc[2] - va[2], e2z = va[1] - vc[1];
       const wx = e1y * e2z - e1z * e2y, wy = e1z * e2x - e1x * e2z, wz = e1x * e2y - e1y * e2x;
-      const sx = na[0] + nb[0] + nc[0], sy = na[2] + nb[2] + nc[2], sz = -na[1] - nb[1] - nc[1];
+      const sx = N[ia] + N[ib] + N[ic], sy = N[ia + 2] + N[ib + 2] + N[ic + 2], sz = -N[ia + 1] - N[ib + 1] - N[ic + 1];
       if (flipWinding && wx * sx + wy * sy + wz * sz < 0) { w.u16(f[0]); w.u16(f[2]); w.u16(f[1]); }
       else { w.u16(f[0]); w.u16(f[1]); w.u16(f[2]); }
     }
@@ -8686,7 +8755,7 @@ async function buildKN5(R, slug, invert, opts) {
     let rad = 0; for (const v of m.v) rad = Math.max(rad, Math.hypot(v[0] - cx, v[2] - cy, -v[1] - cz));
     w.f32(cx); w.f32(cy); w.f32(cz); w.f32(rad);
     w.u8(1);
-    if ((prk = Core.yieldIfOver(t0k)) != null) { await prk; t0k = performance.now(); }
+    if ((prk = Core.yieldIfOver(t0k)) != null) { memExpPaso('KN5: mallas'); await prk; t0k = performance.now(); }
   }
   for (const [name, p, f] of empties) {
     if (EXPORT.isAborted()) throw new Error(EXPORT.active?.abortReason || 'Exportación cancelada');
@@ -8697,8 +8766,9 @@ async function buildKN5(R, slug, invert, opts) {
     for (const v of [fz, 0, -fx, 0, 0, 1, 0, 0, fx, 0, fz, 0, p[0], p[2], -p[1], 1]) w.f32(v);
   }
   kl('mallas (vértices, caras)');
-  if (prof) EXPORT.mark('kn5_nodes', { nodes: 2 + meshes.length + (empties ? empties.length : 0), bytes: w.size });
-  EXPORT.mark('kn5_serialized', { bytes: w.size, meshes: meshes.length, materials: mats.length });
+  log(`Normales: ${uniones.n.toLocaleString()} vértices de unión suavizados entre ${nG} mallas de suelo.`);
+  if (prof) EXPORT.mark('kn5_nodes', { nodes: 2 + nMallas + (empties ? empties.length : 0), bytes: w.size });
+  EXPORT.mark('kn5_serialized', { bytes: w.size, meshes: nMallas, materials: mats.length });
   const blob = w.blob();
   w.reset();
   kl('blob');

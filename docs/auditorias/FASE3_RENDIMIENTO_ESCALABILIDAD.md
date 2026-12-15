@@ -202,3 +202,38 @@ Base de la página cargada ~125 MB. Vivo de pico al generar: `dbcfc33` ≈ 415 M
 ### Pendiente
 - Lo que queda es geometría en arreglos de JS (`v`, `uv`, `f` de a un arreglo por vértice/cara: ~48/40/36 B en Chrome): matas y piedras en arreglos tipados bajaría otro ~15 %, pero hay ~170 lugares que leen `m.v[i][k]` (no es localizado).
 - Medir en la PC: latidos de `perf3_5km` y `perf3_8km` con este código y la línea «Bosque según satélite» de esa corrida.
+
+## 10. Memoria de EXPORTAR (FASE3-10, 15/12/2026)
+Evidencia en la PC (Chrome headless real, tope `jsHeapSizeLimit` 4 396 MB, código `831ff57`): 5 km OK (17 min); 8 km exportó en 25,9 min con el heap en 4,3–4,6 GB durante la exportación (justo); 20 km (perfil liviano) terminó de generar con ~4,8 GB en la vegetación y en la **exportación** el heap subió a 5,3 GB y la pestaña quedó congelada (GC al límite).
+
+### Qué mide «heap»
+`performance.memory.usedJSHeapSize` **incluye los ArrayBuffer** (medido en Chrome: un `Uint8Array` de 300 MB sube lo usado 300 MB). Por eso la PC vio 5,3 GB con un tope de 4,4 GB: el tope es del montículo de V8 (arreglos y objetos de JS); lo que congela es ese montículo lleno. Los arreglos tipados (texturas, Blobs leídos, la vista 3D de Three.js) suman a lo «usado» pero no al tope. El control de memoria compara lo usado contra el tope: es conservador.
+
+### Qué sube durante la exportación (`perf3_2km`, 2,79 M vértices, 456 mallas; nube, GC forzado en cada marca y cada ~1,5 s en los puntos donde cede el hilo)
+| Etapa (vivo, MB) | `831ff57` | FASE3-10 |
+|---|---|---|
+| Al empezar (lo generado) | 787 | 787 |
+| Paquete RBR: OBJ / texturas `rs_` (pico) | 964 / 1 095 | 964 / 1 095 |
+| KN5: partir piezas + normales de unión (pico) | 1 062 | 993 |
+| KN5: texturas DDS (marca) | 910 | 849 |
+| KN5: nodos (marca) | 1 008 | 897 |
+| Checkpoint (SHA-256 por trozos de 8 MB) | 1 133 | 1 137 |
+| Pico sin GC forzado (`ux01` / `perf3_1km` / `perf3_2km`) | 895 / 1 494 / 2 470 | 1 058 / 1 520 / 1 477 (con GC c/1 s: 1 209 → 1 192) |
+
+Retenedores del KN5 en `831ff57`: (a) la cadena `chunkMesh → partVisMesh → splitMesh` armaba las copias de TODAS las piezas (caras nuevas `[a,b,c]` y arreglos de referencias) y quedaban vivas durante texturas y nodos; (b) las normales de unión: un `Map` con clave de texto y un arreglo por posición + un arreglo `[x,y,z]` por vértice de suelo (`seamN`), todo vivo hasta el final. El paquete RBR (`rbrBakeChan`, DDS) y el checkpoint suben sobre todo ArrayBuffer (no el tope de V8) y son transitorios. La vista previa (BufferGeometry, Float32Array) también es ArrayBuffer: no se libera al exportar (la vista 3D tiene que seguir andando).
+
+### Cambios
+1. **Control de memoria en la exportación** (`MEMEXP`, `memExpPaso`/`memExpRazon`): mismo criterio que generar (`vigiaMemoria`: 92 % sostenido 1,5 s o 97 % enseguida), en KN5 (piezas, uniones, texturas extra/normales/materiales, mallas), paquete RBR (cada parte del OBJ, cada textura), cada entrada del ZIP y dentro del escritor (`ZipStreamWriter.defaultAbortCheck`). Corta con «…se cortó la exportación para que no se cuelgue… (etapa: KN5: mallas)»; si el KN5 ya estaba armado queda el checkpoint para reanudar el ZIP. **Antes de exportar** `EXPORTKIT.memoriaExportar` estima el pico = usado + 150 MB + 160 MB/km (lo que subió lo vivo en `perf3_2km`, extrapolado: estimación) y avisa en el log si pasa el 92 % del tope.
+2. **KN5 sin todas las piezas a la vez**: `kn5Piezas` da las piezas de a una malla de origen (mismos números de `SPLIT_N`: un contador para `chunkMesh` y otro para `splitMesh` que arranca donde terminan los de `chunkMesh`, como en la cadena). Primera pasada: nombres, materiales, controles (SIDEVIS, finitos) y suma de normales de unión; segunda pasada (nodos): arma cada pieza, la escribe y la suelta. Las sumas van en `kn5SumaUniones` (tabla con direccionamiento abierto en arreglos tipados, 40 B por casilla, mismas claves `round(x·50)` y mismo orden de suma) y las normales de cada pieza en un `Float64Array` (`kn5NormalesUnion`/`kn5NormalesPlanas`): mismos valores bit a bit (test contra el código anterior).
+3. **Perfil liviano escalonado (> 10 km solamente)**: matas de pasto 3D y piedras 3D (≈ 75 % de los vértices: 1,32 M + 0,79 M de 2,79 M a 2 km) al 40 % × 10/km: la cantidad total queda como la de 10 km (20 km → 20 %, 30 km → 13 %). Se avisa en el log al generar. Hasta 10 km no cambia nada.
+
+**Mismo KN5** (exportación completa, escritura a disco simulada): `ux01` `879ed37a…ee326a` (144 020 684 B, dos exportaciones seguidas iguales), `perf3_1km` `d69d4c1e…894464` (214 597 041 B) y `perf3_2km` `8c7c1c4f…cbdaab` (360 377 852 B), iguales a `831ff57`. Verificado también con la compilación final (FASE3-10 completo): `ux01` ×2 y `perf3_1km` iguales; con `performance.memory` simulado al 98 % en el KN5 la exportación de `ux01` cortó con «…se cortó la exportación… (etapa: KN5: normales de uniones)» sin colgarse. Nota: una de tres corridas de `831ff57` con `ux01` dio otro SHA (`2591c101…`, también otro tamaño de ZIP): no determinismo previo de la generación con red grabada, no de este cambio.
+
+### Estimación para 8 y 20 km (lineal desde 2 km; NO medida en la PC)
+- Lo que agrega el KN5 a lo vivo bajó de ~135 a ~100 MB/km (y en el montículo de V8 más: las normales y sumas pasaron a arreglos tipados). Lo que más sube ahora es el paquete RBR y el checkpoint (~150 MB/km, mayormente ArrayBuffer transitorios).
+- **8 km**: en la PC el pico fue 4,3–4,6 GB «usado»; con FASE3-10 se espera ~0,3 GB menos en el KN5 → ~4,0–4,3 GB (entra, con menos riesgo de GC al límite). Si igual se acerca, ahora corta con mensaje en vez de colgar.
+- **20 km**: el perfil escalonado saca ~4,2 M de vértices de matas y piedras (de ~15 M a ~11 M; ~0,8 GB menos de geometría viva) y el KN5 ~0,7 GB menos de pico. Estimado: generar ~3,5–4,0 GB, exportar ~3,8–4,3 GB usado: justo bajo el tope; el aviso previo lo va a mostrar y, si no entra, corta con la etapa en vez de congelar. Hay que medirlo en la PC.
+
+### Pendiente
+- `performance.memory` sin `--enable-precise-memory-info` según la documentación de Chrome se redondea y se actualiza con poca frecuencia (no verificado acá): en un navegador normal el vigía (generar y exportar) puede reaccionar tarde. Medir en la PC con un Chrome común.
+- Medir en la PC 8 y 20 km con este código (latidos por minuto, línea «Perfil liviano…» del log).
