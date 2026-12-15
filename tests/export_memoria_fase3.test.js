@@ -4,6 +4,7 @@
 // 2) La suma de normales de las uniones pasó de un Map con clave de texto a una tabla en arreglos tipados (kn5SumaUniones +
 //    kn5NormalesUnion): mismas normales, bit a bit, que el cálculo anterior (copiado abajo como referencia).
 // 3) kn5MeshFinite acepta normales planas (Float64Array) con el mismo corte.
+// 4) Perfil liviano arriba de 10 km (largoSet): matas y piedras 3D escalonadas; hasta 10 km no cambia.
 // Todo con las funciones reales de src/app.js y src/exportkit.js, sin navegador.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -107,3 +108,18 @@ test('kn5NormalesPlanas y kn5MeshFinite con normales planas: mismo corte que con
   assert.throws(() => K.kn5MeshFinite(quad, K.kn5NormalesPlanas([[0, 0, 1], null, [0, 0, 1], [0, 0, 1]]), false), /TREES_4.*normal no finita en el vértice 1/);
 });
 
+test('perfil liviano: hasta 10 km no cambia nada; arriba, matas y piedras 3D al 40 % × 10/km (total como 10 km) y se avisa', () => {
+  const ini = src.indexOf('const MAX_KM = 60, WARN_KM = 10;'), fin = src.indexOf('function kmCheck(km)');
+  assert.ok(ini > 0 && fin > ini, 'falta el bloque del perfil liviano');
+  const P = new Function(src.slice(ini, fin) + '\nreturn { LARGO, largoSet, largoTexto, WARN_KM };')();
+  for (const km of [0, 0.47, 1, 5, 8, 10]) {
+    const L = P.largoSet(km); assert.equal(L.on, false); assert.equal(L.tuft, 1); assert.equal(L.stones, 1); assert.equal(P.largoTexto(L), '', km + ' km no avisa');
+  }
+  for (const km of [10.01, 12, 20, 30, 60]) {
+    const L = P.largoSet(km); assert.equal(L.on, true);
+    assert.ok(L.tuft <= 0.4 && L.tuft > 0, km + ' km: ' + L.tuft); assert.equal(L.stones, L.tuft);
+    assert.ok(Math.abs(L.tuft * km - 0.4 * P.WARN_KM) < 1e-9, 'la cantidad total queda como la de 10 km');
+    const t = P.largoTexto(L); assert.match(t, /Perfil liviano/); assert.match(t, new RegExp(Math.round(L.tuft * 100) + ' %'));
+  }
+  assert.equal(P.largoSet(20).tuft, 0.2);
+});

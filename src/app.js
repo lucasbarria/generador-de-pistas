@@ -233,8 +233,13 @@ async function refreshRoute() {
 const MAX_KM = 60, WARN_KM = 10;
 // Perfil «tramo largo» (Lucas 10/12: tramos de 20–50 km; acepta menos detalle en costados y menos piedritas/matas 3D):
 // por encima de WARN_KM las bandas de costado se exportan a 256×4096 (en vez de 512×8192) y piedras y matas en 3D van al 40 %.
+// FASE3 §10 (15/12/2026; en la PC 20 km llegó al tope de memoria ya al generar: ~4,8 GB en la vegetación): escalonado más fuerte
+// SOLO por encima de WARN_KM. Las matas de pasto 3D y las piedras 3D son ~75 % de los vértices de un tramo (2 km: 1,32 M de matas
+// y 0,79 M de piedras de 2,79 M); arriba de 10 km su densidad es 40 % × 10/km: la CANTIDAD total queda como la de 10 km con el
+// perfil liviano (20 km → 20 %, 30 km → 13 %) en vez de crecer con el largo. Hasta 10 km no cambia nada (1 = todo).
 const LARGO = { on: false, km: 0, stones: 1, tuft: 1, SB: { NU: 256, NV: 4096 } };
-function largoSet(km) { LARGO.km = km; LARGO.on = km > WARN_KM; LARGO.stones = LARGO.on ? 0.4 : 1; LARGO.tuft = LARGO.on ? 0.4 : 1; return LARGO; }
+function largoSet(km) { LARGO.km = km; LARGO.on = km > WARN_KM; const f = LARGO.on ? 0.4 * Math.min(1, WARN_KM / km) : 1; LARGO.stones = f; LARGO.tuft = f; return LARGO; }
+const largoTexto = L => L.on ? `Perfil liviano (${L.km.toFixed(1).replace('.', ',')} km, más de ${WARN_KM} km): costados con menos detalle (bandas 256×4096) y matas de pasto y piedras 3D al ${Math.round(L.tuft * 100)} % (en total, las mismas que un tramo de ${WARN_KM} km). Hasta ${WARN_KM} km se genera con todo el detalle.` : '';
 function kmCheck(km) {
   const el = $('#kmWarn'); if (!el) return;
   if (km > MAX_KM) { el.style.display = 'block'; el.style.background = '#7f1d1d'; el.style.color = '#fff';
@@ -3303,7 +3308,7 @@ async function generate() {
   try { await REFS.load(); } catch (e) { }
   if (S.mode === 'route' && S.routeGeom && S.routeGeom.length > 1) { const km = routeLen(); kmCheck(km);
     if (km > MAX_KM) throw new Error(`El recorrido mide ${km.toFixed(1)} km y el máximo es ${MAX_KM} km por tramo: más largo, el navegador se queda sin memoria y se tilda. Acortalo o dividilo en dos tramos.`);
-    largoSet(km); { const mm = memJS(), mg = mm && EXPORTKIT.memoriaGenerar({ km, limiteMB: mm.limiteMB }); if (mg && mg.nivel === 'aviso') log(mg.texto, 'warn'); }
+    largoSet(km); if (LARGO.on) log(largoTexto(LARGO), 'warn'); { const mm = memJS(), mg = mm && EXPORTKIT.memoriaGenerar({ km, limiteMB: mm.limiteMB }); if (mg && mg.nivel === 'aviso') log(mg.texto, 'warn'); }
     if (km > WARN_KM) log(`Tramo largo (${km.toFixed(1)} km): perfil liviano (costados 256×4096, piedritas y matas 3D al 40 %). Puede tardar unos ${Math.ceil(km * 0.25)} min en generar y más en exportar. No cierres la pestaña.`); }
   else largoSet(0);
   aplicarVariante(); autoRegion();
