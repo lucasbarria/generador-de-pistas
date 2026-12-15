@@ -259,9 +259,11 @@ const Core = (() => {
   // lazos largos). buildRoute la corre entera de una (editor, tests: igual que antes); buildRouteAsync suelta el hilo cada ~ms
   // para que la pestaña no se congele (a 5 km eran ~10–15 s seguidos). El resultado es el mismo objeto con los mismos valores.
   function buildRoute(o) { const g = buildRouteG(o); let r; while (!(r = g.next()).done); return r.value; }
-  async function buildRouteAsync(o, onYield, ms = 40) {
-    const g = buildRouteG(o); let r, t0 = performance.now();
-    while (!(r = g.next()).done) if (performance.now() - t0 > ms) { if (onYield) onYield(r.value); await new Promise(res => setTimeout(res, 0)); t0 = performance.now(); }
+  // paso (opcional, 15/12, editor 3D): envuelve cada tramo sincrónico (paso(() => g.next())); el editor lo usa para que la cuenta
+  // vea siempre la misma copia de las ediciones aunque el usuario siga editando mientras tanto. No cambia la cuenta.
+  async function buildRouteAsync(o, onYield, ms = 40, paso) {
+    const g = buildRouteG(o), next = paso ? () => paso(() => g.next()) : () => g.next(); let r, t0 = performance.now();
+    while (!(r = next()).done) if (performance.now() - t0 > ms) { if (onYield) onYield(r.value); await new Promise(res => setTimeout(res, 0)); t0 = performance.now(); }
     return r.value;
   }
   function* buildRouteG(o) {
@@ -299,6 +301,7 @@ const Core = (() => {
       return (a - b) / 30;
     });
     CS = smooth1D(smooth1D(CS, 8, closed), 8, closed);
+    yield 'perfil'; // 15/12: el perfil (también el de profileOnly del editor) cede el hilo entre pasos; la cuenta no cambia
     // pendiente de cada lado por separado (+ = el terreno sube al alejarse del camino): camino entre cerros, ladera, terraplén.
     // Se mide entre 10 y 28 m del eje: las dos muestras caen en el mismo tipo de cobertura, así la altura de las copas se cancela.
     // off = cuánto se aparta el modelo de elevación de ese plano a 10 m (sesgo de las copas), para restarlo cerca del camino.
@@ -309,6 +312,7 @@ const Core = (() => {
         const a = o.height(p[0] + sd * nx * 10, p[1] + sd * ny * 10), b = o.height(p[0] + sd * nx * 28, p[1] + sd * ny * 28), sl = (b - a) / 18;
         (sd > 0 ? SLL : SLR).push(sl); (sd > 0 ? OFL : OFR).push(a - (h0 + sl * 10));
       }
+      if ((i & 255) === 255) yield 'perfil';
     }
     const clampS = A => smooth1D(smooth1D(A, 8, closed), 8, closed).map(v => Math.max(-0.6, Math.min(0.6, v)));
     SLL = clampS(SLL); SLR = clampS(SLR); OFL = smooth1D(OFL, 8, closed); OFR = smooth1D(OFR, 8, closed);
@@ -317,6 +321,7 @@ const Core = (() => {
     if (o.onCurv) o.onCurv(K, dist, step, closed, total); // Etapa 5: curvas detectadas (banco de ripio, huellas que cortan la curva)
     let hs = raw; const r = Math.max(1, Math.round((o.hSmooth || 0) / step / 2));
     for (let p = 0; p < 3; p++) hs = smooth1D(hs, r, closed, false);
+    yield 'perfil';
     if (o.smoothSecs && o.smoothSecs.length) {
       let strong = hs; for (let p = 0; p < 4; p++) strong = smooth1D(strong, Math.max(8, r * 3), closed, false);
       const fe = 15;
@@ -339,6 +344,7 @@ const Core = (() => {
     const offF = typeof o.offsetFinoAt === 'function' ? o.offsetFinoAt : o.offsetAt;
     const OFFF = !offF ? null : offF === o.offsetAt ? OFF : dist.map(d => offF(d)), hayFino = !!(OFFF && OFFF.some(v => Math.abs(v) > 1e-6));
     if (OFF) hs = hs.map((h, i) => h + OFF[i]);
+    yield 'perfil';
     // LAM[i] = cuánto de la edición puntual sobrevive en la estación i después de aplanar / pendiente / tramo elevado (0–1)
     let LAM = null;
     if (o.levelApply) { const hsOff = hs; hs = o.levelApply(dist, hsOff); // aplanar / pendiente constante (después de las demás ediciones de altura)
@@ -362,6 +368,7 @@ const Core = (() => {
     });
     SL = smooth1D(smooth1D(SL, 4, closed), 4, closed);
     const SURF = dist.map((d, i) => o.surfaceAt ? o.surfaceAt(d, hs[i]) : 'ROAD');
+    yield 'perfil';
     const segCount = closed ? n : n - 1;
     // ===== TAREA F1 · BOMBEO REAL 2–4 % (por tramo, con semilla) =====
     // El eje (C) y el ancho (W) NO cambian: cambia la altura transversal. El centro queda en hs[i];
@@ -889,7 +896,8 @@ const Core = (() => {
       const Rr = (o.terrRes || 4) * 0.95; pts.push([xe + F, tg(xe + F) + 0.02], [xe + F + Rr, tg(xe + F + Rr) - 0.12]);
       return { pts, xe: xe + F, clear, Dd, sl, E, ckh };
     };
-    const SPr = []; for (let i = 0; i < n; i++) SPr.push([sideProf(i, 1), sideProf(i, -1)]);
+    yield 'perfil';
+    const SPr = []; for (let i = 0; i < n; i++) { SPr.push([sideProf(i, 1), sideProf(i, -1)]); if ((i & 63) === 63) yield 'perfil'; }
     // F1: suavizado longitudinal de los 10 puntos del perfil (binomial 1-2-1, ±2 m). Quita el
     // aliasing del ruido del cordón y de los límites A/B/C/D sin tocar el borde [0, edge] ni
     // los factores de corte CF (la física sigue basada en los mismos puntos que se dibujan).
@@ -922,6 +930,7 @@ const Core = (() => {
       for (let k = 1; k < out.length; k++) if (out[k][0] < out[k - 1][0] + 0.04) out[k][0] = out[k - 1][0] + 0.04;
       return { ...p, pts: out, xe: out[out.length - 1][0], clear: out[3][0] };
     }));
+    yield 'perfil';
     const CKL = SP.map(p => p[0].ckh), CKR = SP.map(p => p[1].ckh);
     const routeSegs = () => {
       const segs = [];

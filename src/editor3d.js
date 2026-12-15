@@ -243,14 +243,53 @@ function edBar() {
 // ---------- actualización en vivo ----------
 // recalcula el camino con las ediciones actuales. Si solo cambiaron alturas o peralte, mueve los vértices
 // existentes (rápido); si cambió el trazado, el ancho o la superficie, rearma solo las mallas del camino.
+// 15/12 (FASE3 §6, «el editor 3D sigue usando buildRoute sincrónica: ~10 s trabado a 5 km»): el camino se rehace con
+// Core.buildRouteAsync, que suelta el hilo cada ~40 ms y avisa la etapa. La cuenta corre sobre una COPIA de las ediciones
+// (S.edits se cambia por la copia solo dentro de cada paso sincrónico), así lo que el usuario siga editando mientras tanto no
+// se mezcla. Al terminar, si llegó otro pedido o las ediciones ya no son las de la copia, el resultado se descarta y se arma
+// de nuevo con lo último (la última gana). Aplicar el resultado (mover vértices, cambiar mallas) es sincrónico, como antes.
+// liveRoute() devuelve una promesa (true = cambió el camino); liveCommit() espera a que no quede nada rehaciéndose.
+ED.rb = { run: null, again: false, commit: null, ms: 40, aplicadas: 0 };
+const edSame = (a, b, eps) => { if (a.length !== b.length) return false; for (let i = 0; i < a.length; i++) if (Math.abs(a[i] - b[i]) > eps) return false; return true; };
+const edSecSig = E => JSON.stringify(E.filter(e => e.kind === 'section' || e.kind === 'floor' || e.kind === 'bank' || e.kind === 'piso')); // la sección cambia cunetas y taludes: hay que rehacer los costados
+const ED_ETAPA = { perfil: 'perfil', eje: 'eje', tramos: 'tramos', secciones: 'secciones', relieve: 'relieve', franjas: 'franjas', 'cordón': 'cordón', huellas: 'huellas', cierre: 'cierre' };
+function edRbProg(et) { if (ED.drag) return; const t = 'Rehaciendo el camino… (' + (ED_ETAPA[et] || et) + ')'; ED.rb.txt = t; if (typeof $ === 'function' && $('#vhint')) edHint(t); }
+function edRbProgFin() { if (ED.rb.txt && typeof $ === 'function') { const h = $('#vhint'); if (h && h.textContent === ED.rb.txt) edHint(''); } ED.rb.txt = null; }
+// arma (sin aplicar) el camino para las ediciones de este momento. null = no hay nada que rehacer o el resultado cambió por
+// otro lado (regenerado); 'otra' = cambiaron las ediciones mientras se armaba: hay que volver a armar.
+async function liveRouteCalc() {
+  const R = S.result, L = S.live, B = S.base; if (!R || !L || R.mode !== 'route') return null;
+  const old = R.res, o = R.o, txt = JSON.stringify(S.edits), copia = JSON.parse(txt);
+  const paso = fn => { const vivo = S.edits; S.edits = copia; try { return fn(); } finally { S.edits = vivo; } };
+  const vigente = () => S.result === R && S.live === L && R.res === old;
+  const args = paso(() => ({ ...L.routeArgs, ...editFns(o, S.lastTotal, B.closed), cache: L.cache }));
+  const prof = await Core.buildRouteAsync({ ...args, profileOnly: true }, edRbProg, ED.rb.ms, paso);
+  if (!vigente()) return null; if (ED.rb.again || JSON.stringify(S.edits) !== txt) return 'otra';
+  const secSig = edSecSig(copia);
+  const fast = prof.C === old.C && edSame(prof.W, old.W, 1e-6) && prof.SURF.every((k, i) => k === old.SURF[i]) && secSig === (L.secSig || '[]');
+  let nr = null;
+  if (!fast) { nr = await Core.buildRouteAsync(args, edRbProg, ED.rb.ms, paso); if (!vigente()) return null; if (ED.rb.again || JSON.stringify(S.edits) !== txt) return 'otra'; }
+  return { prof, nr, fast, secSig };
+}
 function liveRoute() {
-  const R = S.result, L = S.live, B = S.base; if (!R || !L || R.mode !== 'route') return false;
-  const old = R.res, o = R.o;
-  const args = { ...L.routeArgs, ...editFns(o, S.lastTotal, B.closed), cache: L.cache };
-  const prof = Core.buildRoute({ ...args, profileOnly: true });
-  const same = (a, b, eps) => { if (a.length !== b.length) return false; for (let i = 0; i < a.length; i++) if (Math.abs(a[i] - b[i]) > eps) return false; return true; };
-  const secSig = JSON.stringify(S.edits.filter(e => e.kind === 'section' || e.kind === 'floor' || e.kind === 'bank' || e.kind === 'piso')); // la sección cambia cunetas y taludes: hay que rehacer los costados
-  const fast = prof.C === old.C && same(prof.W, old.W, 1e-6) && prof.SURF.every((k, i) => k === old.SURF[i]) && secSig === (L.secSig || '[]');
+  const Q = ED.rb; Q.again = true;
+  if (Q.run) return Q.run;
+  Q.run = (async () => {
+    await null; // Q.run queda asignado antes de empezar: un pedido que llegue durante el primer paso se suma a esta corrida
+    let cambio = false;
+    try {
+      while (Q.again) { Q.again = false; const c = await liveRouteCalc(); if (c === 'otra') { Q.again = true; continue; } if (c) { cambio = liveRouteApply(c) || cambio; Q.aplicadas++; } }
+    } catch (e) { Q.again = false; Q.run = null; edRbProgFin(); liveFail(e); return false; }
+    Q.run = null; edRbProgFin(); return cambio;
+  })();
+  return Q.run;
+}
+// espera a que no quede ninguna reconstrucción en curso (también las que se pidan mientras tanto)
+async function edRouteIdle() { while (ED.rb.run) await ED.rb.run; }
+function liveFail(e) { console.error(e); log('La edición en vivo falló (' + (e && e.message) + '); regenero todo.', 'err'); applyEdits(); }
+function liveRouteApply(c) {
+  const R = S.result, L = S.live, B = S.base;
+  const old = R.res, prof = c.prof, fast = c.fast, secSig = c.secSig;
   L.secSig = secSig;
   let i0 = Infinity, i1 = -1;
   if (fast) {
@@ -271,7 +310,7 @@ function liveRoute() {
     for (const k of ['hs', 'SL', 'W', 'SURF', 'DL', 'DR']) old[k] = prof[k];
     old.segs = prof.segs.concat(L.sideSegs);
   } else {
-    const nr = Core.buildRoute(args);
+    const nr = c.nr;
     if (nr.sideBands && typeof paintSideBands === 'function') { const miss = new Set(); for (const m of nr.meshes) if (m.sideVis && !TEX[m.mat]) miss.add(m.mat); if (miss.size) paintSideBands(nr, miss); } // bandas pintadas nuevas (al soltar se repinta el tramo tocado)
     // rango que cambió (por el principio y por el final) para saber qué terreno recalcular después
     let a = 0; const m0 = Math.min(nr.n, old.n);
@@ -280,7 +319,7 @@ function liveRoute() {
     while (b < m0 - a && (() => { const p = nr.n - 1 - b, q = old.n - 1 - b; return Math.abs(nr.C[p][0] - old.C[q][0]) < 1e-6 && Math.abs(nr.C[p][1] - old.C[q][1]) < 1e-6 && Math.abs(nr.hs[p] - old.hs[q]) < 1e-6 && Math.abs(nr.W[p] - old.W[q]) < 1e-6 && Math.abs(nr.SL[p] - old.SL[q]) < 1e-7; })()) b++;
     edDirty(old, a, old.n - 1 - b); i0 = a; i1 = nr.n - 1 - b;
     if (prof.C !== old.C) L.dirtyXY = true;
-    if (!same(prof.W, old.W, 1e-6)) L.dirtyXY = true;
+    if (!edSame(prof.W, old.W, 1e-6)) L.dirtyXY = true;
     const keep = R.meshes.filter(m => !m.route), oldRoute = R.meshes.filter(m => m.route);
     oldRoute.forEach(pvRemove);
     for (const k of ['zone', 'sideJ', 'bridges']) nr[k] = old[k];
@@ -319,9 +358,17 @@ function edMeshBB(m) {
 }
 const edHit = (bb, q) => bb.maxx >= q.minx && bb.minx <= q.maxx && bb.maxy >= q.miny && bb.miny <= q.maxy;
 // al soltar: laterales, terreno de la zona editada, objetos apoyados encima, agarre y notas
+// liveCommit: si hay un cambio pendiente o el camino se está rehaciendo, espera a que termine (una sola vez aunque lo pidan
+// varios) y recién ahí ajusta laterales, terreno y paneles. Sin nada en curso corre en el momento, como antes. Devuelve una promesa.
 function liveCommit() {
-  const R = S.result, L = S.live; if (!R || !L) return;
+  if (!S.result || !S.live) return Promise.resolve();
   if (ED.pending) { ED.pending = false; liveRoute(); }
+  if (!ED.rb.run) { liveCommitNow(); return Promise.resolve(); }
+  if (!ED.rb.commit) ED.rb.commit = edRouteIdle().then(() => { ED.rb.commit = null; try { liveCommitNow(); } catch (e) { liveFail(e); } });
+  return ED.rb.commit;
+}
+function liveCommitNow() {
+  const R = S.result, L = S.live; if (!R || !L) return;
   const r = R.res, B = S.base, routeSegs = r.segs.slice(0, r.segs.length - L.sideSegs.length);
   const q0 = L.dirty; L.dirty = null; const xy = L.dirtyXY; L.dirtyXY = false;
   if (q0 && r.sideBands && isFinite(q0.d0) && typeof paintSideBands === 'function') { const SB = r.SB || {}, SP = isFinite(SB.P) && SB.P > 0 ? SB.P : 100; const only = new Set(); for (let p = Math.floor((q0.d0 - 10) / SP); p <= Math.floor((q0.d1 + 10) / SP); p++) { only.add('sb_L_' + p); only.add('sb_R_' + p); } paintSideBands(r, only); }
@@ -398,7 +445,7 @@ function liveCommit() {
 }
 function edSchedule() {
   if (ED.pending) return; ED.pending = true;
-  requestAnimationFrame(() => { if (!ED.pending) return; ED.pending = false; liveRoute(); edRefresh(true); drawProfile(); });
+  requestAnimationFrame(() => { if (!ED.pending) return; ED.pending = false; liveRoute().then(() => { edRefresh(true); drawProfile(); }); });
 }
 // Etapa 5 · tipos de piso editados: se actualiza el modelo de pisos sin regenerar; la zona tocada (unión del antes y el después,
 // más el largo de la transición) se repinta al confirmar y la física/relieve salen de la malla del camino rehecha en vivo
@@ -412,8 +459,8 @@ function floorsSync(live) { banksSync(); if (!S.floorAuto || typeof RGMASK === '
 function editsChanged() {
   floorsSync(true);
   if (!S.live || !S.result || S.result.mode !== 'route' || !PV.byMesh) { applyEdits(); return; }
-  try { liveRoute(); liveCommit(); }
-  catch (e) { console.error(e); log('La edición en vivo falló (' + e.message + '); regenero todo.', 'err'); applyEdits(); }
+  try { liveRoute(); return liveCommit(); } // los dos esperan al camino rehecho; un error ahí también regenera todo (liveFail)
+  catch (e) { liveFail(e); }
 }
 
 // ---------- guardaganado: barras de hierro a lo ancho y postes en los costados ----------
@@ -758,7 +805,7 @@ function edEndDrag() {
   if (D.e.kind === 'shape' && Math.hypot(D.e.dx, D.e.dy) < 0.2) { S.edits.splice(S.edits.indexOf(D.e), 1); ED.active = null; }
   // si la selección era la de la edición, que la siga
   if (D.e.d0 !== undefined && D.e.kind !== 'raise' && D.e.kind !== 'profile') S.sel = { d0: D.e.d0, d1: D.e.d1 };
-  liveCommit(); selInfo();
+  liveCommit().then(() => selInfo());
 }
 function edLiveReadout() {
   const D = ED.drag; if (!D) return;
