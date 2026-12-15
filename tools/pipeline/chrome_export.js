@@ -69,6 +69,8 @@ function startServer(root, zipDir) {
 // corrida fallida filtra ~1 GB de RAM y la siguiente falla mas facil. Se hoistea al modulo para
 // que el catch lo mate SIEMPRE (el exit limpio ya lo hacia en su ruta normal).
 let _chrome = null;
+let _saliendo = false;
+function finalizar(code) { if (_saliendo) return; _saliendo = true; try { if (_chrome) _chrome.kill(); } catch (e) {} setTimeout(() => process.exit(code), 1500); }
 async function main() {
   const opt = args();
   const root = path.resolve(__dirname, '..', '..');
@@ -99,6 +101,10 @@ async function main() {
   ws.addEventListener('message', (ev) => { const data = ev.data;
     const msg = JSON.parse(data);
     if (msg.id && pending.has(msg.id)) { const p = pending.get(msg.id); pending.delete(msg.id); msg.error ? p.reject(new Error(JSON.stringify(msg.error))) : p.resolve(msg.result); }
+    // 15/12 (20 km colgado): si la página se cae (sin memoria) Runtime.evaluate no responde nunca → salir con error
+    if (msg.method === 'Inspector.targetCrashed' || msg.method === 'Target.targetCrashed' || (msg.method === 'Target.detachedFromTarget' && !_saliendo)) {
+      console.log('PAGINA CAIDA (' + msg.method + '): probablemente sin memoria'); finalizar(4);
+    }
   });
   const send = (method, params, sid) => new Promise((resolve, reject) => {
     const id = ++msgId;
@@ -112,7 +118,14 @@ async function main() {
   const page = targets.find(t => t.type === 'page');
   const { sessionId } = await send('Target.attachToTarget', { targetId: page.id, flatten: true });
   const S = (method, params) => send(method, params || {}, sessionId);
-  await S('Page.enable'); await S('Runtime.enable');
+  await S('Page.enable'); await S('Runtime.enable'); await S('Inspector.enable').catch(() => {});
+  // 15/12: tope total (timeout-ms + 10 min para cargar y generar) y latido cada 60 s con la última línea del log y la memoria
+  const topeTotal = (opt['timeout-ms'] || 1200000) + 600000, t0 = Date.now();
+  setTimeout(() => { console.log('TIEMPO AGOTADO: ' + Math.round(topeTotal / 60000) + ' min sin terminar'); finalizar(3); }, topeTotal).unref();
+  setInterval(async () => {
+    const r = await Promise.race([S('Runtime.evaluate', { expression: "(() => { const l = document.getElementById('log'); const t = l ? l.textContent.trim().split('\\n').pop() : ''; const m = performance.memory; return (m ? Math.round(m.usedJSHeapSize / 1e6) + '/' + Math.round(m.jsHeapSizeLimit / 1e6) + ' MB · ' : '') + t.slice(-160); })()", returnByValue: true }).catch(e => ({ e })), sleep(20000).then(() => null)]);
+    console.log('LATIDO ' + Math.round((Date.now() - t0) / 60000) + ' min · ' + (r === null ? 'la página no responde (20 s)' : r.e ? 'error ' + r.e.message : r.result && r.result.value));
+  }, 60000).unref();
   // test32 (Claude 1/12): esperar a que la APP este lista en vez de un sleep fijo de 8 s.
   // La pagina pesa ~22 MB: en maquinas cargadas (o con la red lenta para los <script> externos)
   // el boot tardaba mas que el sleep y loadProject/generate/runExportZip evaluaban contra una
@@ -162,6 +175,7 @@ async function main() {
     if (names.length) { console.log('ZIP:', path.join(outputDir, names[names.length - 1])); break; }
     await sleep(2000);
   }
+  _saliendo = true;
   ws.close();
   server.close();
   _chrome.kill();
