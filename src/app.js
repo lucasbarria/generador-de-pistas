@@ -8369,6 +8369,40 @@ function chunkMesh(m, size = 100) {
     return o;
   });
 }
+// Fase 3 (preflight perf3_5km/8km: «mallas visibles muy extendidas (no se descartan fuera de cámara)»: OBJECTS_ramas,
+// OBJECTS_pozos, OBJECTS_monticulos, ROCKS_side… r ≈ 1,8 km en 5 km y ≈ 3,3 km en 8 km). Son UNA malla visual para todo el tramo:
+// AC descarta por esfera (centro + radio del nodo) y una esfera de km siempre toca la cámara, así que se dibujan enteras siempre.
+// Se reparten en nodos por celda de 400 m (VIS_PART_M, = 4 celdas de chunkMesh, misma grilla alineada a 0: los cortes caen sobre
+// los de las mallas físicas). Cada objeto (componente conexa: vértices unidos por triángulos) va entero a la celda de su primer
+// vértice → mismos vértices, triángulos, UV y normales en total (las normales se calculan por componente, que no se corta).
+// Solo mallas visuales (nombre sin número adelante: AC no les da colisión; nunca far_ ni AC_) con radio > 600 m (VIS_PART_R):
+// las pistas cortas (ux01 0,47 km, r < 600 m) quedan idénticas. Si la malla tiene vértices sin triángulos no se toca.
+function partVisMesh(m, size = 400, rMin = 600) { // size = celda (VIS_PART_M), rMin = umbral de radio (VIS_PART_R)
+  if (!m || /^\d/.test(m.name) || /^(far_|AC_)/.test(m.name) || m.physOnly || !m.f || m.f.length < 2 || !m.v || m.v.length < 2) return [m];
+  let mnx = Infinity, mny = Infinity, mnz = Infinity, mxx = -Infinity, mxy = -Infinity, mxz = -Infinity;
+  for (const v of m.v) { if (v[0] < mnx) mnx = v[0]; if (v[0] > mxx) mxx = v[0]; if (v[1] < mny) mny = v[1]; if (v[1] > mxy) mxy = v[1]; if (v[2] < mnz) mnz = v[2]; if (v[2] > mxz) mxz = v[2]; }
+  const cx = (mnx + mxx) / 2, cy = (mny + mxy) / 2, cz = (mnz + mxz) / 2; let r = 0; // mismo radio que escribe buildKN5
+  for (const v of m.v) r = Math.max(r, Math.hypot(v[0] - cx, v[1] - cy, v[2] - cz));
+  if (!(r > rMin)) return [m];
+  const nv = m.v.length, P = new Int32Array(nv); for (let i = 0; i < nv; i++) P[i] = i;
+  const raiz = i => { while (P[i] !== i) { P[i] = P[P[i]]; i = P[i]; } return i; };
+  const usado = new Uint8Array(nv);
+  for (const f of m.f) { usado[f[0]] = usado[f[1]] = usado[f[2]] = 1; const a = raiz(f[0]); for (const k of [f[1], f[2]]) { const b = raiz(k); if (b !== a) P[b] = a; } }
+  for (let i = 0; i < nv; i++) if (!usado[i]) return [m];
+  const primero = new Map(); for (let i = 0; i < nv; i++) { const q = raiz(i); if (!primero.has(q)) primero.set(q, i); }
+  const celdaDe = q => { const v = m.v[primero.get(q)]; return Math.floor(v[0] / size) + ',' + Math.floor(v[1] / size); };
+  const caras = new Map(); for (const f of m.f) { const c = celdaDe(raiz(f[0])); (caras.get(c) || caras.set(c, []).get(c)).push(f); }
+  if (caras.size < 2) return [m];
+  const porVert = Object.keys(m).filter(k => k !== 'v' && k !== 'f' && k !== 'blocks' && Array.isArray(m[k]) && m[k].length === nv);
+  let k = 0;
+  return [...caras.values()].map(fs => {
+    const o = Object.assign({}, m, { name: k++ ? `${m.name}_T${k - 1}` : m.name, v: [], f: [] }), map = new Map();
+    for (const a of porVert) o[a] = [];
+    delete o.block; delete o.blocks; delete o.__seamN; delete o.__nOrig;
+    for (const f of fs) o.f.push(f.map(i => { if (!map.has(i)) { map.set(i, o.v.length); o.v.push(m.v[i]); for (const a of porVert) o[a].push(m[a][i]); } return map.get(i); }));
+    return o;
+  });
+}
 const MAT_SHADER = { leaves: { shader: 'ksPerPixelAT', alpha: true }, usnea: { shader: 'ksPerPixelAT', alpha: true }, leavesb: { shader: 'ksPerPixelAT', alpha: true }, leavesc: { shader: 'ksPerPixelAT', alpha: true }, lenga: { shader: 'ksPerPixelAT', alpha: true }, tuft: { shader: 'ksPerPixelAT', alpha: true }, people: { shader: 'ksPerPixelAT', alpha: true }, tree: { shader: 'ksPerPixelAT', alpha: true }, fwire: { shader: 'ksPerPixelAT', alpha: true }, fgate: { shader: 'ksPerPixelAT', alpha: true } };
 // OC-V2: propiedades de los materiales del KN5 desde config/parametros_fisicos.json → materiales_kn5.
 // El bloque se incrusta al compilar (PHYS). Si falta, se conservan los valores históricos: perfiles antiguos siguen funcionando.
@@ -8454,7 +8488,7 @@ async function buildKN5(R, slug, invert, opts) {
     return [RC[i - 1][0] + (RC[i][0] - RC[i - 1][0]) * t, RC[i - 1][1] + (RC[i][1] - RC[i - 1][1]) * t];
   } : null;
   // texturas (PNG embebidos)
-  const meshes = R.meshes.filter(m => !(EXPORT_MATERIAL_MODE === 'photo' && (/^fade_(grass|verge|ditchbot|side)/.test(String(m.mat)) || (/^fade_ditchwall/.test(String(m.mat)) && !/BLEND_WOUT/.test(m.name) /* test208: sin GRASS (franja rojiza) */) /* test206: la tierra de la cuneta entra en manchas sobre el pasto del talud (sin línea recta) */ || /BLEND_(I\d|GRASSI|GBAND)/.test(m.name))) /* test222: GBAND (shader AT) siempre queda como franja: fuera */ /* test182: solo WOUT de cuneta; I#/GRASSI/fade_ditchbot/grass tapaban el camino de ocre y verde (test181) */ /* test181: fade_ditchwall/ditchbot/grass vuelven (ahora usan las fotos de cuneta y talud, no oliva liso) */ /* 06/12 v2: con cuneta/pasto de fotos, los fundidos viejos (oliva liso) tapaban las texturas nuevas */ /* 06/12 (Lucas: no le gusta el difuminado de la cuneta): sin fundidos pasto/cuneta; quedan huella, pozo y road. test97 (Lucas: 'no tiene que notarse las líneas'): vuelven los fundidos fade_* entre franjas en modo foto */).map(surfGenUV).flatMap(m => chunkMesh(m)).flatMap(m => splitMesh(m)); // test47: en photo calzada/banquina/cordón usan la MISMA foto; las franjas fade_ (textura propia, ~25 % más oscura) eran la línea marcada
+  const meshes = R.meshes.filter(m => !(EXPORT_MATERIAL_MODE === 'photo' && (/^fade_(grass|verge|ditchbot|side)/.test(String(m.mat)) || (/^fade_ditchwall/.test(String(m.mat)) && !/BLEND_WOUT/.test(m.name) /* test208: sin GRASS (franja rojiza) */) /* test206: la tierra de la cuneta entra en manchas sobre el pasto del talud (sin línea recta) */ || /BLEND_(I\d|GRASSI|GBAND)/.test(m.name))) /* test222: GBAND (shader AT) siempre queda como franja: fuera */ /* test182: solo WOUT de cuneta; I#/GRASSI/fade_ditchbot/grass tapaban el camino de ocre y verde (test181) */ /* test181: fade_ditchwall/ditchbot/grass vuelven (ahora usan las fotos de cuneta y talud, no oliva liso) */ /* 06/12 v2: con cuneta/pasto de fotos, los fundidos viejos (oliva liso) tapaban las texturas nuevas */ /* 06/12 (Lucas: no le gusta el difuminado de la cuneta): sin fundidos pasto/cuneta; quedan huella, pozo y road. test97 (Lucas: 'no tiene que notarse las líneas'): vuelven los fundidos fade_* entre franjas en modo foto */).map(surfGenUV).flatMap(m => chunkMesh(m)).flatMap(m => partVisMesh(m)).flatMap(m => splitMesh(m)); // test47: en photo calzada/banquina/cordón usan la MISMA foto; las franjas fade_ (textura propia, ~25 % más oscura) eran la línea marcada
   if (prof) EXPORT.mark('kn5_meshes_split', { meshes: meshes.length, sourceMeshes: R.meshes.length });
   // spec3 (Lucas: "superficies que parecen piezas independientes"): normales promediadas en las UNIONES entre mallas
   // de suelo (camino, banquina, cuneta, talud, terreno). Cada cinta calculaba las suyas y la luz cortaba en cada costura.

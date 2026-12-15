@@ -99,7 +99,7 @@ test('AC-01 + AC-02: dos exportaciones con una textura cambiada en el medio; nin
   try {
     const page = await browser.newPage(); const errores = []; page.on('pageerror', e => errores.push(e.message));
     await page.goto(`http://127.0.0.1:${srv.address().port}/index.html`, { waitUntil: 'load', timeout: 180000 });
-    await page.evaluate(code => { (0, eval)(code); }, fuente('kn5MeshFinite') + '\n' + fuente('kn5NodeNames') + '\n' + fuente('buildKN5'));
+    await page.evaluate(code => { (0, eval)(code); }, fuente('kn5MeshFinite') + '\n' + fuente('kn5NodeNames') + '\n' + fuente('partVisMesh') + '\n' + fuente('buildKN5'));
     const r = await page.evaluate(async () => {
       const cv = col => { const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); x.fillStyle = col; x.fillRect(0, 0, 256, 256); x.fillStyle = '#123'; x.fillRect(10, 10, 50, 80); return c; };
       const q = (name, mat, o) => ({ name, mat, v: [[o, 0, 0], [o + 1, 0, 0], [o + 1, 1, 0], [o, 1, 0]], f: [[0, 1, 2], [0, 2, 3]], uv: [[0, 0], [1, 0], [1, 1], [0, 1]] });
