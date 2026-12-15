@@ -160,3 +160,45 @@ Son una sola malla visual para todo el tramo: AC descarta por la esfera del nodo
 
 ### Mallas chicas (< 20 triángulos): no se unieron
 En Node (5 km), 106 de 1880 mallas tienen < 20 triángulos y casi todas son **físicas** (`nGRAVEL`, `nSTONY`, `nLOOSE`, `nBANQ`, `nGRASS`…): son los bordes de las celdas de 100 m de `chunkMesh`, que existen para que AC no deje pasar el auto a través de mallas físicas largas. Unirlas entre celdas deshace ese corte y cambia la estructura de colisión; las visuales chicas (`SIDEVIS_*`) son pocas. No es un cambio simple sin riesgo de física: queda pendiente con un KN5 real de 8 km para ver qué familias son las 435.
+
+## 9. Memoria de generar: «Plantando vegetación» y geometría (REN-07, 15/12/2026)
+
+**Reporte (PC de Lucas, Chrome headless, tope 4 396 MB, `perf3_5km`):** con `8498d01` generar + exportar terminó en 17,1 min; con `70f51fc` los latidos dieron 1,4–1,9 GB en la textura del camino, 2,3–2,4 GB al pintar el terreno, 3,73 GB en «Plantando vegetación…» y después «la página no responde» más de 40 min.
+
+### ¿Qué subió entre `8498d01` y `70f51fc`? (medido en la nube)
+- Entre esos commits **generar no cambió**: lo único que corre al generar es `buildRouteG` con más `yield` (misma cuenta) y `buildRoadStrips` con `opt.diferir` (solo el editor). `seamN`, `partVisMesh`, nombres de nodo y la copia de `DETAIL.terrain()` son de la exportación. `chrome_export` ya hacía `Runtime.enable` antes.
+- `perf3_2km` (primeros 2,25 km de `perf3_5km`, red grabada `h5km.har`, `gen.py` con heap por línea del log): pico de JS heap **1 241 MB (`8498d01`) vs 1 359 MB (`dbcfc33`)**; por etapa unas veces más arriba uno y otras el otro (textura del camino 949/979, pintar terreno 701/698, vegetación 1 110/1 101 MB): es ruido del momento del GC, no una copia nueva. **No se reprodujo una regresión de código.**
+- Lo que sí explica un pico grande en «Plantando vegetación» es el **bosque**: `Core.buildTrees` en un bosque sintético de 600 × 400 m (Node, 13 300 árboles, 5,45 M vértices) retenía **1 350 MB**; el tope de árboles 3D (1 800 completos + 9 000 simples) acota ese costo sin importar el largo. En la nube el tramo de `perf3_5km` sale estepa (377 árboles a 5 km); si en la PC el mapa/satélite marca bosque, «Plantando vegetación» suma del orden de 1 GB sobre los ~2,4 GB previos: coincide con los 3,73 GB. **No verificado en la PC** (falta el log de esa corrida).
+
+### Cambios (mismos valores, mismo KN5)
+1. **Matas 3D** (`TREES_tufts`, ~45 % de los vértices): una normal `[0,0,1]` y 16 juegos de UV compartidos en vez de un arreglo por vértice.
+2. **Árboles** (`buildTrees`): la cara de atrás de racimos y láminas usa las mismas normales que la de adelante; UV por casillero del atlas; `leanTree` (viento) conserva el vértice compartido adelante/atrás. Bosque sintético: **1 350 → 892 MB** (−34 %), firma de mallas igual a `dbcfc33` con y sin inclinación.
+3. `pruneStones`: renumera las caras de las piedras en el lugar (antes copiaba ~1 M de caras a 2 km).
+4. **Control de memoria dentro de las etapas largas** (`memGenPaso`, solo mientras corre `rebuild`): camino, costados, textura del camino, terreno, pintar terreno, matas, vegetación, foto satelital y vista previa miran el uso cada vez que ceden el hilo. Corta con el mensaje de `memoriaGenerar` + la etapa si sigue arriba del 92 % ~1,5 s o pasa el 97 % (`EXPORTKIT.vigiaMemoria`; una pasada sola arriba puede ser basura que el próximo GC libera). El error va marcado (`memCorte`) y los `try/catch` de etapas opcionales (horizonte, objetos, texturas, satélite) lo dejan pasar.
+5. Editor 3D (arreglo aparte): al subir/bajar objetos con el terreno, un vértice compartido se mueve **una vez** (los racimos sin inclinación ya compartían posición y subían el doble).
+
+No se bajó calidad: mismas matas, árboles, piedras y texturas.
+
+### Antes / después (nube, Chrome headless SwiftShader, red grabada)
+| | `dbcfc33` | REN-07 |
+|---|---|---|
+| `perf3_2km`, vivo (GC forzado cada 1 s) después de matas y piedras | 721 MB | 635 MB |
+| `perf3_2km`, vivo en «Plantando vegetación» / vista previa | 725 / 1 058 MB | 644 / 880 MB |
+| `perf3_2km`, vivo al terminar («Listo») | 947 MB | 841 MB |
+| `ux01` (0,47 km), pico heap al generar / generar + exportar | 604 / 1 114 MB | 479 / 1 035 MB |
+| `perf3_1km`, pico heap al generar / generar + exportar | 1 115 / 1 782 MB | 905 / 1 691 MB |
+| `perf3_1km`, pico RSS renderer generar + exportar | 3 235 MB | 2 978 MB |
+| `perf3_5km` (4,93 km), heap en «Plantando vegetación» / al terminar / pico al generar (sin GC forzado) | 1 953 / 2 178 / 2 259 MB | 1 749 / 1 861 / 2 078 MB |
+| Bosque sintético (Node, `buildTrees`) | 1 350 MB | 892 MB |
+
+**Mismo KN5** (exportación completa, escritura a disco simulada): `ux01` `879ed37a…ee326a` (144 020 684 B) y `perf3_1km` `d69d4c1e…894464` (214 597 041 B) iguales a `dbcfc33`, y con REN-07 dos exportaciones seguidas en la misma página dan el mismo SHA-256.
+
+### Extrapolación a 5 y 8 km (estimación lineal, no medida en la PC)
+Base de la página cargada ~125 MB. Vivo de pico al generar: `dbcfc33` ≈ 415 MB/km, REN-07 ≈ 335 MB/km; sin GC forzado el pico de «usado» es ~1,3 × lo vivo.
+- **5 km:** vivo ~1,8 GB (antes ~2,2); usado ~2,3 GB (medido en la nube: 2 078 MB) → holgado contra 4,4 GB.
+- **8 km:** vivo ~2,8 GB (antes ~3,4); usado ~3,6 GB (82 % del tope): entra debajo del corte del 92 %, justo. Con bosque, hasta ~0,5 GB más (antes ~0,85).
+- Si igual se acerca al tope, ahora se corta **dentro** de la etapa con mensaje («…se cortó la generación… (etapa: vegetación)») en vez de quedar colgada.
+
+### Pendiente
+- Lo que queda es geometría en arreglos de JS (`v`, `uv`, `f` de a un arreglo por vértice/cara: ~48/40/36 B en Chrome): matas y piedras en arreglos tipados bajaría otro ~15 %, pero hay ~170 lugares que leen `m.v[i][k]` (no es localizado).
+- Medir en la PC: latidos de `perf3_5km` y `perf3_8km` con este código y la línea «Bosque según satélite» de esa corrida.
