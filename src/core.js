@@ -2382,10 +2382,16 @@ const Core = (() => {
     const leaf = (M, c, sz, yaw, pitch, slot, C, RC) => { { const gl = hAt(c[0], c[1]), g = Math.max(G0, gl ? gl.h : G0); if (c[2] - sz * 0.72 - g < 3.0 && !clearOf(c[0], c[1], sz * 0.72 + 0.35)) return; } /* altura sobre el piso que está debajo del racimo (puede ser el camino, más alto que el árbol) */ leaf0(M, c, sz, yaw, pitch, slot, C, RC); };
     const leaf0 = (M, c, sz, yaw, pitch, slot, C, RC) => { const e1 = [Math.cos(yaw), Math.sin(yaw), 0], e2 = [-Math.sin(yaw) * Math.sin(pitch), Math.cos(yaw) * Math.sin(pitch), Math.cos(pitch)], h = sz / 2;
       const P4 = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [c[0] + (e1[0] * i + e2[0] * j) * h, c[1] + (e1[1] * i + e2[1] * j) * h, c[2] + (e1[2] * i + e2[2] * j) * h]);
-      const u0 = (slot & 1) * 0.5 + 0.005, v0 = (slot >> 1) * 0.5 + 0.005, UV = [[u0, v0], [u0 + 0.49, v0], [u0 + 0.49, v0 + 0.49], [u0, v0 + 0.49]];
-      for (const back of [0, 1]) { const b = M.v.length; P4.forEach((p, k) => { M.v.push(p); M.uv.push(UV[k]); let ex = p[0] - C[0], ey = p[1] - C[1], ez = (p[2] - C[2]) + RC * 0.35; const L = Math.hypot(ex, ey, ez) || 1; M.n.push([ex / L, ey / L, ez / L]); });
+      const UV = leafUV(slot), N4 = P4.map(p => { const ex = p[0] - C[0], ey = p[1] - C[1], ez = (p[2] - C[2]) + RC * 0.35, L = Math.hypot(ex, ey, ez) || 1; return [ex / L, ey / L, ez / L]; });
+      for (const back of [0, 1]) { const b = M.v.length; P4.forEach((p, k) => { M.v.push(p); M.uv.push(UV[k]); M.n.push(N4[k]); });
         if (back) M.f.push([b, b + 2, b + 1], [b, b + 3, b + 2]); else M.f.push([b, b + 1, b + 2], [b, b + 2, b + 3]); } };
     const leafSlot = (kind, r) => kind === 0 ? 3 : kind === 2 ? 2 : r < 0.5 ? 0 : 1;
+    // FASE3 §9 (memoria, «Plantando vegetación»): las hojas y láminas son la mayor parte de los vértices de un bosque. La cara de atrás
+    // repetía la normal de la de adelante en un arreglo nuevo (mismos valores) y cada racimo armaba sus 4 UV aunque solo hay 4 juegos
+    // (uno por casillero del atlas). Se comparten esos arreglos: mismos valores, el KN5 no cambia. Las posiciones NO se comparten
+    // (el editor sube o baja cada vértice de los árboles en el lugar). Nadie escribe normales ni UV de los árboles en el lugar.
+    const LEAF_UV = [], leafUV = slot => LEAF_UV[slot] || (LEAF_UV[slot] = (() => { const u0 = (slot & 1) * 0.5 + 0.005, v0 = (slot >> 1) * 0.5 + 0.005; return [[u0, v0], [u0 + 0.49, v0], [u0 + 0.49, v0 + 0.49], [u0, v0 + 0.49]]; })());
+    const CARD_UV = [], cardUV = sl => CARD_UV[sl] || (CARD_UV[sl] = (() => { const u0 = sl / 4 + 0.006, u1 = (sl + 1) / 4 - 0.006; return [[u0, 0.004], [u1, 0.004], [u1, 0.992], [u0, 0.992]]; })());
     // lenga / ñire (latifoliada): tronco con base ensanchada, inclinación y curva; ramas principales en pisos; ramitas; racimos en las puntas
     const broadleaf = (t, full, BM, LM) => { G0 = t[2]; const [x, y, h, , ra, rb] = t, age = R(x, y, 21), Ht = (age < 0.3 ? 4 + ra * 4 : age < 0.9 ? 11 + ra * 9 : 19 + ra * 6) * (t[8] || 1), z0 = h - 0.25;
       const r0 = 0.08 + Ht * (age > 0.9 ? 0.02 : 0.015), lx = (R(x, y, 22) - 0.5) * Ht * 0.07, ly = (R(x, y, 23) - 0.5) * Ht * 0.07, TT = Ht * 0.62, cb = Ht * (0.28 + 0.14 * rb), Wc = Ht * (0.6 + 0.3 * ra);
@@ -2425,10 +2431,11 @@ const Core = (() => {
       return Ht; };
     // lámina cruzada para lo lejano (con normales de volumen, sin bordes negros)
     const card = (t, M) => { const [x, y, h, kind, ra, rb, , edgeB] = t, Ht = kind === 2 ? (edgeB ? 2.2 + ra * 2.4 : 1.2 + ra * 1.5) : (kind === 0 ? 7 + ra * 9 : 6 + ra * 7) * (t[8] || 1), W = kind === 0 ? Ht * 0.68 : kind === 1 ? Ht * 0.85 : Ht * 1.3;
-      const sl = kind === 1 ? (ra > 0.5 ? 3 : 1) : kind, u0 = sl / 4 + 0.006, u1 = (sl + 1) / 4 - 0.006, ang = rb * Math.PI, z0 = h - 0.3;
-      for (const a of [ang, ang + Math.PI / 2]) { const dx = Math.cos(a) * W / 2, dy = Math.sin(a) * W / 2, b = M.v.length, nn = (px, py, pz) => { const ex = px - x, ey = py - y, ez = pz - (z0 + Ht * 0.55) + W * 0.3, L = Math.hypot(ex, ey, ez) || 1; return [ex / L, ey / L, ez / L]; };
-        for (const back of [0, 1]) { const c = M.v.length; M.v.push([x - dx, y - dy, z0], [x + dx, y + dy, z0], [x + dx, y + dy, z0 + Ht], [x - dx, y - dy, z0 + Ht]); M.uv.push([u0, 0.004], [u1, 0.004], [u1, 0.992], [u0, 0.992]);
-          if (back) M.f.push([c, c + 2, c + 1], [c, c + 3, c + 2]); else M.f.push([c, c + 1, c + 2], [c, c + 2, c + 3]); for (const q of M.v.slice(c)) M.n.push(nn(q[0], q[1], q[2])); } } };
+      const sl = kind === 1 ? (ra > 0.5 ? 3 : 1) : kind, UV = cardUV(sl), ang = rb * Math.PI, z0 = h - 0.3;
+      for (const a of [ang, ang + Math.PI / 2]) { const dx = Math.cos(a) * W / 2, dy = Math.sin(a) * W / 2, nn = (px, py, pz) => { const ex = px - x, ey = py - y, ez = pz - (z0 + Ht * 0.55) + W * 0.3, L = Math.hypot(ex, ey, ez) || 1; return [ex / L, ey / L, ez / L]; };
+        let N4 = null; // la cara de atrás tiene las mismas 4 normales que la de adelante (mismas posiciones): se comparten
+        for (const back of [0, 1]) { const c = M.v.length; M.v.push([x - dx, y - dy, z0], [x + dx, y + dy, z0], [x + dx, y + dy, z0 + Ht], [x - dx, y - dy, z0 + Ht]); M.uv.push(UV[0], UV[1], UV[2], UV[3]);
+          if (back) M.f.push([c, c + 2, c + 1], [c, c + 3, c + 2]); else M.f.push([c, c + 1, c + 2], [c, c + 2, c + 3]); if (!N4) N4 = M.v.slice(c).map(q => nn(q[0], q[1], q[2])); M.n.push(N4[0], N4[1], N4[2], N4[3]); } } };
     // reparto por distancia al camino (los más cercanos primero)
     const ranked = list.map(t => [t, rd(t[0], t[1], 260)]).sort((p, q) => p[1] - q[1]); let nA = 0, nB = 0, iRk = 0, nBibFull = 0, nCastor = 0;
     const LVAR = (x, y) => o.leafVar ? ['leaves', 'leavesb', 'leavesc'][Math.floor(hash01(x, y, 991) * 3)] : 'leaves';
@@ -2436,7 +2443,7 @@ const Core = (() => {
     // 09/12 (Lucas): árboles inclinados por el viento dominante (oeste → la copa se corre al este)
     const LEAN = Math.max(0, Math.min(1.5, +o.lean || 0)), WAZ = o.windAz != null ? +o.windAz : 0;
     const leanTree = (t, ms) => { if (!LEAN || !ms.length || t[3] === 2) return; const k = LEAN * (0.55 + 0.9 * t[5]), a = WAZ + (t[4] - 0.5) * 0.5, cx = Math.cos(a), cy = Math.sin(a), seen = new Set();
-      for (const [M, b] of ms) { if (seen.has(M.v)) continue; seen.add(M.v); for (let i = b; i < M.v.length; i++) { const v = M.v[i], z = v[2] - t[2]; if (z <= 0) continue; const d = 0.18 * k * z * z / (z + 6); M.v[i] = [v[0] + d * cx, v[1] + d * cy, v[2]]; } } };
+      for (const [M, b] of ms) { if (seen.has(M.v)) continue; seen.add(M.v); const hecho = new Map(); /* FASE3 §9: un vértice compartido (cara de adelante y de atrás de un racimo) sigue compartido después de inclinar */ for (let i = b; i < M.v.length; i++) { const v = M.v[i], z = v[2] - t[2]; if (z <= 0) continue; const w = hecho.get(v); if (w) { M.v[i] = w; continue; } const d = 0.18 * k * z * z / (z + 6); hecho.set(v, M.v[i] = [v[0] + d * cx, v[1] + d * cy, v[2]]); } } };
     for (const [t, dr] of ranked) { const leanMs = []; try {
       // cada árbol puede llevar cientos de triángulos: en tramos largos esto tarda minutos, se cede el hilo seguido
       if ((iRk++ & 511) === 511 && (prv = yieldIfOver(t0v)) != null) { if (progress) progress(0.4 + 0.6 * iRk / ranked.length); await prv; t0v = performance.now(); }

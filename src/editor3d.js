@@ -435,7 +435,7 @@ function liveCommitNow() {
       };
       for (const m of R.meshes) {
         if (m.terrain || m.route || m.side || m.cattle || !edHit(edMeshBB(m), q)) continue;
-        let t = false;
+        let t = false; const movidos = new Set();
         if (m.block || m.blocks) { // cada árbol / mata / piedra se mueve entero, según el suelo bajo su base (por vértice se deformaba: copas colgando)
           for (const [b0, L] of Core.blocksOf(m)) {
             let z0 = Infinity, bx = 0, by = 0, nb = 0;
@@ -443,9 +443,9 @@ function liveCommitNow() {
             for (let k = 0; k < L; k++) { const v = m.v[b0 + k]; if (v[2] - z0 < 0.6) { bx += v[0]; by += v[1]; nb++; } }
             bx /= nb; by /= nb; if (bx < q.minx || bx > q.maxx || by < q.miny || by > q.maxy) continue;
             const dz = dAt(bx, by); if (!dz) continue;
-            for (let k = 0; k < L; k++) m.v[b0 + k][2] += dz; t = true;
+            for (let k = 0; k < L; k++) { const v = m.v[b0 + k]; if (movidos.has(v)) continue; movidos.add(v); v[2] += dz; } t = true; // un vértice compartido (cara de adelante y de atrás de un racimo) se mueve una sola vez
           }
-        } else for (const v of m.v) { if (v[0] < q.minx || v[0] > q.maxx || v[1] < q.miny || v[1] > q.maxy) continue; const dz = dAt(v[0], v[1]); if (dz) { v[2] += dz; t = true; } }
+        } else for (const v of m.v) { if (movidos.has(v) || v[0] < q.minx || v[0] > q.maxx || v[1] < q.miny || v[1] > q.maxy) continue; const dz = dAt(v[0], v[1]); if (dz) { movidos.add(v); v[2] += dz; t = true; } }
         if (t) touched.add(m);
       }
     }
