@@ -108,5 +108,32 @@ Con la generación de 5 km terminada (heap 1,25 GB, RSS 3,35 GB tras GC), la exp
 - Pasar las mallas a arreglos tipados bajaría el heap a menos de la mitad, pero hoy ~170 lugares del código leen `m.v[i][k]` (exportación KN5/OBJ, vista previa, editor, chequeos, biblioteca): **no es un cambio localizado**. Lo más rentable sería empezar por las matas y las piedras, con un lector común para los consumidores.
 
 ### Pendiente
-- El editor 3D sigue llamando a `Core.buildRoute` sincrónica al rehacer el tramo entero (a 5 km, ~10 s sin soltar el hilo).
+- ~~El editor 3D sigue llamando a `Core.buildRoute` sincrónica al rehacer el tramo entero (a 5 km, ~10 s sin soltar el hilo).~~ Hecho en §7.
 - Medir en la PC de Lucas (con GPU) el pico de la pestaña al generar y exportar 5–6 km.
+
+## 7. Editor 3D sin trabarse con pistas largas (15/12/2026)
+
+**Problema:** cada edición que rehacía el camino corría entera sin soltar el hilo. Medido (abajo): a 5 km, cambiar el ancho de un tramo = **una sola tarea de 46,8 s**. El perfil de CPU (1 km, CDP) mostró que `Core.buildRoute` era la parte chica (2,8 s de 28 s): el grueso era **pintar las tiras de textura del camino** dos veces, al rehacer (`buildRoadStrips` en modo reuso, 10,4 s) y al soltar (`repaintStrips`, 10,5 s), ~5 s por tramo de 80 m.
+
+**Cambios (`src/editor3d.js`, `src/core.js`, `src/app.js`), mismo resultado:**
+1. `liveRoute` arma el camino con `Core.buildRouteAsync` (cede cada ~40 ms y avisa la etapa en la vista 3D: «Rehaciendo el camino… (tramos)»). El perfil (`profileOnly`, que usa el camino rápido al editar alturas) también cede: `buildRouteG` tiene pausas `'perfil'` entre pasos (la cuenta no cambia; 205 ms a 5 km).
+2. **Sin estados mezclados:** la cuenta corre sobre una copia de `S.edits` (se cambia por la copia solo dentro de cada paso sincrónico: parámetro `paso` de `buildRouteAsync`). Al terminar, si llegó otro pedido o las ediciones ya no son las de la copia, el resultado se descarta y se arma con lo último (**la última gana**); si el resultado se reemplazó (regenerar), no se aplica nada. Aplicar (mover vértices, cambiar mallas) sigue siendo sincrónico.
+3. **Una sola cola** (`ED.rb.run`): rehacer → ajustar al soltar (`liveCommitNow`, sincrónico como antes) → pintar. `liveCommit` espera al camino rehecho y corre una vez aunque lo pidan varios; sin nada en curso corre en el momento, como antes.
+4. **Pintura cediendo:** al rehacer, las tiras que quedan más anchas ya no se pintan ahí (`buildRoadStrips(…, { diferir })`: se anotan y el lienzo conserva su imagen); el ajuste las pinta junto con el tramo editado, con `paintG` (la misma pintura de `paint`) cediendo, y las bandas de los costados con `paintSideBandsAsync`. Si llega otra edición mientras se pinta, se corta y lo que faltaba queda en `L.stripRange` / `L.sbPend` para el ajuste siguiente. Mientras se arrastra el ancho, la tira ensanchada muestra la imagen anterior estirada hasta soltar.
+
+**Método:** igual que §6 (nube, Chrome headless SwiftShader, un Chrome por vez). Script fuera del repo (`/tmp/g_m/ameas.py` + `acciones.js`): generar, abrir la vista 3D y correr en la página, en orden, las acciones del editor: *lomada* (agregar una lomada a mitad del tramo: camino rápido), *arrastre* (8 cambios de altura seguidos con `edSchedule`, uno por cuadro, y soltar), *ancho* (ensanchar 120 m: camino lento), *dos anchos* (dos cambios de ancho con 200 ms entre medio: el segundo llega mientras se rehace el primero). Tarea más larga = `PerformanceObserver('longtask')`; hueco = latido cada 50 ms. Antes = `285dfa1`.
+
+| Acción | 1 km antes | 1 km después | 5 km antes | 5 km después |
+|---|---|---|---|---|
+| `buildRoute` entero / perfil (sincrónico, de referencia) | 2,8 s / 67 ms | igual | 16,6 s / 213 ms | igual |
+| Lomada: tarea más larga (total) | 0,78 s (0,78 s) | 0,56 s (2,0 s) | 1,06 s (1,06 s) | 0,93 s (2,9 s) |
+| Arrastre: tarea más larga (total) | 0,68 s (8,7 s) | 0,70 s (10,4 s) | 1,13 s (15,2 s) | 0,84 s (5,0 s) |
+| Ancho: tarea más larga (total) | **25,4 s** (25,4 s) | **0,63 s** (16,9 s) | **46,8 s** (46,8 s) | **1,95 s** (31,1 s) |
+| Dos anchos: tarea más larga (total) | 26,0 s (52,2 s) | 0,65 s (20,1 s) | (la pestaña se quedó sin memoria) | 2,6 s (49,0 s) |
+
+- A 5 km la pestaña sin GPU está al límite de memoria de la máquina de 8 GB (RSS ~5,3 GB): «dos anchos» antes y la comparación final después hicieron caer la pestaña, por memoria (no por el cambio: la misma corrida antes cayó un paso antes).
+- Lo que queda de 1–2,6 s a 5 km es la parte sincrónica de aplicar y ajustar (subir las mallas nuevas a la vista, terreno de la zona, análisis de agarre y notas): no se tocó.
+- **Mismo resultado** (1 km, red grabada, la misma secuencia antes y después, comparando en la página):
+  - después de *lomada* + *ancho* (cada acción termina antes de la siguiente, igual en las dos versiones): las **273 mallas** (vértices al milímetro y caras, malla por malla) y los **72 lienzos** del camino y los costados (`rs_*`, `mk_rs_*`, `sb_*`, `mk_sb_*`, SHA-256 de los píxeles) son idénticos; alturas, peralte, ancho, eje y superficies = `Core.buildRoute` sincrónica con las ediciones finales.
+  - después de seguir con *arrastre* + *dos anchos*: lienzos y 271 mallas idénticos; 2 mallas de charcos (`WATER`) difieren al milímetro e iguales redondeando a 10 cm. No es un error nuevo: lo que está apoyado en el suelo sube o baja sumando la diferencia de cada ajuste, así que depende de cuántos pasos intermedios se aplicaron. Antes ya dependía de cuántos cuadros duraba el arrastre; ahora, además, una edición que llega mientras se rehace reemplaza a la anterior (en *dos anchos* hubo 1 ajuste en vez de 2).
+- Tests: `tests/editor_ruta_async.test.js` corre el código real de `editor3d.js` con el núcleo real: cediendo en cada paso da el mismo camino que de una sola vez (camino rápido, lento y los dos); dos ediciones seguidas mientras se rehace → se aplica una sola vez y el camino es el de la última, `S.edits` sigue siendo la lista del usuario; regenerar en medio no recibe nada encima; `liveCommit` espera y corre una vez; un error regenera todo; la pintura va en la cola, cede, y una edición en medio la corta dejando anotado lo que falta.

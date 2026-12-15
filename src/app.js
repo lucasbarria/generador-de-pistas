@@ -5764,13 +5764,16 @@ async function buildRoadStrips(B, res, o = {}, opt = {}) {
     for (let d = d0; d <= d1; d += 4) hwMax = Math.max(hwMax, at(d).hw);
     const name = 'rs_' + k, old = opt.prev && opt.prev[k];
     if (opt.reuse && old && TEX[name] && hwMax + 0.15 <= old.HW + 1e-6) { strips.push({ name, d0, HW: old.HW }); continue; }
-    const HW = hwMax + 0.15, cv = TEX[name] && opt.reuse ? TEX[name] : document.createElement('canvas'); cv.width = STRIP_W; cv.height = STRIP_H;
+    const HW = hwMax + 0.15, cv = TEX[name] && opt.reuse ? TEX[name] : document.createElement('canvas');
+    // 15/12 (editor 3D): con opt.diferir la tira no se pinta acá (5 s por tramo sin soltar el hilo): se anota k y la pinta el
+    // editor al ajustar, con paintG cediendo. El lienzo que ya existe conserva su imagen hasta entonces (paintG lo pinta entero).
+    const dif = opt.reuse && Array.isArray(opt.diferir); if (!(dif && cv === TEX[name] && cv.width === STRIP_W && cv.height === STRIP_H)) { cv.width = STRIP_W; cv.height = STRIP_H; }
     strips.push({ name, d0, HW });
-    if (opt.reuse) paint(k, cv);
+    if (dif) opt.diferir.push(k); else if (opt.reuse) paint(k, cv);
     else for (const _ of paintG(k, cv)) if ((optPr = Core.yieldIfOver(t0s, 40)) != null) { await optPr; t0s = performance.now(); genProg(`Textura del camino: tramo ${k + 1} de ${nSeg}`); }
     TEX[name] = cv; TEX[name].__dxt = true; TEX[name].__normal = false; if (opt.painted) opt.painted.push(name);
   }
-  S.stripCtx = { paint, strips, total, B, res: r };
+  S.stripCtx = { paint, paintG, strips, total, B, res: r };
   const out = []; let nn = 0;
   for (const m of roads) {
     const key = m.name.replace(/^\d+/, ''), parts = new Map();
