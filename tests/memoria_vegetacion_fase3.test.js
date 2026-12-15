@@ -12,7 +12,7 @@ const crypto = require('crypto');
 const path = require('path');
 global.window = global.window || {};
 const Core = require(path.join(__dirname, '..', 'src', 'core.js'));
-const { cortePorMemoria, MEM_GEN } = require(path.join(__dirname, '..', 'src', 'exportkit.js'));
+const { cortePorMemoria, vigiaMemoria, MEM_GEN } = require(path.join(__dirname, '..', 'src', 'exportkit.js'));
 
 // bosque sintético de 240 × 240 m sobre un terreno ondulado: mitad bosque cerrado (3,6 m), mitad matorral; lengas, coníferas y arbustos
 function bosque(largo) {
@@ -53,6 +53,19 @@ test('cortePorMemoria: null debajo del corte; arriba, un error marcado con la et
   const e = cortePorMemoria({ km: 5, limiteMB: lim, usadoMB: (MEM_GEN.corte + 0.01) * lim }, 'vegetación');
   assert.ok(e instanceof Error); assert.equal(e.memCorte, true); assert.equal(e.etapa, 'vegetación');
   assert.match(e.message, /se cortó la generación/); assert.match(e.message, /etapa: vegetación/); assert.match(e.message, /dividilo/);
+});
+
+test('vigiaMemoria: una pasada arriba del corte (basura antes del GC) no corta; si sigue arriba 1,5 s o pasa el 97 %, sí', () => {
+  const lim = 4396, m = f => ({ km: 5, limiteMB: lim, usadoMB: f * lim });
+  let v = vigiaMemoria();
+  assert.equal(v(m(0.5), 'matas', 0), null);
+  assert.equal(v(m(0.94), 'matas', 100), null, 'la primera pasada arriba espera');
+  assert.equal(v(m(0.6), 'matas', 400), null, 'el GC bajó lo usado: se olvida');
+  assert.equal(v(m(0.94), 'matas', 500), null);
+  assert.equal(v(m(0.94), 'matas', 1500), null, 'arriba hace 1 s: todavía no');
+  const e = v(m(0.94), 'matas', 2100); assert.ok(e && e.memCorte, 'arriba hace 1,6 s: corta'); assert.equal(e.etapa, 'matas');
+  v = vigiaMemoria(); const d = v(m(0.98), 'vegetación', 0); assert.ok(d && d.memCorte, 'al 97 % corta enseguida');
+  v = vigiaMemoria(); assert.equal(v({ km: 5, limiteMB: undefined, usadoMB: 1e9 }, 'x', 0), null, 'sin dato del navegador no corta');
 });
 
 test('el corte por memoria dentro de la vegetación detiene buildTrees con ese error', async () => {

@@ -81,8 +81,9 @@ function memGenCheck(etapa) { const m = memJS(); if (!m) return; const e = EXPOR
 // previa…), cada vez que ceden el hilo: antes solo se miraba entre etapas y la pestaña podía quedar colgada a mitad de una.
 // Solo mientras se genera (MEMGEN.activo, lo prende rebuild): el editor y la exportación usan las mismas funciones y no se cortan acá.
 // El error va marcado (memCorte): los try/catch de etapas opcionales (horizonte, objetos, agua…) lo dejan pasar en vez de seguir.
-const MEMGEN = { activo: 0 };
-function memGenPaso(etapa) { if (MEMGEN.activo) memGenCheck(etapa); }
+// Dentro de las etapas se usa EXPORTKIT.vigiaMemoria: corta si sigue arriba del 92 % ~1,5 s (no por la basura de una pasada) o al 97 %.
+const MEMGEN = { activo: 0, vigia: null };
+function memGenPaso(etapa) { if (!MEMGEN.activo || !MEMGEN.vigia) return; const m = memJS(); if (!m) return; const e = MEMGEN.vigia({ km: LARGO.km, ...m }, etapa, performance.now()); if (e) throw e; }
 const memCorteSigue = e => { if (e && e.memCorte) throw e; };
 const genProg = t => { const e = typeof document !== 'undefined' && document.getElementById('prog'); if (e) e.textContent = t; };
 const D2R = Math.PI / 180;
@@ -5821,7 +5822,7 @@ const hasNormal = m => (m === 'puddle_barro' && !!TEX.puddle_barro) /* test332: 
 // Etapa 5: en la tira del camino el normal se calcula a resolución completa (~2,3 cm/px), sólo con el detalle fino (pasa-altos)
 // y con poca fuerza: así marca piedras de 1–5 cm y no bultos de 10–30 cm ("empedrado")
 const NMAP = {}; const normalOf = m => { const K = m === 'clay' || m === 'mud' ? m + '|' + tierraHum() : m; return NMAP[K] || (NMAP[K] = m === 'puddle_barro' ? normalFromCanvas(TEX.puddle_barro, 0.35, 1) /* ondas apenas marcadas; la orilla queda como menisco */ : m === 'fade_hielo' ? normalFromCanvas(hieloCanvas().__h, 2.4, 0.5) /* capa de hielo: relieve de grietas y grano (a media resolución) */ : m.startsWith('rs_') ? normalFromCanvas(TEX[m], 0.55, 1, 3) : PISO_NM[m] != null && (pisoFoto(m) || (m === 'mud' && surfGenCanvas('mud'))) ? normalFromCanvas(pisoFoto(m) || surfGenCanvas('mud'), PISO_NM[m], 0.5, 6) : normalFromCanvas(TEX[m], 2.2, 1)); };
-async function rebuild(keepCam) { MEMGEN.activo++; try { return await rebuildGen(keepCam); } finally { MEMGEN.activo--; } }
+async function rebuild(keepCam) { MEMGEN.activo++; MEMGEN.vigia = EXPORTKIT.vigiaMemoria(); try { return await rebuildGen(keepCam); } finally { MEMGEN.activo--; } }
 async function rebuildGen(keepCam) {
   const B = S.base, o = opt(), t0 = performance.now();
   let meshes = [], res, spawnList, outline, length = 0, info = {};
