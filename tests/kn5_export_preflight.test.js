@@ -99,7 +99,7 @@ test('AC-01 + AC-02: dos exportaciones con una textura cambiada en el medio; nin
   try {
     const page = await browser.newPage(); const errores = []; page.on('pageerror', e => errores.push(e.message));
     await page.goto(`http://127.0.0.1:${srv.address().port}/index.html`, { waitUntil: 'load', timeout: 180000 });
-    await page.evaluate(code => { (0, eval)(code); }, fuente('kn5MeshFinite') + '\n' + fuente('kn5NodeNames') + '\n' + fuente('buildKN5'));
+    await page.evaluate(code => { (0, eval)(code); }, fuente('kn5MeshFinite') + '\n' + fuente('kn5NodeNames') + '\n' + fuente('partVisMesh') + '\n' + fuente('buildKN5'));
     const r = await page.evaluate(async () => {
       const cv = col => { const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); x.fillStyle = col; x.fillRect(0, 0, 256, 256); x.fillStyle = '#123'; x.fillRect(10, 10, 50, 80); return c; };
       const q = (name, mat, o) => ({ name, mat, v: [[o, 0, 0], [o + 1, 0, 0], [o + 1, 1, 0], [o, 1, 0]], f: [[0, 1, 2], [0, 2, 3]], uv: [[0, 0], [1, 0], [1, 1], [0, 1]] });
@@ -143,4 +143,44 @@ test('AC-01 + AC-02: dos exportaciones con una textura cambiada en el medio; nin
       for (const nom of ['SIDEVIS_L_3', 'SIDEVIS_L_3__2', '1GRASS']) assert.ok(txt.includes(nom), `falta el nodo ${nom}`);
     }
   } finally { await browser.close(); srv.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+// 15/12 (exportación no determinista, OPTIMIZACION_EXPORTACION §9–10): buildKN5 no deja nada cambiado para la exportación
+// siguiente. Antes (1) escribía las normales promediadas de las uniones en m.n de R.meshes y el OBJ del paquete RBR de la
+// exportación siguiente (que va ANTES del KN5) salía con ellas; (2) pisaba los canales de DETAIL.terrain() con la foto de
+// cuneta y desde la 2.ª exportación rs_N.dds del RBR (y la vista 3D) usaban esa foto. Se exporta dos veces el mismo resultado.
+test('buildKN5 no cambia R.meshes ni DETAIL.terrain(): OBJ y KN5 iguales export tras export', { skip: sinNavegador, timeout: 240000 }, async () => {
+  const srv = await servidor(), browser = await chromium.launch({ executablePath: CHROME, args: ['--no-sandbox'] });
+  try {
+    const page = await browser.newPage(); const errores = []; page.on('pageerror', e => errores.push(e.message));
+    await page.goto(`http://127.0.0.1:${srv.address().port}/index.html`, { waitUntil: 'load', timeout: 180000 });
+    await page.waitForFunction(() => typeof DET_CUNETA_CV !== 'undefined' && DET_CUNETA_CV, null, { timeout: 60000 }).catch(() => {});
+    await page.evaluate(code => { (0, eval)(code); }, fuente('kn5MeshFinite') + '\n' + fuente('kn5NodeNames') + '\n' + fuente('buildKN5'));
+    const r = await page.evaluate(async () => {
+      const cv = col => { const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); x.fillStyle = col; x.fillRect(0, 0, 256, 256); x.fillStyle = '#345'; x.fillRect(30, 20, 60, 90); return c; };
+      // dos mallas de suelo con un borde común y distinta pendiente: la unión lleva normales promediadas
+      const plano = (name, mat, pts) => ({ name, mat, v: pts, f: [[0, 1, 2], [0, 2, 3]], uv: [[0, 0], [1, 0], [1, 1], [0, 1]] });
+      const A = plano('1ZZSUELO', 'zz_s1', [[0, 0, 0], [4, 0, 0], [4, 4, 0], [0, 4, 0]]), B = plano('2ZZSUELO', 'zz_s2', [[4, 0, 0], [8, 0, 1.2], [8, 4, 1.2], [4, 4, 0]]);
+      const C = plano('3LOOSE', 'loose', [[0, 8, 0], [4, 8, 0], [4, 12, 0], [0, 12, 0]]); // material con multicapa (ml_t_*: DETAIL.terrain)
+      TEX.zz_s1 = cv('rgb(120,90,60)'); TEX.zz_s2 = cv('rgb(90,110,70)'); const sinLoose = !TEX.loose; if (sinLoose) TEX.loose = cv('rgb(140,120,100)');
+      const R = { meshes: [A, B, C], spawnList: [], res: null };
+      const T = DETAIL.terrain(), canales = () => ['R', 'G', 'B', 'A', 'nm'].map(k => T[k]);
+      const antesCanales = canales(), conMulticapa = !!(DETAIL.of('loose') && DETAIL.of('loose').chan), fotoCuneta = EXPORT_MATERIAL_MODE === 'photo' && !!DET_CUNETA_CV;
+      const obj0 = Core.toOBJ(R.meshes, 'track.mtl');
+      const run = async () => new Uint8Array(await (await buildKN5(R, 'zz', false, { profile: false, noEmpties: true })).arrayBuffer());
+      const k1 = await run(), obj1 = Core.toOBJ(R.meshes, 'track.mtl'), nTras = R.meshes.map(m => 'n' in m), mismosCanales = canales().every((c, i) => c === antesCanales[i]);
+      const k2 = await run(), obj2 = Core.toOBJ(R.meshes, 'track.mtl');
+      const igual = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+      delete TEX.zz_s1; delete TEX.zz_s2; if (sinLoose) delete TEX.loose;
+      return { kn5Igual: igual(k1, k2), bytes: k1.length, obj01: obj0 === obj1, obj12: obj1 === obj2, nTras, mismosCanales, conMulticapa, fotoCuneta };
+    });
+    assert.deepEqual(errores, [], 'errores de página');
+    assert.ok(r.bytes > 1000, 'se armó el KN5');
+    assert.deepEqual(r.nTras, [false, false, false], 'buildKN5 dejó normales (m.n) en R.meshes');
+    assert.ok(r.obj01 && r.obj12, 'el OBJ (paquete RBR) cambia después de armar el KN5');
+    assert.ok(r.kn5Igual, 'dos KN5 seguidos del mismo resultado son distintos');
+    assert.ok(r.conMulticapa, 'el ensayo necesita un material con multicapa (loose)');
+    assert.ok(r.mismosCanales, 'buildKN5 cambió los canales de DETAIL.terrain() (rs_N.dds del RBR y la vista 3D de la exportación siguiente)');
+    console.log(`# foto de cuneta en el KN5: ${r.fotoCuneta ? 'sí (caso que pisaba la caché)' : 'no'}`);
+  } finally { await browser.close(); srv.close(); }
 });

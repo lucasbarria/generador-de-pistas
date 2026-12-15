@@ -108,5 +108,97 @@ Con la generación de 5 km terminada (heap 1,25 GB, RSS 3,35 GB tras GC), la exp
 - Pasar las mallas a arreglos tipados bajaría el heap a menos de la mitad, pero hoy ~170 lugares del código leen `m.v[i][k]` (exportación KN5/OBJ, vista previa, editor, chequeos, biblioteca): **no es un cambio localizado**. Lo más rentable sería empezar por las matas y las piedras, con un lector común para los consumidores.
 
 ### Pendiente
-- El editor 3D sigue llamando a `Core.buildRoute` sincrónica al rehacer el tramo entero (a 5 km, ~10 s sin soltar el hilo).
+- ~~El editor 3D sigue llamando a `Core.buildRoute` sincrónica al rehacer el tramo entero (a 5 km, ~10 s sin soltar el hilo).~~ Hecho en §7.
 - Medir en la PC de Lucas (con GPU) el pico de la pestaña al generar y exportar 5–6 km.
+
+## 7. Editor 3D sin trabarse con pistas largas (15/12/2026)
+
+**Problema:** cada edición que rehacía el camino corría entera sin soltar el hilo. Medido (abajo): a 5 km, cambiar el ancho de un tramo = **una sola tarea de 46,8 s**. El perfil de CPU (1 km, CDP) mostró que `Core.buildRoute` era la parte chica (2,8 s de 28 s): el grueso era **pintar las tiras de textura del camino** dos veces, al rehacer (`buildRoadStrips` en modo reuso, 10,4 s) y al soltar (`repaintStrips`, 10,5 s), ~5 s por tramo de 80 m.
+
+**Cambios (`src/editor3d.js`, `src/core.js`, `src/app.js`), mismo resultado:**
+1. `liveRoute` arma el camino con `Core.buildRouteAsync` (cede cada ~40 ms y avisa la etapa en la vista 3D: «Rehaciendo el camino… (tramos)»). El perfil (`profileOnly`, que usa el camino rápido al editar alturas) también cede: `buildRouteG` tiene pausas `'perfil'` entre pasos (la cuenta no cambia; 205 ms a 5 km).
+2. **Sin estados mezclados:** la cuenta corre sobre una copia de `S.edits` (se cambia por la copia solo dentro de cada paso sincrónico: parámetro `paso` de `buildRouteAsync`). Al terminar, si llegó otro pedido o las ediciones ya no son las de la copia, el resultado se descarta y se arma con lo último (**la última gana**); si el resultado se reemplazó (regenerar), no se aplica nada. Aplicar (mover vértices, cambiar mallas) sigue siendo sincrónico.
+3. **Una sola cola** (`ED.rb.run`): rehacer → ajustar al soltar (`liveCommitNow`, sincrónico como antes) → pintar. `liveCommit` espera al camino rehecho y corre una vez aunque lo pidan varios; sin nada en curso corre en el momento, como antes.
+4. **Pintura cediendo:** al rehacer, las tiras que quedan más anchas ya no se pintan ahí (`buildRoadStrips(…, { diferir })`: se anotan y el lienzo conserva su imagen); el ajuste las pinta junto con el tramo editado, con `paintG` (la misma pintura de `paint`) cediendo, y las bandas de los costados con `paintSideBandsAsync`. Si llega otra edición mientras se pinta, se corta y lo que faltaba queda en `L.stripRange` / `L.sbPend` para el ajuste siguiente. Mientras se arrastra el ancho, la tira ensanchada muestra la imagen anterior estirada hasta soltar.
+
+**Método:** igual que §6 (nube, Chrome headless SwiftShader, un Chrome por vez). Script fuera del repo (`/tmp/g_m/ameas.py` + `acciones.js`): generar, abrir la vista 3D y correr en la página, en orden, las acciones del editor: *lomada* (agregar una lomada a mitad del tramo: camino rápido), *arrastre* (8 cambios de altura seguidos con `edSchedule`, uno por cuadro, y soltar), *ancho* (ensanchar 120 m: camino lento), *dos anchos* (dos cambios de ancho con 200 ms entre medio: el segundo llega mientras se rehace el primero). Tarea más larga = `PerformanceObserver('longtask')`; hueco = latido cada 50 ms. Antes = `285dfa1`.
+
+| Acción | 1 km antes | 1 km después | 5 km antes | 5 km después |
+|---|---|---|---|---|
+| `buildRoute` entero / perfil (sincrónico, de referencia) | 2,8 s / 67 ms | igual | 16,6 s / 213 ms | igual |
+| Lomada: tarea más larga (total) | 0,78 s (0,78 s) | 0,56 s (2,0 s) | 1,06 s (1,06 s) | 0,93 s (2,9 s) |
+| Arrastre: tarea más larga (total) | 0,68 s (8,7 s) | 0,70 s (10,4 s) | 1,13 s (15,2 s) | 0,84 s (5,0 s) |
+| Ancho: tarea más larga (total) | **25,4 s** (25,4 s) | **0,63 s** (16,9 s) | **46,8 s** (46,8 s) | **1,95 s** (31,1 s) |
+| Dos anchos: tarea más larga (total) | 26,0 s (52,2 s) | 0,65 s (20,1 s) | (la pestaña se quedó sin memoria) | 2,6 s (49,0 s) |
+
+- A 5 km la pestaña sin GPU está al límite de memoria de la máquina de 8 GB (RSS ~5,3 GB): «dos anchos» antes y la comparación final después hicieron caer la pestaña, por memoria (no por el cambio: la misma corrida antes cayó un paso antes).
+- Lo que queda de 1–2,6 s a 5 km es la parte sincrónica de aplicar y ajustar (subir las mallas nuevas a la vista, terreno de la zona, análisis de agarre y notas): no se tocó.
+- **Mismo resultado** (1 km, red grabada, la misma secuencia antes y después, comparando en la página):
+  - después de *lomada* + *ancho* (cada acción termina antes de la siguiente, igual en las dos versiones): las **273 mallas** (vértices al milímetro y caras, malla por malla) y los **72 lienzos** del camino y los costados (`rs_*`, `mk_rs_*`, `sb_*`, `mk_sb_*`, SHA-256 de los píxeles) son idénticos; alturas, peralte, ancho, eje y superficies = `Core.buildRoute` sincrónica con las ediciones finales.
+  - después de seguir con *arrastre* + *dos anchos*: lienzos y 271 mallas idénticos; 2 mallas de charcos (`WATER`) difieren al milímetro e iguales redondeando a 10 cm. No es un error nuevo: lo que está apoyado en el suelo sube o baja sumando la diferencia de cada ajuste, así que depende de cuántos pasos intermedios se aplicaron. Antes ya dependía de cuántos cuadros duraba el arrastre; ahora, además, una edición que llega mientras se rehace reemplaza a la anterior (en *dos anchos* hubo 1 ajuste en vez de 2).
+- Tests: `tests/editor_ruta_async.test.js` corre el código real de `editor3d.js` con el núcleo real: cediendo en cada paso da el mismo camino que de una sola vez (camino rápido, lento y los dos); dos ediciones seguidas mientras se rehace → se aplica una sola vez y el camino es el de la última, `S.edits` sigue siendo la lista del usuario; regenerar en medio no recibe nada encima; `liveCommit` espera y corre una vez; un error regenera todo; la pintura va en la cola, cede, y una edición en medio la corta dejando anotado lo que falta.
+
+## 8. KN5 de tramos largos: nodos repetidos y mallas extendidas (14/12/2026)
+Preflight en la PC (`tools/kn5_preflight.py`) de `perf3_5km` y `perf3_8km`: «nodo duplicado» (5 km: `38LOOSE ×2`; 8 km: `10015GRAVEL`, `10023LOOSE`, `10027LOOSE`, `10029LOOSE`… ×2), «mallas visibles muy extendidas» (`OBJECTS_ramas`, `OBJECTS_pozos`, `OBJECTS_monticulos`, `ROCKS_side`; r ≈ 1,8 km a 5 km y ≈ 3,3 km a 8 km) y 205 / 435 mallas con < 20 triángulos.
+
+### Nodos repetidos: de dónde salen
+Las mallas físicas se llaman `<número><CLAVE>` (AC toma la superficie buscando la CLAVE de `surfaces.ini` dentro del nombre; el número solo las distingue). Cada fuente numera por su cuenta:
+- **core.js, accesos**: la malla es `LOOSE` pero toma el número del contador de `GRAVEL` (`{ next: () => cnt('GRAVEL') }` con base `'LOOSE'`). Cuando el contador de GRAVEL y el de LOOSE del camino pasan por el mismo número, el nombre se repite. Reproducido en Node con `Core.buildRoute`: 5 km → `20LOOSE ×2`, 8 km → `33LOOSE ×2` (con otro trazado; en la PC fue `38LOOSE`).
+- **app.js, rangos que se pisan**: franjas de la textura pintada del camino `9600 + nn` (nn crece con cada malla × franja y en tramos largos pasa 400 → `100xx`), `chunkMesh`/`splitMesh` `10000 + SPLIT_N`, huella de la estancia `7000 + edificios + índice del punto del camino` y `sideToTerrain` `8000 + k`. Explica `10015GRAVEL` y `100xxLOOSE` (no reproducido en Node: el paso de franjas necesita el navegador).
+
+**Riesgo en AC:** el nombre repetido siempre trae la misma CLAVE, así que las dos mallas reciben la misma superficie: la física no cambia. El problema es que el nodo es ambiguo: todo lo que busca un nodo por nombre (CSP `ext_config` con `MESHES = …`, ksEditor, la auditoría) agarra una sola de las dos y la otra queda sin la regla.
+
+**Arreglo** (`kn5NodeNames`, lo que `buildKN5` escribe como nombre de nodo): la 2ª, 3ª… aparición de un nombre físico recibe otro número libre desde **90001** con la **misma clave** (`20LOOSE` → `90001LOOSE`): sigue siendo `<número><CLAVE>` para `surfaces.ini`. No se tocaron los contadores de origen porque cambiarían los nombres también en pistas sin colisión. Sin repetidos ningún nombre cambia: en Node, tramo de 0,47 km y de 5 km sin accesos, nombres y geometría del código de `285dfa1` = código nuevo (189 y 1880 nodos).
+
+### Mallas visuales extendidas: partidas en nodos de 400 m
+Son una sola malla visual para todo el tramo: AC descarta por la esfera del nodo y una esfera de km toca siempre la cámara. `partVisMesh` (en `buildKN5`, entre `chunkMesh` y `splitMesh`) reparte cada objeto entero (componente conexa) en la celda de 400 m de su primer vértice (la misma grilla de `chunkMesh`, alineada en 0, con celdas de 4 × 100 m). Mismos vértices, triángulos, UV, material y normales en total (las normales se calculan por objeto y ninguno se corta). La 1ª pieza conserva el nombre; las demás, `<nombre>_T1`, `_T2`…
+- **Umbral: radio > 600 m** (`VIS_PART_R`), medido igual que el radio que escribe el KN5. Por debajo la malla no se toca: las pistas cortas (`ux01`, 0,47 km) quedan con el mismo KN5.
+- **Física:** solo se parten mallas sin número adelante (AC no les da colisión), nunca `far_*` (horizonte, se ve siempre) ni `AC_*`, ni las que tienen vértices sueltos. `OBJECTS_ramas`, `OBJECTS_pozos`, `OBJECTS_monticulos` y `ROCKS_side` son visuales (nombre sin número; las piedras con choque son `nWALL` y no se tocan): **no hay riesgo físico**.
+- Prueba sintética (Node): malla de objetos a lo largo de 5 km, r = 2508 m → 14 nodos de r ≤ 210 m, con los mismos triángulos (posición + UV) y las mismas normales por vértice.
+- Costo: `TREES_tufts` (2,9 M vértices a 5 km) también pasa el umbral; se reparte por celda antes de `splitMesh`, con una copia de los arreglos de referencias durante la exportación.
+- **No medido en AC:** falta exportar 5/8 km en la PC y volver a pasar el preflight (debería desaparecer el aviso y subir la cantidad de nodos en ~10–20 por malla partida).
+
+### Mallas chicas (< 20 triángulos): no se unieron
+En Node (5 km), 106 de 1880 mallas tienen < 20 triángulos y casi todas son **físicas** (`nGRAVEL`, `nSTONY`, `nLOOSE`, `nBANQ`, `nGRASS`…): son los bordes de las celdas de 100 m de `chunkMesh`, que existen para que AC no deje pasar el auto a través de mallas físicas largas. Unirlas entre celdas deshace ese corte y cambia la estructura de colisión; las visuales chicas (`SIDEVIS_*`) son pocas. No es un cambio simple sin riesgo de física: queda pendiente con un KN5 real de 8 km para ver qué familias son las 435.
+
+## 9. Memoria de generar: «Plantando vegetación» y geometría (REN-07, 15/12/2026)
+
+**Reporte (PC de Lucas, Chrome headless, tope 4 396 MB, `perf3_5km`):** con `8498d01` generar + exportar terminó en 17,1 min; con `70f51fc` los latidos dieron 1,4–1,9 GB en la textura del camino, 2,3–2,4 GB al pintar el terreno, 3,73 GB en «Plantando vegetación…» y después «la página no responde» más de 40 min.
+
+### ¿Qué subió entre `8498d01` y `70f51fc`? (medido en la nube)
+- Entre esos commits **generar no cambió**: lo único que corre al generar es `buildRouteG` con más `yield` (misma cuenta) y `buildRoadStrips` con `opt.diferir` (solo el editor). `seamN`, `partVisMesh`, nombres de nodo y la copia de `DETAIL.terrain()` son de la exportación. `chrome_export` ya hacía `Runtime.enable` antes.
+- `perf3_2km` (primeros 2,25 km de `perf3_5km`, red grabada `h5km.har`, `gen.py` con heap por línea del log): pico de JS heap **1 241 MB (`8498d01`) vs 1 359 MB (`dbcfc33`)**; por etapa unas veces más arriba uno y otras el otro (textura del camino 949/979, pintar terreno 701/698, vegetación 1 110/1 101 MB): es ruido del momento del GC, no una copia nueva. **No se reprodujo una regresión de código.**
+- Lo que sí explica un pico grande en «Plantando vegetación» es el **bosque**: `Core.buildTrees` en un bosque sintético de 600 × 400 m (Node, 13 300 árboles, 5,45 M vértices) retenía **1 350 MB**; el tope de árboles 3D (1 800 completos + 9 000 simples) acota ese costo sin importar el largo. En la nube el tramo de `perf3_5km` sale estepa (377 árboles a 5 km); si en la PC el mapa/satélite marca bosque, «Plantando vegetación» suma del orden de 1 GB sobre los ~2,4 GB previos: coincide con los 3,73 GB. **No verificado en la PC** (falta el log de esa corrida).
+
+### Cambios (mismos valores, mismo KN5)
+1. **Matas 3D** (`TREES_tufts`, ~45 % de los vértices): una normal `[0,0,1]` y 16 juegos de UV compartidos en vez de un arreglo por vértice.
+2. **Árboles** (`buildTrees`): la cara de atrás de racimos y láminas usa las mismas normales que la de adelante; UV por casillero del atlas; `leanTree` (viento) conserva el vértice compartido adelante/atrás. Bosque sintético: **1 350 → 892 MB** (−34 %), firma de mallas igual a `dbcfc33` con y sin inclinación.
+3. `pruneStones`: renumera las caras de las piedras en el lugar (antes copiaba ~1 M de caras a 2 km).
+4. **Control de memoria dentro de las etapas largas** (`memGenPaso`, solo mientras corre `rebuild`): camino, costados, textura del camino, terreno, pintar terreno, matas, vegetación, foto satelital y vista previa miran el uso cada vez que ceden el hilo. Corta con el mensaje de `memoriaGenerar` + la etapa si sigue arriba del 92 % ~1,5 s o pasa el 97 % (`EXPORTKIT.vigiaMemoria`; una pasada sola arriba puede ser basura que el próximo GC libera). El error va marcado (`memCorte`) y los `try/catch` de etapas opcionales (horizonte, objetos, texturas, satélite) lo dejan pasar.
+5. Editor 3D (arreglo aparte): al subir/bajar objetos con el terreno, un vértice compartido se mueve **una vez** (los racimos sin inclinación ya compartían posición y subían el doble).
+
+No se bajó calidad: mismas matas, árboles, piedras y texturas.
+
+### Antes / después (nube, Chrome headless SwiftShader, red grabada)
+| | `dbcfc33` | REN-07 |
+|---|---|---|
+| `perf3_2km`, vivo (GC forzado cada 1 s) después de matas y piedras | 721 MB | 635 MB |
+| `perf3_2km`, vivo en «Plantando vegetación» / vista previa | 725 / 1 058 MB | 644 / 880 MB |
+| `perf3_2km`, vivo al terminar («Listo») | 947 MB | 841 MB |
+| `ux01` (0,47 km), pico heap al generar / generar + exportar | 604 / 1 114 MB | 479 / 1 035 MB |
+| `perf3_1km`, pico heap al generar / generar + exportar | 1 115 / 1 782 MB | 905 / 1 691 MB |
+| `perf3_1km`, pico RSS renderer generar + exportar | 3 235 MB | 2 978 MB |
+| `perf3_5km` (4,93 km), heap en «Plantando vegetación» / al terminar / pico al generar (sin GC forzado) | 1 953 / 2 178 / 2 259 MB | 1 749 / 1 861 / 2 078 MB |
+| Bosque sintético (Node, `buildTrees`) | 1 350 MB | 892 MB |
+
+**Mismo KN5** (exportación completa, escritura a disco simulada): `ux01` `879ed37a…ee326a` (144 020 684 B) y `perf3_1km` `d69d4c1e…894464` (214 597 041 B) iguales a `dbcfc33`, y con REN-07 dos exportaciones seguidas en la misma página dan el mismo SHA-256.
+
+### Extrapolación a 5 y 8 km (estimación lineal, no medida en la PC)
+Base de la página cargada ~125 MB. Vivo de pico al generar: `dbcfc33` ≈ 415 MB/km, REN-07 ≈ 335 MB/km; sin GC forzado el pico de «usado» es ~1,3 × lo vivo.
+- **5 km:** vivo ~1,8 GB (antes ~2,2); usado ~2,3 GB (medido en la nube: 2 078 MB) → holgado contra 4,4 GB.
+- **8 km:** vivo ~2,8 GB (antes ~3,4); usado ~3,6 GB (82 % del tope): entra debajo del corte del 92 %, justo. Con bosque, hasta ~0,5 GB más (antes ~0,85).
+- Si igual se acerca al tope, ahora se corta **dentro** de la etapa con mensaje («…se cortó la generación… (etapa: vegetación)») en vez de quedar colgada.
+
+### Pendiente
+- Lo que queda es geometría en arreglos de JS (`v`, `uv`, `f` de a un arreglo por vértice/cara: ~48/40/36 B en Chrome): matas y piedras en arreglos tipados bajaría otro ~15 %, pero hay ~170 lugares que leen `m.v[i][k]` (no es localizado).
+- Medir en la PC: latidos de `perf3_5km` y `perf3_8km` con este código y la línea «Bosque según satélite» de esa corrida.

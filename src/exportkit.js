@@ -303,7 +303,27 @@ const EXPORTKIT = (() => {
     return { nivel: 'ok', estimadoMB, kmMax, texto: '' };
   }
 
-  return { ZipStreamWriter, crc32, meshSignature, sameSignature, createStageClock, createSha256, sha256Blob, memoriaGenerar, MEM_GEN };
+  // FASE3 §9: el corte, listo para tirar. null = sigue; si no, un Error con el texto de memoriaGenerar, la etapa en la que se cortó
+  // y memCorte = true (generar lo deja pasar por los try/catch de las etapas opcionales: horizonte, objetos, agua…).
+  function cortePorMemoria(o, etapa) {
+    const r = memoriaGenerar(o); if (r.nivel !== 'corte') return null;
+    const e = new Error(r.texto + (etapa ? ` (etapa: ${etapa})` : '')); e.memCorte = true; e.etapa = etapa || ''; return e;
+  }
+
+  // Dentro de una etapa se mira muy seguido y lo «usado» incluye basura que el próximo GC libera: una pasada sola arriba del 92 %
+  // no alcanza para cortar. vigiaMemoria() corta si sigue arriba del corte durante `ms` (1,5 s, varias pasadas: lo vivo de verdad
+  // no baja) o enseguida si pasa `duro` (97 %: ya no hay margen para esperar). Devuelve una función (m, etapa, ahoraMs) → Error | null.
+  function vigiaMemoria(o = {}) {
+    const ms = o.ms != null ? +o.ms : 1500, duro = o.duro != null ? +o.duro : 0.97; let desde = null;
+    return (m, etapa, ahora) => {
+      const e = cortePorMemoria(m, etapa); if (!e) { desde = null; return null; }
+      if (+m.usadoMB > duro * +m.limiteMB) return e;
+      if (desde == null) { desde = ahora; return null; }
+      return ahora - desde >= ms ? e : null;
+    };
+  }
+
+  return { ZipStreamWriter, crc32, meshSignature, sameSignature, createStageClock, createSha256, sha256Blob, memoriaGenerar, cortePorMemoria, vigiaMemoria, MEM_GEN };
 })();
 const ZipStreamWriter = EXPORTKIT.ZipStreamWriter;
 if (typeof module !== 'undefined') module.exports = EXPORTKIT;

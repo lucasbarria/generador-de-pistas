@@ -253,3 +253,12 @@ Conteo: node 410 pass / 0 fail / 5 skip / 6 todo; pytest 95 pass / 2 skip.
 | zverif04 a | Re-export del proyecto de `superficies_barro26` | 3,9 min; KN5 **idéntico** al instalado (SHA-256 `b0ce62a2…c4c4`, 236 335 167 B); PREFLIGHT OK |
 | zverif04 b | Generar + exportar `perf3_5km` (4,93 km), sin instalar | **17,1 min** (FASE3: 93,6 min); ZIP 953 MB, KN5 727 MB, 2401 mallas; PREFLIGHT OK. Export temporal borrado |
 | pub4 | Push de la rama + merge en `main` | ver version.json |
+
+## Pistas largas — iteración 15/12
+| ID | Qué | Resultado |
+|---|---|---|
+| zverif05 | 8 km (código 8498d01) | 28,1 min, PREFLIGHT OK, KN5 1,27 GB. 20 km: chrome_export colgado (sin salida) → Lucas cerró Node.js |
+| zverif06 | — | Falló al instante: bug mío en chrome_export (timeout-ms como texto) → corregido (dbcfc33) |
+| zverif07 | Código dbcfc33 | barro26 KN5 **idéntico**; 5 km (`perf3_5km_v2`) 17,2 min, PREFLIGHT OK, instalada; captura falló (Administrador de tareas encima de AC). 20 km: se congela en «Plantando vegetación» con 3,7 GB → corte por tope a los 100 min |
+| zverif08 | Captura de `perf3_5km_v2` en AC | OK (3 vistas) |
+| zverif09 | Código f1b72f1 (REN-07: memoria de generar) | barro26 KN5 **idéntico**; 8 km **25,9 min**, PREFLIGHT OK, sin aviso de mallas extendidas; 20 km: el proceso se cortó a los 17 min (sin salida; ver nota) |
