@@ -303,7 +303,14 @@ const EXPORTKIT = (() => {
     return { nivel: 'ok', estimadoMB, kmMax, texto: '' };
   }
 
-  return { ZipStreamWriter, crc32, meshSignature, sameSignature, createStageClock, createSha256, sha256Blob, memoriaGenerar, MEM_GEN };
+  // FASE3 §9: el corte, listo para tirar. null = sigue; si no, un Error con el texto de memoriaGenerar, la etapa en la que se cortó
+  // y memCorte = true (generar lo deja pasar por los try/catch de las etapas opcionales: horizonte, objetos, agua…).
+  function cortePorMemoria(o, etapa) {
+    const r = memoriaGenerar(o); if (r.nivel !== 'corte') return null;
+    const e = new Error(r.texto + (etapa ? ` (etapa: ${etapa})` : '')); e.memCorte = true; e.etapa = etapa || ''; return e;
+  }
+
+  return { ZipStreamWriter, crc32, meshSignature, sameSignature, createStageClock, createSha256, sha256Blob, memoriaGenerar, cortePorMemoria, MEM_GEN };
 })();
 const ZipStreamWriter = EXPORTKIT.ZipStreamWriter;
 if (typeof module !== 'undefined') module.exports = EXPORTKIT;
