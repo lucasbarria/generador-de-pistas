@@ -297,7 +297,9 @@ const EXPORTKIT = (() => {
     const kmMax = Math.max(0, Math.floor((MEM_GEN.aviso * lim - MEM_GEN.baseMB) / MEM_GEN.mbPorKm * 10) / 10);
     const gb = mb => (mb / 1024).toFixed(1).replace('.', ',');
     if (us != null && isFinite(us) && us > MEM_GEN.corte * lim)
-      return { nivel: 'corte', estimadoMB, kmMax, texto: `La pestaña se está quedando sin memoria (${gb(us)} de ${gb(lim)} GB): se cortó la generación para que no se cuelgue. Con este navegador entran unos ${String(kmMax).replace('.', ',')} km por tramo: acortalo o dividilo en dos y volvé a generar.` };
+      return { nivel: 'corte', estimadoMB, kmMax, texto: o.fase === 'exportar'
+        ? `La pestaña se está quedando sin memoria (${gb(us)} de ${gb(lim)} GB): se cortó la exportación para que no se cuelgue. Con este navegador entran unos ${String(kmMax).replace('.', ',')} km por tramo: dividilo en dos, generá y exportá cada parte (o cerrá otras pestañas y recargá la página antes de generar).`
+        : `La pestaña se está quedando sin memoria (${gb(us)} de ${gb(lim)} GB): se cortó la generación para que no se cuelgue. Con este navegador entran unos ${String(kmMax).replace('.', ',')} km por tramo: acortalo o dividilo en dos y volvé a generar.` };
     if (estimadoMB > MEM_GEN.aviso * lim)
       return { nivel: 'aviso', estimadoMB, kmMax, texto: `Tramo de ${String(Math.round(km * 10) / 10).replace('.', ',')} km: generar y exportar necesitan unos ${gb(estimadoMB)} GB de memoria y esta pestaña tiene ${gb(lim)} GB. Puede quedarse sin memoria; con este navegador entran unos ${String(kmMax).replace('.', ',')} km. Si se corta, dividilo en dos tramos.` };
     return { nivel: 'ok', estimadoMB, kmMax, texto: '' };
@@ -323,7 +325,26 @@ const EXPORTKIT = (() => {
     };
   }
 
-  return { ZipStreamWriter, crc32, meshSignature, sameSignature, createStageClock, createSha256, sha256Blob, memoriaGenerar, cortePorMemoria, vigiaMemoria, MEM_GEN };
+  // FASE3 §10 (15/12/2026): memoria de EXPORTAR. En la PC (Chrome, tope 4 396 MB) la exportación de 20 km llegó a 5,3 GB y la
+  // pestaña quedó colgada con el recolector de basura al límite; la de 8 km llegó a 4,3–4,6 GB. Antes de exportar se estima el
+  // pico como lo que ya está usado (la geometría generada sigue viva) más lo que agrega exportar: MEM_EXP = lo que sube lo VIVO
+  // (GC forzado) durante la exportación de perf3_2km en la nube (+310–325 MB sobre 790 MB: paquete RBR y checkpoint del KN5),
+  // repartido en base + MB por km (extrapolación lineal, ESTIMACIÓN; ver la sección §10 del documento). Se avisa si el pico
+  // estimado pasa el corte (92 %). Durante la exportación el corte es el mismo de generar (vigiaMemoria con fase 'exportar':
+  // 92 % sostenido 1,5 s o 97 % enseguida), con la etapa en el mensaje. performance.memory incluye los ArrayBuffer (texturas,
+  // Blobs leídos): el control es conservador.
+  const MEM_EXP = { baseMB: 150, mbPorKm: 160, aviso: 0.92 };
+  function memoriaExportar(o = {}) {
+    const km = Math.max(0, +o.km || 0), lim = +o.limiteMB, us = +o.usadoMB;
+    const extraMB = Math.round(MEM_EXP.baseMB + MEM_EXP.mbPorKm * km);
+    if (!(lim > 0) || !isFinite(us)) return { nivel: 'sin_dato', estimadoMB: null, extraMB, texto: '' };
+    const estimadoMB = Math.round(us + extraMB), gb = mb => (mb / 1024).toFixed(1).replace('.', ',');
+    if (estimadoMB > MEM_EXP.aviso * lim)
+      return { nivel: 'aviso', estimadoMB, extraMB, texto: `Exportar este tramo (${String(Math.round(km * 10) / 10).replace('.', ',')} km) necesitaría unos ${gb(estimadoMB)} GB de memoria (ya hay ${gb(us)} GB en uso con lo generado) y esta pestaña tiene ${gb(lim)} GB: puede quedarse sin memoria. Si se corta, dividí el tramo en dos y exportá cada parte.` };
+    return { nivel: 'ok', estimadoMB, extraMB, texto: '' };
+  }
+
+  return { ZipStreamWriter, crc32, meshSignature, sameSignature, createStageClock, createSha256, sha256Blob, memoriaGenerar, cortePorMemoria, vigiaMemoria, MEM_GEN, memoriaExportar, MEM_EXP };
 })();
 const ZipStreamWriter = EXPORTKIT.ZipStreamWriter;
 if (typeof module !== 'undefined') module.exports = EXPORTKIT;
