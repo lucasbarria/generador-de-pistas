@@ -262,3 +262,6 @@ Conteo: node 410 pass / 0 fail / 5 skip / 6 todo; pytest 95 pass / 2 skip.
 | zverif07 | Código dbcfc33 | barro26 KN5 **idéntico**; 5 km (`perf3_5km_v2`) 17,2 min, PREFLIGHT OK, instalada; captura falló (Administrador de tareas encima de AC). 20 km: se congela en «Plantando vegetación» con 3,7 GB → corte por tope a los 100 min |
 | zverif08 | Captura de `perf3_5km_v2` en AC | OK (3 vistas) |
 | zverif09 | Código f1b72f1 (REN-07: memoria de generar) | barro26 KN5 **idéntico**; 8 km **25,9 min**, PREFLIGHT OK, sin aviso de mallas extendidas; 20 km: el proceso se cortó a los 17 min (sin salida; ver nota) |
+| zverif10 | 20 km (código 831ff57) | Genera completa (22 min) pero se cuelga exportando a 5,3 GB → corte por tope a los 100 min |
+| zverif11 | FASE3-10 (control de memoria al exportar, KN5 por piezas, perfil liviano >10 km) | barro26 KN5 **idéntico**; 8 km **cortada** por el control nuevo (92 %/97 %: performance.memory incluye ArrayBuffer) → regresión |
+| zverif12 | Umbral corregido: 115 % sostenido 3 s / 125 % | 8 km OK de nuevo (27,8 min, PREFLIGHT OK). 20 km en curso |
