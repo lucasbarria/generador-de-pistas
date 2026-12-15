@@ -5078,7 +5078,8 @@ const V10 = (() => {
         if (map[i] < 0) { map[i] = nv.length; nv.push(m.v[i]); nu.push(m.uv[i]);
           if (m.ri) nri.push(m.ri[i]); if (m.rs) nrs.push(m.rs[i]); if (m.ds) nds.push(m.ds[i]); }
       }
-      m.v = nv; m.uv = nu; m.f = keep.map(f => f.map(i => map[i]));
+      for (const f of keep) { f[0] = map[f[0]]; f[1] = map[f[1]]; f[2] = map[f[2]]; } // FASE3 §9: renumera en el lugar (las caras descartadas y m.f viejo no los usa nadie más): sin copiar ~1 M de caras
+      m.v = nv; m.uv = nu; m.f = keep;
       if (m.ri) m.ri = nri; if (m.rs) m.rs = nrs; if (m.ds) m.ds = nds;
     }
     return removed;
@@ -6065,6 +6066,11 @@ async function rebuild(keepCam) {
     const SAL = (res.rodadas && res.rodadas.passes || []).filter(P => P.salida), sepR = res.rodadas ? res.rodadas.sep : 1.5;
     const pisada = (i, sd, e) => { for (const P of SAL) { if (!(P.I[i] > 0.06) || Math.sign(P.c[i]) !== sd) continue; if (e < Math.abs(P.c[i]) + sepR / 2 - res.W[i] / 2 + 0.7) return true; } return false; };
     const m = { name: 'TREES_tufts', mat: 'tuft', v: [], uv: [], f: [], n: [] }, used = new Set(); let cnt = 0;
+    // FASE3 §9 (memoria): las matas son ~45 % de los vértices de la pista y cada vértice llevaba su propia normal [0, 0, 1] y su
+    // propia UV, aunque solo hay 1 normal y 8 tipos × 2 espejos × 4 esquinas de UV. Se comparten esos arreglos (mismos valores:
+    // el KN5 no cambia). Nadie escribe normales ni UV de las matas en el lugar (se leen o se reemplaza el arreglo entero).
+    const TUFT_UP = [0, 0, 1], tuftUVs = new Map();
+    const tuftUV = (slot, f0) => { const k = slot * 2 + (f0 ? 1 : 0); let U = tuftUVs.get(k); if (!U) tuftUVs.set(k, U = [[(slot + (f0 ? 1 : 0)) / TUFT_N + (f0 ? -0.002 : 0.002), 0.01], [(slot + (f0 ? 0 : 1)) / TUFT_N + (f0 ? 0.002 : -0.002), 0.01], [(slot + (f0 ? 0 : 1)) / TUFT_N + (f0 ? 0.002 : -0.002), 0.99], [(slot + (f0 ? 1 : 0)) / TUFT_N + (f0 ? -0.002 : 0.002), 0.99]]); return U; };
     const tuftCap = Math.round(260000 * Math.max(1, LARGO.km * LARGO.tuft / 3)); // antes el tope cortaba las matas después de ~7 km
     for (let i = 0; i < res.n && cnt < tuftCap; i += 1) { for (const sd of [1, -1]) {
       const d = res.dist[i], tk = SIDECAT.typeAt(d, sd), tp = SIDECAT.TYPES[tk]; used.add(tk); const sg = SEG_AT(d, sd); if (sg && sg.pasto === 'no') continue; const dens = LARGO.tuft * Math.min(sg && sg.dens != null ? 3 : 1.7, Math.max(sg && sg.pasto === 'si' ? 1 : 0, tp.tuft * 3 + 0.6) * (sg && sg.dens != null ? sg.dens : 1)); const szK = sg && sg.alt ? sg.alt / 0.4 : 1; // test35 (Lucas: "mas finas y numerosas"): se recupera la densidad v17 (test33 la bajaba 25 % porque eran gigantes; ahora son chicas) if ((res.accessPts || []).some(a => Math.abs(a.d - d) < 8)) continue;
@@ -6083,9 +6089,9 @@ async function rebuild(keepCam) {
         const hP = sideH(i, sd, e + 0.3, x0 + nx * sd * 0.3, y0 + ny * sd * 0.3), hM = sideH(i, sd, Math.max(0, e - 0.3), x0 - nx * sd * 0.3, y0 - ny * sd * 0.3), gS = hP != null && hM != null ? Math.max(-1, Math.min(1, (hP - hM) / 0.6)) : 0, lnx = -gS * 0.4 * sz * nx * sd, lny = -gS * 0.4 * sz * ny * sd, sink = Math.abs(gS) * wid * 0.35;
         for (let qq = 0; qq < nq; qq++) { const a = a0 + qq * Math.PI / nq + (hashU(i * 5 + qq, q, 308) - 0.5) * 0.4, ca = Math.cos(a) * wid * 0.6, sa = Math.sin(a) * wid * 0.6, b = m.v.length, tl = ros ? 0.55 : 0.12;
           const tx = -Math.sin(a) * sz * tl * (qq % 2 ? 1 : -1), ty = Math.cos(a) * sz * tl * (qq % 2 ? 1 : -1);
-          m.n.push([0, 0, 1], [0, 0, 1], [0, 0, 1], [0, 0, 1]); // normales hacia arriba: la mata se ilumina como el pasto de alrededor, no como una lámina oscura
+          m.n.push(TUFT_UP, TUFT_UP, TUFT_UP, TUFT_UP); // normales hacia arriba: la mata se ilumina como el pasto de alrededor, no como una lámina oscura
           m.v.push([x0 - ca, y0 - sa, h - 0.02 - sink], [x0 + ca, y0 + sa, h - 0.02 - sink], [x0 + ca + tx + lnx, y0 + sa + ty + lny, h + sz * (ros ? 0.75 : 1)], [x0 - ca + tx + lnx, y0 - sa + ty + lny, h + sz * (ros ? 0.75 : 1)]);
-          const f0 = hashU(i, qq, 309) < 0.5; m.uv.push([(slot + (f0 ? 1 : 0)) / TUFT_N + (f0 ? -0.002 : 0.002), 0.01], [(slot + (f0 ? 0 : 1)) / TUFT_N + (f0 ? 0.002 : -0.002), 0.01], [(slot + (f0 ? 0 : 1)) / TUFT_N + (f0 ? 0.002 : -0.002), 0.99], [(slot + (f0 ? 1 : 0)) / TUFT_N + (f0 ? -0.002 : 0.002), 0.99]); m.f.push([b, b + 1, b + 2], [b, b + 2, b + 3]); }
+          const f0 = hashU(i, qq, 309) < 0.5, U = tuftUV(slot, f0); m.uv.push(U[0], U[1], U[2], U[3]); m.f.push([b, b + 1, b + 2], [b, b + 2, b + 3]); }
         cnt++; }
       if ((i & 255) === 255) await tick(); // se cede el hilo cada 256 puntos del camino: en tramos largos este bucle llegaría a minutos
     } }
