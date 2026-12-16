@@ -35,12 +35,13 @@
   // índice espacial de segmentos (para proyectar muchos puntos)
   function indice(eje) {
     if (eje.__ix) return eje.__ix;
-    const C = 25, m = new Map(), P = eje.puntos;
+    const C = 25, m = new Map(), P = eje.puntos, bb = [Infinity, -Infinity, Infinity, -Infinity];
     for (let i = 0; i < P.length - 1; i++) {
       const x0 = Math.floor(Math.min(P[i][0], P[i + 1][0]) / C), x1 = Math.floor(Math.max(P[i][0], P[i + 1][0]) / C), z0 = Math.floor(Math.min(P[i][2], P[i + 1][2]) / C), z1 = Math.floor(Math.max(P[i][2], P[i + 1][2]) / C);
+      if (x0 < bb[0]) bb[0] = x0; if (x1 > bb[1]) bb[1] = x1; if (z0 < bb[2]) bb[2] = z0; if (z1 > bb[3]) bb[3] = z1;
       for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) { const k = x + ',' + z; if (!m.has(k)) m.set(k, []); m.get(k).push(i); }
     }
-    const ix = { C, m }; Object.defineProperty(eje, '__ix', { value: ix, enumerable: false, configurable: true }); return ix;
+    const ix = { C, m, bb }; Object.defineProperty(eje, '__ix', { value: ix, enumerable: false, configurable: true }); return ix;
   }
   // proyección de (x, z) sobre el eje: s (distancia a lo largo), off (lateral, + izquierda), y (altura del eje en s)
   function proyectar(eje, x, z) {
@@ -53,10 +54,18 @@
       const px = a[0] + dx * t, pz = a[2] + dz * t, d = Math.hypot(x - px, z - pz);
       if (!best || d < best.dist) { const L = Math.sqrt(L2); best = { dist: d, i, t, s: S[i] + t * L, tx: dx / L, tz: dz / L, y: a[1] + (b[1] - a[1]) * t, px, pz }; }
     };
-    for (let r = 0; r < 64 && (!best || best.dist > (r - 1) * ix.C); r++) {
-      for (let X = cx - r; X <= cx + r; X++) for (let Z = cz - r; Z <= cz + r; Z++) {
-        if (r && X > cx - r && X < cx + r && Z > cz - r && Z < cz + r) continue;
-        const l = ix.m.get(X + ',' + Z); if (l) for (const i of l) probar(i);
+    // anillos de celdas alrededor del punto, RECORTADOS a la caja de celdas del eje: un punto lejano (terreno de
+    // kilómetros en una pista real) no recorre miles de celdas vacías. Mismo orden de visita que el recorrido completo
+    // (X creciente, Z creciente), así los empates de distancia se resuelven igual.
+    const [bx0, bx1, bz0, bz1] = ix.bb, rMin = Math.max(0, bx0 - cx, cx - bx1, bz0 - cz, cz - bz1);
+    const rMax = Math.max(cx - bx0, bx1 - cx, cz - bz0, bz1 - cz);
+    const celda = (X, Z) => { const l = ix.m.get(X + ',' + Z); if (l) for (const i of l) probar(i); };
+    for (let r = rMin; r <= rMax && r < rMin + 64 && (!best || best.dist > (r - 1) * ix.C); r++) {
+      const xa = Math.max(cx - r, bx0), xb = Math.min(cx + r, bx1), za = Math.max(cz - r, bz0), zb = Math.min(cz + r, bz1);
+      for (let X = xa; X <= xb; X++) {
+        if (r === 0 || X === cx - r || X === cx + r) { for (let Z = za; Z <= zb; Z++) celda(X, Z); continue; }
+        if (cz - r >= bz0) celda(X, cz - r);
+        if (cz + r <= bz1) celda(X, cz + r);
       }
     }
     if (!best) for (let i = 0; i < P.length - 1; i++) probar(i); // muy lejos del eje: búsqueda completa

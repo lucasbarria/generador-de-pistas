@@ -116,7 +116,7 @@
     const ks = keys(proy), b = String(base || 'SUP').toUpperCase().replace(/[^A-Z]/g, '') || 'SUP';
     for (let i = 0; i < 26 * 26; i++) {
       const suf = String.fromCharCode(65 + (i % 26)) + (i >= 26 ? String.fromCharCode(65 + Math.floor(i / 26) - 1) : '');
-      const k = `M${suf}${b}`; if (!ks.some(x => x.startsWith(k) || k.startsWith(x))) return k;
+      const k = `M${suf}${b}`; if (!ks.concat(L.KEYS_SISTEMA_AC).some(x => x.startsWith(k) || k.startsWith(x))) return k;
     }
     throw new EdicionError('KEY', 'No hay KEY libre');
   }
@@ -126,7 +126,7 @@
     if (!src) throw new EdicionError('KEY', `No existe la superficie «${desde}» para copiar sus valores`);
     const key = o.key ? String(o.key).toUpperCase() : keyLibre(proy, desde);
     if (!/^[A-Z][A-Z0-9]{0,31}$/.test(key)) throw new EdicionError('KEY', `KEY inválida «${key}» (mayúsculas y números, empieza con letra)`);
-    if (keys(proy).some(x => x.startsWith(key) || key.startsWith(x))) throw new EdicionError('KEY', `La KEY «${key}» choca por prefijo con una existente (AC asocia por prefijo)`);
+    if (keys(proy).concat(L.KEYS_SISTEMA_AC).some(x => x.startsWith(key) || key.startsWith(x))) throw new EdicionError('KEY', `La KEY «${key}» choca por prefijo con una existente o con una por defecto de AC (AC asocia por prefijo)`);
     const claves = Object.assign({}, src.claves, normalizarClaves(cambios), { KEY: key });
     const n = Math.max(-1, ...proy.superficies.lista.map(s => +((/^SURFACE_(\d+)$/i.exec(s.seccion) || [])[1] || -1))) + 1;
     const e = P.transaccion(proy, 'definirSuperficie', { desde, cambios, key }, `Superficie nueva ${key} (copia de ${desde})`, set => {
@@ -147,7 +147,9 @@
   // edita valores de una KEY. Si la usan objetos fuera de `ids`, NO se edita en el lugar: se crea una KEY nueva con los
   // valores cambiados y se pasan a ella solo los objetos elegidos (aviso «afecta a vecinos»).
   function previsualizarEditarSuperficie(proy, key, cambios, ids) {
-    const s = proy.superficies.lista.find(x => x.key === key); if (!s) throw new EdicionError('KEY', `No existe la superficie «${key}»`);
+    const s = proy.superficies.lista.find(x => x.key === key);
+    if (!s && L.KEYS_SISTEMA_AC.includes(key)) throw new EdicionError('KEY', `«${key}» es una superficie por defecto de Assetto Corsa (system/data/surfaces.ini): sus valores no vienen con la pista y no se inventan. Para cambiar su agarre, definí una superficie nueva en surfaces.ini con los valores que quieras y asignala a las mallas.`);
+    if (!s) throw new EdicionError('KEY', `No existe la superficie «${key}»`);
     normalizarClaves(cambios);
     const usan = proy.objetos.filter(o => !o.overrides.eliminado && (keyDe(proy, nombreActual(o)) || {}).key === key).map(o => o.id);
     const fuera = ids ? usan.filter(id => !ids.includes(id)) : [];

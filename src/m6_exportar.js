@@ -150,14 +150,18 @@
   function verificar(kn5, ctx) {
     const c = ctx || {}, bloq = [], av = [];
     let M; try { M = L.leer(kn5); } catch (e) { return { ok: false, bloqueantes: [`El KN5 exportado no se puede leer: ${e.message}`], avisos: [] }; }
-    for (const a of M.avisos) { if (/faltante|índice fuera|material inválido|NaN|no múltiplo|> 65535/.test(a.tipo)) bloq.push(`${a.tipo}: ${a.detalle}`); else av.push(`${a.tipo}: ${a.detalle}`); }
+    // un problema que YA tenía el KN5 original (pista de terceros: ej. mallas de más de 65 535 vértices en un mod) no
+    // bloquea: se informa como aviso. Solo bloquea lo que la edición o la exportación introdujeron.
+    const previos = new Set(((c.modelo && c.modelo.avisos) || []).map(a => `${a.tipo}: ${a.detalle}`));
+    for (const a of M.avisos) { const t = `${a.tipo}: ${a.detalle}`; if (/faltante|índice fuera|material inválido|NaN|no múltiplo|> 65535/.test(a.tipo) && !previos.has(t)) bloq.push(t); else av.push(previos.has(t) && /faltante|índice fuera|material inválido|NaN|no múltiplo|> 65535/.test(a.tipo) ? `${t} (ya estaba en el KN5 original)` : t); }
     // texturas externas exportadas cuentan como resueltas, con aviso
     const exportadas = new Set((c.archivos || []).map(a => a.ruta.split('/').pop().toLowerCase()));
     for (let i = bloq.length - 1; i >= 0; i--) { const m = /^textura faltante: .* → (.*)$/.exec(bloq[i]); if (m && exportadas.has(m[1].split(/[\\/]/).pop().toLowerCase())) { av.push(bloq[i] + ' (archivo externo junto al KN5)'); bloq.splice(i, 1); } }
     // KEY físicas contra surfaces.ini
     if (c.surfacesTexto) {
       const keys = L.leerSurfaces(c.surfacesTexto).map(s => s.key);
-      for (const n of M.mallas) { const r = L.superficieDeNombre(n.nombre, keys); if (r && !r.key && /^\d+[A-Z]/.test(n.nombre)) bloq.push(`malla física «${n.nombre}» sin KEY en surfaces.ini`); }
+      const nombresOrig = new Set(((c.modelo && c.modelo.mallas) || []).map(n => n.nombre));
+      for (const n of M.mallas) { const r = L.superficieDeNombre(n.nombre, keys); if (r && !r.key && /^\d+[A-Z]/.test(n.nombre)) (nombresOrig.has(n.nombre) ? av : bloq).push(`malla física «${n.nombre}» sin KEY en surfaces.ini${nombresOrig.has(n.nombre) ? ' (ya estaba así en el KN5 original)' : ''}`); }
     }
     // comparación con el original
     let identicos = 0; const modificados = [], perdidos = [];

@@ -321,11 +321,18 @@
   // Nombre de malla → superficie física. AC asocia una malla a la física si el nombre empieza con dígitos y sigue con la KEY
   // de surfaces.ini (ej. 1ROAD, 10002GRASS). Con surfaces.ini se elige la KEY más larga que coincida (recuperado);
   // sin surfaces.ini solo se puede INFERIR la clave por las mayúsculas que siguen a los dígitos.
+  // AC trae superficies por defecto en system/data/surfaces.ini (ROAD, GRASS, KERB, SAND) y WALL es especial (colisión):
+  // una pista real (ej. drift de Kunos) puede nombrar 1ROAD/1GRASS/1WALL sin definirlas en su propio surfaces.ini.
+  const KEYS_SISTEMA_AC = Object.freeze(['ROAD', 'GRASS', 'KERB', 'SAND', 'WALL']);
   function superficieDeNombre(nombre, keys) {
     const m = /^(\d+)(.*)$/.exec(String(nombre)); if (!m) return null;
-    const resto = m[2];
-    if (keys && keys.length) { let mejor = null; for (const k of keys) if (resto.startsWith(k) && (!mejor || k.length > mejor.length)) mejor = k; return mejor ? { numero: +m[1], key: mejor, certeza: 'recuperado' } : { numero: +m[1], key: null, certeza: 'sin KEY en surfaces.ini' }; }
-    const k = /^[A-Z][A-Z_]*?(?=_\d+$|$)|^[A-Z]+/.exec(resto); return k ? { numero: +m[1], key: k[0], certeza: 'inferido' } : null;
+    const resto = m[2], mejorDe = ks => { let mejor = null; for (const k of ks) if (resto.startsWith(k) && (!mejor || k.length > mejor.length)) mejor = k; return mejor; };
+    if (keys && keys.length) {
+      const k = mejorDe(keys); if (k) return { numero: +m[1], key: k, certeza: 'recuperado' };
+      const s = mejorDe(KEYS_SISTEMA_AC); if (s) return { numero: +m[1], key: s, certeza: 'sistema AC' };
+      return { numero: +m[1], key: null, certeza: 'sin KEY en surfaces.ini' };
+    }
+    const k = /^[A-Z][A-Z_-]*?(?=_\d+$|$)|^[A-Z][A-Z-]*/.exec(resto); return k ? { numero: +m[1], key: k[0].replace(/-+$/, ''), certeza: 'inferido' } : null;
   }
   const NODOS_AC = /^AC_(START|PIT|HOTLAP_START|TIME|AB_START|AB_FINISH|CREW|POBJECT|AUDIO|OBJECT)/;
 
@@ -413,6 +420,6 @@
     return out;
   }
 
-  const API = { resolverTexturas, FIRMA, LIMITES, KN5Error, leer, leerAsync, inventario, textura, mallaGeometria, imagenInfo, leerIni, leerSurfaces, superficieDeNombre, analizarCarpeta, mallasParaGenerador, rutaSegura, mul, punto, IDENT, aGenerador, desdeGenerador, TAM_VERTICE, TAM_VERTICE_HUESOS };
+  const API = { KEYS_SISTEMA_AC, resolverTexturas, FIRMA, LIMITES, KN5Error, leer, leerAsync, inventario, textura, mallaGeometria, imagenInfo, leerIni, leerSurfaces, superficieDeNombre, analizarCarpeta, mallasParaGenerador, rutaSegura, mul, punto, IDENT, aGenerador, desdeGenerador, TAM_VERTICE, TAM_VERTICE_HUESOS };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else G.KN5LECTOR = API;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

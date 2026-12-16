@@ -124,10 +124,12 @@
     add('Texturas embebidas', 'recuperado', 1, `${I.conteos.texturas} texturas en el KN5 (${emb} usos)`);
     if (ext.length) add('Texturas externas', 'inferido', 0.6, `${ext.length} referencia(s) resueltas con archivos de la carpeta (${[...new Set(ext.map(t => t.textura))].slice(0, 8).join(', ')}); que AC las cargue desde ahí no está verificado`);
     if (fal.length) add('Texturas faltantes', 'no_recuperable', 0, `${fal.length} referencia(s) sin archivo: ${[...new Set(fal.map(t => t.textura))].slice(0, 8).join(', ')}`, 'Aportar los archivos de textura (o elegir otra textura al editar)');
-    const ac = I.nodos.filter(n => n.especialAC).map(n => n.nombre);
-    if (ac.length) add('Puntos de AC (salida, boxes, cronometraje)', 'recuperado', 1, ac.slice(0, 12).join(', ')); else add('Puntos de AC (salida, boxes, cronometraje)', 'manual', 0, 'El KN5 no trae nodos AC_*', 'Ubicarlos a mano o tomarlos de otro KN5 de la pista');
+    // Kunos guarda cada punto como nodo base AC_* con una malla hija del mismo nombre: se cuentan nombres únicos
+    const ac = [...new Set(I.nodos.filter(n => n.especialAC).map(n => n.nombre))];
+    if (ac.length) add('Puntos de AC (salida, boxes, cronometraje)', 'recuperado', 1, `${ac.length}: ${ac.slice(0, 12).join(', ')}${ac.length > 12 ? '…' : ''}`); else add('Puntos de AC (salida, boxes, cronometraje)', 'manual', 0, 'El KN5 no trae nodos AC_*', 'Ubicarlos a mano o tomarlos de otro KN5 de la pista');
     const fis = I.mallas.filter(m => m.superficie && m.superficie.key);
-    add('Mallas físicas y su KEY', surfTexto ? 'recuperado' : 'inferido', surfTexto ? 1 : 0.7, `${fis.length} mallas físicas (${[...new Set(fis.map(m => m.superficie.key))].join(', ') || 'ninguna'})${surfTexto ? '' : '; KEY deducida del nombre, sin surfaces.ini'}`);
+    const sis = [...new Set(fis.filter(m => m.superficie.certeza === 'sistema AC').map(m => m.superficie.key))];
+    add('Mallas físicas y su KEY', surfTexto ? 'recuperado' : 'inferido', surfTexto ? 1 : 0.7, `${fis.length} mallas físicas (${[...new Set(fis.map(m => m.superficie.key))].join(', ') || 'ninguna'})${surfTexto ? '' : '; KEY deducida del nombre, sin surfaces.ini'}${sis.length ? `; ${sis.join(', ')} no están en el surfaces.ini de la pista: son superficies por defecto de AC (system/data/surfaces.ini, valores no incluidos)` : ''}`);
     if (surfTexto) add('Agarre y física (surfaces.ini)', 'recuperado', 1, `${L.leerSurfaces(surfTexto).length} superficies`);
     else add('Agarre y física (surfaces.ini)', 'no_recuperable', 0, 'No está en el KN5', 'Aportar data/surfaces.ini de la pista o elegir superficies del catálogo (quedan como «elegidas», no recuperadas)');
     if (ejeProy) add('Eje del camino', 'recuperado', 1, `polilínea del proyecto (${ejeProy.longitud.toFixed(1)} m)`);
