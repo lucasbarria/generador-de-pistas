@@ -206,13 +206,15 @@
   }
   async function elegirArchivos(files, entrada) {
     if (!files || !files.length) return;
+    if (S.ctrl) S.ctrl.abort();
+    descartarProyecto();
     S.entrada = entrada; S.analisis = { fase: 'leyendo', hecho: 0, total: 0, archivo: '' };
     irA('analizar');
     const ctrl = S.ctrl = new AbortController();
     try {
       const arch = await leerLista(files, ctrl.signal, (h, t, r) => { S.analisis = { fase: 'leyendo', hecho: h, total: t, archivo: r }; progreso(); }, entrada);
       await analizar(arch, ctrl);
-    } catch (e) { finAnalisis(e); }
+    } catch (e) { finAnalisis(e, ctrl); }
   }
   async function analizar(arch, ctrl, kn5Principal) {
     const kn5s = arch.filter(a => /\.kn5$/i.test(a.ruta) && a.bytes);
@@ -229,15 +231,28 @@
     await new Promise(r => setTimeout(r, 30));
     if (ctrl.signal.aborted) throw Object.assign(new Error('Importación cancelada.'), { codigo: 'CANCELADO' });
     const t0 = performance.now();
-    const res = I.importar({ archivos: prep.archivos, opciones: { kn5Principal: princ, signal: ctrl.signal } });
+    // por tandas: la página sigue respondiendo y «Cancelar» corta en la tanda siguiente (misma salida que la síncrona)
+    const res = await I.importarAsync({ archivos: prep.archivos, opciones: { kn5Principal: princ, signal: ctrl.signal, onProgreso: x => { if (S.ctrl === ctrl) { S.analisis = { fase: 'clasificando', archivo: princ, paso: x }; progreso(); } } } });
+    if (ctrl.signal.aborted && res.ok) throw Object.assign(new Error('Importación cancelada.'), { codigo: 'CANCELADO' });
     if (!res.ok) { const e = new Error(res.error.mensaje); e.codigo = res.error.codigo; e.informe = res.informe; throw e; }
+    if (S.ctrl !== ctrl) return; // otra importación empezó después: esta se descarta
     S.archivos = arch; S.kn5 = kb; S.carpeta = arch.filter(a => !/\.kn5$/i.test(a.ruta) && (a.bytes || a.texto != null));
     S.notas = prep.notas; S.res = res; S.analisis = { fase: 'listo', ms: Math.round(performance.now() - t0) };
     cargarProyecto(res.proyecto, res.modelo);
-    finAnalisis(null);
+    finAnalisis(null, ctrl);
   }
-  function finAnalisis(e) {
+  // Al empezar a importar otra pista se suelta la anterior (proyecto, modelo, bytes y mallas del visor): si se cancela o
+  // falla, no queda ningún proyecto presentado como válido ni referencias a medio armar.
+  function descartarProyecto() {
+    if (S.pv) descartarPrevia();
+    S.pr = null; S.M = null; S.res = null; S.kn5 = null; S.archivos = null; S.carpeta = []; S.notas = []; S.sel.clear(); S.pv = null; S.validacion = null; S.verOriginal = false;
+    V.ocultos.clear();
+    liberarVisor();
+  }
+  function finAnalisis(e, ctrl) {
+    if (ctrl && S.ctrl !== ctrl) return; // resultado de una importación ya reemplazada por otra
     S.ctrl = null;
+    if (e) descartarProyecto();
     if (e) { S.analisis = { fase: 'error', error: e }; msg(e.codigo === 'CANCELADO' ? 'Importación cancelada.' : 'No se pudo importar.', e.codigo === 'CANCELADO' ? 'warn' : 'err'); }
     else msg(`Pista importada (modo ${S.pr.origen.modo}).`, 'ok');
     if (S.paso === 'analizar') pintarPanel(); pintarPasos();
@@ -252,7 +267,7 @@
     const a = S.analisis || {}, z = $('m6prog'); if (!z) { if (S.paso === 'analizar') pintarPanel(); return; }
     const pct = a.fase === 'leyendo' && a.total ? Math.round(100 * a.hecho / a.total) : null;
     z.className = 'prog' + (pct == null ? ' ind' : ''); z.firstChild.style.width = pct == null ? '' : pct + '%';
-    $('m6progT').textContent = a.fase === 'leyendo' ? `Leyendo archivos: ${MB(a.hecho || 0)} de ${MB(a.total || 0)} · ${a.archivo || ''}` : a.fase === 'kn5' ? `Verificando la estructura del KN5 «${a.archivo}» (${MB(a.bytes || 0)})…` : a.fase === 'clasificando' ? 'Armando el inventario, reconstruyendo el eje y clasificando componentes…' : '';
+    $('m6progT').textContent = a.fase === 'leyendo' ? `Leyendo archivos: ${MB(a.hecho || 0)} de ${MB(a.total || 0)} · ${a.archivo || ''}` : a.fase === 'kn5' ? `Verificando la estructura del KN5 «${a.archivo}» (${MB(a.bytes || 0)})…` : a.fase === 'clasificando' ? `Armando el inventario, reconstruyendo el eje y clasificando componentes…${a.paso && a.paso.total ? ` (${a.paso.fase}: ${a.paso.hecho} de ${a.paso.total})` : ''}` : '';
   }
   function panelAnalizar(p) {
     const a = S.analisis || {};
@@ -287,7 +302,7 @@ ${(c.kn5 && c.kn5.length > 1) ? `<div class="campo m6adv"><span>KN5 a editar</sp
 <div class="mut" style="margin-top:6px">Resumen de recuperabilidad: ${Object.entries(rep.resumen || {}).map(([n, v]) => `<span class="chip" style="background:${(NIVEL[n] || ['', '#888'])[1]}">${esc(v)} ${esc(String((NIVEL[n] || [n])[0]).toLowerCase())}</span>`).join(' ')}</div>
 <div class="fila"><button type="button" class="b pri" id="m6aRevisar">Revisar componentes →</button></div>`));
     on('m6aRevisar', 'click', () => irA('revisar'));
-    on('m6reanalizar', 'click', async () => { const ctrl = S.ctrl = new AbortController(); const princ = $('m6kprinc').value; S.analisis = { fase: 'kn5', archivo: princ }; pintarPanel(); try { await analizar(S.archivos, ctrl, princ); } catch (e) { finAnalisis(e); } });
+    on('m6reanalizar', 'click', async () => { const ctrl = S.ctrl = new AbortController(); const princ = $('m6kprinc').value; S.analisis = { fase: 'kn5', archivo: princ }; pintarPanel(); try { await analizar(S.archivos, ctrl, princ); } catch (e) { finAnalisis(e, ctrl); } });
   }
 
   // ---------- 3 · Revisar componentes ----------
@@ -533,6 +548,7 @@ ${problemas ? '<label class="fila"><input type="checkbox" id="m6igual"> Entiendo
     } catch (e) { msg(e.message, 'err'); }
   }
   async function abrirRally(r) {
+    if (S.ctrl) { S.ctrl.abort(); S.ctrl = null; } // una importación en curso se cancela (y se ignora su resultado)
     S.entrada = 'rally'; irA('analizar');
     try {
       S.analisis = { fase: 'kn5', archivo: r.nombre, bytes: r.bytes.length }; progreso(); await new Promise(z => setTimeout(z, 20));

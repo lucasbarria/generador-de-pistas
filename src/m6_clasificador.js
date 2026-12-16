@@ -150,9 +150,10 @@
   // de superficies que las rodean (el camino tiene costados parecidos a los dos lados; una banquina, una cuneta o un
   // terreno tienen el corredor de un solo lado), y las piezas que la CONTINÚAN por sus extremos con la misma dirección.
   // Se usa solo para arrancar la reconstrucción del eje; el resultado se informa como inferido.
-  function candidatasCalzadaGeometricas(M, R) {
+  function* candidatasCalzadaGeometricas(M, R) {
     const cands = [];
     for (const n of M.mallas) {
+      yield null;
       const r = R.get(n.id); if (!r || r.up < 0.97 || r.area < 20 || !n.visible) continue;
       const pts = EJE.muestrearSuperficie(r.pw, r.g.idx, 1.5, [], 60000), e = EJE.reconstruir(pts, { iteraciones: 1 });
       if (!e || e.longitud < 10 || !(e.ancho >= 3 && e.ancho <= 14)) continue;
@@ -183,46 +184,135 @@
     return elegidas.map(c => c.id);
   }
 
+  // ---------- reglas de nombres de pistas de AC (Kunos y mods) ----------
+  // Se aplican DESPUÉS de la clasificación por puntaje y SOLO a lo que quedó «desconocido» o con confianza automática
+  // menor a CONF_ALTA: nunca cambian una clasificación de confianza alta ni una corrección manual. No miran mallas
+  // físicas (<n><KEY>), puntos AC_* ni mallas invisibles. Fuentes: convenciones documentadas de AC (AC_*, <n><KEY>,
+  // shaders ksTree/ksGrass/ksFlags) y nombres observados en la pista drift de Kunos (KSBB_*_KSLAYER*: tribunas y
+  // carteles). Las palabras en inglés son las habituales en pistas de Kunos y mods; son heurísticas, no una norma.
+  const CONF_ALTA = 0.6;
+  const REGLAS_AC = [
+    [/^(cars?|vehicles?|trucks?|bus|buses|vans?|lorry|trailers?|tractors?|forklifts?|ambulances?|pickups?|camion|safetycar|firetruck)$/, 'auxiliar', 0.7, 'vehículo'],
+    [/^(crowd|people|spectators?|public|publico|marshals?|persons?|audience|persone)$/, 'auxiliar', 0.7, 'público o comisarios'],
+    [/^(tyres?|tires?|tyrewall|tirewall|tyrestack|gomme|pneu)/, 'guardarrail', 0.7, 'barrera de neumáticos'],
+    [/^(armco|guardrail|guardrails|barriers?|barrera|jersey|newjersey|catchfence|fence|fences|railing|recinzione)/, 'guardarrail', 0.7, 'barrera o alambrado'],
+    [/^(flags?|bandera|banners?|billboards?|advert|adverts|advertising|ads|adv|sponsors?|logos?|signs?|signage|signpost|cartel|pubblicita)$/, 'cartel', 0.7, 'cartel, bandera o publicidad'],
+    [/^(grandstands?|tribun|tribuna|tribune|stands?|buildings?|build|pitbuilding|garages?|towers?|torre|bridges?|puente|ponte|houses?|casa|tents?|gazebo|carpa|kiosk|toilets?|containers?|hangar|sheds?|paddock|hospitality|pitwall|podium|stadium)$/, 'edificio', 0.7, 'edificio, tribuna o estructura'],
+    [/^(trees?|kstree|kstrees|pines?|palms?|oaks?|birch|cypress|poplar|forest|bosque|arbol)$/, 'arbol', 0.7, 'árbol'],
+    [/^(bush|bushes|shrubs?|hedges?|ksgrass|plants?|flowers?|ivy|reeds?|arbusto)$/, 'vegetacion', 0.65, 'vegetación'],
+    [/^(sky|skybox|clouds?|horizon|background|backdrop|mountains?|bg)$/, 'terreno_lejano', 0.65, 'fondo u horizonte'],
+    [/^(cones?|poles?|lamps?|lights?|lightpole|posts?|bollards?|bench|benches|bins?|cameras?|speakers?|antennas?|chairs?|tables?)$/, 'auxiliar', 0.6, 'objeto chico de la pista'],
+  ];
+  const IGNORAR = /^(ks|kslayer|ksbb|lod|obj|object|mesh|group|grp|mat|material|geo|node|shape|poly|box|plane|cube|sphere|cylinder|mt|[a-z])$/;
+  const tokensAC = s => String(s || '').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().split(/[^a-z]+/).filter(t => t && !IGNORAR.test(t));
+  function reglaPistaAC(m, r, mat) {
+    if (!m || !m.visible || m.clase === 'malla_huesos' || /^\d+[A-Z]/.test(m.nombre) || /^AC_/.test(m.nombre)) return null;
+    const buscar = (texto, rebaja, fuente) => {
+      for (const t of tokensAC(texto)) for (const [re, cat, conf, txt] of REGLAS_AC) if (re.test(t)) return { categoria: cat, confianza: +(conf - rebaja).toFixed(2), motivo: `regla de pistas de AC: «${t}» en ${fuente} → ${txt}` };
+      return null;
+    };
+    let x = buscar(m.nombre, 0, `el nombre «${m.nombre}»`);
+    if (!x && mat && /ksFlags/i.test(mat.shader || '')) x = { categoria: 'cartel', confianza: 0.65, motivo: `regla de pistas de AC: shader ${mat.shader} (banderas animadas) → cartel o bandera` };
+    if (!x && mat) x = buscar(mat.nombre, 0.1, `el material «${mat.nombre}»`);
+    if (!x && /^KSBB/i.test(m.nombre) && r) {
+      x = r.alto > 4 && r.huella > 60
+        ? { categoria: 'edificio', confianza: 0.6, motivo: `regla de pistas de AC: prefijo KSBB de Kunos y volumen grande (${r.alto.toFixed(1)} m de alto) → tribuna o estructura` }
+        : { categoria: 'cartel', confianza: 0.55, motivo: 'regla de pistas de AC: prefijo KSBB de Kunos (observado en tribunas y carteles) → cartel o elemento del borde' };
+    }
+    return x;
+  }
+
   // ---------- clasificación completa ----------
-  // opts: { eje (de un proyecto, modo A), usarNombres (def. true), manual: Map/obj id → categoría (no se pisa) }
-  function clasificar(M, opts) {
+  // opts: { eje (de un proyecto, modo A), usarNombres (def. true), manual: Map/obj id → categoría (no se pisa),
+  //         reglasPistasAC (def. true) }
+  // Es un GENERADOR: cede (yield) entre mallas. `clasificar` lo corre de un tirón (síncrono); `clasificarAsync` lo corre
+  // por tandas cediendo al event loop y se cancela con AbortSignal. El código es el mismo: la salida es idéntica.
+  function* clasificarPasos(M, opts) {
     const o = opts || {}, usarNombres = o.usarNombres !== false, t0 = Date.now();
     const inv = o.inventario || L.inventario(M), mats = new Map(inv.materiales.map((m, i) => [i, m]));
-    const R = new Map(); for (const n of M.mallas) if (n.indicesValidos && n.nv) R.set(n.id, rasgos(M, n, o));
-    const invM = new Map(inv.mallas.map(m => [m.id, m]));
-    const pasada = (eje, halfW) => {
-      const res = new Map();
-      for (const n of M.mallas) {
-        const m = invM.get(n.id), r = R.get(n.id);
-        if (!r) { res.set(n.id, { categoria: 'desconocido', confianza: 0, motivos: ['geometría ilegible o vacía'], puntajes: {} }); continue; }
-        const e = rasgosEje(r, eje, o);
-        const { P, motivos } = puntuar({ m, r, e, mat: mats.get(n.material), halfW, usarNombres });
-        const d = decidir(P); res.set(n.id, Object.assign(d, { motivos, puntajes: P, ejeRel: e ? { offMin: +e.offMin.toFixed(2), offMax: +e.offMax.toFixed(2), sMin: +e.sMin.toFixed(1), sMax: +e.sMax.toFixed(1), dyMedio: +e.dyMedio.toFixed(2), lado: e.lado } : null }));
+    const R = new Map();
+    try {
+      const nM = M.mallas.length;
+      for (let k = 0; k < nM; k++) { const n = M.mallas[k]; if (n.indicesValidos && n.nv) R.set(n.id, rasgos(M, n, o)); yield { fase: 'rasgos', hecho: k + 1, total: nM }; }
+      const invM = new Map(inv.mallas.map(m => [m.id, m]));
+      const pasada = function* (eje, halfW) {
+        const res = new Map(); let k = 0;
+        for (const n of M.mallas) {
+          yield { fase: eje ? 'clasificar con eje' : 'clasificar', hecho: ++k, total: nM };
+          const m = invM.get(n.id), r = R.get(n.id);
+          if (!r) { res.set(n.id, { categoria: 'desconocido', confianza: 0, motivos: ['geometría ilegible o vacía'], puntajes: {} }); continue; }
+          const e = rasgosEje(r, eje, o);
+          const { P, motivos } = puntuar({ m, r, e, mat: mats.get(n.material), halfW, usarNombres });
+          const d = decidir(P); res.set(n.id, Object.assign(d, { motivos, puntajes: P, ejeRel: e ? { offMin: +e.offMin.toFixed(2), offMax: +e.offMax.toFixed(2), sMin: +e.sMin.toFixed(1), sMax: +e.sMax.toFixed(1), dyMedio: +e.dyMedio.toFixed(2), lado: e.lado } : null }));
+        }
+        return res;
+      };
+      // 1) primera pasada sin eje (o con el del proyecto)
+      let eje = o.eje || null, fuenteEje = eje ? (eje.fuente || 'proyecto') : null, halfW = eje && eje.ancho ? eje.ancho / 2 : 3.5;
+      let res = yield* pasada(eje, halfW);
+      // 2) eje reconstruido desde la calzada si no vino uno
+      if (!eje) {
+        let ids = M.mallas.filter(n => res.get(n.id).categoria === 'calzada' && /^\d|road|asph|gravel|ripio|calzada/i.test(n.nombre + ' ' + ((mats.get(n.material) || {}).nombre || '')) && R.get(n.id) && R.get(n.id).up > 0.9).map(n => n.id);
+        let via = 'mallas clasificadas como calzada';
+        if (!ids.length) { ids = yield* candidatasCalzadaGeometricas(M, R); via = 'geometría (superficie plana con ancho de camino y terreno a los dos lados)'; }
+        if (ids.length) {
+          const pts = []; for (const id of ids) { const r = R.get(id); EJE.muestrearSuperficie(r.pw, r.g.idx, 1, pts); }
+          yield { fase: 'eje', hecho: 0, total: 1 };
+          eje = EJE.reconstruir(pts);
+          if (eje) { eje.desde = ids; eje.via = via; fuenteEje = 'reconstruido'; halfW = (eje.ancho || 7) / 2; res = yield* pasada(eje, halfW); }
+        }
       }
-      return res;
-    };
-    // 1) primera pasada sin eje (o con el del proyecto)
-    let eje = o.eje || null, fuenteEje = eje ? (eje.fuente || 'proyecto') : null, halfW = eje && eje.ancho ? eje.ancho / 2 : 3.5;
-    let res = pasada(eje, halfW);
-    // 2) eje reconstruido desde la calzada si no vino uno
-    if (!eje) {
-      let ids = M.mallas.filter(n => res.get(n.id).categoria === 'calzada' && /^\d|road|asph|gravel|ripio|calzada/i.test(n.nombre + ' ' + ((mats.get(n.material) || {}).nombre || '')) && R.get(n.id) && R.get(n.id).up > 0.9).map(n => n.id);
-      let via = 'mallas clasificadas como calzada';
-      if (!ids.length) { ids = candidatasCalzadaGeometricas(M, R); via = 'geometría (superficie plana con ancho de camino y terreno a los dos lados)'; }
-      if (ids.length) {
-        const pts = []; for (const id of ids) { const r = R.get(id); EJE.muestrearSuperficie(r.pw, r.g.idx, 1, pts); }
-        eje = EJE.reconstruir(pts);
-        if (eje) { eje.desde = ids; eje.via = via; fuenteEje = 'reconstruido'; halfW = (eje.ancho || 7) / 2; res = pasada(eje, halfW); }
+      // 3) reglas de nombres de pistas de AC: solo sobre lo desconocido o de confianza baja (nunca pisa lo seguro)
+      let porRegla = 0;
+      if (usarNombres && o.reglasPistasAC !== false) {
+        for (const n of M.mallas) {
+          const v = res.get(n.id); if (!v || !R.get(n.id)) continue;
+          if (!(v.categoria === 'desconocido' || v.confianza < CONF_ALTA)) continue;
+          const x = reglaPistaAC(invM.get(n.id), R.get(n.id), mats.get(n.material));
+          if (!x || x.categoria === v.categoria || x.confianza <= v.confianza) continue;
+          v.categoriaPrevia = v.categoria; v.alternativa = v.categoria === 'desconocido' ? (v.alternativa || null) : v.categoria;
+          v.categoria = x.categoria; v.confianza = x.confianza; v.reglaNombre = true; v.motivos.unshift(x.motivo); porRegla++;
+        }
       }
-    }
-    // 3) correcciones manuales: no se pisan
-    const manual = o.manual instanceof Map ? o.manual : new Map(Object.entries(o.manual || {}));
-    for (const [id, cat] of manual) if (res.has(id) && CATEGORIAS.includes(cat)) Object.assign(res.get(id), { categoria: cat, confianza: 1, clasificadoPor: 'manual' });
-    for (const v of res.values()) if (!v.clasificadoPor) v.clasificadoPor = 'auto';
-    for (const v of R.values()) { v.g = null; v.pw = null; } // liberar
-    const resumen = {}; for (const v of res.values()) resumen[v.categoria] = (resumen[v.categoria] || 0) + 1;
-    return { porObjeto: res, eje, fuenteEje, resumen, ms: Date.now() - t0 };
+      // 4) correcciones manuales: no se pisan
+      const manual = o.manual instanceof Map ? o.manual : new Map(Object.entries(o.manual || {}));
+      for (const [id, cat] of manual) if (res.has(id) && CATEGORIAS.includes(cat)) Object.assign(res.get(id), { categoria: cat, confianza: 1, clasificadoPor: 'manual' });
+      for (const v of res.values()) if (!v.clasificadoPor) v.clasificadoPor = 'auto';
+      const resumen = {}; for (const v of res.values()) resumen[v.categoria] = (resumen[v.categoria] || 0) + 1;
+      return { porObjeto: res, eje, fuenteEje, resumen, porReglaNombre: porRegla, ms: Date.now() - t0 };
+    } finally { for (const v of R.values()) { v.g = null; v.pw = null; } R.clear(); } // liberar (también al cancelar)
   }
+
+  // ---------- motores: síncrono y por tandas cancelable ----------
+  const ahora = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
+  function cancelado() { const e = new Error('Clasificación cancelada.'); e.name = 'M6Cancelado'; e.codigo = 'CANCELADO'; return e; }
+  let canal = null;
+  // cede el hilo: en el navegador con MessageChannel (sin el mínimo de 4 ms de setTimeout anidado); en Node con setImmediate
+  function ceder() {
+    if (typeof window !== 'undefined' && typeof MessageChannel !== 'undefined') {
+      if (!canal) { canal = new MessageChannel(); canal.cola = []; canal.port1.onmessage = () => { const f = canal.cola.shift(); if (f) f(); }; }
+      return new Promise(r => { canal.cola.push(r); canal.port2.postMessage(0); });
+    }
+    return new Promise(r => (typeof setImmediate === 'function' ? setImmediate(r) : setTimeout(r, 0)));
+  }
+  function correr(gen) { let r = gen.next(); while (!r.done) r = gen.next(); return r.value; }
+  // opts: { signal, msPorTanda (def. 12), onProgreso(paso) }
+  async function correrAsync(gen, opts) {
+    const o = opts || {}, sig = o.signal, tanda = o.msPorTanda > 0 ? o.msPorTanda : 12; let fin = false, t = ahora();
+    try {
+      for (;;) {
+        if (sig && sig.aborted) throw cancelado();
+        const r = gen.next();
+        if (r.done) { fin = true; return r.value; }
+        if (ahora() - t >= tanda) {
+          if (o.onProgreso && r.value) o.onProgreso(r.value);
+          await ceder(); t = ahora();
+        }
+      }
+    } finally { if (!fin) gen.return(undefined); } // corre los finally del generador: libera los rasgos
+  }
+  function clasificar(M, opts) { return correr(clasificarPasos(M, opts)); }
+  function clasificarAsync(M, opts) { return correrAsync(clasificarPasos(M, opts), opts); }
 
   // acierto contra una verdad { id: categoria } (las que la verdad marca como desconocido cuentan como acierto si el
   // clasificador también dice desconocido; una categoría equivocada cuenta peor que un desconocido)
@@ -235,6 +325,6 @@
     const n = ok + desc + mal; return { total: n, aciertos: ok, desconocidos: desc, errores: mal, acierto: n ? ok / n : 0, detalle: errores };
   }
 
-  const API = { CATEGORIAS, SUELO, UMBRAL, clasificar, medir, rasgos, puntuar, decidir };
+  const API = { CATEGORIAS, SUELO, UMBRAL, CONF_ALTA, REGLAS_AC, clasificar, clasificarAsync, clasificarPasos, correr, correrAsync, cancelado, reglaPistaAC, tokensAC, medir, rasgos, puntuar, decidir };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else G.M6CLASIFICADOR = API;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

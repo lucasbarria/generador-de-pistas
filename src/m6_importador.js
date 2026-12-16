@@ -30,7 +30,7 @@
     return EJE.crear(pl.map(p => [+p[0], p.length > 2 && Number.isFinite(+p[2]) ? +p[2] : 0, -(+p[1])]), { fuente: 'proyecto' });
   }
 
-  function importar(params) {
+  function* importarPasos(params) {
     const p = params || {}, o = p.opciones || {}, t0 = Date.now(), archivos = p.archivos || [];
     const reloj = o.reloj || (() => new Date().toISOString());
     if (archivos.length > LIM.maxArchivos) return fallo('LIMITE', `Demasiados archivos (${archivos.length}).`);
@@ -69,13 +69,13 @@
     // 5) eje del proyecto con alturas de la calzada
     if (ejeProy) {
       const pts = [];
-      for (const n of M.mallas) if (/^\d+(ROAD|GRAVEL|ASPH|TARMAC|DIRT)/.test(n.nombre) && n.indicesValidos) { const g = L.mallaGeometria(M, n), w = []; for (let i = 0; i < n.nv; i++) w.push(...L.punto(n.mundo, g.pos[i * 3], g.pos[i * 3 + 1], g.pos[i * 3 + 2])); EJE.muestrearSuperficie(w, g.idx, 2, pts, 200000); }
+      for (const n of M.mallas) if (/^\d+(ROAD|GRAVEL|ASPH|TARMAC|DIRT)/.test(n.nombre) && n.indicesValidos) { yield { fase: 'eje del proyecto' }; const g = L.mallaGeometria(M, n), w = []; for (let i = 0; i < n.nv; i++) w.push(...L.punto(n.mundo, g.pos[i * 3], g.pos[i * 3 + 1], g.pos[i * 3 + 2])); EJE.muestrearSuperficie(w, g.idx, 2, pts, 200000); }
       if (pts.length) { EJE.completarAlturas(ejeProy, pts); EJE.secciones(ejeProy, pts, (+(proyGen.inputs && proyGen.inputs.width) || 7) / 2 + 1); }
       ejeProy.confianza = 1; ejeProy.motivos = ['polilínea del proyecto del generador; alturas tomadas de la calzada del KN5'];
       if (proyGen.inputs && +proyGen.inputs.width > 0) ejeProy.ancho = +proyGen.inputs.width;
     }
     // 6) clasificación (y eje reconstruido si no vino del proyecto)
-    const clasificacion = o.clasificar === false ? null : C.clasificar(M, { eje: ejeProy, inventario, usarNombres: o.usarNombres, manual: o.manual });
+    const clasificacion = o.clasificar === false ? null : yield* C.clasificarPasos(M, { eje: ejeProy, inventario, usarNombres: o.usarNombres, manual: o.manual, reglasPistasAC: o.reglasPistasAC });
     const eje = ejeProy || (clasificacion && clasificacion.eje) || null;
     // 7) proyecto intermedio
     const texturasEstado = L.resolverTexturas(inventario, carpeta);
@@ -105,6 +105,18 @@
     proyecto.recuperabilidad = informe;
     informe.ms = Date.now() - t0;
     return { ok: true, proyecto, modelo: M, carpeta, inventario, informe, clasificacion };
+  }
+
+  // síncrono (como siempre) y por tandas cancelable: el MISMO generador, la misma salida.
+  function importar(params) { return C.correr(importarPasos(params)); }
+  // opciones.signal cancela en cualquier tanda (lectura, inventario, rasgos, eje, clasificación); al cancelar devuelve
+  // { ok: false, error: { codigo: 'CANCELADO' } } y no queda nada a medio armar (los rasgos se liberan).
+  async function importarAsync(params) {
+    const o = (params && params.opciones) || {};
+    try { return await C.correrAsync(importarPasos(params), { signal: o.signal, msPorTanda: o.msPorTanda, onProgreso: o.onProgreso }); } catch (e) {
+      if (e && e.codigo === 'CANCELADO') return fallo('CANCELADO', 'Importación cancelada.');
+      throw e;
+    }
   }
 
   function fallo(codigo, mensaje, carpeta) {
@@ -155,6 +167,6 @@
     return { modo, motivoModo: carpeta.motivoModo, componentes: comp, resumen, avisos: x.avisos.concat((M.avisos || []).slice(0, 50).map(a => `${a.tipo}: ${a.detalle}`)) };
   }
 
-  const API = { LIM, NIVELES, importar, informeRecuperabilidad, ejeDeProyecto };
+  const API = { LIM, NIVELES, importar, importarAsync, importarPasos, informeRecuperabilidad, ejeDeProyecto };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else G.M6IMPORTADOR = API;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
