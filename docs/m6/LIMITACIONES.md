@@ -1,4 +1,4 @@
-# M6 — Limitaciones (borrador, M6-A)
+# M6 — Limitaciones (M6-A + circuito mínimo B1/B3/D/E/F)
 
 Se actualiza en cada fase. Cada límite lleva su motivo técnico y el siguiente paso.
 
@@ -30,6 +30,23 @@ Se actualiza en cada fase. Cada límite lleva su motivo técnico y el siguiente 
 **Colisión de nombres.** Un material importado con nombre del catálogo (`road`, `grass`, `tree`…) recibiría los shaders y texturas del generador.
 
 **Decisión.** La exportación de M6 es **por injerto** (ver `ARQUITECTURA.md` §6): buildKN5 solo para lo regenerado, con los materiales renombrados si chocan.
+
+## Del circuito mínimo (importar → clasificar → editar → exportar → .rallyproject)
+
+| Límite | Motivo | Siguiente paso |
+|---|---|---|
+| Sin interfaz: los módulos `m6_*.js` funcionan y están probados en Node, pero todavía no los usa ninguna pantalla | Por regla, `build.py`, `template.html`, `app.js` y `ui_v2.js` los toca solo el integrador de UI | Integrador: sección «Pistas existentes», incrustar los módulos en `build.py` y correr el lector en un Worker |
+| Clasificación con nombres ofuscados: 53 % de acierto en f09 (4 desconocidos, 12 errores, sobre 34) | Sin nombres, banquina, cuneta y talud del generador se parecen mucho en geometría (franjas casi planas a 3,5–6 m del eje). La verdad sale de los nombres físicos, que a veces no coinciden con la forma (`10010DITCHROAD` es una franja plana) | El usuario corrige a mano (`cambiarCategoria`, no se pisa). Mejorar con la continuidad entre mallas vecinas (bordes compartidos) y la textura media. En pistas reales los nombres físicos `<n><KEY>` siempre están: AC los necesita |
+| El eje reconstruido sigue **un** camino | La cadena de celdas no modela cruces ni ramales: las zonas sin visitar bajan la confianza y se informan | Partir en varios ejes cuando sobran más del 10 % de celdas; marcarlo a mano |
+| Modo A: el eje en metros locales se recupera solo si el proyecto lo trae (`eje_local_m` o la polilínea de la fixture) | El `.pista.json` real guarda la ruta en lat/lon (`pick`, `wps`) y la proyección vive en `app.js` | Integrador: calcular la polilínea local con la proyección del generador y pasarla a `importar` |
+| El peralte, la cuneta y la elevación son **deformaciones verticales** de las mallas existentes | No hay segundo motor de terreno (misión §13). Regenerar un sector con `Core.buildRoute` + `buildKN5` e injertarlo queda para la fase siguiente | Injerto de mallas regeneradas (ARQUITECTURA §6, paso 4) |
+| Normales: se recalculan solo en los vértices movidos, con las caras de la propia malla | En las uniones entre mallas distintas la normal no promedia con la malla vecina: puede verse una costura de luz leve | Promediar con los vértices coincidentes de las mallas vecinas afectadas |
+| El peralte cambia la geometría de las mallas físicas (en el generador la calzada visible es la física), pero no toca `surfaces.ini` | Es lo que AC usa para conducir: la pendiente está en la malla | — |
+| Una KEY nueva (`M<letra><KEY>`, por ejemplo `MAROAD`) copia los valores de la KEY de origen y cambia solo lo pedido | No se inventan valores físicos | El catálogo de superficies del generador (SURF) se puede ofrecer como origen en la UI |
+| `.rallyproject` sin compresión y sin ZIP64 (máximo 4 GB) | Se lee sin dependencias en el navegador; el KN5 y los DDS casi no comprimen | Si hace falta, DEFLATE con `CompressionStream` en el navegador |
+| Lo excluido por no redistribuible hay que aportarlo al abrir (se reconoce por sha256) | Es la regla de la misión §10 | — |
+| Rendimiento medido con pistas sintéticas: 10 km y 900 objetos se importan y clasifican en 1,5 s, con +79 MB de heap | No hay una pista real grande que no sea Parque Nacional | Medir con un KN5 real de Lucas |
+| Las mallas con huesos se conservan, pero ninguna operación las edita | — | — |
 
 ## De este entorno
 

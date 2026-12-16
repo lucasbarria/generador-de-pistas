@@ -1,0 +1,79 @@
+{
+ "fecha": "2026-12-16",
+ "entorno": "Intel(R) Xeon(R) Processor @ 2.10GHz ×2, Node v22.23.5, 8 GB",
+ "nota": "pista sintética (tools/m6/pista_sintetica.js): bloques de 100 m con calzada, banquinas, cunetas y terreno, árboles cada 50 m; se arma en memoria y no se guarda",
+ "resultados": [
+  {
+   "largo_m": 2000,
+   "kn5_MB": 1.09,
+   "objetos": 180,
+   "vertices": 21740,
+   "clasificacion": {
+    "calzada": 20,
+    "banquina": 40,
+    "cuneta": 40,
+    "terreno_cercano": 40,
+    "arbol": 40
+   },
+   "ms": {
+    "importar_y_clasificar": 278,
+    "editar_zona": 10,
+    "exportar_y_verificar": 27,
+    "guardar_rallyproject": 13
+   },
+   "heap_MB_tras_importar": 13.4,
+   "afectados": 16,
+   "exportOk": true,
+   "proyectoJson_KB": 267,
+   "rallyproject_KB_sin_kn5": 271
+  },
+  {
+   "largo_m": 5000,
+   "kn5_MB": 2.71,
+   "objetos": 450,
+   "vertices": 54350,
+   "clasificacion": {
+    "calzada": 50,
+    "banquina": 100,
+    "cuneta": 100,
+    "terreno_cercano": 100,
+    "arbol": 100
+   },
+   "ms": {
+    "importar_y_clasificar": 742,
+    "editar_zona": 11,
+    "exportar_y_verificar": 58,
+    "guardar_rallyproject": 24
+   },
+   "heap_MB_tras_importar": 24.5,
+   "afectados": 16,
+   "exportOk": true,
+   "proyectoJson_KB": 651,
+   "rallyproject_KB_sin_kn5": 660
+  },
+  {
+   "largo_m": 10000,
+   "kn5_MB": 5.43,
+   "objetos": 900,
+   "vertices": 108700,
+   "clasificacion": {
+    "calzada": 100,
+    "banquina": 200,
+    "cuneta": 200,
+    "terreno_cercano": 200,
+    "arbol": 200
+   },
+   "ms": {
+    "importar_y_clasificar": 1541,
+    "editar_zona": 28,
+    "exportar_y_verificar": 62,
+    "guardar_rallyproject": 37
+   },
+   "heap_MB_tras_importar": 79.2,
+   "afectados": 16,
+   "exportOk": true,
+   "proyectoJson_KB": 1290,
+   "rallyproject_KB_sin_kn5": 1308
+  }
+ ]
+}

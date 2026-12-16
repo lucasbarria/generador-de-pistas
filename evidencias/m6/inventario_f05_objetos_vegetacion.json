@@ -1,0 +1,278 @@
+{
+ "fixture": "f05_objetos_vegetacion",
+ "fecha": "2026-12-16",
+ "modo": "B",
+ "conteos": {
+  "texturas": 4,
+  "materiales": 4,
+  "nodos": 27,
+  "mallas": 12,
+  "mallasConHuesos": 1,
+  "vertices": 103,
+  "triangulos": 76
+ },
+ "eje": {
+  "fuente": "reconstruido",
+  "longitud": 50,
+  "ancho": 8,
+  "confianza": 0.85
+ },
+ "sectores": [
+  {
+   "id": "s1",
+   "d0": 0,
+   "d1": 50,
+   "lado": "ambos",
+   "parametros": {}
+  }
+ ],
+ "texturas": [
+  {
+   "nombre": "road.dds",
+   "origen": "kn5",
+   "estado": "embebida",
+   "bytes": 384,
+   "formato": "BGRA8",
+   "ancho": 8,
+   "alto": 8
+  },
+  {
+   "nombre": "hojas.dds",
+   "origen": "kn5",
+   "estado": "embebida",
+   "bytes": 384,
+   "formato": "BGRA8",
+   "ancho": 8,
+   "alto": 8
+  },
+  {
+   "nombre": "roca.dds",
+   "origen": "kn5",
+   "estado": "embebida",
+   "bytes": 384,
+   "formato": "BGRA8",
+   "ancho": 8,
+   "alto": 8
+  },
+  {
+   "nombre": "tela.dds",
+   "origen": "kn5",
+   "estado": "embebida",
+   "bytes": 192,
+   "formato": "BGRA8",
+   "ancho": 4,
+   "alto": 4
+  }
+ ],
+ "materiales": [
+  {
+   "nombre": "road",
+   "shader": "ksPerPixel",
+   "mapas": [
+    "road.dds"
+   ]
+  },
+  {
+   "nombre": "hojas",
+   "shader": "ksPerPixelAT",
+   "mapas": [
+    "hojas.dds"
+   ]
+  },
+  {
+   "nombre": "roca",
+   "shader": "ksPerPixel",
+   "mapas": [
+    "roca.dds"
+   ]
+  },
+  {
+   "nombre": "tela",
+   "shader": "ksPerPixel",
+   "mapas": [
+    "tela.dds"
+   ]
+  }
+ ],
+ "objetos": [
+  {
+   "id": "/f05/1ROAD",
+   "clase": "malla",
+   "material": "road",
+   "vertices": 33,
+   "categoria": "calzada",
+   "confianza": 0.94,
+   "motivos": [
+    "nombre «1ROAD»: física de calzada (nROAD/GRAVEL…) → calzada (+2.4)",
+    "material/textura «road» → calzada (+0.9)",
+    "plana, dentro del ancho de calzada (±4.0 m) y a su altura → calzada (+2)"
+   ],
+   "sector": "s1",
+   "superficie": {
+    "key": "ROAD",
+    "numero": 1,
+    "certeza": "inferido"
+   }
+  },
+  {
+   "id": "/f05/VEGETACION/TREE_GRP_0/TREE_0",
+   "clase": "malla",
+   "material": "hojas",
+   "vertices": 8,
+   "categoria": "arbol",
+   "confianza": 0.8,
+   "motivos": [
+    "palabra en el nombre «TREE_0» → arbol (+0.6)",
+    "material/textura «hojas» → arbol (+0.9)",
+    "transparencia recortada (ksPerPixelAT) y 5.0 m de alto → arbol (+1.1)"
+   ],
+   "sector": "s1",
+   "superficie": null
+  },
+  {
+   "id": "/f05/VEGETACION/TREE_GRP_1/TREE_1",
+   "clase": "malla",
+   "material": "hojas",
+   "vertices": 8,
+   "categoria": "arbol",
+   "confianza": 0.8,
+   "motivos": [
+    "palabra en el nombre «TREE_1» → arbol (+0.6)",
+    "material/textura «hojas» → arbol (+0.9)",
+    "transparencia recortada (ksPerPixelAT) y 6.0 m de alto → arbol (+1.1)"
+   ],
+   "sector": "s1",
+   "superficie": null
+  },
+  {
+   "id": "/f05/VEGETACION/TREE_GRP_2/TREE_2",
+   "clase": "malla",
+   "material": "hojas",
+   "vertices": 8,
+   "categoria": "arbol",
+   "confianza": 0.69,
+   "motivos": [
+    "palabra en el nombre «TREE_2» → arbol (+0.6)",
+    "material/textura «hojas» → arbol (+0.9)",
+    "transparencia recortada (ksPerPixelAT) y 7.0 m de alto → arbol (+1.1)"
+   ],
+   "sector": "s1",
+   "superficie": null
+  },
+  {
+   "id": "/f05/VEGETACION/TREE_GRP_3/TREE_3",
+   "clase": "malla",
+   "material": "hojas",
+   "vertices": 8,
+   "categoria": "arbol",
+   "confianza": 0.8,
+   "motivos": [
+    "palabra en el nombre «TREE_3» → arbol (+0.6)",
+    "material/textura «hojas» → arbol (+0.9)",
+    "transparencia recortada (ksPerPixelAT) y 8.0 m de alto → arbol (+1.1)"
+   ],
+   "sector": "s1",
+   "superficie": null
+  },
+  {
+   "id": "/f05/VEGETACION/TREE_GRP_4/TREE_4",
+   "clase": "malla",
+   "material": "hojas",
+   "vertices": 8,
+   "categoria": "arbol",
+   "confianza": 0.8,
+   "motivos": [
+    "palabra en el nombre «TREE_4» → arbol (+0.6)",
+    "material/textura «hojas» → arbol (+0.9)",
+    "transparencia recortada (ksPerPixelAT) y 9.0 m de alto → arbol (+1.1)"
+   ],
+   "sector": "s1",
+   "superficie": null
+  },
+  {
+   "id": "/f05/VEGETACION/TREE_GRP_5/TREE_5",
+   "clase": "malla",
+   "material": "hojas",
+   "vertices": 8,
+   "categoria": "arbol",
+   "confianza": 0.8,
+   "motivos": [
+    "palabra en el nombre «TREE_5» → arbol (+0.6)",
+    "material/textura «hojas» → arbol (+0.9)",
+    "transparencia recortada (ksPerPixelAT) y 10.0 m de alto → arbol (+1.1)"
+   ],
+   "sector": "s1",
+   "superficie": null
+  },
+  {
+   "id": "/f05/ROCKS/ROCK_POS_0/ROCK_0",
+   "clase": "malla",
+   "material": "roca",
+   "vertices": 4,
+   "categoria": "piedra",
+   "confianza": 0.53,
+   "motivos": [
+    "palabra en el nombre «ROCK_0» → piedra (+0.6)",
+    "material/textura «roca» → piedra (+0.9)"
+   ],
+   "sector": "s1",
+   "superficie": null
+  },
+  {
+   "id": "/f05/ROCKS/ROCK_POS_1/ROCK_1",
+   "clase": "malla",
+   "material": "roca",
+   "vertices": 4,
+   "categoria": "piedra",
+   "confianza": 0.53,
+   "motivos": [
+    "palabra en el nombre «ROCK_1» → piedra (+0.6)",
+    "material/textura «roca» → piedra (+0.9)"
+   ],
+   "sector": "s1",
+   "superficie": null
+  },
+  {
+   "id": "/f05/ROCKS/ROCK_POS_2/ROCK_2",
+   "clase": "malla",
+   "material": "roca",
+   "vertices": 4,
+   "categoria": "piedra",
+   "confianza": 0.53,
+   "motivos": [
+    "palabra en el nombre «ROCK_2» → piedra (+0.6)",
+    "material/textura «roca» → piedra (+0.9)"
+   ],
+   "sector": "s1",
+   "superficie": null
+  },
+  {
+   "id": "/f05/ROCKS/ROCK_POS_3/ROCK_3",
+   "clase": "malla",
+   "material": "roca",
+   "vertices": 4,
+   "categoria": "piedra",
+   "confianza": 0.53,
+   "motivos": [
+    "palabra en el nombre «ROCK_3» → piedra (+0.6)",
+    "material/textura «roca» → piedra (+0.9)"
+   ],
+   "sector": "s1",
+   "superficie": null
+  },
+  {
+   "id": "/f05/FLAG_SKIN",
+   "clase": "malla_huesos",
+   "material": "tela",
+   "vertices": 6,
+   "categoria": "auxiliar",
+   "confianza": 0.3,
+   "motivos": [
+    "malla animada (con huesos) → auxiliar (+2.2)",
+    "plana, dentro del ancho de calzada (±4.0 m) y a su altura → calzada (+2)"
+   ],
+   "sector": "s1",
+   "superficie": null
+  }
+ ]
+}

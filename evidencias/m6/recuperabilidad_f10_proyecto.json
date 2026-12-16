@@ -1,0 +1,145 @@
+{
+ "fixture": "f10_proyecto",
+ "fecha": "2026-12-16",
+ "nota": "Validación ESTÁTICA (lectura, verificación JS y tools/kn5_preflight.py). Nada de esto se probó dentro de Assetto Corsa.",
+ "modo": "A",
+ "motivoModo": "Se encontró el proyecto del generador «f10_proyecto.pista.json»: se recuperan sus parámetros.",
+ "componentes": [
+  {
+   "componente": "Geometría (mallas, vértices, UV, normales)",
+   "nivel": "recuperado",
+   "confianza": 1,
+   "detalle": "34 mallas, 9873 triángulos, 6913 vértices",
+   "falta": null
+  },
+  {
+   "componente": "Jerarquía y transformaciones",
+   "nivel": "recuperado",
+   "confianza": 1,
+   "detalle": "42 nodos",
+   "falta": null
+  },
+  {
+   "componente": "Materiales, shaders y propiedades",
+   "nivel": "recuperado",
+   "confianza": 1,
+   "detalle": "8 materiales",
+   "falta": null
+  },
+  {
+   "componente": "Texturas embebidas",
+   "nivel": "recuperado",
+   "confianza": 1,
+   "detalle": "8 texturas en el KN5 (8 usos)",
+   "falta": null
+  },
+  {
+   "componente": "Puntos de AC (salida, boxes, cronometraje)",
+   "nivel": "recuperado",
+   "confianza": 1,
+   "detalle": "AC_START_0, AC_PIT_0, AC_HOTLAP_START_0, AC_AB_START_L, AC_AB_START_R, AC_AB_FINISH_L, AC_AB_FINISH_R",
+   "falta": null
+  },
+  {
+   "componente": "Mallas físicas y su KEY",
+   "nivel": "recuperado",
+   "confianza": 1,
+   "detalle": "29 mallas físicas (ROAD, GRAVEL, VERGEROAD, GRASS, VERGEGRAVEL, DITCHGRAVEL, SOFTROAD, DITCHROAD)",
+   "falta": null
+  },
+  {
+   "componente": "Agarre y física (surfaces.ini)",
+   "nivel": "recuperado",
+   "confianza": 1,
+   "detalle": "8 superficies",
+   "falta": null
+  },
+  {
+   "componente": "Eje del camino",
+   "nivel": "recuperado",
+   "confianza": 1,
+   "detalle": "polilínea del proyecto (212.6 m)",
+   "falta": null
+  },
+  {
+   "componente": "Ancho de calzada",
+   "nivel": "recuperado",
+   "confianza": 1,
+   "detalle": "7 m (proyecto)",
+   "falta": null
+  },
+  {
+   "componente": "Altimetría del eje",
+   "nivel": "reconstruido",
+   "confianza": 0.9,
+   "detalle": "alturas de la malla de la calzada; no se conoce la fuente original ni su precisión",
+   "falta": null
+  },
+  {
+   "componente": "Peralte",
+   "nivel": "inferido",
+   "confianza": 0.6,
+   "detalle": "pendiente transversal máxima 0.2 % (medida en las secciones de la calzada); los parámetros que lo generaron están en el proyecto",
+   "falta": null
+  },
+  {
+   "componente": "Clasificación de componentes",
+   "nivel": "inferido",
+   "confianza": 0.7,
+   "detalle": "calzada: 9, piedra: 1, banquina: 5, terreno_cercano: 5, cuneta: 10, talud: 4",
+   "falta": null
+  },
+  {
+   "componente": "Sectores",
+   "nivel": "reconstruido",
+   "confianza": 1,
+   "detalle": "tramos por distancia a lo largo del eje (interfaz mínima, M5 los reemplazará)",
+   "falta": null
+  },
+  {
+   "componente": "Parámetros de generación (semillas, perfiles, DEM)",
+   "nivel": "recuperado",
+   "confianza": 1,
+   "detalle": "7 claves del proyecto (v, app, schema, saved, mode, inputs…)",
+   "falta": null
+  },
+  {
+   "componente": "Línea de IA, cámaras y mapa",
+   "nivel": "no_recuperable",
+   "confianza": 0,
+   "detalle": "no están en el KN5",
+   "falta": null
+  },
+  {
+   "componente": "Configuración CSP (ext_config.ini)",
+   "nivel": "recuperado",
+   "confianza": 1,
+   "detalle": "como texto; desactivado hasta que el usuario decida",
+   "falta": null
+  },
+  {
+   "componente": "Scripts Lua",
+   "nivel": "recuperado",
+   "confianza": 1,
+   "detalle": "1: como texto, DESACTIVADOS (nunca se ejecutan)",
+   "falta": null
+  },
+  {
+   "componente": "Historial de cambios",
+   "nivel": "no_recuperable",
+   "confianza": 0,
+   "detalle": "el KN5 no guarda historial; empieza vacío",
+   "falta": null
+  }
+ ],
+ "resumen": {
+  "recuperado": 12,
+  "reconstruido": 2,
+  "inferido": 2,
+  "no_recuperable": 2
+ },
+ "avisos": [
+  "1 script(s) Lua: se analizan como texto y quedan desactivados."
+ ],
+ "ms": 65
+}

@@ -1,0 +1,76 @@
+{
+ "fixture": "f01_simple",
+ "fecha": "2026-12-16",
+ "modo": "B",
+ "conteos": {
+  "texturas": 2,
+  "materiales": 2,
+  "nodos": 6,
+  "mallas": 2,
+  "mallasConHuesos": 0,
+  "vertices": 8,
+  "triangulos": 4
+ },
+ "eje": null,
+ "sectores": [],
+ "texturas": [
+  {
+   "nombre": "zz_a.dds",
+   "origen": "kn5",
+   "estado": "embebida",
+   "bytes": 1492,
+   "formato": "BGRA8",
+   "ancho": 16,
+   "alto": 16
+  },
+  {
+   "nombre": "zz_b.dds",
+   "origen": "kn5",
+   "estado": "embebida",
+   "bytes": 1492,
+   "formato": "BGRA8",
+   "ancho": 16,
+   "alto": 16
+  }
+ ],
+ "materiales": [
+  {
+   "nombre": "zz_a",
+   "shader": "ksPerPixel",
+   "mapas": [
+    "zz_a.dds"
+   ]
+  },
+  {
+   "nombre": "zz_b",
+   "shader": "ksPerPixel",
+   "mapas": [
+    "zz_b.dds"
+   ]
+  }
+ ],
+ "objetos": [
+  {
+   "id": "/f01_simple/ZZA_1",
+   "clase": "malla",
+   "material": "zz_a",
+   "vertices": 4,
+   "categoria": "desconocido",
+   "confianza": 0,
+   "motivos": [],
+   "sector": null,
+   "superficie": null
+  },
+  {
+   "id": "/f01_simple/ZZB_1",
+   "clase": "malla",
+   "material": "zz_b",
+   "vertices": 4,
+   "categoria": "desconocido",
+   "confianza": 0,
+   "motivos": [],
+   "sector": null,
+   "superficie": null
+  }
+ ]
+}

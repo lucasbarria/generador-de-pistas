@@ -1,0 +1,271 @@
+{
+ "fecha": "2026-12-16",
+ "nota": "Validación ESTÁTICA (lectura, verificación JS y tools/kn5_preflight.py). Nada de esto se probó dentro de Assetto Corsa.",
+ "resultados": [
+  {
+   "modo": "B",
+   "operacion": {
+    "tipo": "elevar",
+    "d0": 60,
+    "d1": 90,
+    "transicion": 10,
+    "dy": 0.5
+   },
+   "afectados": [
+    {
+     "id": "/f09_geometria_compleja/10002ROAD",
+     "categoria": "calzada",
+     "verticesMovidos": 126,
+     "desplazamientoMax": 0.5
+    },
+    {
+     "id": "/f09_geometria_compleja/1VERGEROAD",
+     "categoria": "banquina",
+     "verticesMovidos": 75,
+     "desplazamientoMax": 0.5
+    },
+    {
+     "id": "/f09_geometria_compleja/2VERGEROAD",
+     "categoria": "banquina",
+     "verticesMovidos": 50,
+     "desplazamientoMax": 0.5
+    },
+    {
+     "id": "/f09_geometria_compleja/10006GRASS",
+     "categoria": "terreno_cercano",
+     "verticesMovidos": 200,
+     "desplazamientoMax": 0.5
+    },
+    {
+     "id": "/f09_geometria_compleja/10008DITCHROAD",
+     "categoria": "cuneta",
+     "verticesMovidos": 150,
+     "desplazamientoMax": 0.5
+    },
+    {
+     "id": "/f09_geometria_compleja/10010DITCHROAD",
+     "categoria": "cuneta",
+     "verticesMovidos": 150,
+     "desplazamientoMax": 0.5
+    },
+    {
+     "id": "/f09_geometria_compleja/SIDEVIS_BLEND_DWALLGL_9",
+     "categoria": "talud",
+     "verticesMovidos": 100,
+     "desplazamientoMax": 0.5
+    }
+   ],
+   "avisos": [
+    "La transición de 10 m entra en sector(es) vecino(s): s2"
+   ],
+   "excluidos": 0,
+   "exportados": [
+    {
+     "ruta": "f09_m6_B/f09_m6_B.kn5",
+     "bytes": 381844
+    },
+    {
+     "ruta": "f09_m6_B/models.ini",
+     "bytes": 58
+    }
+   ],
+   "verificacion": {
+    "ok": true,
+    "identicos": 27,
+    "modificados": [
+     {
+      "id": "/f09_geometria_compleja/10002ROAD",
+      "geometria": true,
+      "material": false,
+      "nombre": null
+     },
+     {
+      "id": "/f09_geometria_compleja/1VERGEROAD",
+      "geometria": true,
+      "material": false,
+      "nombre": null
+     },
+     {
+      "id": "/f09_geometria_compleja/2VERGEROAD",
+      "geometria": true,
+      "material": false,
+      "nombre": null
+     },
+     {
+      "id": "/f09_geometria_compleja/10006GRASS",
+      "geometria": true,
+      "material": false,
+      "nombre": null
+     },
+     {
+      "id": "/f09_geometria_compleja/10008DITCHROAD",
+      "geometria": true,
+      "material": false,
+      "nombre": null
+     },
+     {
+      "id": "/f09_geometria_compleja/10010DITCHROAD",
+      "geometria": true,
+      "material": false,
+      "nombre": null
+     },
+     {
+      "id": "/f09_geometria_compleja/SIDEVIS_BLEND_DWALLGL_9",
+      "geometria": true,
+      "material": false,
+      "nombre": null
+     }
+    ],
+    "bloqueantes": []
+   },
+   "avisosExportacion": [
+    "Hay mallas físicas pero no hay surfaces.ini: AC usará las superficies que tenga por defecto (no verificado)"
+   ],
+   "preflight": [
+    "f09_m6_B/f09_m6_B.kn5: 381844 B · 34 mallas · 8 materiales · 8 texturas (8 en uso)",
+    "PREFLIGHT: OK"
+   ],
+   "rallyproject": {
+    "bytes": 53700,
+    "faltanAlAbrir": [],
+    "reexportIdentico": true
+   },
+   "ms": 226
+  },
+  {
+   "modo": "A",
+   "operacion": {
+    "tipo": "elevar",
+    "d0": 60,
+    "d1": 90,
+    "transicion": 10,
+    "dy": 0.5
+   },
+   "afectados": [
+    {
+     "id": "/f09_geometria_compleja/10002ROAD",
+     "categoria": "calzada",
+     "verticesMovidos": 123,
+     "desplazamientoMax": 0.5
+    },
+    {
+     "id": "/f09_geometria_compleja/1VERGEROAD",
+     "categoria": "banquina",
+     "verticesMovidos": 75,
+     "desplazamientoMax": 0.5
+    },
+    {
+     "id": "/f09_geometria_compleja/2VERGEROAD",
+     "categoria": "banquina",
+     "verticesMovidos": 50,
+     "desplazamientoMax": 0.5
+    },
+    {
+     "id": "/f09_geometria_compleja/10006GRASS",
+     "categoria": "terreno_cercano",
+     "verticesMovidos": 201,
+     "desplazamientoMax": 0.5
+    },
+    {
+     "id": "/f09_geometria_compleja/10008DITCHROAD",
+     "categoria": "cuneta",
+     "verticesMovidos": 144,
+     "desplazamientoMax": 0.5
+    },
+    {
+     "id": "/f09_geometria_compleja/10010DITCHROAD",
+     "categoria": "cuneta",
+     "verticesMovidos": 144,
+     "desplazamientoMax": 0.5
+    },
+    {
+     "id": "/f09_geometria_compleja/SIDEVIS_BLEND_DWALLGL_9",
+     "categoria": "talud",
+     "verticesMovidos": 96,
+     "desplazamientoMax": 0.5
+    }
+   ],
+   "avisos": [
+    "La transición de 10 m entra en sector(es) vecino(s): s2"
+   ],
+   "excluidos": 0,
+   "exportados": [
+    {
+     "ruta": "f09_m6_A/f09_m6_A.kn5",
+     "bytes": 381844
+    },
+    {
+     "ruta": "f09_m6_A/data/surfaces.ini",
+     "bytes": 575
+    },
+    {
+     "ruta": "f09_m6_A/models.ini",
+     "bytes": 58
+    }
+   ],
+   "verificacion": {
+    "ok": true,
+    "identicos": 27,
+    "modificados": [
+     {
+      "id": "/f09_geometria_compleja/10002ROAD",
+      "geometria": true,
+      "material": false,
+      "nombre": null
+     },
+     {
+      "id": "/f09_geometria_compleja/1VERGEROAD",
+      "geometria": true,
+      "material": false,
+      "nombre": null
+     },
+     {
+      "id": "/f09_geometria_compleja/2VERGEROAD",
+      "geometria": true,
+      "material": false,
+      "nombre": null
+     },
+     {
+      "id": "/f09_geometria_compleja/10006GRASS",
+      "geometria": true,
+      "material": false,
+      "nombre": null
+     },
+     {
+      "id": "/f09_geometria_compleja/10008DITCHROAD",
+      "geometria": true,
+      "material": false,
+      "nombre": null
+     },
+     {
+      "id": "/f09_geometria_compleja/10010DITCHROAD",
+      "geometria": true,
+      "material": false,
+      "nombre": null
+     },
+     {
+      "id": "/f09_geometria_compleja/SIDEVIS_BLEND_DWALLGL_9",
+      "geometria": true,
+      "material": false,
+      "nombre": null
+     }
+    ],
+    "bloqueantes": []
+   },
+   "avisosExportacion": [
+    "extension/ext_config.ini: no incluido (configuración CSP desactivada hasta que la actives)",
+    "extension/script.lua: script Lua no incluido (desactivado)"
+   ],
+   "preflight": [
+    "f09_m6_A/f09_m6_A.kn5: 381844 B · 34 mallas · 8 materiales · 8 texturas (8 en uso)",
+    "PREFLIGHT: OK"
+   ],
+   "rallyproject": {
+    "bytes": 48342,
+    "faltanAlAbrir": [],
+    "reexportIdentico": true
+   },
+   "ms": 186
+  }
+ ]
+}

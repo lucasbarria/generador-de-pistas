@@ -47,13 +47,15 @@ archivos ──► analizarCarpeta() ──► KN5LECTOR.leer/leerAsync ──�
 | `src/kn5_lector.js` | **hecho (M6-A)** | Lectura segura, inventario, geometría diferida, puente al generador, carpeta y modo, texturas |
 | `src/kn5_escritor.js` | **hecho (M6-A)** | Reescribe un modelo (idéntico si no cambió; codifica las mallas con `geometria`) |
 | `tools/m6/generar_fixtures_kn5.js` | **hecho (M6-A)** | Fixtures con el buildKN5 real más las sintéticas |
-| `src/m6_proyecto.js` | (pendiente, M6-B) | Esquema del proyecto intermedio, IDs, historial, guardar y abrir (IndexedDB/OPFS) |
-| `src/m6_clasificador.js` | (pendiente, M6-B → C) | Categorías con confianza y motivos |
+| `src/m6_proyecto.js` | **hecho (sin UI)** | Esquema del proyecto intermedio, IDs, historial transaccional (deshacer/rehacer), sectores, sha256. Persistencia en IndexedDB/OPFS: integrador |
+| `src/m6_importador.js` | **hecho (sin UI)** | Carpeta → modo A/B → lector → inventario → clasificación → proyecto → informe de recuperabilidad |
+| `src/m6_eje.js` | **hecho** | Eje desde la calzada o el proyecto, proyección (s, lateral), ancho y pendiente transversal |
+| `src/m6_clasificador.js` | **hecho (inicial)** | Categorías con confianza y motivos (nombre, material/shader, forma, orientación, posición respecto del eje, continuidad) |
 | `src/m6_visor.js` | (pendiente, M6-B) | Visor three.js: selección, wireframe, vista por material, carga diferida |
 | `src/m6_reconstruccion.js` | (pendiente, M6-C) | Eje, ancho, peralte, perfil de cunetas y sectores en modo B |
-| `src/m6_edicion.js` | (pendiente, M6-D) | Operaciones (calzada, cuneta, peralte, piso, agarre, huellones, agua, vegetación) |
-| `src/m6_rallyproject.js` | (pendiente, M6-E) | Contenedor compartible, integridad y dependencias |
-| `src/m6_exportar.js` | (pendiente, M6-F) | Injerto, configs, validación y comparación antes/después |
+| `src/m6_edicion.js` | **mínimo hecho** | Material/textura, superficie física y surfaces.ini, categoría, elevar/bajar, cuneta, peralte. Pendiente: huellones, agua, vegetación |
+| `src/m6_rallyproject.js` | **hecho** | Contenedor compartible, integridad y dependencias (`FORMATO_RALLYPROJECT.md`) |
+| `src/m6_exportar.js` | **hecho (injerto de editados)** | Injerto, configs, validación y comparación antes/después. Pendiente: injerto de mallas regeneradas con buildKN5 |
 
 Todos son módulos puros con el mismo patrón que `exportkit.js`: `module.exports` en Node y global en el navegador. Así se pueden probar con `node --test` y correr en un Web Worker. `build.py` los incrusta. El cambio de `build.py` y de `template.html` lo hace **solo** el agente integrador.
 

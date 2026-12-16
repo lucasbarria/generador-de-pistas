@@ -1,0 +1,147 @@
+{
+ "fixture": "f06_nombres_genericos",
+ "fecha": "2026-12-16",
+ "modo": "B",
+ "conteos": {
+  "texturas": 3,
+  "materiales": 3,
+  "nodos": 6,
+  "mallas": 5,
+  "mallasConHuesos": 0,
+  "vertices": 185,
+  "triangulos": 260
+ },
+ "eje": {
+  "fuente": "reconstruido",
+  "longitud": 80,
+  "ancho": 8,
+  "confianza": 0.85
+ },
+ "sectores": [
+  {
+   "id": "s1",
+   "d0": 0,
+   "d1": 80,
+   "lado": "ambos",
+   "parametros": {}
+  }
+ ],
+ "texturas": [
+  {
+   "nombre": "t0.dds",
+   "origen": "kn5",
+   "estado": "embebida",
+   "bytes": 384,
+   "formato": "BGRA8",
+   "ancho": 8,
+   "alto": 8
+  },
+  {
+   "nombre": "t1.dds",
+   "origen": "kn5",
+   "estado": "embebida",
+   "bytes": 384,
+   "formato": "BGRA8",
+   "ancho": 8,
+   "alto": 8
+  },
+  {
+   "nombre": "t2.dds",
+   "origen": "kn5",
+   "estado": "embebida",
+   "bytes": 384,
+   "formato": "BGRA8",
+   "ancho": 8,
+   "alto": 8
+  }
+ ],
+ "materiales": [
+  {
+   "nombre": "Material.001",
+   "shader": "ksPerPixel",
+   "mapas": [
+    "t0.dds"
+   ]
+  },
+  {
+   "nombre": "Material.002",
+   "shader": "ksPerPixel",
+   "mapas": [
+    "t1.dds"
+   ]
+  },
+  {
+   "nombre": "mat3",
+   "shader": "ksPerPixel",
+   "mapas": [
+    "t2.dds"
+   ]
+  }
+ ],
+ "objetos": [
+  {
+   "id": "/Scene Root/Object001",
+   "clase": "malla",
+   "material": "Material.001",
+   "vertices": 51,
+   "categoria": "calzada",
+   "confianza": 0.68,
+   "motivos": [
+    "plana, dentro del ancho de calzada (±4.0 m) y a su altura → calzada (+2)",
+    "continua a lo largo de 80 m del eje → calzada (+0.3)"
+   ],
+   "sector": "s1",
+   "superficie": null
+  },
+  {
+   "id": "/Scene Root/polySurface12",
+   "clase": "malla",
+   "material": "Material.002",
+   "vertices": 63,
+   "categoria": "terreno_cercano",
+   "confianza": 0.57,
+   "motivos": [
+    "superficie amplia hasta 40 m del eje → terreno_cercano (+1.4)",
+    "continua a lo largo de 80 m del eje → terreno_cercano (+0.3)"
+   ],
+   "sector": "s1",
+   "superficie": null
+  },
+  {
+   "id": "/Scene Root/mesh_0007",
+   "clase": "malla",
+   "material": "Material.002",
+   "vertices": 63,
+   "categoria": "terreno_cercano",
+   "confianza": 0.57,
+   "motivos": [
+    "superficie amplia hasta 40 m del eje → terreno_cercano (+1.4)",
+    "continua a lo largo de 80 m del eje → terreno_cercano (+0.3)"
+   ],
+   "sector": "s1",
+   "superficie": null
+  },
+  {
+   "id": "/Scene Root/Box01",
+   "clase": "malla",
+   "material": "mat3",
+   "vertices": 4,
+   "categoria": "desconocido",
+   "confianza": 0,
+   "motivos": [],
+   "sector": "s1",
+   "superficie": null
+  },
+  {
+   "id": "/Scene Root/Object001#1",
+   "clase": "malla",
+   "material": "mat3",
+   "vertices": 4,
+   "categoria": "desconocido",
+   "confianza": 0,
+   "motivos": [],
+   "sector": "s1",
+   "superficie": null
+  }
+ ]
+}

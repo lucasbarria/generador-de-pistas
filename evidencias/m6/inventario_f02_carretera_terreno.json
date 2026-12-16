@@ -1,0 +1,159 @@
+{
+ "fixture": "f02_carretera_terreno",
+ "fecha": "2026-12-16",
+ "modo": "B",
+ "conteos": {
+  "texturas": 3,
+  "materiales": 3,
+  "nodos": 12,
+  "mallas": 4,
+  "mallasConHuesos": 0,
+  "vertices": 140,
+  "triangulos": 132
+ },
+ "eje": {
+  "fuente": "reconstruido",
+  "longitud": 60.04,
+  "ancho": 8,
+  "confianza": 0.85
+ },
+ "sectores": [
+  {
+   "id": "s1",
+   "d0": 0,
+   "d1": 60.036,
+   "lado": "ambos",
+   "parametros": {}
+  }
+ ],
+ "texturas": [
+  {
+   "nombre": "zz_asfalto.dds",
+   "origen": "kn5",
+   "estado": "embebida",
+   "bytes": 1492,
+   "formato": "BGRA8",
+   "ancho": 16,
+   "alto": 16
+  },
+  {
+   "nombre": "zz_pasto.dds",
+   "origen": "kn5",
+   "estado": "embebida",
+   "bytes": 1492,
+   "formato": "BGRA8",
+   "ancho": 16,
+   "alto": 16
+  },
+  {
+   "nombre": "zz_tierra.dds",
+   "origen": "kn5",
+   "estado": "embebida",
+   "bytes": 1492,
+   "formato": "BGRA8",
+   "ancho": 16,
+   "alto": 16
+  }
+ ],
+ "materiales": [
+  {
+   "nombre": "zz_asfalto",
+   "shader": "ksPerPixel",
+   "mapas": [
+    "zz_asfalto.dds"
+   ]
+  },
+  {
+   "nombre": "zz_pasto",
+   "shader": "ksPerPixel",
+   "mapas": [
+    "zz_pasto.dds"
+   ]
+  },
+  {
+   "nombre": "zz_tierra",
+   "shader": "ksPerPixel",
+   "mapas": [
+    "zz_tierra.dds"
+   ]
+  }
+ ],
+ "objetos": [
+  {
+   "id": "/f02_carretera_terreno/1ROAD",
+   "clase": "malla",
+   "material": "zz_asfalto",
+   "vertices": 62,
+   "categoria": "calzada",
+   "confianza": 0.94,
+   "motivos": [
+    "nombre «1ROAD»: física de calzada (nROAD/GRAVEL…) → calzada (+2.4)",
+    "material/textura «zz_asfalto» → calzada (+0.9)",
+    "plana, dentro del ancho de calzada (±4.0 m) y a su altura → calzada (+2)"
+   ],
+   "sector": "s1",
+   "superficie": {
+    "key": "ROAD",
+    "numero": 1,
+    "certeza": "inferido"
+   }
+  },
+  {
+   "id": "/f02_carretera_terreno/2GRASS",
+   "clase": "malla",
+   "material": "zz_pasto",
+   "vertices": 26,
+   "categoria": "terreno_cercano",
+   "confianza": 0.92,
+   "motivos": [
+    "nombre «2GRASS»: física de terreno (nGRASS…) → terreno_cercano (+2.4)",
+    "material/textura «zz_pasto» → terreno_cercano (+0.9)",
+    "superficie amplia hasta 24 m del eje → terreno_cercano (+1.4)"
+   ],
+   "sector": "s1",
+   "superficie": {
+    "key": "GRASS",
+    "numero": 2,
+    "certeza": "inferido"
+   }
+  },
+  {
+   "id": "/f02_carretera_terreno/3GRASS",
+   "clase": "malla",
+   "material": "zz_pasto",
+   "vertices": 26,
+   "categoria": "terreno_cercano",
+   "confianza": 0.92,
+   "motivos": [
+    "nombre «3GRASS»: física de terreno (nGRASS…) → terreno_cercano (+2.4)",
+    "material/textura «zz_pasto» → terreno_cercano (+0.9)",
+    "superficie amplia hasta 24 m del eje → terreno_cercano (+1.4)"
+   ],
+   "sector": "s1",
+   "superficie": {
+    "key": "GRASS",
+    "numero": 3,
+    "certeza": "inferido"
+   }
+  },
+  {
+   "id": "/f02_carretera_terreno/4DITCH",
+   "clase": "malla",
+   "material": "zz_tierra",
+   "vertices": 26,
+   "categoria": "cuneta",
+   "confianza": 0.77,
+   "motivos": [
+    "nombre «4DITCH»: física de cuneta (nDITCH…/nSOFT…) → cuneta (+2.4)",
+    "material/textura «zz_tierra» → terreno_cercano (+0.9)",
+    "debajo de la calzada (-0.42 m) a 4.0–5.0 m del eje → cuneta (+1.6)"
+   ],
+   "sector": "s1",
+   "superficie": {
+    "key": "DITCH",
+    "numero": 4,
+    "certeza": "inferido"
+   }
+  }
+ ]
+}

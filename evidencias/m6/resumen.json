@@ -1,0 +1,165 @@
+{
+ "fecha": "2026-12-16",
+ "nota": "Validación ESTÁTICA (lectura, verificación JS y tools/kn5_preflight.py). Nada de esto se probó dentro de Assetto Corsa.",
+ "fixtures": [
+  {
+   "fixture": "f01_simple",
+   "ok": true,
+   "modo": "B",
+   "niveles": {
+    "recuperado": 5,
+    "inferido": 2,
+    "no_recuperable": 6,
+    "manual": 2
+   },
+   "clasificacion": {
+    "desconocido": 2
+   }
+  },
+  {
+   "fixture": "f02_carretera_terreno",
+   "ok": true,
+   "modo": "B",
+   "niveles": {
+    "recuperado": 5,
+    "inferido": 5,
+    "no_recuperable": 5,
+    "reconstruido": 2
+   },
+   "clasificacion": {
+    "calzada": 1,
+    "terreno_cercano": 2,
+    "cuneta": 1
+   }
+  },
+  {
+   "fixture": "f03_multimaterial_v6",
+   "ok": true,
+   "modo": "B",
+   "niveles": {
+    "recuperado": 4,
+    "manual": 1,
+    "inferido": 5,
+    "no_recuperable": 5,
+    "reconstruido": 2
+   },
+   "clasificacion": {
+    "calzada": 2,
+    "terreno_cercano": 2,
+    "arbol": 1,
+    "banquina": 1
+   }
+  },
+  {
+   "fixture": "f04_texturas_externas",
+   "ok": true,
+   "modo": "B",
+   "niveles": {
+    "recuperado": 4,
+    "inferido": 6,
+    "manual": 2,
+    "no_recuperable": 5,
+    "reconstruido": 2
+   },
+   "clasificacion": {
+    "calzada": 1,
+    "cartel": 1,
+    "desconocido": 1
+   }
+  },
+  {
+   "fixture": "f05_objetos_vegetacion",
+   "ok": true,
+   "modo": "B",
+   "niveles": {
+    "recuperado": 6,
+    "inferido": 5,
+    "no_recuperable": 5,
+    "reconstruido": 2
+   },
+   "clasificacion": {
+    "calzada": 1,
+    "arbol": 6,
+    "piedra": 4,
+    "auxiliar": 1
+   }
+  },
+  {
+   "fixture": "f06_nombres_genericos",
+   "ok": true,
+   "modo": "B",
+   "niveles": {
+    "recuperado": 4,
+    "manual": 2,
+    "inferido": 5,
+    "no_recuperable": 5,
+    "reconstruido": 2
+   },
+   "clasificacion": {
+    "calzada": 1,
+    "terreno_cercano": 2,
+    "desconocido": 2
+   }
+  },
+  {
+   "fixture": "f07_recursos_faltantes",
+   "ok": true,
+   "modo": "B",
+   "niveles": {
+    "recuperado": 4,
+    "manual": 3,
+    "no_recuperable": 6,
+    "inferido": 5,
+    "reconstruido": 2
+   },
+   "clasificacion": {
+    "calzada": 1,
+    "terreno_cercano": 1,
+    "desconocido": 1
+   }
+  },
+  {
+   "fixture": "f09_geometria_compleja",
+   "ok": true,
+   "modo": "B",
+   "niveles": {
+    "recuperado": 5,
+    "inferido": 5,
+    "no_recuperable": 5,
+    "reconstruido": 2
+   },
+   "clasificacion": {
+    "calzada": 9,
+    "piedra": 1,
+    "banquina": 5,
+    "terreno_cercano": 5,
+    "cuneta": 10,
+    "talud": 4
+   }
+  },
+  {
+   "fixture": "f10_proyecto",
+   "ok": true,
+   "modo": "A",
+   "niveles": {
+    "recuperado": 12,
+    "reconstruido": 2,
+    "inferido": 2,
+    "no_recuperable": 2
+   },
+   "clasificacion": {
+    "calzada": 9,
+    "piedra": 1,
+    "banquina": 5,
+    "terreno_cercano": 5,
+    "cuneta": 10,
+    "talud": 4
+   }
+  },
+  {
+   "fixture": "f08_corrupto",
+   "ok": false,
+   "error": "TRUNCADO"
+  }
+ ]
+}

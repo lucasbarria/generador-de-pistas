@@ -1,0 +1,133 @@
+{
+ "fixture": "f04_texturas_externas",
+ "fecha": "2026-12-16",
+ "modo": "B",
+ "conteos": {
+  "texturas": 1,
+  "materiales": 3,
+  "nodos": 4,
+  "mallas": 3,
+  "mallasConHuesos": 0,
+  "vertices": 41,
+  "triangulos": 42
+ },
+ "eje": {
+  "fuente": "reconstruido",
+  "longitud": 40,
+  "ancho": 8,
+  "confianza": 0.85
+ },
+ "sectores": [
+  {
+   "id": "s1",
+   "d0": 0,
+   "d1": 40,
+   "lado": "ambos",
+   "parametros": {}
+  }
+ ],
+ "texturas": [
+  {
+   "nombre": "interna.dds",
+   "origen": "kn5",
+   "estado": "embebida",
+   "bytes": 384,
+   "formato": "BGRA8",
+   "ancho": 8,
+   "alto": 8
+  },
+  {
+   "nombre": "cartel_sponsor.dds",
+   "origen": "carpeta",
+   "estado": "externa",
+   "ruta": "f04_externas/cartel_sponsor.dds"
+  },
+  {
+   "nombre": "valla.dds",
+   "origen": "carpeta",
+   "estado": "externa",
+   "ruta": "f04_externas/valla.dds"
+  },
+  {
+   "nombre": "valla_nm.dds",
+   "origen": "carpeta",
+   "estado": "externa",
+   "ruta": "f04_externas/valla_nm.dds"
+  }
+ ],
+ "materiales": [
+  {
+   "nombre": "road",
+   "shader": "ksPerPixel",
+   "mapas": [
+    "interna.dds"
+   ]
+  },
+  {
+   "nombre": "cartel",
+   "shader": "ksPerPixel",
+   "mapas": [
+    "cartel_sponsor.dds"
+   ]
+  },
+  {
+   "nombre": "valla",
+   "shader": "ksPerPixelNM",
+   "mapas": [
+    "valla.dds",
+    "valla_nm.dds"
+   ]
+  }
+ ],
+ "objetos": [
+  {
+   "id": "/f04/1ROAD",
+   "clase": "malla",
+   "material": "road",
+   "vertices": 27,
+   "categoria": "calzada",
+   "confianza": 0.94,
+   "motivos": [
+    "nombre «1ROAD»: física de calzada (nROAD/GRAVEL…) → calzada (+2.4)",
+    "material/textura «road» → calzada (+0.9)",
+    "plana, dentro del ancho de calzada (±4.0 m) y a su altura → calzada (+2)"
+   ],
+   "sector": "s1",
+   "superficie": {
+    "key": "ROAD",
+    "numero": 1,
+    "certeza": "inferido"
+   }
+  },
+  {
+   "id": "/f04/BANNER_01",
+   "clase": "malla",
+   "material": "cartel",
+   "vertices": 4,
+   "categoria": "cartel",
+   "confianza": 0.34,
+   "motivos": [
+    "palabra en el nombre «BANNER_01» → cartel (+0.6)",
+    "material/textura «cartel» → cartel (+0.9)",
+    "muchos vértices por m² (10.0) y bajo: piedras sueltas → piedra (+0.9)"
+   ],
+   "sector": "s1",
+   "superficie": null
+  },
+  {
+   "id": "/f04/FENCE_01",
+   "clase": "malla",
+   "material": "valla",
+   "vertices": 10,
+   "categoria": "desconocido",
+   "confianza": 0,
+   "motivos": [
+    "palabra en el nombre «FENCE_01» → guardarrail (+0.6)",
+    "material/textura «valla» → guardarrail (+0.9)",
+    "franja junto a la calzada (7.9–8.0 m del eje) → banquina (+1.5)"
+   ],
+   "sector": "s1",
+   "superficie": null
+  }
+ ]
+}

@@ -1,0 +1,199 @@
+{
+ "fecha": "2026-12-16",
+ "verdad": "f02/f09: nombres físicos y prefijos del generador (<n>ROAD/GRAVEL=calzada, VERGE=banquina, DITCH/SOFT=cuneta, GRASS=terreno_cercano, SIDEVIS_*DWALL=talud, STONES_=piedra); f05/f06: por construcción de la fixture",
+ "resultados": [
+  {
+   "fixture": "f02_carretera_terreno",
+   "nombres": "originales",
+   "total": 4,
+   "aciertos": 4,
+   "desconocidos": 0,
+   "errores": 0,
+   "acierto": 1,
+   "eje": {
+    "via": "mallas clasificadas como calzada",
+    "ancho": 8,
+    "longitud": 60
+   },
+   "ms": 6,
+   "detalle": []
+  },
+  {
+   "fixture": "f05_objetos_vegetacion",
+   "nombres": "originales",
+   "total": 12,
+   "aciertos": 12,
+   "desconocidos": 0,
+   "errores": 0,
+   "acierto": 1,
+   "eje": {
+    "via": "mallas clasificadas como calzada",
+    "ancho": 8,
+    "longitud": 50
+   },
+   "ms": 5,
+   "detalle": []
+  },
+  {
+   "fixture": "f06_nombres_genericos",
+   "nombres": "originales",
+   "total": 5,
+   "aciertos": 5,
+   "desconocidos": 0,
+   "errores": 0,
+   "acierto": 1,
+   "eje": {
+    "via": "geometría (superficie plana con ancho de camino y terreno a los dos lados)",
+    "ancho": 8,
+    "longitud": 80
+   },
+   "ms": 20,
+   "detalle": []
+  },
+  {
+   "fixture": "f09_geometria_compleja",
+   "nombres": "originales",
+   "total": 34,
+   "aciertos": 34,
+   "desconocidos": 0,
+   "errores": 0,
+   "acierto": 1,
+   "eje": {
+    "via": "mallas clasificadas como calzada",
+    "ancho": 7.01,
+    "longitud": 211.9
+   },
+   "ms": 65,
+   "detalle": []
+  },
+  {
+   "fixture": "f02_carretera_terreno",
+   "nombres": "ofuscados (mallas, materiales y texturas)",
+   "total": 4,
+   "aciertos": 4,
+   "desconocidos": 0,
+   "errores": 0,
+   "acierto": 1,
+   "eje": {
+    "via": "geometría (superficie plana con ancho de camino y terreno a los dos lados)",
+    "ancho": 8,
+    "longitud": 60
+   },
+   "ms": 15,
+   "detalle": []
+  },
+  {
+   "fixture": "f09_geometria_compleja",
+   "nombres": "ofuscados (mallas, materiales y texturas)",
+   "total": 34,
+   "aciertos": 18,
+   "desconocidos": 4,
+   "errores": 12,
+   "acierto": 0.529,
+   "eje": {
+    "via": "geometría (superficie plana con ancho de camino y terreno a los dos lados)",
+    "ancho": 7.01,
+    "longitud": 211.9
+   },
+   "ms": 308,
+   "detalle": [
+    {
+     "id": "/f09_geometria_compleja/10003ROAD",
+     "esperado": "calzada",
+     "obtenido": "desconocido",
+     "nombreOriginal": "10003ROAD"
+    },
+    {
+     "id": "/f09_geometria_compleja/3GRAVEL",
+     "esperado": "calzada",
+     "obtenido": "piedra",
+     "nombreOriginal": "3GRAVEL"
+    },
+    {
+     "id": "/f09_geometria_compleja/4GRAVEL",
+     "esperado": "calzada",
+     "obtenido": "desconocido",
+     "nombreOriginal": "4GRAVEL"
+    },
+    {
+     "id": "/f09_geometria_compleja/10005GRASS",
+     "esperado": "terreno_cercano",
+     "obtenido": "desconocido",
+     "nombreOriginal": "10005GRASS"
+    },
+    {
+     "id": "/f09_geometria_compleja/502GRASS",
+     "esperado": "terreno_cercano",
+     "obtenido": "desconocido",
+     "nombreOriginal": "502GRASS"
+    },
+    {
+     "id": "/f09_geometria_compleja/1DITCHGRAVEL",
+     "esperado": "cuneta",
+     "obtenido": "banquina",
+     "nombreOriginal": "1DITCHGRAVEL"
+    },
+    {
+     "id": "/f09_geometria_compleja/2DITCHGRAVEL",
+     "esperado": "cuneta",
+     "obtenido": "terreno_cercano",
+     "nombreOriginal": "2DITCHGRAVEL"
+    },
+    {
+     "id": "/f09_geometria_compleja/SIDEVIS_BLEND_DWALLGR_3",
+     "esperado": "talud",
+     "obtenido": "banquina",
+     "nombreOriginal": "SIDEVIS_BLEND_DWALLGR_3"
+    },
+    {
+     "id": "/f09_geometria_compleja/2SOFTROAD",
+     "esperado": "cuneta",
+     "obtenido": "banquina",
+     "nombreOriginal": "2SOFTROAD"
+    },
+    {
+     "id": "/f09_geometria_compleja/SIDEVIS_BLEND_DWALLGL_6",
+     "esperado": "talud",
+     "obtenido": "banquina",
+     "nombreOriginal": "SIDEVIS_BLEND_DWALLGL_6"
+    },
+    {
+     "id": "/f09_geometria_compleja/10010DITCHROAD",
+     "esperado": "cuneta",
+     "obtenido": "banquina",
+     "nombreOriginal": "10010DITCHROAD"
+    },
+    {
+     "id": "/f09_geometria_compleja/10011DITCHROAD",
+     "esperado": "cuneta",
+     "obtenido": "banquina",
+     "nombreOriginal": "10011DITCHROAD"
+    },
+    {
+     "id": "/f09_geometria_compleja/SIDEVIS_BLEND_DWALLGL_9",
+     "esperado": "talud",
+     "obtenido": "banquina",
+     "nombreOriginal": "SIDEVIS_BLEND_DWALLGL_9"
+    },
+    {
+     "id": "/f09_geometria_compleja/4DITCHGRAVEL",
+     "esperado": "cuneta",
+     "obtenido": "banquina",
+     "nombreOriginal": "4DITCHGRAVEL"
+    },
+    {
+     "id": "/f09_geometria_compleja/SIDEVIS_BLEND_DWALLGL_12",
+     "esperado": "talud",
+     "obtenido": "banquina",
+     "nombreOriginal": "SIDEVIS_BLEND_DWALLGL_12"
+    },
+    {
+     "id": "/f09_geometria_compleja/507GRASS",
+     "esperado": "terreno_cercano",
+     "obtenido": "cuneta",
+     "nombreOriginal": "507GRASS"
+    }
+   ]
+  }
+ ]
+}

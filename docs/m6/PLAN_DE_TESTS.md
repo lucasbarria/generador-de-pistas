@@ -54,15 +54,127 @@ Se regeneran con `node tools/m6/generar_fixtures_kn5.js`, que necesita Playwrigh
 
 `tests/test_kn5_preflight.py` sigue pasando con la auditoría corregida para mallas de clase 3.
 
+## Tests del circuito mínimo (M6-B1, B3, D, E, F)
+
+Corren en Node, sin navegador. Son 16 tests y tardan unos 3 s.
+
+### `tests/m6_importacion_clasificacion.test.js` (7 tests)
+
+- **Proyecto intermedio.**
+  - sha256 puro igual al de `crypto`.
+  - Deshacer y rehacer **exactos**, incluso con claves nuevas.
+  - Una operación sin cambios no ensucia el historial; una operación nueva descarta lo deshecho; un error revierte lo parcial.
+  - Al validar se rechazan: versión futura, formato ajeno e IDs repetidos.
+- **Eje.** El eje reconstruido desde la calzada de f09 se compara con la polilínea real de f10:
+  - error medio < 0,5 m (medido: 0,08 m);
+  - ancho 7 ± 0,5 m;
+  - convención de lado (+ izquierda).
+- **Modo B (solo f09).**
+  - Todo objeto tiene origen, categoría y sector.
+  - El eje es «inferido», nunca «recuperado». surfaces.ini queda «no recuperable».
+  - El proyecto no guarda bytes pesados.
+- **Modo A (f10).**
+  - Eje, ancho, surfaces.ini, KEY, parámetros y ext_config quedan «recuperado».
+  - El Lua queda desactivado (el fixture tiene un `error()` que fallaría si se ejecutara).
+  - El esquema del proyecto es el mismo que en el modo B.
+- **Robustez.** Truncado, firma, vacío, límite de tamaño, sin KN5, ruta peligrosa y cancelación dan `ok: false` con código y mensaje, nunca una excepción.
+- **Clasificación.**
+  - Con nombres: ≥ 90 % de acierto contra la verdad conocida en f02, f05, f06 y f09 (medido: 100 %).
+  - Nombres ofuscados (mallas, materiales y texturas):
+    - f02: 100 %;
+    - f09: ≥ 45 % (medido: 53 %, con 4 desconocidos y 12 errores);
+    - en los dos casos el eje sale por geometría y las calzadas grandes se reconocen.
+  - f06: calzada y terreno salen por geometría; los cuadrados sueltos quedan «desconocido».
+- **No solo el nombre.**
+  - Un árbol renombrado `ROAD_9` no pasa a calzada: pesa el shader.
+  - La corrección manual no se pisa.
+  - Una malla invisible se clasifica como colisión.
+
+### `tests/m6_edicion_exportacion.test.js` (6 tests)
+
+**Prueba fundamental, modos B y A.** Sobre f09 se sube 0,5 m el suelo entre 60 y 90 m del eje, con 10 m de transición. Se comprueba:
+
+- la zona sube exactamente 0,5 m;
+- fuera de [50, 100] m no se mueve nada;
+- la transición es monótona y el movimiento es solo vertical;
+- las **27 mallas no tocadas quedan idénticas en bytes**;
+- materiales y texturas iguales, sin referencias rotas;
+- **`tools/kn5_preflight.py` da OK** sobre el ZIP exportado;
+- el KN5 original queda intacto (hash);
+- `.rallyproject` → abrir → reexportar da archivos **idénticos**;
+- se puede deshacer hasta tener un KN5 idéntico al original y seguir editando.
+
+En el modo A, además:
+
+- `surfaces.ini` sin ediciones queda igual al original byte a byte;
+- `models.ini` apunta al KN5 nuevo;
+- el Lua y `ext_config` no se incluyen sin activarlos.
+
+**Apariencia y física.**
+
+- Un cambio de textura crea un material derivado solo para la selección y no toca KEY ni surfaces.ini.
+- Un cambio de agarre sobre una KEY compartida crea una KEY nueva sin choque de prefijo, no toca materiales y deja todas las mallas físicas con KEY.
+- El preflight da OK.
+- Deshacer todo deja el proyecto y el KN5 idénticos al original.
+
+**Peralte y cuneta.**
+
+- Peralte de 4°: a ±off sube o baja `off·tan 4°`; la rampa de transición es suave.
+- Cuneta del lado derecho: los bordes no se mueven, el fondo baja 0,4 m y el otro lado no cambia.
+- Aviso de sectores vecinos.
+- Los desconocidos quedan excluidos salvo `incluirDesconocidos`.
+- Sin eje, el error es claro; los parámetros inválidos se rechazan.
+
+**Textura del usuario.**
+
+- Se valida (nombre, cabecera DDS, duplicados) y queda por referencia; se embebe solo al exportar.
+- Nombres de exportación: el original y nombres inválidos se rechazan.
+- Un KN5 que no es el del proyecto se rechaza.
+
+**Rendimiento.** Pista sintética de 5 km (450 objetos): importar + clasificar + editar + exportar en < 20 s (medido: ~0,8 s).
+
+### `tests/m6_rallyproject.test.js` (3 tests)
+
+- **Sin autorización:**
+  - no viajan ni el KN5 ni los archivos de la pista, tampoco el texto de surfaces.ini;
+  - guardar es determinista;
+  - abre diciendo qué falta;
+  - con los archivos aportados con **otros nombres** (se reconocen por hash) reexporta idéntico y se sigue editando.
+- **Con autorización (total o parcial):** incluye lo autorizado (el Lua marcado «desactivado») y abre sin aportar nada.
+- **Seguridad:**
+  - 6 formas de path traversal y rutas absolutas;
+  - proyecto alterado con CRC recalculado (sha256);
+  - bytes alterados (CRC);
+  - versión mayor y menor futuras; formato ajeno; entrada faltante; proyecto de versión futura; entrada no declarada;
+  - KN5 aportado equivocado;
+  - límites de entradas y de tamaño; no-ZIP; ZIP cortado;
+  - 300 mutaciones aleatorias con semilla fija: siempre `RallyError`;
+  - DEFLATE solo con descompresor aportado.
+
+### Evidencias
+
+`node --expose-gc tools/m6/evidencias_m6.js` regenera `evidencias/m6/` (~150 KB):
+
+- `inventario_*.json` y `recuperabilidad_*.json` de cada fixture, f08 incluida;
+- `clasificacion_metricas.json`;
+- `prueba_fundamental.json`;
+- `rendimiento.json` (2, 5 y 10 km);
+- `resumen.json`.
+
+### Resultado de la suite en la rama `m6-importacion`
+
+- `node --test tests/*.test.js`: **456 pass / 0 fail / 5 skip / 6 todo**. La base era 440/0/5/6; se suman los 16 tests de arriba.
+- `pytest`: **95 pass / 2 skip**, sin cambios.
+
 ## Tests pendientes por fase
 
 | Fase | Pruebas (misión §16) |
 |---|---|
-| M6-B | **Importación:** asistente con carpeta real en disco, temporal. **Inventario:** guardar y reabrir el proyecto intermedio. **Clasificación:** f02/f09 con categorías esperadas; f06 queda desconocido con baja confianza; una corrección manual no se pisa. **Visor:** smoke en Chrome headless (se cargan mallas, la selección devuelve el ID). |
-| M6-C | Eje inferido de f09 contra la polilínea real del proyecto f10 (error medio < 0,5 m); ancho y peralte inferidos contra los parámetros de `Core.buildRoute`; sectores estables. |
-| M6-D | Cada operación hace y deshace (estado idéntico); una operación en un sector no toca objetos de otros sectores; cambio visual ≠ cambio de agarre (la KEY y `surfaces.ini` no cambian con un cambio de textura); huellones, agua y barro reutilizan M3/M4 (las mismas funciones dan las mismas mallas). |
-| M6-E | Guardar → cerrar → abrir en otra «instalación» (otro directorio temporal) → continuar; integridad (sha256 alterado → error claro); versión futura → aviso; recurso no redistribuible → excluido salvo autorización. |
-| M6-F | **Prueba fundamental de extremo a extremo:** importar f09 → editar un sector (peralte + piso barro + agarre) → exportar con otro nombre → el original queda intacto (hash), los no seleccionados idénticos en bytes, materiales no tocados iguales, sin referencias rotas, preflight OK, `surfaces.ini` coherente con los nombres físicos. Además: comparación antes/después y colisión de nombres de material. |
+| M6-B | Hecho sin UI (arriba). Falta **visor**: smoke en Chrome headless (se cargan mallas, la selección devuelve el ID) y el asistente con carpeta real elegida desde la interfaz (integrador). |
+| M6-C | Eje y ancho: hecho (arriba). Falta: peralte inferido contra los parámetros de `Core.buildRoute` con una fixture peraltada; sectores de M5. |
+| M6-D | Mínimo hecho (arriba). Falta: huellones, agua, barro y vegetación reutilizando M3/M4 (las mismas funciones dan las mismas mallas); regeneración paramétrica de un sector en modo A. |
+| M6-E | Hecho (arriba). |
+| M6-F | Prueba fundamental hecha (arriba). Falta: injerto de mallas **regeneradas** con buildKN5 (colisión de nombres de material) y prueba en el juego. |
 | Regresión | `node --test tests/*.test.js` y `pytest` completos en cada fase; la generación desde GPX/KML no cambia (tests existentes de export/AC-01/AC-02). |
 | Rendimiento | KN5 sintético de 300–500 MB generado en el test (no se guarda): tiempo y heap del inventario y de una exportación por injerto; límite de memoria del navegador. |
 

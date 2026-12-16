@@ -1,0 +1,21 @@
+{
+ "fixture": "f08 (f02 truncado a 700 bytes)",
+ "fecha": "2026-12-16",
+ "ok": false,
+ "error": {
+  "codigo": "TRUNCADO",
+  "mensaje": "El KN5 «f08_corrupto.kn5» no se puede importar: Archivo cortado: faltan 832 bytes para los datos de la textura (byte 40, textura «zz_asfalto.dds»)"
+ },
+ "informe": {
+  "modo": "B",
+  "componentes": [
+   {
+    "componente": "KN5",
+    "nivel": "no_recuperable",
+    "confianza": 0,
+    "detalle": "El KN5 «f08_corrupto.kn5» no se puede importar: Archivo cortado: faltan 832 bytes para los datos de la textura (byte 40, textura «zz_asfalto.dds»)"
+   }
+  ],
+  "avisos": []
+ }
+}

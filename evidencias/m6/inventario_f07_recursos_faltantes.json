@@ -1,0 +1,120 @@
+{
+ "fixture": "f07_recursos_faltantes",
+ "fecha": "2026-12-16",
+ "modo": "B",
+ "conteos": {
+  "texturas": 1,
+  "materiales": 2,
+  "nodos": 4,
+  "mallas": 3,
+  "mallasConHuesos": 0,
+  "vertices": 37,
+  "triangulos": 38
+ },
+ "eje": {
+  "fuente": "reconstruido",
+  "longitud": 30,
+  "ancho": 8,
+  "confianza": 0.85
+ },
+ "sectores": [
+  {
+   "id": "s1",
+   "d0": 0,
+   "d1": 30,
+   "lado": "ambos",
+   "parametros": {}
+  }
+ ],
+ "texturas": [
+  {
+   "nombre": "road.dds",
+   "origen": "kn5",
+   "estado": "embebida",
+   "bytes": 384,
+   "formato": "BGRA8",
+   "ancho": 8,
+   "alto": 8
+  },
+  {
+   "nombre": "road_nm_FALTA.dds",
+   "origen": "carpeta",
+   "estado": "faltante",
+   "ruta": null
+  },
+  {
+   "nombre": "grass_FALTA.dds",
+   "origen": "carpeta",
+   "estado": "faltante",
+   "ruta": null
+  }
+ ],
+ "materiales": [
+  {
+   "nombre": "road",
+   "shader": "ksPerPixelNM",
+   "mapas": [
+    "road.dds",
+    "road_nm_FALTA.dds"
+   ]
+  },
+  {
+   "nombre": "grass",
+   "shader": "ksPerPixel",
+   "mapas": [
+    "grass_FALTA.dds"
+   ]
+  }
+ ],
+ "objetos": [
+  {
+   "id": "/f07/1ROAD",
+   "clase": "malla",
+   "material": "road",
+   "vertices": 21,
+   "categoria": "calzada",
+   "confianza": 0.94,
+   "motivos": [
+    "nombre «1ROAD»: física de calzada (nROAD/GRAVEL…) → calzada (+2.4)",
+    "material/textura «road» → calzada (+0.9)",
+    "plana, dentro del ancho de calzada (±4.0 m) y a su altura → calzada (+2)"
+   ],
+   "sector": "s1",
+   "superficie": {
+    "key": "ROAD",
+    "numero": 1,
+    "certeza": "inferido"
+   }
+  },
+  {
+   "id": "/f07/1GRASS",
+   "clase": "malla",
+   "material": "grass",
+   "vertices": 12,
+   "categoria": "terreno_cercano",
+   "confianza": 0.92,
+   "motivos": [
+    "nombre «1GRASS»: física de terreno (nGRASS…) → terreno_cercano (+2.4)",
+    "material/textura «grass» → terreno_cercano (+0.9)",
+    "superficie amplia hasta 20 m del eje → terreno_cercano (+1.4)"
+   ],
+   "sector": "s1",
+   "superficie": {
+    "key": "GRASS",
+    "numero": 1,
+    "certeza": "inferido"
+   }
+  },
+  {
+   "id": "/f07/OBJ_SIN_MATERIAL",
+   "clase": "malla",
+   "material": null,
+   "vertices": 4,
+   "categoria": "desconocido",
+   "confianza": 0,
+   "motivos": [],
+   "sector": "s1",
+   "superficie": null
+  }
+ ]
+}

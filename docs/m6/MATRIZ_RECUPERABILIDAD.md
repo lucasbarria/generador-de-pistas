@@ -57,16 +57,16 @@ La columna «Verificado» dice con qué test se comprobó. «—» significa que
 
 | Componente | B | A | Cómo / por qué | Verificado |
 |---|---|---|---|---|
-| Trazado (eje del camino) | I | R (`pick.path`, `inputs`) | modo B: desde las mallas ROAD/físicas (eje medio de la calzada) | — (M6-C) |
-| Ancho de calzada | I | R | modo B: sección transversal de la malla ROAD | — |
+| Trazado (eje del camino) | I | R si el proyecto trae la polilínea local; si no, I | modo B: desde la calzada (`m6_eje.js`); sin nombres, por geometría | m6_importacion_clasificacion (f09 vs f10: 0,08 m de error medio) |
+| Ancho de calzada | I | R | modo B: sección transversal de la malla ROAD | m6_importacion_clasificacion (7,0 vs 7 m) |
 | Altimetría del eje | A (la de la malla) | R (DEM y parámetros) | modo B: alturas de la geometría; **sin** la fuente ni su precisión | — |
-| Peralte | I | R | modo B: inclinación transversal de la calzada | — |
+| Peralte | I | I (medido; los parámetros están en el proyecto) | inclinación transversal de cada sección | informe de recuperabilidad; sin fixture peraltada todavía |
 | Cunetas y banquinas (perfil) | I | R | modo B: secciones de las mallas DITCH/VERGE/SIDEVIS con nombres del generador; en KN5 ajenos, desde la geometría | — |
 | Terreno cercano y lejano | I | R | por material, posición y distancia al eje | — |
 | Vegetación, piedras, objetos | I (nombre, shader AT, tamaño) | R (parámetros de biblioteca y densidad) | modo B: mallas, no instancias paramétricas | — |
 | Huellones, agua, barro (M3/M4) | I (mallas `fade_rodada*`, `puddle*`, `mud` del generador) / N (KN5 ajenos) | R (`rodadas`, `inputs`) | | — |
-| Sectores (M5) | A (se crean de nuevo sobre el eje inferido) | R si el proyecto los tiene | M5 **no está en main** | — |
+| Sectores (M5) | A (se crean de nuevo sobre el eje inferido) | A (M5 no está en main) | cada 100 m sobre el eje; objeto → sector por el centro de su tramo | m6_importacion_clasificacion |
 | Parámetros de generación (semillas, perfiles, presets) | **N** | R | no quedan en el KN5 | — |
-| Historial de cambios | N | R si el proyecto lo guarda | | — |
+| Historial de cambios | N | N en el KN5; R en el `.rallyproject` | | m6_rallyproject |
 
 **Regla.** Todo lo que figura como **I** se muestra como «estimado» y con su confianza. Nunca se presenta como «recuperado» (misión §4).

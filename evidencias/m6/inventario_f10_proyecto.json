@@ -1,0 +1,800 @@
+{
+ "fixture": "f10_proyecto",
+ "fecha": "2026-12-16",
+ "modo": "A",
+ "conteos": {
+  "texturas": 8,
+  "materiales": 8,
+  "nodos": 42,
+  "mallas": 34,
+  "mallasConHuesos": 0,
+  "vertices": 6913,
+  "triangulos": 9873
+ },
+ "eje": {
+  "fuente": "proyecto",
+  "longitud": 212.6,
+  "ancho": 7,
+  "confianza": 1
+ },
+ "sectores": [
+  {
+   "id": "s1",
+   "d0": 0,
+   "d1": 100,
+   "lado": "ambos",
+   "parametros": {}
+  },
+  {
+   "id": "s2",
+   "d0": 100,
+   "d1": 200,
+   "lado": "ambos",
+   "parametros": {}
+  },
+  {
+   "id": "s3",
+   "d0": 200,
+   "d1": 212.597,
+   "lado": "ambos",
+   "parametros": {}
+  }
+ ],
+ "texturas": [
+  {
+   "nombre": "zz_asphalt.dds",
+   "origen": "kn5",
+   "estado": "embebida",
+   "bytes": 1492,
+   "formato": "BGRA8",
+   "ancho": 16,
+   "alto": 16
+  },
+  {
+   "nombre": "zz_gravel.dds",
+   "origen": "kn5",
+   "estado": "embebida",
+   "bytes": 1492,
+   "formato": "BGRA8",
+   "ancho": 16,
+   "alto": 16
+  },
+  {
+   "nombre": "zz_stone.dds",
+   "origen": "kn5",
+   "estado": "embebida",
+   "bytes": 1492,
+   "formato": "BGRA8",
+   "ancho": 16,
+   "alto": 16
+  },
+  {
+   "nombre": "zz_verge.dds",
+   "origen": "kn5",
+   "estado": "embebida",
+   "bytes": 1492,
+   "formato": "BGRA8",
+   "ancho": 16,
+   "alto": 16
+  },
+  {
+   "nombre": "zz_grass.dds",
+   "origen": "kn5",
+   "estado": "embebida",
+   "bytes": 1492,
+   "formato": "BGRA8",
+   "ancho": 16,
+   "alto": 16
+  },
+  {
+   "nombre": "zz_ditchside.dds",
+   "origen": "kn5",
+   "estado": "embebida",
+   "bytes": 1492,
+   "formato": "BGRA8",
+   "ancho": 16,
+   "alto": 16
+  },
+  {
+   "nombre": "zz_fade_grass.dds",
+   "origen": "kn5",
+   "estado": "embebida",
+   "bytes": 1492,
+   "formato": "BGRA8",
+   "ancho": 16,
+   "alto": 16
+  },
+  {
+   "nombre": "zz_ditchmud.dds",
+   "origen": "kn5",
+   "estado": "embebida",
+   "bytes": 1492,
+   "formato": "BGRA8",
+   "ancho": 16,
+   "alto": 16
+  }
+ ],
+ "materiales": [
+  {
+   "nombre": "zz_asphalt",
+   "shader": "ksPerPixel",
+   "mapas": [
+    "zz_asphalt.dds"
+   ]
+  },
+  {
+   "nombre": "zz_gravel",
+   "shader": "ksPerPixel",
+   "mapas": [
+    "zz_gravel.dds"
+   ]
+  },
+  {
+   "nombre": "zz_stone",
+   "shader": "ksPerPixel",
+   "mapas": [
+    "zz_stone.dds"
+   ]
+  },
+  {
+   "nombre": "zz_verge",
+   "shader": "ksPerPixel",
+   "mapas": [
+    "zz_verge.dds"
+   ]
+  },
+  {
+   "nombre": "zz_grass",
+   "shader": "ksPerPixel",
+   "mapas": [
+    "zz_grass.dds"
+   ]
+  },
+  {
+   "nombre": "zz_ditchside",
+   "shader": "ksPerPixel",
+   "mapas": [
+    "zz_ditchside.dds"
+   ]
+  },
+  {
+   "nombre": "zz_fade_grass",
+   "shader": "ksPerPixel",
+   "mapas": [
+    "zz_fade_grass.dds"
+   ]
+  },
+  {
+   "nombre": "zz_ditchmud",
+   "shader": "ksPerPixel",
+   "mapas": [
+    "zz_ditchmud.dds"
+   ]
+  }
+ ],
+ "objetos": [
+  {
+   "id": "/f09_geometria_compleja/10001ROAD",
+   "clase": "malla",
+   "material": "zz_asphalt",
+   "vertices": 10,
+   "categoria": "calzada",
+   "confianza": 0.93,
+   "motivos": [
+    "nombre «10001ROAD»: física de calzada (nROAD/GRAVEL…) → calzada (+2.4)",
+    "material/textura «zz_asphalt» → calzada (+0.9)",
+    "plana, dentro del ancho de calzada (±3.5 m) y a su altura → calzada (+2)"
+   ],
+   "sector": "s1",
+   "superficie": {
+    "key": "ROAD",
+    "numero": 10001,
+    "certeza": "recuperado"
+   }
+  },
+  {
+   "id": "/f09_geometria_compleja/10002ROAD",
+   "clase": "malla",
+   "material": "zz_asphalt",
+   "vertices": 265,
+   "categoria": "calzada",
+   "confianza": 0.94,
+   "motivos": [
+    "nombre «10002ROAD»: física de calzada (nROAD/GRAVEL…) → calzada (+2.4)",
+    "material/textura «zz_asphalt» → calzada (+0.9)",
+    "plana, dentro del ancho de calzada (±3.5 m) y a su altura → calzada (+2)"
+   ],
+   "sector": "s1",
+   "superficie": {
+    "key": "ROAD",
+    "numero": 10002,
+    "certeza": "recuperado"
+   }
+  },
+  {
+   "id": "/f09_geometria_compleja/10003ROAD",
+   "clase": "malla",
+   "material": "zz_asphalt",
+   "vertices": 3,
+   "categoria": "calzada",
+   "confianza": 0.81,
+   "motivos": [
+    "nombre «10003ROAD»: física de calzada (nROAD/GRAVEL…) → calzada (+2.4)",
+    "material/textura «zz_asphalt» → calzada (+0.9)"
+   ],
+   "sector": "s1",
+   "superficie": {
+    "key": "ROAD",
+    "numero": 10003,
+    "certeza": "recuperado"
+   }
+  },
+  {
+   "id": "/f09_geometria_compleja/10004ROAD",
+   "clase": "malla",
+   "material": "zz_asphalt",
+   "vertices": 115,
+   "categoria": "calzada",
+   "confianza": 0.94,
+   "motivos": [
+    "nombre «10004ROAD»: física de calzada (nROAD/GRAVEL…) → calzada (+2.4)",
+    "material/textura «zz_asphalt» → calzada (+0.9)",
+    "plana, dentro del ancho de calzada (±3.5 m) y a su altura → calzada (+2)"
+   ],
+   "sector": "s2",
+   "superficie": {
+    "key": "ROAD",
+    "numero": 10004,
+    "certeza": "recuperado"
+   }
+  },
+  {
+   "id": "/f09_geometria_compleja/2ROAD",
+   "clase": "malla",
+   "material": "zz_asphalt",
+   "vertices": 14,
+   "categoria": "calzada",
+   "confianza": 0.93,
+   "motivos": [
+    "nombre «2ROAD»: física de calzada (nROAD/GRAVEL…) → calzada (+2.4)",
+    "material/textura «zz_asphalt» → calzada (+0.9)",
+    "plana, dentro del ancho de calzada (±3.5 m) y a su altura → calzada (+2)"
+   ],
+   "sector": "s2",
+   "superficie": {
+    "key": "ROAD",
+    "numero": 2,
+    "certeza": "recuperado"
+   }
+  },
+  {
+   "id": "/f09_geometria_compleja/1GRAVEL",
+   "clase": "malla",
+   "material": "zz_gravel",
+   "vertices": 153,
+   "categoria": "calzada",
+   "confianza": 0.94,
+   "motivos": [
+    "nombre «1GRAVEL»: física de calzada (nROAD/GRAVEL…) → calzada (+2.4)",
+    "material/textura «zz_gravel» → calzada (+0.9)",
+    "plana, dentro del ancho de calzada (±3.5 m) y a su altura → calzada (+2)"
+   ],
+   "sector": "s2",
+   "superficie": {
+    "key": "GRAVEL",
+    "numero": 1,
+    "certeza": "recuperado"
+   }
+  },
+  {
+   "id": "/f09_geometria_compleja/2GRAVEL",
+   "clase": "malla",
+   "material": "zz_gravel",
+   "vertices": 14,
+   "categoria": "calzada",
+   "confianza": 0.93,
+   "motivos": [
+    "nombre «2GRAVEL»: física de calzada (nROAD/GRAVEL…) → calzada (+2.4)",
+    "material/textura «zz_gravel» → calzada (+0.9)",
+    "plana, dentro del ancho de calzada (±3.5 m) y a su altura → calzada (+2)"
+   ],
+   "sector": "s2",
+   "superficie": {
+    "key": "GRAVEL",
+    "numero": 2,
+    "certeza": "recuperado"
+   }
+  },
+  {
+   "id": "/f09_geometria_compleja/3GRAVEL",
+   "clase": "malla",
+   "material": "zz_stone",
+   "vertices": 212,
+   "categoria": "calzada",
+   "confianza": 0.4,
+   "motivos": [
+    "nombre «3GRAVEL»: física de calzada (nROAD/GRAVEL…) → calzada (+2.4)",
+    "material/textura «zz_stone» → piedra (+0.9)",
+    "muchos vértices por m² (1130.3) y bajo: piedras sueltas → piedra (+1.2)"
+   ],
+   "sector": "s2",
+   "superficie": {
+    "key": "GRAVEL",
+    "numero": 3,
+    "certeza": "recuperado"
+   }
+  },
+  {
+   "id": "/f09_geometria_compleja/STONES_2",
+   "clase": "malla",
+   "material": "zz_stone",
+   "vertices": 2899,
+   "categoria": "piedra",
+   "confianza": 0.9,
+   "motivos": [
+    "nombre «STONES_2»: piedras del generador (ROCKS_/STONES_) → piedra (+2)",
+    "palabra en el nombre «STONES_2» → piedra (+0.6)",
+    "material/textura «zz_stone» → piedra (+0.9)"
+   ],
+   "sector": "s3",
+   "superficie": null
+  },
+  {
+   "id": "/f09_geometria_compleja/4GRAVEL",
+   "clase": "malla",
+   "material": "zz_stone",
+   "vertices": 26,
+   "categoria": "calzada",
+   "confianza": 0.33,
+   "motivos": [
+    "nombre «4GRAVEL»: física de calzada (nROAD/GRAVEL…) → calzada (+2.4)",
+    "material/textura «zz_stone» → piedra (+0.9)",
+    "muchos vértices por m² (832.1) y bajo: piedras sueltas → piedra (+1.2)"
+   ],
+   "sector": "s3",
+   "superficie": {
+    "key": "GRAVEL",
+    "numero": 4,
+    "certeza": "recuperado"
+   }
+  },
+  {
+   "id": "/f09_geometria_compleja/1VERGEROAD",
+   "clase": "malla",
+   "material": "zz_verge",
+   "vertices": 231,
+   "categoria": "banquina",
+   "confianza": 0.92,
+   "motivos": [
+    "nombre «1VERGEROAD»: física de banquina (nVERGE…) → banquina (+2.4)",
+    "material/textura «zz_verge» → banquina (+0.9)",
+    "franja junto a la calzada (3.3–4.3 m del eje) → banquina (+1.5)"
+   ],
+   "sector": "s1",
+   "superficie": {
+    "key": "VERGEROAD",
+    "numero": 1,
+    "certeza": "recuperado"
+   }
+  },
+  {
+   "id": "/f09_geometria_compleja/2VERGEROAD",
+   "clase": "malla",
+   "material": "zz_grass",
+   "vertices": 154,
+   "categoria": "banquina",
+   "confianza": 0.76,
+   "motivos": [
+    "nombre «2VERGEROAD»: física de banquina (nVERGE…) → banquina (+2.4)",
+    "material/textura «zz_grass» → terreno_cercano (+0.9)",
+    "franja junto a la calzada (3.4–4.3 m del eje) → banquina (+1.5)"
+   ],
+   "sector": "s1",
+   "superficie": {
+    "key": "VERGEROAD",
+    "numero": 2,
+    "certeza": "recuperado"
+   }
+  },
+  {
+   "id": "/f09_geometria_compleja/10005GRASS",
+   "clase": "malla",
+   "material": "zz_grass",
+   "vertices": 22,
+   "categoria": "terreno_cercano",
+   "confianza": 0.81,
+   "motivos": [
+    "nombre «10005GRASS»: física de terreno (nGRASS…) → terreno_cercano (+2.4)",
+    "material/textura «zz_grass» → terreno_cercano (+0.9)"
+   ],
+   "sector": "s1",
+   "superficie": {
+    "key": "GRASS",
+    "numero": 10005,
+    "certeza": "recuperado"
+   }
+  },
+  {
+   "id": "/f09_geometria_compleja/10006GRASS",
+   "clase": "malla",
+   "material": "zz_grass",
+   "vertices": 420,
+   "categoria": "terreno_cercano",
+   "confianza": 0.92,
+   "motivos": [
+    "nombre «10006GRASS»: física de terreno (nGRASS…) → terreno_cercano (+2.4)",
+    "material/textura «zz_grass» → terreno_cercano (+0.9)",
+    "superficie amplia hasta 15 m del eje → terreno_cercano (+1.4)"
+   ],
+   "sector": "s1",
+   "superficie": {
+    "key": "GRASS",
+    "numero": 10006,
+    "certeza": "recuperado"
+   }
+  },
+  {
+   "id": "/f09_geometria_compleja/10007GRASS",
+   "clase": "malla",
+   "material": "zz_grass",
+   "vertices": 197,
+   "categoria": "terreno_cercano",
+   "confianza": 0.92,
+   "motivos": [
+    "nombre «10007GRASS»: física de terreno (nGRASS…) → terreno_cercano (+2.4)",
+    "material/textura «zz_grass» → terreno_cercano (+0.9)",
+    "superficie amplia hasta 15 m del eje → terreno_cercano (+1.4)"
+   ],
+   "sector": "s2",
+   "superficie": {
+    "key": "GRASS",
+    "numero": 10007,
+    "certeza": "recuperado"
+   }
+  },
+  {
+   "id": "/f09_geometria_compleja/1VERGEGRAVEL",
+   "clase": "malla",
+   "material": "zz_verge",
+   "vertices": 21,
+   "categoria": "banquina",
+   "confianza": 0.8,
+   "motivos": [
+    "nombre «1VERGEGRAVEL»: física de banquina (nVERGE…) → banquina (+2.4)",
+    "material/textura «zz_verge» → banquina (+0.9)",
+    "plana y dentro del ancho de calzada → calzada (+1)"
+   ],
+   "sector": "s2",
+   "superficie": {
+    "key": "VERGEGRAVEL",
+    "numero": 1,
+    "certeza": "recuperado"
+   }
+  },
+  {
+   "id": "/f09_geometria_compleja/2VERGEGRAVEL",
+   "clase": "malla",
+   "material": "zz_grass",
+   "vertices": 14,
+   "categoria": "banquina",
+   "confianza": 0.73,
+   "motivos": [
+    "nombre «2VERGEGRAVEL»: física de banquina (nVERGE…) → banquina (+2.4)",
+    "material/textura «zz_grass» → terreno_cercano (+0.9)",
+    "plana y dentro del ancho de calzada → calzada (+1)"
+   ],
+   "sector": "s2",
+   "superficie": {
+    "key": "VERGEGRAVEL",
+    "numero": 2,
+    "certeza": "recuperado"
+   }
+  },
+  {
+   "id": "/f09_geometria_compleja/502GRASS",
+   "clase": "malla",
+   "material": "zz_grass",
+   "vertices": 56,
+   "categoria": "terreno_cercano",
+   "confianza": 0.81,
+   "motivos": [
+    "nombre «502GRASS»: física de terreno (nGRASS…) → terreno_cercano (+2.4)",
+    "material/textura «zz_grass» → terreno_cercano (+0.9)"
+   ],
+   "sector": "s2",
+   "superficie": {
+    "key": "GRASS",
+    "numero": 502,
+    "certeza": "recuperado"
+   }
+  },
+  {
+   "id": "/f09_geometria_compleja/1DITCHGRAVEL",
+   "clase": "malla",
+   "material": "zz_ditchside",
+   "vertices": 125,
+   "categoria": "cuneta",
+   "confianza": 0.63,
+   "motivos": [
+    "nombre «1DITCHGRAVEL»: física de cuneta (nDITCH…/nSOFT…) → cuneta (+2.4)",
+    "material/textura «zz_ditchside» → cuneta (+0.9)",
+    "franja junto a la calzada (3.4–5.2 m del eje) → banquina (+1.5)"
+   ],
+   "sector": "s2",
+   "superficie": {
+    "key": "DITCHGRAVEL",
+    "numero": 1,
+    "certeza": "recuperado"
+   }
+  },
+  {
+   "id": "/f09_geometria_compleja/2DITCHGRAVEL",
+   "clase": "malla",
+   "material": "zz_grass",
+   "vertices": 175,
+   "categoria": "cuneta",
+   "confianza": 0.36,
+   "motivos": [
+    "nombre «2DITCHGRAVEL»: física de cuneta (nDITCH…/nSOFT…) → cuneta (+2.4)",
+    "material/textura «zz_grass» → terreno_cercano (+0.9)",
+    "superficie amplia hasta 15 m del eje → terreno_cercano (+1.4)"
+   ],
+   "sector": "s2",
+   "superficie": {
+    "key": "DITCHGRAVEL",
+    "numero": 2,
+    "certeza": "recuperado"
+   }
+  },
+  {
+   "id": "/f09_geometria_compleja/SIDEVIS_BLEND_DWALLGR_3",
+   "clase": "malla",
+   "material": "zz_fade_grass",
+   "vertices": 100,
+   "categoria": "talud",
+   "confianza": 0.53,
+   "motivos": [
+    "nombre «SIDEVIS_BLEND_DWALLGR_3»: banda visual de pared de cuneta (SIDEVIS_*DWALL*) → talud (+2)",
+    "palabra en el nombre «SIDEVIS_BLEND_DWALLGR_3» → talud (+0.6)",
+    "material/textura «zz_fade_grass» → terreno_cercano (+0.9)"
+   ],
+   "sector": "s2",
+   "superficie": null
+  },
+  {
+   "id": "/f09_geometria_compleja/1SOFTROAD",
+   "clase": "malla",
+   "material": "zz_ditchmud",
+   "vertices": 144,
+   "categoria": "cuneta",
+   "confianza": 0.78,
+   "motivos": [
+    "nombre «1SOFTROAD»: física de cuneta (nDITCH…/nSOFT…) → cuneta (+2.4)",
+    "material/textura «zz_ditchmud» → cuneta (+0.9)",
+    "debajo de la calzada (-0.95 m) a 4.3–14.4 m del eje → cuneta (+1.6)"
+   ],
+   "sector": "s1",
+   "superficie": {
+    "key": "SOFTROAD",
+    "numero": 1,
+    "certeza": "recuperado"
+   }
+  },
+  {
+   "id": "/f09_geometria_compleja/2SOFTROAD",
+   "clase": "malla",
+   "material": "zz_grass",
+   "vertices": 144,
+   "categoria": "cuneta",
+   "confianza": 0.49,
+   "motivos": [
+    "nombre «2SOFTROAD»: física de cuneta (nDITCH…/nSOFT…) → cuneta (+2.4)",
+    "material/textura «zz_grass» → terreno_cercano (+0.9)",
+    "franja junto a la calzada (3.5–5.4 m del eje) → banquina (+1.5)"
+   ],
+   "sector": "s1",
+   "superficie": {
+    "key": "SOFTROAD",
+    "numero": 2,
+    "certeza": "recuperado"
+   }
+  },
+  {
+   "id": "/f09_geometria_compleja/SIDEVIS_BLEND_DWALLGL_6",
+   "clase": "malla",
+   "material": "zz_fade_grass",
+   "vertices": 96,
+   "categoria": "talud",
+   "confianza": 0.53,
+   "motivos": [
+    "nombre «SIDEVIS_BLEND_DWALLGL_6»: banda visual de pared de cuneta (SIDEVIS_*DWALL*) → talud (+2)",
+    "palabra en el nombre «SIDEVIS_BLEND_DWALLGL_6» → talud (+0.6)",
+    "material/textura «zz_fade_grass» → terreno_cercano (+0.9)"
+   ],
+   "sector": "s1",
+   "superficie": null
+  },
+  {
+   "id": "/f09_geometria_compleja/10008DITCHROAD",
+   "clase": "malla",
+   "material": "zz_ditchside",
+   "vertices": 186,
+   "categoria": "cuneta",
+   "confianza": 0.78,
+   "motivos": [
+    "nombre «10008DITCHROAD»: física de cuneta (nDITCH…/nSOFT…) → cuneta (+2.4)",
+    "material/textura «zz_ditchside» → cuneta (+0.9)",
+    "debajo de la calzada (-1.09 m) a 4.4–14.5 m del eje → cuneta (+1.6)"
+   ],
+   "sector": "s1",
+   "superficie": {
+    "key": "DITCHROAD",
+    "numero": 10008,
+    "certeza": "recuperado"
+   }
+  },
+  {
+   "id": "/f09_geometria_compleja/10009DITCHROAD",
+   "clase": "malla",
+   "material": "zz_ditchside",
+   "vertices": 144,
+   "categoria": "cuneta",
+   "confianza": 0.78,
+   "motivos": [
+    "nombre «10009DITCHROAD»: física de cuneta (nDITCH…/nSOFT…) → cuneta (+2.4)",
+    "material/textura «zz_ditchside» → cuneta (+0.9)",
+    "debajo de la calzada (-1.23 m) a 4.3–15.0 m del eje → cuneta (+1.6)"
+   ],
+   "sector": "s2",
+   "superficie": {
+    "key": "DITCHROAD",
+    "numero": 10009,
+    "certeza": "recuperado"
+   }
+  },
+  {
+   "id": "/f09_geometria_compleja/10010DITCHROAD",
+   "clase": "malla",
+   "material": "zz_grass",
+   "vertices": 186,
+   "categoria": "cuneta",
+   "confianza": 0.49,
+   "motivos": [
+    "nombre «10010DITCHROAD»: física de cuneta (nDITCH…/nSOFT…) → cuneta (+2.4)",
+    "material/textura «zz_grass» → terreno_cercano (+0.9)",
+    "franja junto a la calzada (3.6–5.5 m del eje) → banquina (+1.5)"
+   ],
+   "sector": "s1",
+   "superficie": {
+    "key": "DITCHROAD",
+    "numero": 10010,
+    "certeza": "recuperado"
+   }
+  },
+  {
+   "id": "/f09_geometria_compleja/10011DITCHROAD",
+   "clase": "malla",
+   "material": "zz_grass",
+   "vertices": 144,
+   "categoria": "cuneta",
+   "confianza": 0.49,
+   "motivos": [
+    "nombre «10011DITCHROAD»: física de cuneta (nDITCH…/nSOFT…) → cuneta (+2.4)",
+    "material/textura «zz_grass» → terreno_cercano (+0.9)",
+    "franja junto a la calzada (3.6–5.9 m del eje) → banquina (+1.5)"
+   ],
+   "sector": "s2",
+   "superficie": {
+    "key": "DITCHROAD",
+    "numero": 10011,
+    "certeza": "recuperado"
+   }
+  },
+  {
+   "id": "/f09_geometria_compleja/SIDEVIS_BLEND_DWALLGL_9",
+   "clase": "malla",
+   "material": "zz_fade_grass",
+   "vertices": 216,
+   "categoria": "talud",
+   "confianza": 0.53,
+   "motivos": [
+    "nombre «SIDEVIS_BLEND_DWALLGL_9»: banda visual de pared de cuneta (SIDEVIS_*DWALL*) → talud (+2)",
+    "palabra en el nombre «SIDEVIS_BLEND_DWALLGL_9» → talud (+0.6)",
+    "material/textura «zz_fade_grass» → terreno_cercano (+0.9)"
+   ],
+   "sector": "s1",
+   "superficie": null
+  },
+  {
+   "id": "/f09_geometria_compleja/3DITCHGRAVEL",
+   "clase": "malla",
+   "material": "zz_ditchside",
+   "vertices": 90,
+   "categoria": "cuneta",
+   "confianza": 0.78,
+   "motivos": [
+    "nombre «3DITCHGRAVEL»: física de cuneta (nDITCH…/nSOFT…) → cuneta (+2.4)",
+    "material/textura «zz_ditchside» → cuneta (+0.9)",
+    "debajo de la calzada (-1.21 m) a 4.7–14.5 m del eje → cuneta (+1.6)"
+   ],
+   "sector": "s2",
+   "superficie": {
+    "key": "DITCHGRAVEL",
+    "numero": 3,
+    "certeza": "recuperado"
+   }
+  },
+  {
+   "id": "/f09_geometria_compleja/4DITCHGRAVEL",
+   "clase": "malla",
+   "material": "zz_grass",
+   "vertices": 90,
+   "categoria": "cuneta",
+   "confianza": 0.49,
+   "motivos": [
+    "nombre «4DITCHGRAVEL»: física de cuneta (nDITCH…/nSOFT…) → cuneta (+2.4)",
+    "material/textura «zz_grass» → terreno_cercano (+0.9)",
+    "franja junto a la calzada (3.5–5.4 m del eje) → banquina (+1.5)"
+   ],
+   "sector": "s2",
+   "superficie": {
+    "key": "DITCHGRAVEL",
+    "numero": 4,
+    "certeza": "recuperado"
+   }
+  },
+  {
+   "id": "/f09_geometria_compleja/SIDEVIS_BLEND_DWALLGL_12",
+   "clase": "malla",
+   "material": "zz_fade_grass",
+   "vertices": 60,
+   "categoria": "talud",
+   "confianza": 0.53,
+   "motivos": [
+    "nombre «SIDEVIS_BLEND_DWALLGL_12»: banda visual de pared de cuneta (SIDEVIS_*DWALL*) → talud (+2)",
+    "palabra en el nombre «SIDEVIS_BLEND_DWALLGL_12» → talud (+0.6)",
+    "material/textura «zz_fade_grass» → terreno_cercano (+0.9)"
+   ],
+   "sector": "s2",
+   "superficie": null
+  },
+  {
+   "id": "/f09_geometria_compleja/4VERGEGRAVEL",
+   "clase": "malla",
+   "material": "zz_grass",
+   "vertices": 51,
+   "categoria": "banquina",
+   "confianza": 0.75,
+   "motivos": [
+    "nombre «4VERGEGRAVEL»: física de banquina (nVERGE…) → banquina (+2.4)",
+    "material/textura «zz_grass» → terreno_cercano (+0.9)",
+    "plana y dentro del ancho de calzada → calzada (+1)"
+   ],
+   "sector": "s2",
+   "superficie": {
+    "key": "VERGEGRAVEL",
+    "numero": 4,
+    "certeza": "recuperado"
+   }
+  },
+  {
+   "id": "/f09_geometria_compleja/507GRASS",
+   "clase": "malla",
+   "material": "zz_grass",
+   "vertices": 136,
+   "categoria": "terreno_cercano",
+   "confianza": 0.74,
+   "motivos": [
+    "nombre «507GRASS»: física de terreno (nGRASS…) → terreno_cercano (+2.4)",
+    "material/textura «zz_grass» → terreno_cercano (+0.9)",
+    "debajo de la calzada (-1.15 m) a 3.9–14.8 m del eje → cuneta (+1.6)"
+   ],
+   "sector": "s2",
+   "superficie": {
+    "key": "GRASS",
+    "numero": 507,
+    "certeza": "recuperado"
+   }
+  }
+ ]
+}

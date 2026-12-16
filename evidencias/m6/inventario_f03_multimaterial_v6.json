@@ -1,0 +1,251 @@
+{
+ "fixture": "f03_multimaterial_v6",
+ "fecha": "2026-12-16",
+ "modo": "B",
+ "conteos": {
+  "texturas": 7,
+  "materiales": 6,
+  "nodos": 7,
+  "mallas": 6,
+  "mallasConHuesos": 0,
+  "vertices": 143,
+  "triangulos": 160
+ },
+ "eje": {
+  "fuente": "reconstruido",
+  "longitud": 60,
+  "ancho": 9,
+  "confianza": 0.85
+ },
+ "sectores": [
+  {
+   "id": "s1",
+   "d0": 0,
+   "d1": 60,
+   "lado": "ambos",
+   "parametros": {}
+  }
+ ],
+ "texturas": [
+  {
+   "nombre": "asfalto.dds",
+   "origen": "kn5",
+   "estado": "embebida",
+   "bytes": 384,
+   "formato": "BGRA8",
+   "ancho": 8,
+   "alto": 8
+  },
+  {
+   "nombre": "asfalto_nm.dds",
+   "origen": "kn5",
+   "estado": "embebida",
+   "bytes": 192,
+   "formato": "BGRA8",
+   "ancho": 4,
+   "alto": 4
+  },
+  {
+   "nombre": "pasto.dds",
+   "origen": "kn5",
+   "estado": "embebida",
+   "bytes": 384,
+   "formato": "BGRA8",
+   "ancho": 8,
+   "alto": 8
+  },
+  {
+   "nombre": "detalle.dds",
+   "origen": "kn5",
+   "estado": "embebida",
+   "bytes": 192,
+   "formato": "BGRA8",
+   "ancho": 4,
+   "alto": 4
+  },
+  {
+   "nombre": "mascara.dds",
+   "origen": "kn5",
+   "estado": "embebida",
+   "bytes": 192,
+   "formato": "BGRA8",
+   "ancho": 4,
+   "alto": 4
+  },
+  {
+   "nombre": "arbol.dds",
+   "origen": "kn5",
+   "estado": "embebida",
+   "bytes": 384,
+   "formato": "BGRA8",
+   "ancho": 8,
+   "alto": 8
+  },
+  {
+   "nombre": "maps.dds",
+   "origen": "kn5",
+   "estado": "embebida",
+   "bytes": 192,
+   "formato": "BGRA8",
+   "ancho": 4,
+   "alto": 4
+  }
+ ],
+ "materiales": [
+  {
+   "nombre": "asfalto",
+   "shader": "ksPerPixelNM",
+   "mapas": [
+    "asfalto.dds",
+    "asfalto_nm.dds"
+   ]
+  },
+  {
+   "nombre": "pasto_ml",
+   "shader": "ksMultilayer_fresnel_nm",
+   "mapas": [
+    "pasto.dds",
+    "mascara.dds",
+    "detalle.dds",
+    "detalle.dds",
+    "detalle.dds",
+    "detalle.dds",
+    "asfalto_nm.dds"
+   ]
+  },
+  {
+   "nombre": "cordon",
+   "shader": "ksPerPixelMultiMap",
+   "mapas": [
+    "asfalto.dds",
+    "asfalto_nm.dds",
+    "maps.dds"
+   ]
+  },
+  {
+   "nombre": "arbol",
+   "shader": "ksPerPixelAT",
+   "mapas": [
+    "arbol.dds"
+   ]
+  },
+  {
+   "nombre": "fundido",
+   "shader": "ksPerPixel",
+   "mapas": [
+    "pasto.dds"
+   ]
+  },
+  {
+   "nombre": "pasto_ks",
+   "shader": "ksGrass",
+   "mapas": [
+    "pasto.dds"
+   ]
+  }
+ ],
+ "objetos": [
+  {
+   "id": "/f03/1ROAD",
+   "clase": "malla",
+   "material": "asfalto",
+   "vertices": 39,
+   "categoria": "calzada",
+   "confianza": 0.94,
+   "motivos": [
+    "nombre «1ROAD»: física de calzada (nROAD/GRAVEL…) → calzada (+2.4)",
+    "material/textura «asfalto» → calzada (+0.9)",
+    "plana, dentro del ancho de calzada (±4.5 m) y a su altura → calzada (+2)"
+   ],
+   "sector": "s1",
+   "superficie": {
+    "key": "ROAD",
+    "numero": 1,
+    "certeza": "inferido"
+   }
+  },
+  {
+   "id": "/f03/1GRASS",
+   "clase": "malla",
+   "material": "pasto_ml",
+   "vertices": 35,
+   "categoria": "terreno_cercano",
+   "confianza": 0.82,
+   "motivos": [
+    "nombre «1GRASS»: física de terreno (nGRASS…) → terreno_cercano (+2.4)",
+    "material/textura «pasto_ml» → calzada (+0.9)",
+    "material/textura «pasto_ml» → terreno_cercano (+0.9)"
+   ],
+   "sector": "s1",
+   "superficie": {
+    "key": "GRASS",
+    "numero": 1,
+    "certeza": "inferido"
+   }
+  },
+  {
+   "id": "/f03/2KERB",
+   "clase": "malla",
+   "material": "cordon",
+   "vertices": 26,
+   "categoria": "calzada",
+   "confianza": 0.72,
+   "motivos": [
+    "nombre «2KERB»: física de calzada (nROAD/GRAVEL…) → calzada (+2.4)",
+    "material/textura «cordon» → calzada (+0.9)",
+    "plana y dentro del ancho de calzada → calzada (+1)"
+   ],
+   "sector": "s1",
+   "superficie": {
+    "key": "KERB",
+    "numero": 2,
+    "certeza": "inferido"
+   }
+  },
+  {
+   "id": "/f03/TREE_A",
+   "clase": "malla",
+   "material": "arbol",
+   "vertices": 8,
+   "categoria": "arbol",
+   "confianza": 0.8,
+   "motivos": [
+    "palabra en el nombre «TREE_A» → arbol (+0.6)",
+    "material/textura «arbol» → arbol (+0.9)",
+    "transparencia recortada (ksPerPixelAT) y 6.0 m de alto → arbol (+1.1)"
+   ],
+   "sector": "s1",
+   "superficie": null
+  },
+  {
+   "id": "/f03/BLEND_EDGE",
+   "clase": "malla",
+   "material": "fundido",
+   "vertices": 14,
+   "categoria": "banquina",
+   "confianza": 0.42,
+   "motivos": [
+    "material/textura «fundido» → terreno_cercano (+0.9)",
+    "franja junto a la calzada (4.5–5.5 m del eje) → banquina (+1.5)",
+    "continua a lo largo de 60 m del eje → banquina (+0.3)"
+   ],
+   "sector": "s1",
+   "superficie": null
+  },
+  {
+   "id": "/f03/GRASS_FX",
+   "clase": "malla",
+   "material": "pasto_ks",
+   "vertices": 21,
+   "categoria": "terreno_cercano",
+   "confianza": 0.65,
+   "motivos": [
+    "palabra en el nombre «GRASS_FX» → terreno_cercano (+0.6)",
+    "material/textura «pasto_ks» → terreno_cercano (+0.9)",
+    "shader ksGrass → vegetacion (+1)"
+   ],
+   "sector": "s1",
+   "superficie": null
+  }
+ ]
+}

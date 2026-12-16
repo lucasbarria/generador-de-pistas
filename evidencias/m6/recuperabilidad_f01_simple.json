@@ -1,0 +1,122 @@
+{
+ "fixture": "f01_simple",
+ "fecha": "2026-12-16",
+ "nota": "Validación ESTÁTICA (lectura, verificación JS y tools/kn5_preflight.py). Nada de esto se probó dentro de Assetto Corsa.",
+ "modo": "B",
+ "motivoModo": "No hay proyecto original: se reconstruye desde el KN5 (modo solo KN5).",
+ "componentes": [
+  {
+   "componente": "Geometría (mallas, vértices, UV, normales)",
+   "nivel": "recuperado",
+   "confianza": 1,
+   "detalle": "2 mallas, 4 triángulos, 8 vértices",
+   "falta": null
+  },
+  {
+   "componente": "Jerarquía y transformaciones",
+   "nivel": "recuperado",
+   "confianza": 1,
+   "detalle": "6 nodos",
+   "falta": null
+  },
+  {
+   "componente": "Materiales, shaders y propiedades",
+   "nivel": "recuperado",
+   "confianza": 1,
+   "detalle": "2 materiales",
+   "falta": null
+  },
+  {
+   "componente": "Texturas embebidas",
+   "nivel": "recuperado",
+   "confianza": 1,
+   "detalle": "2 texturas en el KN5 (2 usos)",
+   "falta": null
+  },
+  {
+   "componente": "Puntos de AC (salida, boxes, cronometraje)",
+   "nivel": "recuperado",
+   "confianza": 1,
+   "detalle": "AC_START_0, AC_PIT_0, AC_HOTLAP_START_0",
+   "falta": null
+  },
+  {
+   "componente": "Mallas físicas y su KEY",
+   "nivel": "inferido",
+   "confianza": 0.7,
+   "detalle": "0 mallas físicas (ninguna); KEY deducida del nombre, sin surfaces.ini",
+   "falta": null
+  },
+  {
+   "componente": "Agarre y física (surfaces.ini)",
+   "nivel": "no_recuperable",
+   "confianza": 0,
+   "detalle": "No está en el KN5",
+   "falta": "Aportar data/surfaces.ini de la pista o elegir superficies del catálogo (quedan como «elegidas», no recuperadas)"
+  },
+  {
+   "componente": "Eje del camino",
+   "nivel": "manual",
+   "confianza": 0,
+   "detalle": "No se encontró una calzada reconocible",
+   "falta": "Marcar a mano qué mallas son calzada"
+  },
+  {
+   "componente": "Peralte",
+   "nivel": "no_recuperable",
+   "confianza": 0,
+   "detalle": "sin eje no se puede medir",
+   "falta": "Reconstruir o marcar la calzada"
+  },
+  {
+   "componente": "Clasificación de componentes",
+   "nivel": "inferido",
+   "confianza": 0.7,
+   "detalle": "desconocido: 2",
+   "falta": null
+  },
+  {
+   "componente": "Objetos sin identificar",
+   "nivel": "manual",
+   "confianza": 0,
+   "detalle": "2 objeto(s) quedan «desconocido»: no se modifican automáticamente",
+   "falta": "Asignarles una categoría a mano"
+  },
+  {
+   "componente": "Parámetros de generación (semillas, perfiles, DEM)",
+   "nivel": "no_recuperable",
+   "confianza": 0,
+   "detalle": "no quedan en el KN5",
+   "falta": "Solo con el .pista.json original"
+  },
+  {
+   "componente": "Línea de IA, cámaras y mapa",
+   "nivel": "no_recuperable",
+   "confianza": 0,
+   "detalle": "no están en el KN5",
+   "falta": null
+  },
+  {
+   "componente": "Configuración CSP (ext_config.ini)",
+   "nivel": "no_recuperable",
+   "confianza": 0,
+   "detalle": "no está en el KN5",
+   "falta": null
+  },
+  {
+   "componente": "Historial de cambios",
+   "nivel": "no_recuperable",
+   "confianza": 0,
+   "detalle": "el KN5 no guarda historial; empieza vacío",
+   "falta": null
+  }
+ ],
+ "resumen": {
+  "recuperado": 5,
+  "inferido": 2,
+  "no_recuperable": 6,
+  "manual": 2
+ },
+ "avisos": [],
+ "ms": 9
+}
