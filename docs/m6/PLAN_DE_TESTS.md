@@ -166,11 +166,44 @@ En el modo A, además:
 - `node --test tests/*.test.js`: **456 pass / 0 fail / 5 skip / 6 todo**. La base era 440/0/5/6; se suman los 16 tests de arriba.
 - `pytest`: **95 pass / 2 skip**, sin cambios.
 
+
+## Tests de la integración de UI
+
+### `tests/m6_pistajson_modoA.test.js` (3 tests, Node)
+
+- La proyección de `m6_pistajson` es la de `Core.makeProj`; las claves de la grilla y «f:lat,lon» dan lo mismo que `keyLL`.
+- Un `.pista.json` real (recorrido en lat/lon, mitad claves de grilla y mitad puntos libres) da el eje local con error < 2 cm.
+- Sin eje recuperable (Ruta automática, zona abierta, claves ilegibles) devuelve el motivo, nunca un eje inventado.
+- KN5 de f09 trasladado al origen que usaría el generador + ese `.pista.json`: el importador usa el eje del proyecto («recuperado», confianza 1). Queda a < 1 m del eje reconstruido y la calzada cae sobre él. El archivo del usuario no se modifica.
+
+### `tests/m6_ui_chrome.test.js` (2 tests, Chrome headless, ~25 s; se saltea sin Playwright/Chrome o si `index.html` no tiene M6)
+
+Se maneja **por la interfaz** (inputs de archivo, botones, clic en el visor, descargas reales):
+
+1. **Solo KN5 (f09).**
+   - Importar desde el botón del panel → modo B explicado; carga diferida (solo mallas visibles).
+   - Revisar: categorías e informe de recuperabilidad. Resaltar y alambre cambian el visor. Un clic en el visor elige la malla que está debajo.
+   - Corregir una categoría, con deshacer y rehacer desde la barra.
+   - Editar: elevar 0,5 m entre 60 y 90 m. La vista previa no toca el historial. Sección transversal. Aplicar, y el visor muestra +0,5 m.
+   - Comparar: «Ver el original».
+   - Validar: el nombre original se rechaza.
+   - Exportar el ZIP: preflight OK, mallas no tocadas idénticas en bytes y las tocadas cambiadas.
+   - Guardar `.rallyproject` sin el KN5. Reabrirlo avisa que falta. Aportar el KN5 → historial idéntico y reexportación idéntica. Deshacer todo → KN5 idéntico al original.
+   - Cerrar libera el visor.
+   - **Generación normal:** `Core.buildRoute` del bundle = `src/core.js`, sin errores de página, `projectState()` no guarda controles de M6, y `keyLL` + `Core.makeProj` coinciden con `m6_pistajson`.
+2. **Con proyecto original (carpeta f10 por `webkitdirectory`).**
+   - Modo A con el eje del proyecto. Las rutas son relativas a la carpeta.
+   - El modo simple oculta los valores físicos; el avanzado los muestra (sin chocar con el modo simple del generador).
+   - Una textura en la selección crea un material derivado. FRICTION 0,75 solo en la selección crea una KEY nueva y la ROAD queda en 0,9.
+   - Sin Lua ni ext_config. `models.ini` apunta al KN5 nuevo. Preflight OK.
+
+Capturas: `M6_CAPTURAS=evidencias/m6/ui node --test tests/m6_ui_chrome.test.js` (JPEG, ~60 KB cada una).
+
 ## Tests pendientes por fase
 
 | Fase | Pruebas (misión §16) |
 |---|---|
-| M6-B | Hecho sin UI (arriba). Falta **visor**: smoke en Chrome headless (se cargan mallas, la selección devuelve el ID) y el asistente con carpeta real elegida desde la interfaz (integrador). |
+| M6-B | Hecho, con UI y visor (arriba). Falta: cancelación probada en el navegador con un KN5 grande. |
 | M6-C | Eje y ancho: hecho (arriba). Falta: peralte inferido contra los parámetros de `Core.buildRoute` con una fixture peraltada; sectores de M5. |
 | M6-D | Mínimo hecho (arriba). Falta: huellones, agua, barro y vegetación reutilizando M3/M4 (las mismas funciones dan las mismas mallas); regeneración paramétrica de un sector en modo A. |
 | M6-E | Hecho (arriba). |

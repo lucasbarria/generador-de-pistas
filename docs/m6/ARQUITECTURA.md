@@ -51,11 +51,14 @@ archivos ──► analizarCarpeta() ──► KN5LECTOR.leer/leerAsync ──�
 | `src/m6_importador.js` | **hecho (sin UI)** | Carpeta → modo A/B → lector → inventario → clasificación → proyecto → informe de recuperabilidad |
 | `src/m6_eje.js` | **hecho** | Eje desde la calzada o el proyecto, proyección (s, lateral), ancho y pendiente transversal |
 | `src/m6_clasificador.js` | **hecho (inicial)** | Categorías con confianza y motivos (nombre, material/shader, forma, orientación, posición respecto del eje, continuidad) |
-| `src/m6_visor.js` | (pendiente, M6-B) | Visor three.js: selección, wireframe, vista por material, carga diferida |
+| `src/m6_ui.js` | **hecho (integración)** | Sección «Pistas existentes»: asistente de 8 pasos, modo simple/avanzado y visor three.js (el mismo r128 + OrbitControls de la app, escena propia creada al importar y liberada al cerrar): carga diferida por tandas, selección por clic/lista/sector/tramo, ocultar/aislar, alambre, color por categoría/material/cambios, resaltar categoría, sección transversal, vista previa de ediciones |
+| `src/m6_pistajson.js` | **hecho (integración)** | Modo A con `.pista.json` real: eje en metros con la proyección de app.js (`pick.path` → keyLL → `Core.makeProj` centrada en la caja del recorrido) |
 | `src/m6_reconstruccion.js` | (pendiente, M6-C) | Eje, ancho, peralte, perfil de cunetas y sectores en modo B |
 | `src/m6_edicion.js` | **mínimo hecho** | Material/textura, superficie física y surfaces.ini, categoría, elevar/bajar, cuneta, peralte. Pendiente: huellones, agua, vegetación |
 | `src/m6_rallyproject.js` | **hecho** | Contenedor compartible, integridad y dependencias (`FORMATO_RALLYPROJECT.md`) |
 | `src/m6_exportar.js` | **hecho (injerto de editados)** | Injerto, configs, validación y comparación antes/después. Pendiente: injerto de mallas regeneradas con buildKN5 |
+
+**Integración (16/12/2026).** `build.py` incrusta `kn5_lector`, `kn5_escritor`, `m6_*` y `m6_ui` en un `<script>` propio (marcador `/*M6*/`, después de UI_V2). CORE/APP no cambian: la generación desde GPX/KML/mapa es la misma. La sección queda en el panel (clase `v2keep`, visible también con `?ui=v2`); el asistente es una capa fuera de `<aside>`, así `projectState()` no guarda sus controles.
 
 Todos son módulos puros con el mismo patrón que `exportkit.js`: `module.exports` en Node y global en el navegador. Así se pueden probar con `node --test` y correr en un Web Worker. `build.py` los incrusta. El cambio de `build.py` y de `template.html` lo hace **solo** el agente integrador.
 
