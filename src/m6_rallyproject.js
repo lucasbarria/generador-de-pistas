@@ -22,7 +22,9 @@
   const crc32 = KIT && KIT.crc32 ? KIT.crc32 : (u8 => { let c = ~0; for (let i = 0; i < u8.length; i++) { c ^= u8[i]; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xEDB88320 & -(c & 1)); } return (~c) >>> 0; });
 
   // ---------- ZIP mínimo (STORE) ----------
-  function zipEscribir(entradas) {
+  // partes del ZIP sin concatenar (los datos de cada entrada son las MISMAS vistas que se pasan, sin copiar): el
+  // navegador arma el Blob de descarga directo desde acá y no hace falta otro bloque del tamaño de la pista en memoria.
+  function zipPartes(entradas) {
     const partes = [], central = []; let off = 0;
     const DOS_T = 0, DOS_D = (0 << 9) | (1 << 5) | 1; // 1980-01-01 00:00 (fijo)
     for (const e of entradas) {
@@ -38,7 +40,11 @@
     }
     const tamC = central.reduce((a, c) => a + c.length, 0), fin = new Uint8Array(22), f = new DataView(fin.buffer);
     f.setUint32(0, 0x06054b50, true); f.setUint16(8, entradas.length, true); f.setUint16(10, entradas.length, true); f.setUint32(12, tamC, true); f.setUint32(16, off, true);
-    const out = new Uint8Array(off + tamC + 22); let p = 0; for (const x of partes.concat(central, [fin])) { out.set(x, p); p += x.length; } return out;
+    return partes.concat(central, [fin]);
+  }
+  function zipEscribir(entradas) {
+    const ps = zipPartes(entradas), out = new Uint8Array(ps.reduce((a, x) => a + x.length, 0)); let p = 0;
+    for (const x of ps) { out.set(x, p); p += x.length; } return out;
   }
   // lee el directorio central; opts.inflarRaw(u8, tam) opcional para entradas DEFLATE (el formato escribe STORE)
   function zipLeer(u8, opts) {
@@ -183,6 +189,6 @@
     return { proyecto: proy, modelo, kn5, carpeta, faltan, avisos, manifiesto: man, puedeExportar: !!modelo && !faltan.some(f => f.tipo === 'kn5' || f.tipo === 'recurso') };
   }
 
-  const API = { FORMATO, VERSION_MAYOR, VERSION_MENOR, LIM, RallyError, guardar, abrir, zipEscribir, zipLeer };
+  const API = { FORMATO, VERSION_MAYOR, VERSION_MENOR, LIM, RallyError, guardar, abrir, zipEscribir, zipPartes, zipLeer };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else G.M6RALLY = API;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

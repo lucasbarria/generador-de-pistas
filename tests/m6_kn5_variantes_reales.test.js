@@ -115,3 +115,14 @@ test('M6 real: proyectar sobre un eje corto puntos a kilómetros es exacto y rá
   // puntos cercanos: mismo resultado que antes (orden de visita de celdas igual)
   const c = EJE.proyectar(eje, 100, 3); assert.ok(c.dist < 40 && c.s > 80 && c.s < 140);
 });
+
+test('M6 real (memoria): el ZIP de descarga se arma por partes sin copiar el KN5 (una copia menos de la pista)', () => {
+  const R = require('../src/m6_rallyproject.js');
+  const kn5 = new Uint8Array(300000).map((_, i) => i & 255), ini = enc.encode('[MODEL_0]\nFILE=x.kn5\n');
+  const ent = [{ ruta: 'x/x.kn5', bytes: kn5 }, { ruta: 'x/models.ini', bytes: ini }];
+  const partes = R.zipPartes(ent);
+  assert.ok(partes.includes(kn5), 'los bytes del KN5 van como la misma vista, sin copia');
+  const unido = Buffer.concat(partes.map(p => Buffer.from(p.buffer, p.byteOffset, p.length)));
+  assert.ok(iguales(unido, R.zipEscribir(ent)), 'mismo ZIP que zipEscribir');
+  const z = R.zipLeer(new Uint8Array(unido)); assert.ok(iguales(z.get('x/x.kn5'), kn5) && iguales(z.get('x/models.ini'), ini));
+});

@@ -67,6 +67,24 @@ Rama `m6-importacion`, sobre `origin/main` a9fba94. Solo commits de M6. Sin push
 - Capturas del flujo en `evidencias/m6/ui/` (8 JPEG, unos 450 KB en total).
 - Suite completa y pytest: ver el reporte de la entrega.
 
+### 3.1 Prueba con KN5 reales de terceros (16/12)
+
+Detalle en `evidencias/m6/prueba_kn5_reales.md`. Ahí hay solo métricas: los archivos tienen copyright y no están en el repo.
+
+- **Lector.** `drift` de Kunos (v6, 179,5 MB, 308 mallas, 1,2 M de triángulos) y `obj2` y `aero` de un mod (v5, 48 y 66 MB) se leen sin errores en 70 a 110 ms.
+- **Ida y vuelta.** Lector → escritor da un archivo **byte-idéntico** en los tres.
+- **Modo B en `drift`.** Eje inferido con confianza 0,45 (es una explanada de drift, no un camino) y 137 de 308 objetos «desconocido».
+- **Prueba fundamental en `drift`.** Se cambiaron una zona de 30 m, una superficie (KEY nueva `MAKERB`) y un material. Al exportar con nombre nuevo, 279 mallas quedaron idénticas en bytes y el original intacto. `tools/kn5_preflight.py`: OK. El `.rallyproject` sin el KN5 pesa 339 KB y se reabre aportándolo; se reexporta idéntico.
+- **Interfaz en Chrome headless con `drift`.** Analizar, editar, validar, exportar el ZIP de 179,5 MB y pasar el preflight: OK, sin errores de página.
+- **Correcciones encontradas con los archivos reales**, cada una con un test sintético en `tests/m6_kn5_variantes_reales.test.js`:
+  - KEY por defecto de AC (ROAD, GRASS y WALL) que bloqueaban la exportación de `drift`.
+  - Mallas de más de 65 535 vértices del original de `aero`, que bloqueaban aun sin cambios.
+  - Puntos AC duplicados en el informe.
+  - Importación de `obj2` en 162 s: ahora 1,1 s, porque `proyectar` recorría celdas vacías.
+  - Una copia menos de la pista al descargar el ZIP.
+- **Sin medir.** Un KN5 de ~800 MB (`fafenew`) entra en los límites, pero no estaba disponible: la memoria se estimó (ver `LIMITACIONES.md`).
+- **Alcance.** Todo esto es **validación estática**. **No se probó en Assetto Corsa.**
+
 ## 4. Pendiente
 
 - Prueba en el juego.
@@ -76,4 +94,6 @@ Rama `m6-importacion`, sobre `origin/main` a9fba94. Solo commits de M6. Sin push
 - Importación en un Worker y cancelación probada con un KN5 grande.
 - Texturas DDS en el visor.
 - Ocultar o eliminar objetos en la pista exportada.
-- Mejor clasificación sin nombres (53 % en f09 ofuscado).
+- Mejor clasificación sin nombres (53 % en f09 ofuscado) y para pistas de Kunos (`KSBB_`, neumáticos: 137 desconocidos en `drift`).
+- Medir un KN5 real de ~800 MB (`fafenew`) en la UI y, si no alcanza la memoria, exportar sin validar en memoria y usar un Worker.
+- Varios ejes o eje trazado a mano para circuitos y explanadas.

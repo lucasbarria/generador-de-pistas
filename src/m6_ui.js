@@ -521,7 +521,7 @@ ${problemas ? '<label class="fila"><input type="checkbox" id="m6igual"> Entiendo
     on('m6zip', 'click', seguro(() => {
       if (problemas && !($('m6igual') && $('m6igual').checked)) { $('m6err').innerHTML = '<div class="bloq">Marcá la casilla para exportar una pista con problemas.</div>'; return; }
       const arch = v.ex.archivos.concat([{ ruta: `${inf.nombre}/m6_informe_validacion.txt`, bytes: new TextEncoder().encode(informeTexto(v)) }, { ruta: `${inf.nombre}/m6_informe_validacion.json`, bytes: new TextEncoder().encode(JSON.stringify({ informe: inf, validacion: 'estatica', probadoEnAC: false, kn5Original: S.pr.origen.kn5[0] }, null, 1)) }]);
-      descargar(`${inf.nombre}.zip`, R.zipEscribir(arch), 'application/zip'); msg(`ZIP de ${inf.nombre} listo.`, 'ok');
+      descargar(`${inf.nombre}.zip`, R.zipPartes(arch), 'application/zip'); msg(`ZIP de ${inf.nombre} listo.`, 'ok');
     }));
     on('m6rally', 'click', () => guardarRally($('m6redis').checked));
   }
@@ -545,8 +545,11 @@ ${problemas ? '<label class="fila"><input type="checkbox" id="m6igual"> Entiendo
     } catch (e) { finAnalisis(e); }
   }
   function descargar(nombre, bytes, tipo) {
-    S.ultimaDescarga = { nombre, bytes };
-    const url = URL.createObjectURL(new Blob([bytes], { type: tipo })), a = document.createElement('a');
+    // bytes: Uint8Array o lista de partes (ZIP sin concatenar). Solo se recuerda el tamaño: guardar los bytes retenía
+    // otra copia de la pista entera en memoria (179 MB con drift; 800 MB con una pista como fafenew).
+    const partes = Array.isArray(bytes) ? bytes : [bytes];
+    S.ultimaDescarga = { nombre, bytes: partes.reduce((a, x) => a + x.length, 0) };
+    const url = URL.createObjectURL(new Blob(partes, { type: tipo })), a = document.createElement('a');
     a.href = url; a.download = nombre; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
   }
 
