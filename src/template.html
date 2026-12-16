@@ -165,6 +165,11 @@ body.simple .adv{display:none!important}body:not(.simple) .simple-only{display:n
     <header><h1>Generador de <span>Pistas</span></h1><p>Elegí cualquier camino del mundo y convertilo en una pista para Assetto Corsa, RBR u otro simulador.</p><div class="modebar"><button type="button" id="modeSimple" title="Sólo lo necesario: marcar el tramo, generar y descargar">Simple</button><button type="button" id="modeAdv" title="Todas las opciones">Avanzado</button></div></header>
     <section id="recover" style="display:none;background:#1f2a1f"><div id="recoverInfo" class="mut"></div><div class="row"><button class="b" id="recoverYes" title="Abre el último trabajo guardado en este navegador">Recuperar</button><button class="b" id="recoverNo" title="Descarta el autoguardado (se puede recuperar desde el aviso de abajo del log)">Descartar</button></div></section>
     <section class="row" style="padding-top:10px;padding-bottom:10px"><button class="b" id="saveProj">💾 Guardar proyecto</button><label class="b" style="cursor:pointer">📂 Abrir proyecto<input type="file" id="openProj" accept=".json" hidden></label></section>
+    <section id="m6Seccion" class="v2keep">
+      <h2>Pistas existentes</h2>
+      <div class="mut">Importá una pista de Assetto Corsa (.kn5) para revisarla, corregirla y exportar una versión nueva. El original no se toca.</div>
+      <div class="row"><button type="button" class="b" id="m6EntradaProyecto" title="Elegí la carpeta de la pista (KN5, surfaces.ini, models.ini, texturas) y, si lo tenés, el proyecto del generador (.pista.json)">📁 Importar con proyecto original</button><button type="button" class="b" id="m6EntradaKn5" title="Solo el archivo .kn5: se reconstruye lo que se pueda, con la confianza de cada cosa">📦 Importar solamente KN5</button></div>
+    </section>
     <section id="reconProject" class="texbox adv">
       <h2>0 · Proyecto de reconstrucción</h2>
       <label class="f" title="Nombre del proyecto de reconstrucción (procedencia de los datos). Se guarda en el .pista.json; no cambia la pista generada.">Nombre del proyecto<input id="reconName" placeholder="Ej. Aguas Blancas · Tolhuin"></label>
@@ -534,6 +539,9 @@ body.simple .adv{display:none!important}body:not(.simple) .simple-only{display:n
 </script>
 <script>
 /*UI_V2*/
+</script>
+<script>
+/*M6*/
 </script>
 <script>
 /* v18 (Claude 30/11, auditoría UI P0-3): todo slider muestra su valor si no tiene uno al lado. */

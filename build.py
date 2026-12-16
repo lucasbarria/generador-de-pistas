@@ -202,6 +202,14 @@ html = html.replace('/*RENDER_MODULE*/', render_module)
 html = html.replace('/*ENTORNO_UI*/', (s / 'entorno_ui.js').read_text(encoding='utf8'))
 # UX V2 (10/12/2026): interfaz por pasos detrás de ?ui=v2. Sin el parámetro el módulo no toca nada.
 html = html.replace('/*UI_V2*/', (s / 'ui_v2.js').read_text(encoding='utf8') if (s / 'ui_v2.js').exists() else '')
+# M6 (16/12/2026): importación y edición de pistas KN5 («Pistas existentes»). Módulos puros (también se prueban en Node)
+# + la interfaz, en su propio <script> después de UI_V2. No tocan CORE/APP: la generación desde GPX/KML/mapa no cambia.
+M6_ORDER = ('kn5_lector.js', 'kn5_escritor.js', 'm6_proyecto.js', 'm6_eje.js', 'm6_clasificador.js', 'm6_importador.js',
+            'm6_edicion.js', 'm6_exportar.js', 'm6_rallyproject.js', 'm6_pistajson.js', 'm6_ui.js')
+m6_src = '\n'.join((s / n).read_text(encoding='utf8') for n in M6_ORDER).replace('</script', '<\\/script')
+if '/*M6*/' not in html:
+    raise SystemExit('ERROR build: el template no tiene el marcador /*M6*/.')
+html = html.replace('/*M6*/', m6_src, 1)
 bid = hashlib.sha1(html.encode('utf8')).hexdigest()[:12]
 base, base_status = git_base(root)
 # La fecha solo cambia si cambia el código. La procedencia (base/baseStatus) se
