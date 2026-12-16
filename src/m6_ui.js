@@ -284,7 +284,7 @@ ${c.rechazados && c.rechazados.length ? `<li class="warn">${c.rechazados.length}
 ${S.notas && S.notas.length ? S.notas.map(n => `<div class="mut">• ${esc(n)}</div>`).join('') : ''}
 ${(S.archivos || []).filter(x => x.omitido).map(x => `<div class="aviso">${esc(x.ruta)}: no se leyó (${esc(x.omitido)})</div>`).join('')}
 ${(c.kn5 && c.kn5.length > 1) ? `<div class="campo m6adv"><span>KN5 a editar</span><select id="m6kprinc">${c.kn5.map(x => `<option ${x.ruta === o.kn5[0].ruta ? 'selected' : ''}>${esc(x.ruta)}</option>`).join('')}</select></div><div class="fila m6adv"><button type="button" class="b" id="m6reanalizar">Volver a analizar con ese KN5</button></div>` : ''}
-<div class="mut" style="margin-top:6px">Resumen de recuperabilidad: ${Object.entries(rep.resumen || {}).map(([n, v]) => `<span class="chip" style="background:${(NIVEL[n] || ['', '#888'])[1]}">${v} ${esc((NIVEL[n] || [n])[0].toLowerCase())}</span>`).join(' ')}</div>
+<div class="mut" style="margin-top:6px">Resumen de recuperabilidad: ${Object.entries(rep.resumen || {}).map(([n, v]) => `<span class="chip" style="background:${(NIVEL[n] || ['', '#888'])[1]}">${esc(v)} ${esc(String((NIVEL[n] || [n])[0]).toLowerCase())}</span>`).join(' ')}</div>
 <div class="fila"><button type="button" class="b pri" id="m6aRevisar">Revisar componentes →</button></div>`));
     on('m6aRevisar', 'click', () => irA('revisar'));
     on('m6reanalizar', 'click', async () => { const ctrl = S.ctrl = new AbortController(); const princ = $('m6kprinc').value; S.analisis = { fase: 'kn5', archivo: princ }; pintarPanel(); try { await analizar(S.archivos, ctrl, princ); } catch (e) { finAnalisis(e); } });
@@ -292,7 +292,7 @@ ${(c.kn5 && c.kn5.length > 1) ? `<div class="campo m6adv"><span>KN5 a editar</sp
 
   // ---------- 3 · Revisar componentes ----------
   function porCategoria() { const m = new Map(CATS.map(c => [c, []])); for (const o of S.pr.objetos) { if (!m.has(o.categoria)) m.set(o.categoria, []); m.get(o.categoria).push(o); } return m; }
-  const filaObj = o => `<div class="obj${S.sel.has(o.id) ? ' sel' : ''}" data-id="${esc(o.id)}" title="${esc(o.id)}"><span>${esc(o.overrides.nombre || o.nombre)}${o.clasificadoPor === 'manual' ? ' ✎' : ''}</span><span>${Math.round((o.confianza || 0) * 100)} %${o.sector ? ' · ' + o.sector : ''}</span></div>`;
+  const filaObj = o => `<div class="obj${S.sel.has(o.id) ? ' sel' : ''}" data-id="${esc(o.id)}" title="${esc(o.id)}"><span>${esc(o.overrides.nombre || o.nombre)}${o.clasificadoPor === 'manual' ? ' ✎' : ''}</span><span>${Math.round((o.confianza || 0) * 100)} %${o.sector ? ' · ' + esc(o.sector) : ''}</span></div>`;
   function listaClick(cont) { cont.addEventListener('click', e => { const d = e.target.closest('.obj'); if (!d) return; elegir([d.dataset.id], e.ctrlKey || e.metaKey || e.shiftKey); }); }
   function panelRevisar(p) {
     const pc = porCategoria(), rep = S.pr.recuperabilidad || { componentes: [] };
@@ -305,7 +305,7 @@ ${(rep.avisos || []).length ? `<details class="m6adv"><summary>Avisos del análi
     for (const [c, obs] of pc) {
       if (!obs.length) continue;
       const conf = obs.reduce((a, o) => a + (o.confianza || 0), 0) / obs.length;
-      const d = el(`<details ${c === 'desconocido' ? 'open' : ''}><summary><span class="sw" style="background:#${CAT_COLOR[c].toString(16).padStart(6, '0')}"></span><b>${esc(CAT_NOMBRE[c] || c)}</b> · ${obs.length} · confianza media ${Math.round(conf * 100)} % <button type="button" class="b" data-cat="${c}" data-acc="elegir" style="padding:1px 6px">Elegir</button> <button type="button" class="b" data-cat="${c}" data-acc="resaltar" style="padding:1px 6px">Resaltar</button></summary><div class="lista">${obs.slice(0, 400).map(filaObj).join('')}${obs.length > 400 ? `<div class="mut">y ${obs.length - 400} más (elegilos con «Elegir»)</div>` : ''}</div></details>`);
+      const d = el(`<details ${c === 'desconocido' ? 'open' : ''}><summary><span class="sw" style="background:#${(CAT_COLOR[c] || 0x888888).toString(16).padStart(6, '0')}"></span><b>${esc(CAT_NOMBRE[c] || c)}</b> · ${obs.length} · confianza media ${Math.round(conf * 100)} % <button type="button" class="b" data-cat="${esc(c)}" data-acc="elegir" style="padding:1px 6px">Elegir</button> <button type="button" class="b" data-cat="${esc(c)}" data-acc="resaltar" style="padding:1px 6px">Resaltar</button></summary><div class="lista">${obs.slice(0, 400).map(filaObj).join('')}${obs.length > 400 ? `<div class="mut">y ${obs.length - 400} más (elegilos con «Elegir»)</div>` : ''}</div></details>`);
       cats.appendChild(d);
     }
     cats.addEventListener('click', e => {
@@ -352,7 +352,7 @@ ${sel.length ? `<div class="lista" id="m6selL">${sel.slice(0, 200).map(o => `${f
     const r = V.rango || { d0: 0, d1: Math.min(lon, 50) };
     p.appendChild(el(`<h3>Qué editar</h3>
 <div class="mut">${sel.length} objeto(s) elegidos. ${eje ? `Eje: ${fmt(lon, 0)} m (${pr.eje.fuente === 'proyecto' ? 'del proyecto' : 'reconstruido, confianza ' + Math.round((pr.eje.confianza || 0) * 100) + ' %'}).` : '<span class="warn">Sin eje: las operaciones por zona no están disponibles (marcá la calzada en el paso 4).</span>'}</div>
-${eje ? `<div class="campo"><span>Sector</span><select id="m6sector"><option value="">— elegir —</option>${pr.sectores.map(s => `<option value="${s.id}">${s.id}: ${fmt(s.d0, 0)}–${fmt(s.d1, 0)} m</option>`).join('')}</select></div>
+${eje ? `<div class="campo"><span>Sector</span><select id="m6sector"><option value="">— elegir —</option>${pr.sectores.map(s => `<option value="${esc(s.id)}">${esc(s.id)}: ${fmt(s.d0, 0)}–${fmt(s.d1, 0)} m</option>`).join('')}</select></div>
 <div class="campo"><span>Desde / hasta (m sobre el eje)</span><span style="display:flex;gap:4px"><input type="number" id="m6d0" min="0" max="${Math.ceil(lon)}" step="1" value="${Math.round(r.d0)}"><input type="number" id="m6d1" min="0" max="${Math.ceil(lon)}" step="1" value="${Math.round(r.d1)}"></span></div>
 <div class="fila"><button type="button" class="b" id="m6rangoSel">Elegir los objetos de ese tramo</button></div>` : ''}
 <div id="m6err"></div>
@@ -422,7 +422,7 @@ ${keys.length ? `<div class="campo"><span>Superficie (KEY)</span><select id="m6k
       ponerGeo(m, geoMundo(ob, g)); m.userData.sig = null; m.userData.previa = true;
     }
     colorear(); pedirRender();
-    $('m6pvInfo').innerHTML = `<div class="${pv.afectados.length ? 'bien' : 'aviso'}">Vista previa (celeste): ${pv.afectados.length} objeto(s) cambian (máx. ${fmt(Math.max(0, ...pv.afectados.map(a => a.desplazamientoMax)), 3)} m). Sectores de la zona: ${pv.sectoresZona.join(', ') || '—'}.</div>
+    $('m6pvInfo').innerHTML = `<div class="${pv.afectados.length ? 'bien' : 'aviso'}">Vista previa (celeste): ${pv.afectados.length} objeto(s) cambian (máx. ${fmt(Math.max(0, ...pv.afectados.map(a => a.desplazamientoMax)), 3)} m). Sectores de la zona: ${esc(pv.sectoresZona.join(', ') || '—')}.</div>
 ${pv.avisos.map(a => `<div class="aviso">${esc(a)}</div>`).join('')}${pv.excluidos.length ? `<details><summary class="mut">${pv.excluidos.length} objeto(s) excluidos</summary>${pv.excluidos.slice(0, 60).map(x => `<div class="mut">${esc(x.id.split('/').pop())}: ${esc(x.motivo)}</div>`).join('')}</details>` : ''}`;
     const d = $('m6gDesc'); if (d) d.disabled = false;
   }
@@ -448,7 +448,7 @@ ${pv.avisos.map(a => `<div class="aviso">${esc(a)}</div>`).join('')}${pv.excluid
     p.appendChild(el(`<h3>Antes y después</h3>
 <div class="mut">${mod.length} objeto(s) con cambios de ${S.pr.objetos.length}. El resto se exporta idéntico (byte a byte).</div>
 <div class="fila"><button type="button" class="b ${S.verOriginal ? 'pri' : ''}" id="m6verOrig">${S.verOriginal ? 'Viendo el ORIGINAL · ver editado' : 'Ver el original'}</button><button type="button" class="b" id="m6verCambios">Pintar los cambios</button><button type="button" class="b" id="m6elegirMod" ${mod.length ? '' : 'disabled'}>Elegir los modificados</button></div>
-<table><tr><th>Objeto</th><th>Qué cambió</th></tr>${mod.slice(0, 300).map(o => `<tr style="cursor:pointer" data-id="${esc(o.id)}"><td>${esc(o.nombre)}<div class="mut">${esc(CAT_NOMBRE[o.categoria] || o.categoria)}${o.sector ? ' · ' + o.sector : ''}</div></td><td>${[o.overrides.geometria.length ? `forma (${o.overrides.geometria.length} op.)` : '', o.overrides.material ? `material ${esc(o.material)} → ${esc(o.overrides.material)}` : '', o.overrides.nombre ? `física ${esc(o.nombre)} → ${esc(o.overrides.nombre)}` : '', o.overrides.visible === false ? 'oculto' : ''].filter(Boolean).join('<br>')}</td></tr>`).join('')}</table>
+<table><tr><th>Objeto</th><th>Qué cambió</th></tr>${mod.slice(0, 300).map(o => `<tr style="cursor:pointer" data-id="${esc(o.id)}"><td>${esc(o.nombre)}<div class="mut">${esc(CAT_NOMBRE[o.categoria] || o.categoria)}${o.sector ? ' · ' + esc(o.sector) : ''}</div></td><td>${[o.overrides.geometria.length ? `forma (${o.overrides.geometria.length} op.)` : '', o.overrides.material ? `material ${esc(o.material)} → ${esc(o.overrides.material)}` : '', o.overrides.nombre ? `física ${esc(o.nombre)} → ${esc(o.overrides.nombre)}` : '', o.overrides.visible === false ? 'oculto' : ''].filter(Boolean).join('<br>')}</td></tr>`).join('')}</table>
 ${nKey.length ? `<h3>Superficies</h3>${nKey.map(s => `<div class="mut">${esc(s.key)}${s.nuevo ? ` (nueva, copia de ${esc(s.desde)})` : ' (editada)'}: FRICTION ${esc(s.claves.FRICTION)} · DAMPING ${esc(s.claves.DAMPING)}</div>`).join('')}` : ''}
 <div class="fila"><button type="button" class="b pri" id="m6aValidar">Validar →</button></div>`));
     on('m6verOrig', 'click', () => { S.verOriginal = !S.verOriginal; for (const m of V.porId.values()) m.userData.sig = null; refrescarGeometrias(); pintarPanel(); });

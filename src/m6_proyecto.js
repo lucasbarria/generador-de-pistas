@@ -62,19 +62,37 @@
   }
   function objeto(proy, id) { const i = indiceObjetos(proy).get(id); return i == null ? null : proy.objetos[i]; }
 
+  // mismas listas que m6_clasificador.CATEGORIAS y m6_importador.NIVELES (un test lo comprueba)
+  const CATEGORIAS = ['calzada', 'banquina', 'cuneta', 'talud', 'terreno_cercano', 'terreno_lejano', 'vegetacion', 'arbol', 'piedra', 'edificio', 'cartel', 'guardarrail', 'auxiliar', 'colision', 'desconocido'];
+  const NIVELES = ['recuperado', 'reconstruido', 'inferido', 'manual', 'no_recuperable'];
   // Ruta: lista de claves; un segmento { id } busca en un arreglo por id (objetos) o { nombre } por nombre.
+  // Seguridad: las rutas pueden venir de un .rallyproject ajeno (historial). Nunca se navega por el prototipo.
+  const PROHIBIDAS = new Set(['__proto__', 'constructor', 'prototype']);
+  function segmentoValido(seg) {
+    if (typeof seg === 'string') return seg.length > 0 && seg.length <= 128 && !PROHIBIDAS.has(seg);
+    if (typeof seg === 'number') return Number.isInteger(seg) && seg >= 0 && seg <= 1e7;
+    if (seg && typeof seg === 'object' && !Array.isArray(seg)) {
+      const ks = Object.keys(seg); if (ks.length !== 1 || !['id', 'nombre', 'key'].includes(ks[0])) return false;
+      const v = seg[ks[0]]; return (typeof v === 'string' && v.length <= 4096) || (typeof v === 'number' && Number.isFinite(v));
+    }
+    return false;
+  }
+  function rutaValida(r) { return Array.isArray(r) && r.length > 0 && r.length <= 16 && r.every(segmentoValido) && (typeof r[r.length - 1] !== 'object'); }
   function paso(cont, seg, crear) {
+    if (!segmentoValido(seg)) throw new Error('Ruta inválida (segmento no permitido)');
+    if (cont === null || typeof cont !== 'object') throw new Error('Ruta inválida: no se puede entrar en un valor simple');
     if (seg && typeof seg === 'object') {
       if (!Array.isArray(cont)) throw new Error('Ruta inválida: se esperaba una lista');
       const k = 'id' in seg ? 'id' : 'nombre' in seg ? 'nombre' : 'key' in seg ? 'key' : null;
       if (!k) throw new Error('Ruta inválida');
       const x = cont.find(o => o && o[k] === seg[k]); if (!x) throw new Error(`No existe ${k} «${seg[k]}»`); return x;
     }
-    if (cont[seg] === undefined && crear) cont[seg] = {};
+    if (!Object.prototype.hasOwnProperty.call(cont, seg)) { if (!crear) return undefined; cont[seg] = {}; }
     return cont[seg];
   }
-  function leerRuta(proy, ruta) { let c = proy; for (const s of ruta) { if (c == null) return undefined; c = paso(c, s, false); } return c; }
+  function leerRuta(proy, ruta) { if (!rutaValida(ruta)) throw new Error('Ruta inválida'); let c = proy; for (const s of ruta) { if (c == null) return undefined; c = paso(c, s, false); } return c; }
   function ponerRuta(proy, ruta, valor) {
+    if (!rutaValida(ruta)) throw new Error('Ruta inválida');
     let c = proy; for (let i = 0; i < ruta.length - 1; i++) c = paso(c, ruta[i], true);
     const u = ruta[ruta.length - 1];
     if (u && typeof u === 'object') throw new Error('La última clave de una ruta no puede ser un selector');
@@ -200,9 +218,33 @@
     if (p.objetos.length > LIM.maxObjetos) throw new Error('Demasiados objetos');
     const ids = new Set(); for (const o of p.objetos) { if (!o || typeof o.id !== 'string' || ids.has(o.id)) throw new Error('Objeto con id inválido o repetido'); ids.add(o.id); }
     const H = p.historial; if (!Number.isInteger(H.puntero) || H.puntero < 0 || H.puntero > H.entradas.length) throw new Error('Historial inválido');
+    // Todo lo que la interfaz muestra o recorre se valida en tipo (el archivo puede venir de otra persona).
+    const txt = (v, max) => typeof v === 'string' && v.length <= (max || 4096), txtN = (v, max) => v == null || txt(v, max), num = v => typeof v === 'number' && Number.isFinite(v), obj = v => v && typeof v === 'object' && !Array.isArray(v);
+    for (const o of p.objetos) {
+      if (!obj(o.origen) || !Number.isInteger(o.origen.indiceMalla) || o.origen.indiceMalla < 0 || !txt(o.origen.id)) throw new Error(`Objeto «${String(o.id).slice(0, 80)}» sin origen válido`);
+      if (!obj(o.overrides) || !Array.isArray(o.overrides.geometria)) throw new Error(`Objeto «${String(o.id).slice(0, 80)}» sin overrides válidos`);
+      if (o.categoria != null && !CATEGORIAS.includes(o.categoria)) throw new Error(`Objeto «${String(o.id).slice(0, 80)}»: categoría desconocida`);
+      if (!txtN(o.sector, 256) || !txtN(o.nombre) || !txtN(o.material) || !txtN(o.clasificadoPor, 32) || !txtN(o.alternativa, 64) || (o.alternativa != null && !CATEGORIAS.includes(o.alternativa))) throw new Error(`Objeto «${String(o.id).slice(0, 80)}» con campos inválidos`);
+      if (o.confianza != null && !num(o.confianza)) throw new Error('Confianza inválida');
+      if (o.motivos != null && (!Array.isArray(o.motivos) || !o.motivos.every(m => txt(m)))) throw new Error('Motivos inválidos');
+      if (o.tramo != null && (!obj(o.tramo) || !['s0', 's1', 'offMin', 'offMax'].every(k => num(o.tramo[k])))) throw new Error('Tramo inválido');
+      for (const k of ['material', 'nombre']) if (!txtN(o.overrides[k])) throw new Error('Override inválido');
+    }
+    if (p.sectores != null) { if (!Array.isArray(p.sectores) || !p.sectores.every(x => obj(x) && txt(x.id, 256) && num(x.d0) && num(x.d1))) throw new Error('Sectores inválidos'); }
+    const R = p.recuperabilidad;
+    if (R != null) {
+      if (!obj(R)) throw new Error('Informe de recuperabilidad inválido');
+      if (R.resumen != null && (!obj(R.resumen) || !Object.entries(R.resumen).every(([k, v]) => NIVELES.includes(k) && Number.isInteger(v) && v >= 0))) throw new Error('Resumen de recuperabilidad inválido');
+      if (R.componentes != null && (!Array.isArray(R.componentes) || !R.componentes.every(c => obj(c) && txt(c.componente) && NIVELES.includes(c.nivel) && num(c.confianza) && txtN(c.detalle) && txtN(c.falta)))) throw new Error('Componentes de recuperabilidad inválidos');
+      if (R.avisos != null && (!Array.isArray(R.avisos) || !R.avisos.every(a => txt(a)))) throw new Error('Avisos inválidos');
+    }
+    for (const e of H.entradas) {
+      if (!obj(e) || !Array.isArray(e.cambios) || !txtN(e.descripcion) || !txtN(e.op, 64)) throw new Error('Entrada de historial inválida');
+      for (const c of e.cambios) if (!obj(c) || !rutaValida(c.ruta)) throw new Error('Historial con una ruta inválida o peligrosa');
+    }
     return true;
   }
 
-  const API = { FORMATO, VERSION, LIM, sha256, sha256Puro, crear, estado, objeto, indiceObjetos, almacen, leerRuta, ponerRuta, transaccion, deshacer, rehacer, puedeDeshacer, puedeRehacer, crearSectores, sectorDe, serializar, deserializar, validar, clon, overridesVacios };
+  const API = { CATEGORIAS, NIVELES, rutaValida, FORMATO, VERSION, LIM, sha256, sha256Puro, crear, estado, objeto, indiceObjetos, almacen, leerRuta, ponerRuta, transaccion, deshacer, rehacer, puedeDeshacer, puedeRehacer, crearSectores, sectorDe, serializar, deserializar, validar, clon, overridesVacios };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else G.M6PROYECTO = API;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

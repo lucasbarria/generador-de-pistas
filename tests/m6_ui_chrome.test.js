@@ -273,3 +273,63 @@ test('M6 UI (Chrome): «Importar con proyecto original» con la carpeta f10 (web
     assert.deepEqual(errores, [], 'errores de página');
   } finally { await browser.close(); srv.close(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('M6 UI (Chrome): un .rallyproject con HTML en sus textos se muestra escapado (sin XSS) y uno con historial __proto__ se rechaza sin contaminar', { skip: salteo, timeout: 300000 }, async () => {
+  const I = require('../src/m6_importador.js'), P = require('../src/m6_proyecto.js'), ED = require('../src/m6_edicion.js');
+  const kn5 = new Uint8Array(fs.readFileSync(F09)), enc = new TextEncoder(), dec = new TextDecoder();
+  const X = n => `<img src=x onerror="window.__xss=(window.__xss||0)+1;window.__xssDe='${n}'">`;
+  const armar = mut => {
+    const r = I.importar({ archivos: [{ ruta: 'f09.kn5', bytes: kn5 }] }); ED.cambiarCategoria(r.proyecto, [r.proyecto.objetos[0].id], 'auxiliar');
+    const z = R.zipLeer(R.guardar(r.proyecto, { kn5, autorizarRedistribucion: true }));
+    const pj = JSON.parse(dec.decode(z.get('proyecto.json'))); mut(pj);
+    const pb = enc.encode(JSON.stringify(pj)), man = JSON.parse(dec.decode(z.get('manifest.json')));
+    const e = man.entradas.find(x => x.ruta === 'proyecto.json'); e.sha256 = P.sha256(pb); e.bytes = pb.length;
+    const ent = [{ ruta: 'manifest.json', bytes: enc.encode(JSON.stringify(man)) }]; for (const [k, v] of z) if (k !== 'manifest.json') ent.push({ ruta: k, bytes: k === 'proyecto.json' ? pb : v });
+    return R.zipEscribir(ent);
+  };
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'm6uiX_'));
+  const conHtml = path.join(dir, 'html.rallyproject'), conProto = path.join(dir, 'proto.rallyproject');
+  fs.writeFileSync(conHtml, armar(pj => {
+    // textos que el formato admite (strings) pero que llegan a la pantalla: sector, ids de sector, informe, historial, nombre
+    const id = pj.sectores[0].id; pj.sectores[0].id = X('sectores.id');
+    for (const o of pj.objetos) if (o.sector === id) o.sector = X('objetos.sector');
+    pj.recuperabilidad.componentes[0].componente = X('componente'); pj.recuperabilidad.componentes[0].detalle = X('detalle'); pj.recuperabilidad.componentes[0].falta = X('falta');
+    pj.recuperabilidad.avisos = [X('aviso')]; pj.historial.entradas[0].descripcion = X('historial'); pj.origen.nombrePista = 'p"><img src=x onerror=window.__xss=9>';
+    pj.objetos[0].motivos = [X('motivo')];
+  }));
+  fs.writeFileSync(conProto, armar(pj => { pj.historial.entradas.push({ n: 9, op: 'x', descripcion: 'x', cambios: [{ ruta: ['__proto__', 'contaminado'], antes: null, despues: 'SI' }] }); }));
+  const srv = await servidor();
+  const browser = await chromium.launch({ executablePath: CHROME, args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1360, height: 820 } });
+    const errores = []; page.on('pageerror', e => errores.push(e.message));
+    await page.goto(`http://127.0.0.1:${srv.address().port}/index.html`, { waitUntil: 'load', timeout: 180000 });
+    await page.waitForFunction(() => window.M6UI, null, { timeout: 60000 });
+    await page.evaluate(() => M6UI.abrir('kn5'));
+    // historial con __proto__: se rechaza con mensaje y el prototipo queda limpio
+    await page.setInputFiles('#m6inRally', conProto);
+    await page.waitForFunction(() => M6UI.estado().analisis && M6UI.estado().analisis.fase === 'error', null, { timeout: 30000 });
+    assert.match(await page.innerText('#m6pan'), /ruta inválida o peligrosa/);
+    assert.equal(await page.evaluate(() => ({}).contaminado), undefined);
+    await page.click('#m6volver');
+    // HTML en los textos: se abre y se ve como texto en todos los pasos
+    await page.setInputFiles('#m6inRally', conHtml);
+    await page.waitForFunction(() => { const s = M6UI.estado(), v = M6UI.visor(); return s.analisis && s.analisis.fase === 'listo' && v.cargando >= v.total; }, null, { timeout: 60000 });
+    await page.check('#m6adv');
+    const textos = [];
+    for (const paso of ['analizar', 'revisar', 'corregir', 'editar', 'comparar', 'validar', 'exportar']) {
+      await page.evaluate(p => M6UI.irA(p), paso);
+      if (paso === 'revisar') await page.evaluate(() => document.querySelectorAll('#m6pan details').forEach(d => { d.open = true; }));
+      if (paso === 'corregir') await page.evaluate(() => M6UI.elegir([M6UI.estado().pr.objetos[0].id]));
+      if (paso === 'editar') { await page.selectOption('#m6sector', { index: 1 }); await page.fill('#m6d0', '0'); await page.fill('#m6d1', '60'); await page.click('#m6gPrev'); }
+      await page.waitForTimeout(150);
+      textos.push(await page.innerText('#m6pan'));
+    }
+    const todo = textos.join('\n');
+    assert.equal(await page.evaluate(() => window.__xss), undefined, 'se ejecutó HTML del archivo: ' + await page.evaluate(() => window.__xssDe));
+    assert.equal(await page.evaluate(() => document.querySelectorAll('#m6 img').length), 0, 'ningún <img> inyectado en la sección');
+    for (const n of ['componente', 'detalle', 'falta', 'objetos.sector', 'sectores.id', 'historial']) assert.ok(todo.includes(`window.__xssDe='${n}'`), `«${n}» se ve como texto`);
+    assert.equal(await page.evaluate(() => ({}).contaminado), undefined);
+    assert.deepEqual(errores, [], 'errores de página');
+  } finally { await browser.close(); srv.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
