@@ -81,13 +81,22 @@ def auditar(d, surf_ini_txt=None):
         cls = rd('i'); name = s(); nch = rd('i'); act = rd('?')
         if cls == 1: rd('16f'); nodes.append(name)
         elif cls in (2, 3):
-            cast, vis, tr = rd('3?'); nv = rd('I')
-            if L.p + nv * 44 > len(d): raise ValueError(f'malla {name}: vértices cortados')
-            vb = struct.unpack_from('<%df' % (nv * 11), d, L.p); L.p += nv * 44
+            cast, vis, tr = rd('3?')
+            # M6-A: clase 3 = malla con huesos (Kn5Writer de AcTools): huesos (nombre + matriz), vértices de 76 B
+            # (44 + pesos 4f + índices de hueso 4f) y, al final, material + capa + 8 bytes (sin LOD, esfera ni renderizable)
+            if cls == 3:
+                for _ in range(rd('I')): s(); rd('16f')
+            fl = 19 if cls == 3 else 11; nv = rd('I')
+            if L.p + nv * fl * 4 > len(d): raise ValueError(f'malla {name}: vértices cortados')
+            vb = struct.unpack_from('<%df' % (nv * fl), d, L.p); L.p += nv * fl * 4
+            if cls == 3: vb = [x for i in range(nv) for x in vb[i * 19:i * 19 + 11]]
             ni = rd('I')
             if L.p + ni * 2 > len(d): raise ValueError(f'malla {name}: índices cortados')
             idx = struct.unpack_from('<%dH' % ni, d, L.p); L.p += ni * 2
-            mid, layer = rd('2I'); lodin, lodout = rd('2f'); c = rd('3f'); r = rd('f'); ren = rd('?')
+            if cls == 3:
+                mid, layer = rd('2I'); L.p += 8; lodin = lodout = 0.0; c = (0.0, 0.0, 0.0); r = 0.0; ren = True
+            else:
+                mid, layer = rd('2I'); lodin, lodout = rd('2f'); c = rd('3f'); r = rd('f'); ren = rd('?')
             nodes.append(name)
             bad = sum(1 for x in vb if not math.isfinite(x))
             nbad = 0; uvbad = 0
