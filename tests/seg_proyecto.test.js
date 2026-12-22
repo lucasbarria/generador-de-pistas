@@ -137,12 +137,12 @@ test('SEG-02: un proyecto legítimo viejo (sin schema ni meta) sigue cargando en
 });
 
 test('SEG-02: loadProject valida antes de tocar la interfaz (inválido = nada cambia)', async () => {
-  const body = grab(app, 'async function loadProject(st)');
+  const body = grab(app, 'async function loadProjectG(st)'); // loadProject(st) = loadProjectG(st) con la vista 3D en pausa (REABRIR-40KM)
   const llamadas = [];
   const espia = n => (...a) => { llamadas.push(n); return { style: {}, dataset: {}, onchange() {} }; };
   const stubs = { ProyectoValida: PV, SURF, setTimeout: fn => fn(), setExportMaterialMode: espia('setExportMaterialMode'), RenderProfiles: { setOverrides: espia('setOverrides') },
     document: { getElementById: espia('getElementById') }, $: espia('$'), setMode: espia('setMode'), log: espia('log'), S: { edits: ['previo'] }, ED: {}, G: {}, Recon: {}, resetReconAssist: espia('resetReconAssist'), renderReconPanel: espia('renderReconPanel') };
-  const loadProject = new Function(...Object.keys(stubs), body + '\nreturn loadProject;')(...Object.values(stubs));
+  const loadProject = new Function(...Object.keys(stubs), body + '\nreturn loadProjectG;')(...Object.values(stubs));
   for (const f of ['proyecto_numeros_invalidos.pista.json', 'proyecto_tipos_invalidos.pista.json']) {
     await assert.rejects(loadProject(fx(f)), /datos inválidos y no se cargó nada/);
   }

@@ -147,8 +147,10 @@ test('editor: una edición en medio de la pintura la corta; lo que faltaba queda
   const commits0 = c.commits.length; await c.edRbStart();
   assert.deepEqual(hecho.tiras, [0], 'la tira cortada no se da por pintada'); assert.deepEqual(hecho.refresh, ['rs_0']);
   assert.equal(c.ED.rb.aplicadas, 1, 'la edición se atendió'); assert.equal(c.commits.length, commits0, 'sin ajuste no se pinta lo anotado');
-  assert.ok(L.stripRange && L.stripRange[0] <= 81 && L.stripRange[1] >= 4 * 80 + 1, 'quedan anotadas las tiras 1 a 4: ' + JSON.stringify(L.stripRange));
-  assert.ok(!(L.stripRange[0] <= 79), 'la tira 0 ya pintada no se vuelve a anotar');
+  // ESTABILIDAD-LARGOS: stripRange es una lista de rangos [a, b] (antes uno solo)
+  const RG = L.stripRange && (Array.isArray(L.stripRange[0]) ? L.stripRange : [L.stripRange]);
+  assert.ok(RG && RG[0][0] <= 81 && RG[RG.length - 1][1] >= 4 * 80 + 1, 'quedan anotadas las tiras 1 a 4: ' + JSON.stringify(L.stripRange));
+  assert.ok(!RG.some(q => q[0] <= 79), 'la tira 0 ya pintada no se vuelve a anotar');
   // el ajuste siguiente (al soltar) las vuelve a mandar a pintar
   c.liveCommitNow = () => { c.commits.push(c.S.result.res); const range = L.stripRange; L.stripRange = null; c.ED.rb.pint = { R: c.S.result, L, r: c.S.result.res, only: new Set(), range }; };
   await c.liveCommit(); assert.deepEqual(hecho.tiras, [0, 1, 2, 3, 4]); assert.equal(L.stripRange, null);

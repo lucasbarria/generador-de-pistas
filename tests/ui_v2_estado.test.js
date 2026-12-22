@@ -22,14 +22,14 @@ const cambiar = (cs, id, f) => cs.map(c => c.id === id ? Object.assign({}, c, f(
 const base = controles();
 
 test('el template tiene los controles que la auditoría señaló como faltantes (hielo, rodadas, variante)', () => {
-  for (const id of ['hielo_cob', 'hielo_var', 'hielo_seed', 'hielo_clavos', 'rod_on', 'rod_pasadas', 'rod_disp', 'rod_trocha', 'rod_semilla', 'variante', 'envDens', 'pisoPreset'])
+  for (const id of ['hielo_cob', 'hielo_var', 'hielo_seed', 'hielo_clavos', 'rod_on', 'rod_pasadas', 'rod_disp', 'rod_trocha', 'rod_semilla', 'variante', 'packOn', 'pisoPreset']) // 21/12: envDens se fue con el panel «Entorno nuevo»
     assert.equal(HU.clase(base.find(c => c.id === id)), 'gen', id);
 });
 
 test('UX-03: cambiar hielo, rodadas, variante, entorno o piso cambia la huella de generación', () => {
   const h0 = HU.calcular(base, {});
   const casos = [['hielo_cob', c => ({ value: '0.5' })], ['hielo_clavos', c => ({ checked: !c.checked })], ['rod_on', c => ({ checked: !c.checked })], ['rod_pasadas', c => ({ value: c.value + '1' })],
-    ['variante', c => ({ value: '2' })], ['envDens', c => ({ value: c.value + '9' })], ['pisoPreset', c => ({ value: 'otro' })], ['agua_clima', c => ({ value: 'lluvia' })], ['geo_baches', c => ({ checked: !c.checked })]];
+    ['variante', c => ({ value: '2' })], ['packOn', c => ({ checked: !c.checked })] /* 21/12: antes envDens (panel retirado) */, ['pisoPreset', c => ({ value: 'otro' })], ['agua_clima', c => ({ value: 'lluvia' })], ['geo_baches', c => ({ checked: !c.checked })]];
   for (const [id, f] of casos) { const h = HU.calcular(cambiar(base, id, f), {}); assert.notEqual(h.gen, h0.gen, id); assert.equal(h.exp, h0.exp, id); }
   // estado que no vive en un control (rodadas aplicadas, texturas, entorno)
   assert.notEqual(HU.calcular(base, { gen: { rodadas: { D: 0.14 } } }).gen, h0.gen);

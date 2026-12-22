@@ -74,7 +74,7 @@ test('sincronizarControlesCargados (app.js): al abrir un proyecto se avisa a los
 });
 
 test('loadProject llama a la sincronización y projectState guarda los textarea (sectores rg_*)', () => {
-  assert.ok(funcionDeApp('loadProject').includes('sincronizarControlesCargados(st.inputs'));
+  assert.ok(funcionDeApp('loadProjectG').includes('sincronizarControlesCargados(st.inputs'));
   const ps = funcionDeApp('projectState'); assert.ok(ps.includes("aside textarea[id]") && ps.includes("'diagTexto'"));
   assert.ok(T.guardado(porId.rgSect), 'rgSect entra en el proyecto');
   assert.equal(UIV2_HUELLA.clase({ id: 'rgSect', type: 'textarea' }), 'gen', 'y cambiarlo deja la pista desactualizada en la V2');
@@ -90,7 +90,7 @@ test('template: ids únicos (loadProject restaura por id) y valores por defecto 
 
 // Uso de cada control en el código: el id literal o una familia que se arma con un prefijo (verificada aparte).
 const JS = fs.readdirSync(SRC).filter(f => f.endsWith('.js')).map(f => fs.readFileSync(path.join(SRC, f), 'utf8')).join('\n');
-const FAMILIAS = [[/^geo_/, "getElementById('geo_' + k)"], [/^envP[1-5]$/, "el('env' + PKEYS[i])"], [/^rp(Global|Class)/, "'[data-rp-"]];
+const FAMILIAS = [[/^sup_/, 'Object.keys(M7INFRA.CTL)' /* M7-G: la tabla CTL de src/m7_infra.js; cada uno probado en tests/m7g_integracion.test.js */], [/^geo_/, "getElementById('geo_' + k)"], [/^envP[1-5]$/, "el('env' + PKEYS[i])"], [/^rp(Global|Class)/, "'[data-rp-"]];
 test('cada control del template tiene código que lo usa (0 controles sin ningún uso)', () => {
   const sinUso = CTL.filter(c => { const fam = FAMILIAS.find(([re]) => re.test(c.id)); if (fam) return !JS.includes(fam[1]);
     return !new RegExp(`['"\`]#?${c.id}['"\`]|#${c.id}\\b`).test(JS); }).map(c => c.id);
@@ -99,12 +99,16 @@ test('cada control del template tiene código que lo usa (0 controles sin ningú
 
 // Desconectados conocidos (docs/auditorias/FASE3_UX_CONTROLES.md): tienen código de interfaz pero su valor no llega a la
 // generación. Mientras sea así tienen que seguir ocultos; si alguien los muestra, primero hay que conectarlos (o quitarlos).
-const DESCONECTADOS = ['envBosque', 'envDens', 'envSecas', 'envCaidos', 'envRamas', 'envRamasN', 'envRocasDens', 'envP1', 'envP2', 'envP3', 'envP4', 'envP5',
-  'envMezclaRec', 'envCordAlto', 'envCordBase', 'envCordCortes', 'envSemRnd', 'envPreview', 'envSem', 'bordeOtra', 'gpsFile'];
-test('los controles desconectados conocidos siguen ocultos y ningún código de generación lee ENTORNO_UI', () => {
+// 21/12/2026 (decisión de Lucas, UX-001): el panel «Entorno nuevo» se retiró (no llegaba a la generación); quedan solo los demás.
+const DESCONECTADOS = ['gpsFile'];
+const RETIRADOS = ['entornoPanel', 'envBosque', 'envDens', 'envSecas', 'envCaidos', 'envRamas', 'envRamasN', 'envRocasDens', 'envP1', 'envP2', 'envP3', 'envP4', 'envP5',
+  'envMezclaRec', 'envCordAlto', 'envCordBase', 'envCordCortes', 'envSemRnd', 'envPreview', 'envSem', 'envSuma', 'envEstado', 'bordeSeed', 'bordeOtra'];
+test('los controles desconectados conocidos siguen ocultos; los del panel «Entorno nuevo» ya no existen y nada usa ENTORNO_UI', () => {
   for (const id of DESCONECTADOS) assert.equal(T.visibilidad(porId[id]), 'oculto', id + ' se ve pero no hace nada');
-  const usos = (APP.match(/ENTORNO_UI\.\w+/g) || []).filter(u => !/ENTORNO_UI\.(valores|restaurar)/.test(u));
-  assert.deepEqual(usos, [], 'si la generación empieza a leer ENTORNO_UI, actualizá la lista y el documento');
+  const TPL = fs.readFileSync(path.join(SRC, 'template.html'), 'utf8');
+  for (const id of RETIRADOS) assert.ok(!porId[id] && !TPL.includes('id="' + id + '"'), id + ' sigue en el template');
+  for (const f of fs.readdirSync(SRC).filter(f => /\.js$/.test(f))) assert.doesNotMatch(fs.readFileSync(path.join(SRC, f), 'utf8').replace(/\/\/.*$/gm, ''), /ENTORNO_UI\s*[.(]|typeof ENTORNO_UI/, f + ' usa ENTORNO_UI');
+  assert.ok(!fs.existsSync(path.join(SRC, 'entorno_ui.js')), 'src/entorno_ui.js se retiró');
 });
 
 test('ayuda: todo control visible (Simple y Avanzado) tiene HELP o title', () => {

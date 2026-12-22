@@ -23,8 +23,8 @@ test('cada superficie exportada tiene FRICTION en (0, 1] y DAMPING >= 0', () => 
   for (const [k, r] of Object.entries(ini)) { assert.ok(+r.FRICTION > 0 && +r.FRICTION <= 1, k + ' ' + r.FRICTION); assert.ok(+r.DAMPING >= 0, k); } });
 test('costados: menos agarre que su piso, nunca más', () => {
   for (const k of SIDE) { const d = dry.surfDef(k), base = dry.SURF[k.replace(/^(DITCH|SOFT|VERGE)/, '')]; assert.ok(d.mu < base.mu, k); } });
-test('orden de agarre en seco: asfalto > ripio > barro > nieve > hielo', () => {
-  const m = k => dry.SURF[k].mu; assert.ok(m('ROAD') > m('GRAVEL') && m('GRAVEL') > m('MUD') && m('MUD') > m('SNOW') && m('SNOW') > m('ICE')); });
+test('orden de agarre en seco: asfalto > ripio > nieve > barro > hielo (post-M5 16/12: nieve +10 % = 0,55 > barro 0,52)', () => {
+  const m = k => dry.SURF[k].mu; assert.ok(m('ROAD') > m('GRAVEL') && m('GRAVEL') > m('SNOW') && m('SNOW') > m('MUD') && m('MUD') > m('ICE')); });
 test('lluvia: el agarre baja y nunca sube; sin lluvia no cambia', () => {
   const wet = X(1); for (const k of KEYS) { const d = dry.surfDef(k); if (!d) continue; assert.equal(dry.wetFriction(k, d), 1, k); assert.ok(wet.wetFriction(k, d) <= 1, k); } });
 test('toda superficie de MATDEF tiene física en SURF', () => { for (const k of Object.keys(dry.MATDEF)) assert.ok(dry.SURF[k], k); });

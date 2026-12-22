@@ -112,7 +112,7 @@ test('KN5 real (buildKN5): la ruta optimizada sale byte a byte igual que la orig
     const page = await browser.newPage(); const errores = []; page.on('pageerror', e => errores.push(e.message));
     await page.goto(`http://127.0.0.1:${srv.address().port}/index.html`, { waitUntil: 'load', timeout: 180000 });
     // funciones del src ACTUAL (por si index.html quedó atrás); EXPORT_PERF y dxtRef vienen del index.html compilado
-    await page.evaluate(code => { (0, eval)(code); }, ['dxt1Encode', 'dxt5Encode', 'dxt1EncodeRef', 'dxt5EncodeRef', 'rgbaToDDS', 'canvasToDDS', 'kn5MeshFinite', 'kn5NodeNames', 'partVisMesh', 'kn5MatTexData', 'buildKN5'].map(pick).join('\n'));
+    await page.evaluate(code => { (0, eval)(code); }, ['dxt1Encode', 'dxt5Encode', 'dxt1EncodeRef', 'dxt5EncodeRef', 'rgbaToDDS', 'canvasToDDS', 'ddsInfo', 'ddsFijoDxt', 'kn5MeshFinite', 'kn5NodeNames', 'partVisMesh', 'kn5MatTexData', 'buildKN5'].map(pick).join('\n'));
     const r = await page.evaluate(async () => {
       const cv = (col, n) => { const c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d'); x.fillStyle = col; x.fillRect(0, 0, n, n);
         for (let k = 0; k < 40; k++) { x.fillStyle = `rgba(${(k * 53) % 255},${(k * 97) % 255},${(k * 29) % 255},${(k % 5) / 4})`; x.fillRect((k * 37) % n, (k * 61) % n, 7 + k % 23, 5 + k % 17); } return c; };
@@ -133,7 +133,7 @@ test('KN5 real (buildKN5): la ruta optimizada sale byte a byte igual que la orig
     });
     assert.deepEqual(errores, [], 'errores de página');
     assert.equal(r.o1.sha, r.o2.sha, 'la ruta original no es determinista: la comparación no vale');
-    assert.ok(r.n1.bytes > 100000, `KN5 demasiado chico (${r.n1.bytes} B): las texturas no entraron`);
+    assert.ok(r.n1.bytes > 60000, `KN5 demasiado chico (${r.n1.bytes} B): las texturas no entraron`); // LAT-A T7: las BGRA32 de material ahora salen en DXT (antes > 100 000 B)
     assert.ok(r.o1.ref1 > 0 && r.o1.ref5 > 0, `la ruta original no pasó por los codificadores de referencia: ${JSON.stringify(r.o1)}`);
     assert.equal(r.n1.ref1 + r.n1.ref5, 0, 'la ruta optimizada usó los codificadores de referencia');
     assert.equal(r.n1.sha, r.o1.sha, 'el KN5 de la ruta optimizada difiere del original');

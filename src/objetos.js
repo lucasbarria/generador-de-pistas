@@ -148,11 +148,21 @@ const OB_ICO = (() => { const t = (1 + Math.sqrt(5)) / 2, V = [[-1, t, 0], [1, t
 // 09/12 (test249: alambrado y alcantarilla quedaban enterrados en el talud): el terreno base no incluye los
 // taludes, cunetas ni bancos del costado del camino (son mallas aparte). Se arma una grilla de 1 m con la altura
 // más alta de esas mallas visibles alrededor de los objetos puestos a mano, y los objetos se apoyan en lo que se ve.
+// M8-C: rectángulo en planta de una malla, recordado mientras su lista de vértices sea la misma (mismo arreglo y largo)
+const OB_BB = new WeakMap();
+function obBBox(m) { const c = OB_BB.get(m); if (c && c.v === m.v && c.n === m.v.length) return c.bb;
+  let a = Infinity, b = Infinity, cc = -Infinity, d = -Infinity; for (const v of m.v) { if (v[0] < a) a = v[0]; if (v[0] > cc) cc = v[0]; if (v[1] < b) b = v[1]; if (v[1] > d) d = v[1]; }
+  const bb = { minx: a, miny: b, maxx: cc, maxy: d }; OB_BB.set(m, { v: m.v, n: m.v.length, bb }); return bb; }
 function obGroundVis(base, meshes) {
   if (!meshes || !meshes.length || !S.placed.length) return base;
   const P = S.placed.map(o => { const [x, y] = obXY(o), r = (o.len || o.w || o.r || 10) + 8; return [x, y, r]; });
   const near = (x, y) => P.some(([px, py, r]) => Math.abs(x - px) < r && Math.abs(y - py) < r), G = new Map();
+  // M8-C (20/12): una malla cuyo rectángulo no toca el cuadrado de ningún objeto no tiene vértices «cerca»: se salta sin recorrer
+  // sus vértices (antes se recorrían todos los del tramo en cada movimiento del mouse). Mismo resultado.
+  let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity; for (const [px, py, r] of P) { bx0 = Math.min(bx0, px - r); bx1 = Math.max(bx1, px + r); by0 = Math.min(by0, py - r); by1 = Math.max(by1, py + r); }
+  const toca = bb => !(bb.maxx < bx0 || bb.minx > bx1 || bb.maxy < by0 || bb.miny > by1) && P.some(([px, py, r]) => !(bb.maxx <= px - r || bb.minx >= px + r || bb.maxy <= py - r || bb.miny >= py + r));
   for (const m of meshes) { if (m.placed || m.physOnly || m.pvHide || !/^(grass|side_|sb_|ditch|verge|bank|weed|tc_|loose|dirt|gravel|cordon|wall|canal|rs_|asphalt|road)/.test(String(m.mat || '')) && !m.terrain) continue;
+    if (!toca(obBBox(m))) continue;
     for (const v of m.v) { if (!near(v[0], v[1])) continue; const k = Math.round(v[0]) + ',' + Math.round(v[1]), g = G.get(k); if (g == null || v[2] > g) G.set(k, v[2]); } }
   if (!G.size) return base;
   return (x, y) => { const h0 = base(x, y); let hv = -Infinity; const ix = Math.round(x), iy = Math.round(y);
@@ -350,9 +360,13 @@ function obMeshes(B, ter, meshes) {
 // ---------- actualización en vivo ----------
 function obRefresh() {
   const R = S.result; if (!R || R.mode !== 'route' || !PV.byMesh) return;
-  R.meshes.filter(m => m.placed).forEach(pvRemove);
+  // M8-C (20/12): las mallas de objetos que salen IGUALES (mismo material, vértices, caras, uv y nombre) conservan su malla del visor
+  // (no se sacan ni se vuelven a subir); solo se cambian las que cambiaron (mover un árbol: la del grupo de árboles, no las rocas).
+  const viejas = R.meshes.filter(m => m.placed);
   R.meshes = R.meshes.filter(m => !m.placed);
-  const nm = obMeshes(S.base, R.ter, R.meshes); R.meshes.push(...nm); nm.forEach(pvAdd);
+  const nm = obMeshes(S.base, R.ter, R.meshes); R.meshes.push(...nm);
+  if (typeof edReusar === 'function' && typeof edPasarMalla === 'function') { const re = edReusar(viejas, nm); re.quitar.forEach(pvRemove); for (const [v, m] of re.pares) edPasarMalla(v, m); re.nuevas.forEach(pvAdd); OB.ultRefresh = { nuevas: re.nuevas.length, reusadas: re.reusadas, quitadas: re.quitar.length }; }
+  else { viejas.forEach(pvRemove); nm.forEach(pvAdd); }
   obRings(); obDrawMini(); if (PV.invalidate) PV.invalidate(2);
 }
 function obSchedule() { if (OB.pending) return; OB.pending = true; requestAnimationFrame(() => { OB.pending = false; obRefresh(); obPanel(true); }); }

@@ -14,7 +14,7 @@ function conClima(clima, fn) { const prev = [globalThis.document, globalThis.TEX
   globalThis.TEX = { puddle: {} }; try { return fn(); } finally { [globalThis.document, globalThis.TEX] = prev; } }
 // distancia a lo largo del tramo del punto más cercano del eje a cada triángulo de agua de cuneta
 function distCharcos(r, out) { const ds = [];
-  for (const x of out.filter(o => o.name === '9601POOL')) for (const f of x.f) { const P = f.map(k => x.v[k]), cx = (P[0][0] + P[1][0] + P[2][0]) / 3, cy = (P[0][1] + P[1][1] + P[2][1]) / 3;
+  for (const x of out.filter(o => o.name === 'OBJECTS_AGUA_CUNETA' /* M3-FIS B1: antes 9601POOL (física) */)) for (const f of x.f) { const P = f.map(k => x.v[k]), cx = (P[0][0] + P[1][0] + P[2][0]) / 3, cy = (P[0][1] + P[1][1] + P[2][1]) / 3;
     let bi = 0, bd = 1e18; for (let i = 0; i < r.n; i++) { const d = (r.C[i][0] - cx) ** 2 + (r.C[i][1] - cy) ** 2; if (d < bd) { bd = d; bi = i; } } ds.push(r.dist[bi]); }
   return ds; }
 

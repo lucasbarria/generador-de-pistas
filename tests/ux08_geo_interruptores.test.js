@@ -20,7 +20,7 @@ function bloque(ini) { // desde `ini` hasta la llave que cierra la primera llave
   throw new Error('sin cierre ' + ini);
 }
 const linea = ini => { const i = app.indexOf(ini); assert.ok(i >= 0, 'falta ' + ini); return app.slice(i, app.indexOf('\n', i)); };
-const CODIGO = [linea('const GEO_DEF = '), bloque('function hashU('), linea('const vn2 = '), bloque('function rngOf('),
+const CODIGO = [linea('const GEO_DEF = '), bloque('function hashU('), bloque('function hashUm(') /* M8-C5: hashU/vn2 con memoria (RELIEF.at) */, linea('const vn2 = '), bloque('function vn2m('), bloque('function rngOf('),
   bloque('const PHYSG = {') + ';', bloque('const RELIEF = {') + ';', bloque('function microAt(')].join('\n');
 
 // todos los interruptores geo_* del template; el valor de cada uno lo decide `prendidos`

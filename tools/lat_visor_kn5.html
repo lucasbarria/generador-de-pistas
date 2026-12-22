@@ -1,0 +1,37 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{margin:0;background:#000}canvas{display:block}#t{position:absolute;left:8px;top:6px;color:#fff;font:15px sans-serif;text-shadow:0 0 3px #000}</style></head><body><div id="t"></div>
+<!-- LAT-ITER2 · visor aproximado de un KN5 (tools/lat_visor_kn5.py). ver.html?e=<archivo sin .js>&r=<rótulo>. NO es Assetto Corsa. -->
+<script src="three-r128.min.js"></script>
+<script>const q = new URLSearchParams(location.search); document.write('<script src="' + q.get('e') + '.js"><\/script>');</script>
+<script>
+// luz ajustada con las capturas reales de lat_v1 en AC (matas, calcos y talud): ver ITERACION_2.md §1
+const AMB = [3.2, 3.3, 3.8], SOL = [4.2, 4.0, 3.6], LDIR = (() => { const e = 50 * Math.PI / 180, a = 35 * Math.PI / 180; return [Math.cos(e) * Math.sin(a), Math.sin(e), Math.cos(e) * Math.cos(a)]; })();
+const W = 1600, H = 900, R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); R.setSize(W, H); document.body.appendChild(R.domElement);
+const S = new THREE.Scene(); S.background = new THREE.Color(0x9cc3e2);
+const E = window.ESC, bin = Uint8Array.from(atob(E.bin), c => c.charCodeAt(0)).buffer;
+const cam = new THREE.PerspectiveCamera(E.fov * H / W * 1.0, W / H, 0.05, 3000); // FOV de AC = vertical
+cam.fov = E.fov; cam.updateProjectionMatrix(); cam.position.set(0, 0, 0); cam.lookAt(E.tgt[0], E.tgt[1], E.tgt[2]);
+const TX = {};
+function tex(n) { if (!n || !E.tex[n]) return null; if (TX[n]) return TX[n]; const im = new Image(); im.src = 'data:image/png;base64,' + E.tex[n];
+  const t = new THREE.Texture(im); t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; im.onload = () => { t.needsUpdate = true; pend--; }; pend++; return (TX[n] = t); }
+let pend = 0, off = 0, tri = 0;
+const VS = `attribute vec2 uv0; varying vec2 vUv; varying vec3 vN; void main(){ vUv = uv0; vN = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+const FS = `uniform sampler2D map; uniform float amb, dif, aref, blend, hasMap; uniform vec3 AMB, SOL, L; varying vec2 vUv; varying vec3 vN;
+  void main(){ vec4 t = hasMap > 0.5 ? texture2D(map, vUv) : vec4(0.35, 0.35, 0.3, 1.0); if (aref > 0.0 && t.a < aref) discard;
+    vec3 n = normalize(vN); float d = max(0.0, dot(n, L)); vec3 c = t.rgb * (amb * AMB + dif * d * SOL);
+    gl_FragColor = vec4(min(c, vec3(1.0)), blend > 0.5 ? t.a : 1.0); }`;
+for (const p of E.partes) {
+  const vb = new Float32Array(bin, off, p.nv * 11); off += p.nv * 44; const ib = new Uint32Array(bin, off, p.ni); off += p.ni * 4;
+  const pos = new Float32Array(p.nv * 3), nor = new Float32Array(p.nv * 3), uv = new Float32Array(p.nv * 2);
+  for (let i = 0; i < p.nv; i++) { pos[i * 3] = vb[i * 11]; pos[i * 3 + 1] = vb[i * 11 + 1]; pos[i * 3 + 2] = vb[i * 11 + 2];
+    nor[i * 3] = vb[i * 11 + 3]; nor[i * 3 + 1] = vb[i * 11 + 4]; nor[i * 3 + 2] = vb[i * 11 + 5]; uv[i * 2] = vb[i * 11 + 6]; uv[i * 2 + 1] = vb[i * 11 + 7]; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv0', new THREE.BufferAttribute(uv, 2)); g.setIndex(new THREE.BufferAttribute(ib, 1));
+  const blend = /^fade_/.test(p.mat) || (p.transp && !(p.aref > 0)), t = tex(p.tex);
+  const m = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, side: THREE.DoubleSide, transparent: blend, depthWrite: !blend,
+    uniforms: { map: { value: t }, hasMap: { value: t ? 1 : 0 }, amb: { value: p.amb }, dif: { value: p.dif }, aref: { value: p.aref > 0 ? p.aref : (/AT$/.test(p.sh) && !blend ? 0.5 : 0) }, blend: { value: blend ? 1 : 0 },
+      AMB: { value: new THREE.Vector3(...AMB.map(v => v / 1)) }, SOL: { value: new THREE.Vector3(...SOL) }, L: { value: new THREE.Vector3(LDIR[0], LDIR[1], LDIR[2]) } } });
+  if (blend) { m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -2; }
+  const me = new THREE.Mesh(g, m); me.renderOrder = blend ? 2 : 0; me.frustumCulled = false; S.add(me); tri += p.ni / 3; }
+document.getElementById('t').textContent = (q.get('r') || '') + ' · ' + E.vista + ' · ' + E.partes.length + ' mallas · ' + Math.round(tri / 1000) + ' k tri · visor aproximado (no AC, sin GrassFX)';
+function listo() { if (pend > 0) return setTimeout(listo, 50); R.render(S, cam); document.title = 'LISTO'; }
+setTimeout(listo, 10);
+</script></body></html>

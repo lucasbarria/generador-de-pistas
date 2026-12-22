@@ -65,6 +65,8 @@ test('M6-A: KN5 → lector → buildKN5 real → KN5: conserva geometría, UV y 
       const b64d = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
       const b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
       const cv = () => { const c = document.createElement('canvas'); c.width = c.height = 16; const x = c.getContext('2d'); x.fillStyle = 'rgb(100,100,100)'; x.fillRect(0, 0, 16, 16); return c; };
+      // LAT-D T3 une mallas del mismo material al exportar (los triángulos no cambian, los nombres sí): acá se comparan mallas por nombre
+      if (typeof S !== 'undefined' && S) S.fusionKN5 = false;
       const out = {};
       for (const [nombre, datos] of lista) {
         const M = KN5LECTOR.leer(b64d(datos)), P = KN5LECTOR.mallasParaGenerador(M);

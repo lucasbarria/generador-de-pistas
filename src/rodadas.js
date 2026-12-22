@@ -52,7 +52,7 @@
     if (k === 'WET') return 'asfalto_mojado';
     if (k === 'ICE') return clavos ? 'hielo_clavos' : 'hielo';
     if (k === 'SNOW' || k === 'POWDER') return 'nieve';
-    if (k === 'MUD' || k === 'SOFT') return 'barro';
+    if (k === 'MUD' || k === 'MUDDEEP' || k === 'SOFT') return 'barro'; // M3-FIS: MUDDEEP (fondo de las huellas del barro) es barro
     if (k === 'CLAY') return h > 0.5 ? 'tierra_humeda' : 'tierra';
     if (k === 'ROCK') return 'pedregoso';
     if (/^STONY/.test(k)) return h > 0.6 ? 'ripio_humedo' : 'pedregoso';
@@ -119,7 +119,7 @@
     //     afuera sale 0,3–1,7 m del borde (a la banquina/pasto) y vuelve; a veces corta por adentro. Solo VISUAL (soloVisual:
     //     no toca la malla física del camino). fueraMax(i, lado) (opcional, del núcleo) limita cuánto se puede salir sin caer a
     //     la cuneta ni trepar el talud. Todo sale de la misma semilla (otra RNG: no cambia las pasadas de arriba).
-    const RC = rng(seed * 53 + 19), KsW = smoothArr(Float32Array.from(o.K), Math.max(1, Math.round(30 / step)), o.closed);
+    const RC0 = rng(seed * 53 + 19), RC = RC0, KsW = smoothArr(Float32Array.from(o.K), Math.max(1, Math.round(30 / step)), o.closed);
     const ssf = (a, b, t) => { const q = Math.max(0, Math.min(1, (t - a) / (b - a))); return q * q * (3 - 2 * q); };
     const nCur = o.curvas === false ? 0 : Math.max(0, Math.min(6, Math.round(1.5 + 2.5 * traf)));
     for (let q = 0; q < nCur; q++) {
@@ -134,7 +134,14 @@
     }
     const pExc = o.salidas === false ? 0 : Math.min(0.85, 0.3 + 0.3 * traf), KT = 0.02, sepMin = Math.round(60 / step);
     let ult = -1e9;
-    for (let i = 1; i < n - 1; i++) { const a = Math.abs(Ks[i]); if (a < KT || a < Math.abs(Ks[i - 1]) || a < Math.abs(Ks[i + 1]) || i - ult < sepMin) continue; ult = i;
+    // M8-C2 (20/12/2026, arquitectura 2 del núcleo, solo proyectos nuevos): o.salidasLocales → cada pico decide solo con sus vecinos
+    // (el más marcado a ±sepMin; empate: el primero) y sortea con su propia semilla (semilla + distancia del pico redondeada a 10 m).
+    // Agregar o quitar una curva cambia solo sus salidas (antes: una sola secuencia al azar para todo el recorrido).
+    const LOC = !!o.salidasLocales, esPico = i => { const a = Math.abs(Ks[i]); return a >= KT && a >= Math.abs(Ks[i - 1]) && a >= Math.abs(Ks[i + 1]); };
+    for (let i = 1; i < n - 1; i++) { const a = Math.abs(Ks[i]); if (a < KT || a < Math.abs(Ks[i - 1]) || a < Math.abs(Ks[i + 1])) continue;
+      let RC = RC0; if (LOC) { let gana = true; for (let j = Math.max(1, i - sepMin + 1); j <= Math.min(n - 2, i + sepMin - 1) && gana; j++) if (j !== i && esPico(j)) { const b = Math.abs(Ks[j]); if (b > a || (b === a && j < i)) gana = false; }
+        if (!gana) continue; const sp = ((Math.imul((seed * 53 + 19) | 0, 0x9e3779b1) ^ Math.imul(Math.round(dist[i] / 10) + 1, 0x85ebca6b)) >>> 0) % 1000003 + 1; RC = rng(sp); }
+      else { if (i - ult < sepMin) continue; ult = i; }
       if (RC() >= pExc) continue;
       const afuera = RC() < 0.8, lado = (afuera ? -1 : 1) * Math.sign(Ks[i]); // convención del núcleo: adentro = signo de K
       const dA = dist[i] + (afuera ? 4 + 14 * RC() : -6 + 8 * RC()), Lx = 10 + 22 * RC(), out = afuera ? 0.3 + 1.4 * RC() : 0.2 + 0.6 * RC(), edad = 0.45 + 0.45 * RC(), sd = seed * 307 + i;
@@ -181,6 +188,9 @@
         const A = PERFIL[q.a] || PERFIL.ninguno, B = PERFIL[q.b] || PERFIL.ninguno, t = q.t || 0, a = ext(A), b = ext(B), o = { nombre: t < 0.5 ? q.a : q.b, P: t < 0.5 ? A : B };
         for (const k of Object.keys(a)) o[k] = a[k] * (1 - t) + b[k] * t; return o; },
       perfil(d) { return this.perfilMix(d).P; },
+      // M3-HUE (15/12): peso (0–1) del perfil `nombre` en d (1 dentro del piso, rampa en el cambio de piso). Lo usa HUE.rodadasZ para
+      // escalar solo los huellones del barro; no cambia ninguna otra cuenta.
+      pesoPerfil(d, nombre) { const q = perfilAt(d); if (typeof q === 'string') return q === nombre ? 1 : 0; const t = q.t || 0; return (q.a === nombre ? 1 - t : 0) + (q.b === nombre ? t : 0); },
       // SUP-07 (13/12): calco de rodada en un cambio de piso. Antes perfil(d) cambiaba de calco de golpe en t = 0,5: una línea
       // recta a lo ancho y, como cada estación tiene UN solo dueño, el tramo entre la última estación del calco viejo y la primera
       // del nuevo quedaba sin huella (medido: ripio hasta 298 m, barro desde 300 m). calcoPesos(d, s) da el peso (0–1) de cada

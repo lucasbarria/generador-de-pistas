@@ -328,6 +328,23 @@ const EXPORTKIT = (() => {
     };
   }
 
+  // REABRIR-40KM (22/12/2026): el ahogo. V8 no deja pasar el heap de su tope: con lo vivo pegado al tope, «usado» (heap + ArrayBuffer) puede
+  // quedar DEBAJO del corte de arriba (pocos ArrayBuffer) mientras cada pedido de memoria cuesta una recolección entera (segundos): la
+  // pestaña no se cae ni avanza. vigiaAhogo() pide un bloque de 8 MB como prueba (normal: unos ms), como mucho cada 5 s y solo con lo usado
+  // arriba del 85 % del tope; si `veces` pruebas seguidas tardan más de `lentaMs`, corta. Una sola lenta (una recolección que tocó
+  // justo) no corta. No reemplaza ni sube los cortes de vigiaMemoria. sonda: la prueba (para los tests); devuelve los ms.
+  const SONDA_AHOGO = () => { const t = performance.now(), b = new Array(1e6).fill(0.5); return b[7] ? performance.now() - t : 0; };
+  function vigiaAhogo(o = {}) {
+    const lentaMs = o.lentaMs != null ? +o.lentaMs : 700, veces = o.veces || 4, desde = o.desde != null ? +o.desde : 0.85, sonda = o.sonda || SONDA_AHOGO; let ult = -Infinity, seguidas = 0;
+    return (m, etapa, ahora) => {
+      if (!(+m.limiteMB > 0) || !(+m.usadoMB > desde * +m.limiteMB)) { seguidas = 0; return null; }
+      if (ahora - ult < (seguidas ? 250 : 5000)) return null; ult = ahora;
+      const ms = sonda(); if (!(ms > lentaMs)) { seguidas = 0; return null; } ult += ms;
+      if (++seguidas < veces) return null;
+      const gb = mb => (mb / 1024).toFixed(1).replace('.', ','), e = new Error(`La pestaña se quedó sin memoria libre (${gb(m.usadoMB)} de ${gb(m.limiteMB)} GB) y casi no avanza: se cortó la generación para que no se cuelgue. Guardá el proyecto, recargá la página y volvé a generar; si se repite, acortá el tramo o dividilo en dos.` + (etapa ? ` (etapa: ${etapa})` : ''));
+      e.memCorte = true; e.ahogo = true; e.etapa = etapa || ''; return e; };
+  }
+
   // FASE3 §10 (15/12/2026): memoria de EXPORTAR. En la PC (Chrome, tope 4 396 MB) la exportación de 20 km llegó a 5,3 GB y la
   // pestaña quedó colgada con el recolector de basura al límite; la de 8 km llegó a 4,3–4,6 GB. Antes de exportar se estima el
   // pico como lo que ya está usado (la geometría generada sigue viva) más lo que agrega exportar: MEM_EXP = lo que sube lo VIVO
@@ -347,7 +364,7 @@ const EXPORTKIT = (() => {
     return { nivel: 'ok', estimadoMB, extraMB, texto: '' };
   }
 
-  return { ZipStreamWriter, crc32, meshSignature, sameSignature, createStageClock, createSha256, sha256Blob, memoriaGenerar, cortePorMemoria, vigiaMemoria, MEM_GEN, memoriaExportar, MEM_EXP };
+  return { ZipStreamWriter, crc32, meshSignature, sameSignature, createStageClock, createSha256, sha256Blob, memoriaGenerar, cortePorMemoria, vigiaMemoria, vigiaAhogo, MEM_GEN, memoriaExportar, MEM_EXP };
 })();
 const ZipStreamWriter = EXPORTKIT.ZipStreamWriter;
 if (typeof module !== 'undefined') module.exports = EXPORTKIT;

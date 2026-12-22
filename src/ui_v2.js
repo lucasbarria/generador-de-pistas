@@ -31,13 +31,13 @@ var UIV2_HUELLA = (function () {
   // no cambian el resultado: nombre (va aparte), archivos, token, buscador y modo de trazado (el recorrido entra por
   // su geometría), la marca «ya revisé», la vista del agarre y el selector de clase del panel de luz (solo elige qué editar).
   var FUERA = ['tname', 'openProj', 'gpsFile', 'demFile', 'packFiles', 'packDir', 'mlyToken', 'traceMode', 'stA', 'stB', 'freePts', 'valOk', 'showGrip', 'rpClase', 'diagTexto'];
-  var SOLO_EXPORT = ['withRBRs', 'withRBR', 'layouts', 'aiRacing', 'invertSpawn', 'withSrc', 'mlDetail', 'rpDestino'];
+  var SOLO_EXPORT = ['withRBRs', 'withRBR', 'layouts', 'expSectores', 'expTexComp', 'aiRacing', 'invertSpawn', 'withSrc', 'mlDetail', 'rpDestino'];
   // c: { id, type, zona } con zona 'editor' (parámetros de herramientas: entran por S.edits al aplicarlas), 'recon'
   // (procedencia/evidencia), 'render' (luz y color por destino: solo exportación) o vacía.
   function clase(c) {
     if (!c || !c.id || c.type === 'file' || c.type === 'password' || c.type === 'button') return null;
     if (FUERA.indexOf(c.id) >= 0 || c.zona === 'editor' || c.zona === 'recon' || /^recon/.test(c.id)) return null;
-    if (SOLO_EXPORT.indexOf(c.id) >= 0 || c.zona === 'render' || /^rp(Global|Class)/.test(c.id)) return 'exp';
+    if (SOLO_EXPORT.indexOf(c.id) >= 0 || c.zona === 'render' || /^rp(Global|Class)/.test(c.id) || /^sup_/.test(c.id)) return 'exp'; // M7-G: superficies dinámicas = solo el ZIP
     return 'gen';
   }
   function fnv(str) { var h = 0x811c9dc5; for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = (h + ((h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24))) >>> 0; } return h.toString(36); }
@@ -253,13 +253,16 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { UIV2_NIE
   ['zipBtn', 'dl', 'exportSafe'].forEach(function (id) { mover(g6, byId(id)); });
   var exr = byId('exportRecovery'); if (exr) mover(g6, exr, 'diag');
   var inst = document.createElement('ol'); inst.className = 'mut'; inst.innerHTML = '<li>Tocá «Preparar descarga» y después «Descargar».</li><li>En Content Manager arrastrá el ZIP a la ventana (o descomprimilo en <code>assettocorsa/content/tracks</code>).</li><li>Elegí la pista en Content Manager y salí a manejar.</li>'; g6.appendChild(inst);
-  var gEx = grupo('exportacion', 'Opciones de exportación', 'avanzado', ['layouts', 'aiRacing', 'pits', 'withRBR']);
+  var gEx = grupo('exportacion', 'Opciones de exportación', 'avanzado', ['layouts', 'expSectores', 'expTexComp', 'aiRacing', 'pits', 'withRBR']);
   var rbr = unidad('withRBRs'); if (rbr) { rbr.dataset.modo = 'avanzado'; rbr.classList.remove('simple-only'); gEx.appendChild(rbr);
     var nota = document.createElement('div'); nota.className = 'mut'; nota.textContent = 'RBR: experimental. El paquete se genera, pero todavía no está validado (última prueba: física como asfalto).'; gEx.appendChild(nota); }
   var expDet = byId('layouts') && byId('layouts').closest('details'); if (expDet) { expDet.dataset.v2visible = '1'; mover(gEx, expDet); expDet.open = true; }
   ['mlDetail', 'res', 'zoom'].forEach(function (id) { var u = unidad(id); if (u) u.dataset.modo = 'diag'; });
   var rp = byId('renderProfilesPanel'); if (rp) { rp.classList.add('v2keep'); rp.dataset.v2visible = '1'; mover(grupo('exportacion', 'Luz y color en el simulador', 'avanzado', ['rpDestino']), rp); var ul = unidad('rpUpdateLight'); if (ul) ul.dataset.modo = 'diag'; }
 
+  // ---------- M7-G: «Infraestructura de tramo» (cambia la generación) y «Superficies dinámicas» (solo exportación) ----------
+  var m7i = byId('m7infra'); if (m7i) { m7i.classList.add('v2keep'); m7i.dataset.v2visible = '1'; var h7 = m7i.querySelector('h2'); if (h7) h7.remove(); mover(grupo('entorno', 'Infraestructura de tramo', null, ['m7ext', 'm7sen', 'm7cronoOn']), m7i); }
+  var m7s = byId('supDin'); if (m7s) { m7s.classList.add('v2keep'); m7s.dataset.v2visible = '1'; var h7s = m7s.querySelector('h2'); if (h7s) h7s.remove(); mover(grupo('exportacion', 'Superficies dinámicas (CSP)', null, ['sup_on']), m7s); }
   // ---------- lo que no se nombró: panel «Otros» (no se pierde nada) ----------
   var resto = $$('aside > section:not(.v2keep)').filter(function (s) { return s.querySelector('input,select,button'); });
   if (resto.length) { var gO = grupo('entorno', 'Otros (interfaz clásica)', 'avanzado', false); resto.forEach(function (s) { s.classList.add('v2keep'); gO.appendChild(s); }); }
@@ -300,11 +303,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { UIV2_NIE
     return { id: e.id, type: e.type, value: e.value, checked: e.checked, zona: e.closest('#editor') ? 'editor' : e.closest('#reconProject') ? 'recon' : e.closest('#renderProfilesPanel') ? 'render' : '' }; }); }
   function huellaGeo() { return fnv(JSON.stringify([G.path, (S.wps || []).map(function (p) { return [p.lat, p.lng]; }), S.rectBounds ? S.rectBounds.toBBoxString() : null, S.side, S.spawn ? [S.spawn.lat, S.spawn.lng] : null])); }
   function huellas() {
-    var ent = null; try { ent = typeof ENTORNO_UI !== 'undefined' && ENTORNO_UI.valores ? ENTORNO_UI.valores() : null; } catch (e) { diag(e, 'huella: entorno'); }
     var rend = null; try { rend = typeof RenderProfiles !== 'undefined' ? RenderProfiles.serializeOverrides() : null; } catch (e) { diag(e, 'huella: perfiles de render'); }
     var mat = typeof EXPORT_MATERIAL_MODE !== 'undefined' ? EXPORT_MATERIAL_MODE : null;
     var fu = UIV2_HUELLA.fuentes({ gpsRefTrack: S.gpsRefTrack, demCustom: typeof DEM !== 'undefined' ? DEM.custom : null, userNotes: S.userNotes }); // ERR-E2E-01
-    var p = UIV2_HUELLA.calcular(leerControles(), { gen: { rodadas: S.rodadas || null, texOpt: S.texOpt || null, entorno: ent, fuentes: fu.gen }, exp: { render: rend, material: mat, notas: fu.exp } });
+    var p = UIV2_HUELLA.calcular(leerControles(), { gen: { rodadas: S.rodadas || null, texOpt: S.texOpt || null, ...(S.huellones ? { huellones: S.huellones } : {}) /* M3-HUE */, fuentes: fu.gen } /* 21/12: sin «entorno» (el panel Entorno nuevo se sacó; no llegaba a la generación) */, exp: { render: rend, material: mat, notas: fu.exp } });
     var gen = p.gen + '.' + huellaGeo() + '.' + fnv(JSON.stringify([S.edits || [], S.placed || []]));
     return { gen: gen, todo: gen + '|' + p.exp };
   }

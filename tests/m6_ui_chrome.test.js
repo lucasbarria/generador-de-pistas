@@ -59,6 +59,7 @@ test('M6 UI (Chrome): importar f09 por la interfaz, clasificar, corregir, editar
     let nCap = 0; const captura = async n => { if (CAPT) { fs.mkdirSync(CAPT, { recursive: true }); await page.screenshot({ path: path.join(CAPT, `${String(++nCap).padStart(2, '0')}_${n}.jpg`), type: 'jpeg', quality: 55 }); } };
     await page.goto(`http://127.0.0.1:${srv.address().port}/index.html`, { waitUntil: 'load', timeout: 180000 });
     await page.waitForFunction(() => window.M6UI && typeof Core !== 'undefined', null, { timeout: 60000 });
+    await page.click('#m8pistas'); // pantalla de inicio (M8) → «Modificar una pista existente»
 
     // ---- la generación normal sigue igual ----
     const gen = await page.evaluate(src => {
@@ -227,6 +228,7 @@ test('M6 UI (Chrome): «Importar con proyecto original» con la carpeta f10 (web
     const errores = []; page.on('pageerror', e => errores.push(e.message));
     await page.goto(`http://127.0.0.1:${srv.address().port}/index.html`, { waitUntil: 'load', timeout: 180000 });
     await page.waitForFunction(() => window.M6UI, null, { timeout: 60000 });
+    await page.click('#m8pistas'); // pantalla de inicio (M8) → «Modificar una pista existente»
     await page.evaluate(() => { const c = HTMLInputElement.prototype.click; HTMLInputElement.prototype.click = function () { if (this.type !== 'file') return c.call(this); }; });
     await page.click('#m6EntradaProyecto');
     await page.setInputFiles('#m6inDir', carpeta);
@@ -305,6 +307,7 @@ test('M6 UI (Chrome): un .rallyproject con HTML en sus textos se muestra escapad
     const errores = []; page.on('pageerror', e => errores.push(e.message));
     await page.goto(`http://127.0.0.1:${srv.address().port}/index.html`, { waitUntil: 'load', timeout: 180000 });
     await page.waitForFunction(() => window.M6UI, null, { timeout: 60000 });
+    await page.click('#m8pistas'); // pantalla de inicio (M8) → «Modificar una pista existente»
     await page.evaluate(() => M6UI.abrir('kn5'));
     // historial con __proto__: se rechaza con mensaje y el prototipo queda limpio
     await page.setInputFiles('#m6inRally', conProto);

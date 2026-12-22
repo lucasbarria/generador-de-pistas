@@ -89,6 +89,7 @@ RBR_MAT = {
     "STONYB": ("GRAVEL_COARSE_DEEPER_DRY", "GRAVEL_COARSE_DEEPER_DAMP", "GRAVEL_COARSE_DEEPER_WET"),    # pedregoso: banco
     "CLAY": ("DIRT_HARD_DRY", "DIRT_HARD_DAMP", "DIRT_HARD_WET"),
     "MUD": ("DIRT_SOFT_DRY", "DIRT_SOFT_DAMP", "DIRT_SOFT_WET"),
+    "MUDDEEP": ("DIRT_SOFT_DRY", "DIRT_SOFT_DAMP", "DIRT_SOFT_WET"),                                  # M3-FIS 15/12: fondo de las huellas del barro (en AC: más DAMPING); RBR: mismo material que el barro
     "ROAD": ("TARMAC_MEDIUM_CLEAN_DRY", "TARMAC_MEDIUM_CLEAN_DAMP", "TARMAC_MEDIUM_CLEAN_WET"),
     "KERB": ("TARMAC_FINE_CLEAN_DRY", "TARMAC_FINE_CLEAN_DAMP", "TARMAC_FINE_CLEAN_WET"),
     "GRASS": ("GRASS_MEDIUM_DRY", "GRASS_MEDIUM_DAMP", "GRASS_MEDIUM_WET"),
@@ -233,7 +234,7 @@ def importar(D):
     p0 = D["driveline"][len(D["driveline"]) // 2]
     best = None
     for o in objs:
-        if not re.match(r"^\d+(STONYL|STONYN|STONYB|STONY|GRAVELN|GRAVEL|BANK|LOOSE|CLAY|MUD|ROAD|SNOW|ICE|SAND|WET)$", o.name.split(".")[0]):
+        if not re.match(r"^\d+(STONYL|STONYN|STONYB|STONY|GRAVELN|GRAVEL|BANK|LOOSE|CLAY|MUDDEEP|MUD|ROAD|SNOW|ICE|SAND|WET)$", o.name.split(".")[0]):
             continue
         # el importador de OBJ deja el giro de ejes en la transformación del objeto:
         # se compara en coordenadas de mundo, que son las que exporta el complemento

@@ -297,7 +297,12 @@ const CHEQ = {
 function cspExtConfig(R) {
   const mats = [...new Set(R.meshes.filter(m => !m.physOnly && !m.pvHide).map(m => m.mat))], has = re => mats.filter(k => re.test(k));
   const grass = [...new Set([...has(/^tc_/).length ? ['tc_?'] : [], ...has(/^(grass|side_[a-d])$/)])];
-  const occAlpha = [...new Set([...has(/^sb_/).length ? ['sb_?'] : [], ...has(/^verge$/) ? ['verge'] : [], ...has(/^fade_salida$/) /* test343: pasto aplastado donde un auto se salió */])];
+  const occAlpha = [...new Set([...has(/^sb_/).length ? ['sb_?'] : [], ...has(/^verge$/) ? ['verge'] : [], ...has(/^fade_salida$/) /* test343: pasto aplastado donde un auto se salió */, ...has(/^fade_mata$/) /* LAT-E T5: tierra expuesta (claros y pie de los racimos de matas) */])];
+  // LAT-E T5 (16/12/2026): el talud (cinta #GRASS, malla fina SIDEVIS_TALUD de LAT-C y costados side_a–d) con su propia configuración de
+  // GrassFX: pasto más alto, desprolijo y sin cortar (fotos derechas de c192.jpg); el campo tc_ sigue con la base. Claves documentadas
+  // de CSP (Tracks – Grass FX): [GRASS_FX_CONFIGURATION_A] (mismos parámetros que [GRASS_FX]) y [GRASS_FX_ADJUSTMENT_*] con MATERIALS y
+  // MAP = <config>, <intensidad>. La máscara de color se repite igual que la base (crece en todo el pasto; los claros los hace fade_mata).
+  const talud = has(/^(grass|side_[a-d])$/);
   const occ = [...new Set([...has(/^rs_/).length ? ['rs_?'] : [], ...has(/^sb_/).length ? ['sb_?'] : [], ...has(/^(asphalt|water)$/) /* test75: ripio/cuneta ya no tapan el pasto 3D vecino (quedaba una franja plana junto a la cuneta) */])].filter(k => !occAlpha.includes(k));
   return [`; ext_config.ini generado por el Generador de Pistas (Etapa 7). Requiere Custom Shaders Patch (CSP) ≥ 0.1.79.`, ``,
     `[INCLUDE: common/materials_track.ini]`, ``,
@@ -306,6 +311,10 @@ function cspExtConfig(R) {
     `GRASS_MATERIALS = ${grass.join(', ')}`, `OCCLUDING_MATERIALS = ${occ.join(', ')}`, `OCCLUDING_MATERIALS_ALPHA = ${occAlpha.join(', ')}`, // v17: sin ORIGINAL_GRASS_MATERIALS = tuft (ocultaba las matas de coirón 3D)
     `MASK_MAIN_THRESHOLD = 0`, `MASK_RED_THRESHOLD = 1`, `MASK_MIN_LUMINANCE = 0`, `MASK_MAX_LUMINANCE = 1`, `MASK_BLUR = 2`, /* test64: suelo oliva (test59) → que crezca en todo el pasto */
     `SHAPE_SIZE = 1.3`, `SHAPE_TIDY = 0.35`, `SHAPE_CUT = 0.2`, `SHAPE_WIDTH = 1.0`, ``, // v17 (Claude 30/11, Lucas: 'el pasto es chato'): pasto de estepa más alto y desprolijo
+    ...(talud.length ? [`[GRASS_FX_CONFIGURATION_A]`, `; talud y costados: pasto alto sin cortar (LAT-E T5)`,
+      `MASK_MAIN_THRESHOLD = 0`, `MASK_RED_THRESHOLD = 1`, `MASK_MIN_LUMINANCE = 0`, `MASK_MAX_LUMINANCE = 1`, `MASK_BLUR = 2`,
+      `SHAPE_SIZE = 1.45`, `SHAPE_TIDY = 0.15`, `SHAPE_CUT = 0`, `SHAPE_WIDTH = 0.9`, ``,
+      `[GRASS_FX_ADJUSTMENT_0]`, `MATERIALS = ${talud.join(', ')}`, `MAP = A, 1`, ``] : []),
     `[Material_DistantGeometry]`, `Meshes = far_terreno?`, ``,
     `[LIGHTING]`, `LIT_MULT = 1`, `SPECULAR_MULT = 0.6`, ``,
     // 11/12 (Lucas: el hielo de sus fotos refleja el cielo; el barro y la tierra con lluvia brillan): reflejo del cubemap de CSP.
@@ -379,15 +388,28 @@ const PVGRASS = { on: true, last: null, objs: [],
 // Al azar: ~1 tramo cada 1,5 km de 40–120 m, 5–11 cm de hondo (PROVISIONAL), misma semilla = mismos huellones.
 const RUTS = { azar: true,
   vn1(x, s) { const i = Math.floor(x), f = x - i, t = f * f * (3 - 2 * f); return hashU(i, s, 61) * (1 - t) + hashU(i + 1, s, 61) * t; },
-  zones(total) { const sd = (typeof RELIEF !== 'undefined' && RELIEF.SD) || 1, key = sd + ':' + Math.round(total || 0); if (this._z && this._z.key === key) return this._z.list;
-    const list = []; if (this.azar && total > 400) { const n = Math.max(0, Math.round(total / 1500 * (0.6 + 0.8 * hashU(sd, 1, 71))));
+  // M3-HUE: «Huellones automáticos» (S.huellones.auto, por defecto sí). Cada tramo lleva un id estable (variante + intento k del bucle):
+  // no consume números al azar extra, así la lista sale idéntica a la de antes.
+  autoOn() { return this.azar && !(typeof S !== 'undefined' && S.huellones && S.huellones.auto === false); },
+  zones(total) { const sd = (typeof RELIEF !== 'undefined' && RELIEF.SD) || 1, on = this.autoOn(), key = sd + ':' + Math.round(total || 0) + (on ? '' : ':off'); if (this._z && this._z.key === key) return this._z.list;
+    const list = []; if (on && total > 400) { const n = Math.max(0, Math.round(total / 1500 * (0.6 + 0.8 * hashU(sd, 1, 71))));
       for (let k = 0; k < n * 4 && list.length < n; k++) { const L = 40 + 80 * hashU(sd, k, 72), a = 150 + (total - 300 - L) * hashU(sd, k, 73); if (list.some(z => a < z.b + 150 && a + L > z.a - 150)) continue;
-        list.push({ a, b: a + L, D: 0.05 + 0.06 * hashU(sd, k, 74), rw: 0.2 + 0.06 * hashU(sd, k, 75), sep: 1.5 + 0.14 * hashU(sd, k, 76), irr: 0.5, ramp: Math.min(L / 3, 18), azar: true }); } }
+        list.push({ a, b: a + L, D: 0.05 + 0.06 * hashU(sd, k, 74), rw: 0.2 + 0.06 * hashU(sd, k, 75), sep: 1.5 + 0.14 * hashU(sd, k, 76), irr: 0.5, ramp: Math.min(L / 3, 18), azar: true, id: typeof HUE !== 'undefined' ? HUE.idAzar(sd, k) : 'az:' + sd + ':' + k }); } }
     this._z = { key, list }; return list; },
   shape(z, d, seed) { const R = Math.max(1, z.ramp ?? 15), w0 = Math.min(1, (d - z.a) / R, (z.b - d) / R); if (w0 <= 0) return null; const w = w0 * w0 * (3 - 2 * w0), irr = z.irr ?? 0.4;
     return { D: (z.D ?? 0.14) * w * (1 + irr * (this.vn1(d / 6.5, seed) - 0.5) * 1.1), tw: (z.sep ?? 1.56) / 2 + irr * 0.07 * (this.vn1(d / 13, seed + 1) - 0.5) * 2, rw: (z.rw ?? 0.23) * (1 + irr * 0.25 * (this.vn1(d / 9, seed + 2) - 0.5)), hump: 0.2, man: !z.azar }; },
-  at(d) { const E = S.edits || []; for (let i = E.length - 1; i >= 0; i--) { const e = E[i]; if (e.kind !== 'ruts' || d < e.d0 || d > e.d1) continue; return this.shape({ a: e.d0, b: e.d1, D: e.D, rw: e.rw, sep: e.sep, irr: e.irr, ramp: e.ramp }, d, 7 + i); }
-    const tot = S.lastTotal || (S.result && S.result.res && S.result.res.total) || 0; for (const z of this.zones(tot)) if (d >= z.a && d <= z.b) return this.shape(z, d, 3);
+  // M3-HUE: a mano con intensidad k opcional (sin k = como antes); automáticos con los ajustes de S.huellones.ovr (quitar / cambiar).
+  // Sin S.huellones (o por defecto) HUE.efectivo da null y el camino es el de siempre.
+  // UX M2: los de un solo lado (a mano o automáticos con lado) no pasan por acá: los suma el núcleo aparte (LATERAL, o.lateral) y el otro lado
+  // queda como estaba. La semilla de la irregularidad cuenta solo las ediciones que no son de un lado: agregar o borrar una no cambia a los demás.
+  latAutos(H) { if (!H || typeof LATERAL === 'undefined') return []; const out = [], tot = this.largo(); for (const z0 of this.zones(tot)) { const o = H.ovr[z0.id]; if (o && o.lado && !o.off) out.push(this.latDe(HUE.aplicarOvr(z0, o))); }
+    const PZ = typeof PHOTOMAT !== 'undefined' && PHOTOMAT.zones || []; for (const z of PZ) { const o = H.ovr[HUE.idAB(z)]; if (!o || !o.lado || o.off || (!z.hand && !H.auto)) continue; out.push(this.latDe(HUE.aplicarOvr({ a: z.a, b: z.b, D: (PHOTOMAT.st && PHOTOMAT.st.p && PHOTOMAT.st.p.rutDepth) ?? 0.1, rw: 0.23, sep: 1.56, irr: 0.5, ramp: 25 }, o))); } return out; },
+  latDe(z) { return { kind: 'ruts', lado: z.lado, ...(z.lat != null ? { lat: z.lat } : {}), d0: z.a, d1: z.b, D: z.D, rw: z.rw, sep: z.sep, irr: z.irr, ramp: z.ramp }; },
+  largo() { return (S.arq === 2 && this.totalArq2 > 0 ? this.totalArq2 : 0) || S.lastTotal || (S.result && S.result.res && S.result.res.total) || 0; },
+  at(d) { const E = S.edits || []; for (let i = E.length - 1; i >= 0; i--) { const e = E[i]; if (e.kind !== 'ruts' || e.lado || d < e.d0 || d > e.d1) continue; let nl = 0; if (typeof LATERAL !== 'undefined') for (let j = 0; j < i; j++) if (LATERAL.es2D(E[j])) nl++; return this.shape({ a: e.d0, b: e.d1, D: e.k != null && e.k !== 1 && typeof HUE !== 'undefined' ? HUE.Dk(e.D ?? 0.14, e.k) : e.D, rw: e.rw, sep: e.sep, irr: e.irr, ramp: e.ramp }, d, 7 + i - nl); }
+    const tot = (S.arq === 2 && this.totalArq2 > 0 ? this.totalArq2 : 0) /* M8-C5: arquitectura 2 = el largo de la cuenta en curso (Core avisa con alTotal) */ || S.lastTotal || (S.result && S.result.res && S.result.res.total) || 0, H = typeof HUE !== 'undefined' ? HUE.efectivo(S.huellones) : null;
+    if (!H) { for (const z of this.zones(tot)) if (d >= z.a && d <= z.b) return this.shape(z, d, 3); }
+    else for (const z0 of this.zones(tot)) { const z = HUE.aplicarOvr(z0, H.ovr[z0.id]); if (z && !z.lado && d >= z.a && d <= z.b) return this.shape(z, d, 3); }
     return typeof PHOTOMAT !== 'undefined' && PHOTOMAT.rutAt ? PHOTOMAT.rutAt(d) : null; },
   // para pintar: 0..1 de "fondo de huella" en (d, s) y 0..1 de lomo/labio (ripio suelto)
   paint(d, s, K) { const r = this.at(d); if (!r || !(r.D > 0.005)) return null; const c = -Math.sign(K || 0) * Math.min(0.3, Math.abs(K || 0) * 15), x = Math.abs(Math.abs(s - c) - r.tw), rw = r.rw || 0.23, k = Math.min(1, r.D / 0.12);
