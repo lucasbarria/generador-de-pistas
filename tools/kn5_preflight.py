@@ -12,7 +12,7 @@ from kn5_auditoria import auditar  # noqa: E402
 BLOQUEANTES = {
     'lectura incompleta', 'textura faltante', 'textura en uso de 4×4 (relleno)', 'textura duplicada', 'material duplicado',
     'valores NaN/inf', 'propiedad de material no finita', 'UV fuera de rango', 'índice fuera de rango', 'índices no múltiplo de 3',
-    'material inválido', 'malla > 65535 vértices', 'textura no DDS', 'tamaño',
+    'material inválido', 'malla > 65535 vértices', 'textura no DDS', 'tamaño', 'número de malla física > 2147483647 (AC se cierra)',
 }
 KN5_MAX = 2**31 - 1  # el formato guarda longitudes en enteros de 32 bits con signo
 NODOS_SALIDA = ['AC_START_0', 'AC_PIT_0', 'AC_HOTLAP_START_0']

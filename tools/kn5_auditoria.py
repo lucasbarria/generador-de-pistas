@@ -109,6 +109,8 @@ def auditar(d, surf_ini_txt=None):
             if FISICA_RE.match(name) and ni >= 3 and not bad and max(idx) < nv:  # AC-08: tamaño de las caras físicas
                 fis_caras[name] = _caras_chicas(vb, idx)
             if nv > 65535: probs['malla > 65535 vértices'].append(f'{name} {nv}')
+            num = re.match(r'\d+', name)
+            if num and int(num[0]) > 2147483647: probs['número de malla física > 2147483647 (AC se cierra)'].append(name)
             if ni and max(idx) >= nv: probs['índice fuera de rango'].append(name)
             if ni % 3: probs['índices no múltiplo de 3'].append(name)
             if bad: probs['valores NaN/inf'].append(f'{name} ({bad})')

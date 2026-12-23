@@ -6719,7 +6719,7 @@ async function buildRoadStrips(B, res, o = {}, opt = {}) {
     const key = m.name.replace(/^\d+/, ''), parts = new Map(), src = A2T ? (m.__src != null ? m.__src : m.name.replace(/\D+$/, '')) : null;
     for (const f of m.f) {
       const dm = (m.ds[f[0]][0] + m.ds[f[1]][0] + m.ds[f[2]][0]) / 3, k = Math.max(0, Math.min(strips.length - 1, Math.floor(dm / STRIP_LEN))), S0 = strips[k];
-      let P = parts.get(k); if (!P) { P = { m: { name: A2T ? `${src}${String(k).padStart(4, '0')}${key}` : `${9600 + (++nn)}${key}`, mat: S0.name, v: [], uv: [], f: [], road: true, route: m.route, ds: [], ri: m.ri ? [] : undefined, rs: m.rs ? [] : undefined, ...(A2T ? { blk: m.blk, __tira: true, __k: k, __hw: S0.HW, __src: src } : {}) /* M8-C2 */ }, map: new Map() }; parts.set(k, P); }
+      let P = parts.get(k); if (!P) { P = { m: { name: A2T ? `${numTira(src, k)}${key}` : `${9600 + (++nn)}${key}`, mat: S0.name, v: [], uv: [], f: [], road: true, route: m.route, ds: [], ri: m.ri ? [] : undefined, rs: m.rs ? [] : undefined, ...(A2T ? { blk: m.blk, __tira: true, __k: k, __hw: S0.HW, __src: src } : {}) /* M8-C2 */ }, map: new Map() }; parts.set(k, P); }
       P.m.f.push(f.map(i => { if (P.map.has(i)) return P.map.get(i); const [d, s] = m.ds[i]; P.m.v.push(m.v[i].slice()); P.m.ds.push(m.ds[i]); if (m.ri) { P.m.ri.push(m.ri[i]); P.m.rs.push(m.rs[i]); } P.m.uv.push([(s + S0.HW) / (2 * S0.HW), (d - S0.d0) / STRIP_LEN]); P.map.set(i, P.m.v.length - 1); return P.m.v.length - 1; }));
     }
     for (const P of parts.values()) out.push(P.m);
@@ -9863,12 +9863,18 @@ function kn5MatProps(mat, cfg) {
 // nombre de nodo repetido es ambiguo: CSP (ext_config, MESHES=…), ksEditor y la auditoría eligen una sola de las dos mallas.
 // A la 2ª, 3ª… aparición se le da otro número libre (desde 90001) con la MISMA clave: sigue siendo <número><CLAVE> para
 // surfaces.ini. Sin repetidos (tramos cortos) ningún nombre cambia y el KN5 queda igual.
+// 23/12/2026 · AC lee el número del principio del nombre de cada malla física como un entero de 32 bits (NKUtils::getSectorID): uno mayor que
+// 2147483647 cierra el juego al cargar la pista. Las piezas por tira de la arquitectura 2 pegaban 4 cifras a un número de 7 (11 cifras).
+// número de la pieza de la tira k: 1.000.000.000 + bloque·1.000.000 + j·10.000 + k (src = 1000000 + 10000·bloque + j, core.js arq2Renombrar)
+function numTira(src, k) { const n = +src - 1000000, b = Math.floor(n / 10000), j = n % 10000;
+  if (n >= 0 && b <= 1100 && j < 100 && k < 10000) return String(1e9 + b * 1e6 + j * 1e4 + k);
+  return `${src}${String(k).padStart(4, '0')}`; } // fuera de esos topes: kn5NodeNames lo renumera al escribir el KN5
 function kn5NodeNames(meshes, reservados) {
   const usados = new Set(reservados || []), visto = new Set(), out = []; let libre = 90001; // primer número para las mallas físicas renumeradas
   for (const m of meshes) usados.add(m.name);
   for (const m of meshes) {
-    let nom = m.name;
-    if (visto.has(nom) && !/^AC_/.test(nom)) {
+    let nom = m.name; const grande = /^\d{10,}/.test(nom) && parseInt(nom, 10) > 2147483647; // AC se cierra: se renumera
+    if ((visto.has(nom) || grande) && !/^AC_/.test(nom)) {
       const fis = /^\d+(\D.*)$/.exec(nom);
       if (fis) { while (usados.has(`${libre}${fis[1]}`)) libre++; nom = `${libre++}${fis[1]}`; }
       else if (!/^\d/.test(nom)) { let k = 2; while (usados.has(`${m.name}__${k}`)) k++; nom = `${m.name}__${k}`; }
