@@ -1,0 +1,25 @@
+// UX M5: ayudas que corren DENTRO de la página (index.html compilado) para comprobar los árboles editables. Las usan tools/ux_m5/arboles_pagina.js y
+// tests/ux_m5_editor_chrome.test.js. Define window.__A5. Bosque: landAtG devuelve «wood» en todos lados (SINTÉTICO: no es la vegetación real del lugar).
+(() => {
+  if (window.__A5) return; const hex = async b => [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].map(x => x.toString(16).padStart(2, '0')).join('').slice(0, 16);
+  const F3 = new Float64Array(3), U = new Uint32Array(F3.buffer), mez = (h, L) => { for (const v of L) { F3[0] = v[0]; F3[1] = v[1]; F3[2] = v[2] === undefined ? 0 : v[2]; for (const u of U) { h = Math.imul(h ^ u, 0x85ebca6b); h ^= h >>> 13; } } return h >>> 0; };
+  const bloque = (m, i, n) => { const a = m.blocks ? m.blocks[i] : i * m.block; return [a, m.blocks ? (i + 1 < n ? m.blocks[i + 1] : m.v.length) : a + m.block]; };
+  window.__A5 = {
+    async quieto() { for (let k = 0; k < 3; k++) { await new Promise(r => setTimeout(r, 120)); await edRouteIdle(); while (S.busy || ED.pending || ED.rb.run || ED.regen) await new Promise(r => setTimeout(r, 80)); } },
+    // foto: cada árbol por su celda (vértices, UV, normales y tronco con choque), y todo lo demás del modelo (camino, terreno, piedras, matas…), malla por malla
+    foto() { const R = S.result, F = R.bosque, A = new Map(), O = {}; for (const m of R.meshes) { const Q = m.arb || m.arbEd; if (!Q) { if (!m.bib) O[m.name + '|' + m.mat] = mez(mez(mez(7, m.v), m.f), m.uv || []); continue; } for (let i = 0; i < Q.length; i++) { const [a, z] = bloque(m, i, Q.length), k = m.arb ? F.gx[Q[i]] + ',' + F.gy[Q[i]] : Q[i]; let h = A.get(k) || 7; h = mez(h, m.v.slice(a, z)); h = mez(h, m.uv.slice(a, z)); if (m.n) h = mez(h, m.n.slice(a, z)); A.set(k, h ^ (m.physOnly ? 0x5bd1e995 : 0)); } }
+      const B = new Map(); for (const b of R.bibInstancias) B.set([b.x, b.y, b.z, b.tipo, b.variante, b.escala, b.giro, b.dr, b.full].join(), 1); return { A, O, B, ter: mez(7, Array.from({ length: Math.floor(R.ter.H.length / 3) }, (_, i) => [R.ter.H[3 * i], R.ter.H[3 * i + 1], R.ter.H[3 * i + 2]])), cam: [...PV.camera.position.toArray(), ...PV.controls.target.toArray()].join() }; },
+    dif(a, b) { const d = [], o = []; for (const [k, h] of a.A) if (b.A.get(k) !== h) d.push(k); for (const k of b.A.keys()) if (!a.A.has(k)) d.push(k); for (const k of new Set([...Object.keys(a.O), ...Object.keys(b.O)])) if (a.O[k] !== b.O[k]) o.push(k); let bi = 0; for (const k of a.B.keys()) if (!b.B.has(k)) bi++; let bn = 0; for (const k of b.B.keys()) if (!a.B.has(k)) bn++; return { arboles: d.slice(0, 20), nArb: d.length, otras: o, bibMenos: bi, bibMas: bn, ter: a.ter === b.ter, cam: a.cam === b.cam }; },
+    // la vista tiene exactamente las mallas y vértices del modelo
+    visor() { const R = S.result; let mal = 0; for (const m of R.meshes) { if (m.bib) continue; const q = PV.byMesh.get(m); if (!q) { mal++; continue; } if (!m.arb && !m.arbEd) continue; const a = q.geometry.attributes.position.array; if (a.length !== m.v.length * 3) { mal++; continue; } for (let i = 0; i < m.v.length; i += 3) { const v = m.v[i]; if (Math.fround(v[0]) !== a[i * 3] || Math.fround(v[2]) !== a[i * 3 + 1] || Math.fround(-v[1]) !== a[i * 3 + 2]) { mal++; break; } } } return { mal, sobran: [...PV.byMesh.keys()].filter(m => !R.meshes.includes(m)).length }; },
+    // busca un árbol cerca de (d, lat): f(ficha) → bool
+    buscar(d, lat, f = () => true, rMax = 60) { const F = S.result.bosque, p = edAt(d, lat); let b = null; for (let i = 0; i < F.n; i++) { if ((F.fueraDe && F.fueraDe[i]) || !f(F.fl[i])) continue; const c = Core.arbolCelda(F, F.gx[i], F.gy[i]), q = Math.hypot(c.x - p.x, c.y - p.y); if (q < rMax && (!b || q < b.q)) b = { q, k: F.gx[i] + ',' + F.gy[i], x: c.x, y: c.y, fl: F.fl[i] }; } return b; },
+    // cámara alta y cerca del punto; devuelve el píxel del pie
+    async mirar(x, y, dist = 26, alto = 0) { const h = arbAltura(x, y) + alto, t = v3(x, y, h), q = edNearestD(x, y), p = edAt(q.d), s = Math.hypot(p.x - x, p.y - y) || 1, ux = (p.x - x) / s, uy = (p.y - y) / s; PV.controls.target.copy(t); PV.camera.position.copy(v3(x + ux * dist * 0.35, y + uy * dist * 0.35, h + dist)); PV.controls.update(); PV.invalidate(3); await new Promise(r => setTimeout(r, 500)); return this.px(x, y, alto); },
+    px(x, y, alto = 0) { const s = edScreen(v3(x, y, arbAltura(x, y) + alto)), r = PV.renderer.domElement.getBoundingClientRect(); return s && [Math.round(r.left + s.x), Math.round(r.top + s.y)]; },
+    entorno() { document.querySelector('#vpGrupos button[data-g="entorno"]').click(); },
+    boton(s) { const b = document.querySelector('#vpParams ' + s); if (!b) throw new Error('sin botón ' + s + ': ' + document.getElementById('vpParams').innerText.slice(0, 200)); b.click(); },
+    num(s, v) { const i = document.querySelector('#vpParams ' + s); if (!i) throw new Error('sin campo ' + s); i.value = String(v); i.dispatchEvent(new Event('change')); },
+    log(re) { return document.querySelector('#log').innerText.split('\n').filter(l => re.test(l)).slice(-6); },
+  };
+})();

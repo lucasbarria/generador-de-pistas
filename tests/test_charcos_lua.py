@@ -37,17 +37,17 @@ CHARCOS = tira(0.75)  # solo bajo las ruedas del lado +Z
 _CACHE = {}
 
 
-def _node(fn, charcos):
-    k = (fn, json.dumps(charcos))
+def _node(fn, charcos, extra='{}'):
+    k = (fn, json.dumps(charcos), extra)
     if k not in _CACHE:
-        js = f"const E=require(process.argv[1]);process.stdout.write(E.{fn}(JSON.parse(process.argv[2]),E.DEF))"
+        js = f"const E=require(process.argv[1]);process.stdout.write(E.{fn}(JSON.parse(process.argv[2]),{{...E.DEF,...{extra}}}))"
         _CACHE[k] = subprocess.run(['node', '-e', js, str(ROOT / 'src' / 'efectos_agua.js'), k[1]],
                                    capture_output=True, text=True, check=True).stdout
     return _CACHE[k]
 
 
-def script(charcos):
-    return _node('script', charcos)
+def script(charcos, fondo_real=False):
+    return _node('script', charcos, '{fondoReal:true}' if fondo_real else '{}')
 
 
 def hash_js(charcos):
@@ -134,13 +134,13 @@ return REG
 
 
 class Pista:
-    def __init__(self, cfg=None, charcos=CHARCOS, store=None, sin_api=False, traza=True):
+    def __init__(self, cfg=None, charcos=CHARCOS, store=None, sin_api=False, traza=True, fondo_real=False):
         self.L = LJ.LuaRuntime(unpack_returned_tuples=True)
         self.store = self.L.table_from(dict(store or {}))  # ac.storage: se copia entre corridas (cada corrida = un LuaRuntime)
         self.REG = self.L.execute(MOCK, self.L.table_from(cfg or {}), self.store, sin_api)
         if traza:
             self.L.execute('M4_TRAZA = {}')
-        self.L.execute(script(charcos))
+        self.L.execute(script(charcos, fondo_real))
         G = self.L.globals()
         self.G, self.script, self.M4, self.SIM = G, G.script, G.M4, G.SIM
 
@@ -348,31 +348,171 @@ def test_pool_de_particulas_con_limite_fijo_y_sin_fugas():
     assert Pista({'cantidad': 2}, traza=False).M4.maxg == 320 and Pista({'cantidad': 0.25}, traza=False).M4.maxg == 40
 
 
-def test_audio_un_golpe_por_auto_no_por_rueda_y_corte_al_salir():
-    ancho = [gen(50 + 0.5 * i, -1 + 0.5 * j, 100.0, 0.4, 0.06) for i in range(9) for j in range(5)]
-    p = Pista(charcos=ancho)
+def _ancho(h=0.06, x0=50, n=9, tipo=1, nivel=100.0):
+    return [gen(x0 + 0.5 * i, -1 + 0.5 * j, nivel, 0.4, h, tipo) for i in range(n) for j in range(5)]
+
+
+def _golpes(p, cat=None):
+    return [e for e in p.eventos() if not e.p.loop and (cat is None or f'agua_{cat}_' in e.p.filename)]
+
+
+def _loops(p, n):
+    return [e for e in p.eventos() if e.p.loop and e.p.filename.endswith(f'agua_{n}.wav')]
+
+
+def test_audio_golpe_por_eje_dos_loops_por_auto_y_corte_al_salir():
+    p = Pista(charcos=_ancho())
+    p.SIM.cameraPosition = p.G.vec3(70, 102, 0)
     loops = [e for e in p.eventos() if e.p.loop]
-    assert len(loops) == 3 and all(e.volume == 0 for e in loops)
-    for k in range(40):
+    assert len(loops) == 6 and all(e.volume == 0 for e in loops), '3 autos × (fina + honda)'
+    for k in range(28):
         p.auto(0, 46 + k * (60 / 3.6) * DT, kmh=60)
         p.paso()
-    golpes = [e for e in p.eventos() if not e.p.loop]
-    assert len(golpes) == 1, 'las 4 ruedas en el agua: un solo golpe'
-    assert re.search(r'/sfx/agua_golpe_[123]\.wav$', golpes[0].p.filename)
-    sonando = [e for e in loops if e.playing]
-    assert len(sonando) == 1 and sonando[0].volume > 0.1
-    for k in range(int(0.3 / DT)):
+    g = _golpes(p)
+    assert len(g) == 2, '4 ruedas en el agua: un golpe del eje delantero y otro del trasero, no uno por rueda'
+    assert all(re.search(r'/sfx/agua_hondo_[1-4]\.wav$', e.p.filename) for e in g) and g[0].p.filename != g[1].p.filename
+    assert g[1].volume < 0.8 * g[0].volume, 'la trasera pasa por agua ya corrida y pegada al primer golpe: más bajo'
+    son = [e for e in loops if e.playing]
+    assert len(son) == 2 and _loops(p, 'honda')[0].volume > 0.2 and _loops(p, 'fina')[0].volume > 0.1
+    for k in range(int(0.75 / DT)):
         p.auto(0, 80 + k * 0.3, kmh=60)
         p.paso()
-    assert not any(e.playing for e in loops), 'el loop se corta antes de 0,3 s fuera del agua'
-    q = Pista(charcos=ancho)
+    assert not any(e.playing for e in loops), 'fuera del agua los loops se cortan'
+    assert len(_golpes(p, 'salida')) == 1, 'al salir de agua honda caen gotas, una sola vez'
+    q = Pista(charcos=_ancho())
     q.SIM.carsCount = 6
     for k in range(30):
         for i in range(6):
             q.auto(i, 47 + k * (40 / 3.6) * DT + 0.2 * i, z=-0.3 + 0.12 * i, kmh=40)
         q.paso()
-        assert len(q.M4.golpes) <= 4
-        assert sum(1 for e in q.eventos() if e.p.loop and e.playing) <= 3
+        assert len(q.M4.golpes) <= 5
+        assert sum(1 for e in q.eventos() if e.p.loop and e.playing) <= 6
+
+
+def _nivel(kmh, h, charcos=None, z=0.0, **kw):
+    """volumen máximo de cada loop y del primer golpe en una pasada recta"""
+    p = Pista(charcos=charcos or _ancho(h, n=60), **kw)
+    v, x, f, hd = kmh / 3.6, 46.0, 0, 0
+    while x < 86:
+        p.auto(0, x, z, kmh=kmh)
+        p.paso(dibujar=False)
+        f, hd = max(f, _loops(p, 'fina')[0].volume), max(hd, _loops(p, 'honda')[0].volume)
+        x += v * DT
+    g = _golpes(p, 'leve') + _golpes(p, 'hondo')
+    return f, hd, (g[0].volume if g else 0), p
+
+
+def test_audio_leve_y_hondo_son_sonidos_distintos():
+    f1, h1, g1, p1 = _nivel(60, 0.008)
+    f2, h2, g2, p2 = _nivel(60, 0.10)
+    assert h1 == 0 and f1 > 0.2, 'pocos milímetros: sólo chispeo'
+    assert h2 > f2 and h2 > 0.4, 'agua honda: manda el cuerpo grave'
+    assert _golpes(p1, 'leve') and not _golpes(p1, 'hondo') and not _golpes(p1, 'salida')
+    assert _golpes(p2, 'hondo') and not _golpes(p2, 'leve')
+    assert g2 > 2 * g1 > 0
+
+
+def test_audio_sube_con_velocidad_ruedas_y_hondura_con_tope():
+    r = [_nivel(k, 0.06)[:3] for k in (10, 30, 60, 100, 200)]
+    for j in range(2):
+        assert all(b[j] >= a[j] * 0.8 for a, b in zip(r, r[1:])), r
+    assert r[0][1] < 0.45 * r[2][1] and r[0][2] < 0.35 * r[2][2], ('despacio, casi nada', r)
+    assert all(x[0] ** 2 + x[1] ** 2 < 1.45 and x[2] < 1.6 for x in r), ('suma acotada', r)
+    una = [gen(50 + 0.5 * i, 0.75, 100.0, 0.3, 0.06) for i in range(60)]
+    f1, h1, g1, _ = _nivel(60, 0.06, una)
+    f4, h4, g4, _ = _nivel(60, 0.06)
+    assert h1 < h4 < 2 * h1 and g1 < g4 < 2 * g1, 'dos ruedas de un lado suenan menos que cuatro, sin sumar volúmenes'
+
+
+def test_audio_nada_con_piso_solo_humedo_ni_en_el_aire_ni_parado():
+    p = Pista(charcos=[gen(500, 500, 100, 0.3, 0.05)])
+    for k in range(90):
+        p.auto(0, 40 + k * (80 / 3.6) * DT, kmh=80)
+        for w in range(4):
+            p.G.CARS[0].wheels[w].waterThickness = 0.004
+        p.paso()
+    assert len(p.traza()) > 0, 'la película de lluvia de RainFX salpica'
+    assert not any(e.playing or e.starts for e in p.eventos()), 'pero no hay sonido de charco sobre piso sólo húmedo'
+    a = Pista(charcos=_ancho())
+    for k in range(60):
+        a.auto(0, 46 + k * (80 / 3.6) * DT, kmh=80)
+        for w in range(4):
+            W = a.G.CARS[0].wheels[w]
+            W.position.y = 100.0 + 0.3 + 0.35  # salto: el rayo de AC toca el charco 35 cm más abajo de la rueda
+        a.paso()
+    assert a.traza() == [] and not any(e.starts for e in a.eventos()) and a.M4.nc() == 0, 'en el aire no hay contacto'
+    q = Pista(charcos=_ancho())
+    for _ in range(90):
+        q.auto(0, 52.0, kmh=0)
+        q.paso()
+    assert not any(e.starts for e in q.eventos()), 'parado en el charco: silencio'
+
+
+def test_audio_charco_largo_no_repite_golpe_y_fila_de_charquitos_no_ametralla():
+    largo = _ancho(0.05, n=240)
+    p = Pista(charcos=largo)
+    vols = []
+    for k in range(int(5 / DT)):
+        p.auto(0, 48 + k * (60 / 3.6) * DT, kmh=60)
+        p.paso(dibujar=False)
+        if k > 60:
+            vols.append(_loops(p, 'honda')[0].volume)
+    assert len(_golpes(p)) == 2, 'charco de 120 m: sólo los golpes de entrada'
+    m = sum(vols) / len(vols)
+    assert max(vols) > 1.12 * m > 0 and min(vols) < 0.9 * m, 'el paso largo respira, no es un tono parejo'
+    assert _loops(p, 'honda')[0].starts == 1
+    fila = [c for i in range(16) for c in [gen(50 + 3 * i, z, 100.0, 0.15, 0.012, 2) for z in (-0.75, 0.75)]]
+    q = Pista(charcos=fila)
+    q.pasada(70, x0=46, x1=100)
+    g = _golpes(q)
+    dur = 48 / (70 / 3.6)
+    assert 3 <= len(g) <= dur / 0.1 + 1, len(g)
+    assert g[-1].volume < 0.75 * g[0].volume, 'golpes seguidos: cada vez más bajos'
+    nom = [e.p.filename for e in g]
+    assert all(a != b for a, b in zip(nom, nom[1:])), 'nunca la misma variante dos veces seguidas'
+    assert len({round(e.pitch, 4) for e in g}) == len(g), 'tono distinto en cada golpe'
+
+
+def test_hondura_real_en_el_punto_de_contacto():
+    """pozo (tipo 4, lámina visual): lo que cuenta es nivel − altura del contacto, no la hondura máxima declarada"""
+    ch = _ancho(0.12, tipo=4)
+    def corre(y, **kw):
+        p = Pista(charcos=ch, **kw)
+        x = 46.0
+        while x < 53:
+            p.auto(0, x, kmh=60)
+            for w in range(4):
+                p.G.CARS[0].wheels[w].contactPoint.y, p.G.CARS[0].wheels[w].position.y = y, y + 0.3
+            p.paso(dibujar=False)
+            x += 60 / 3.6 * DT
+        return p
+    hondo, orilla, seco = corre(99.90), corre(99.99, fondo_real=True), corre(100.02)
+    assert _golpes(hondo, 'hondo') and _loops(hondo, 'honda')[0].volume > 0.3
+    assert _golpes(orilla, 'leve') and not _golpes(orilla, 'hondo') and _loops(orilla, 'honda')[0].volume == 0, 'orilla del mismo charco: 1 cm de agua'
+    assert not _golpes(seco) and seco.traza() == [], 'la rueda pasa por arriba del nivel del agua: seca'
+    f = hondo.M4.honduraReal
+    assert f(4, 100, 99.9, 0.12) == pytest.approx(0.1) and f(1, 100, 99.9, 0.12) is None and f(2, 100, 99.99, 0.01) is None
+    assert f(2, 100, 100.02, 0.01) == 0 and f(2, 100, 100.002, 0.01) is None, 'huella: el agua quedó enterrada bajo el piso → seca (antes salpicaba y sonaba igual)'
+    assert f(4, 100, 100.004, 0.12) is None and f(4, 100, 99.985, 0.12) is None, 'charco a mano de un proyecto viejo (lámina física): hondura declarada'
+    n = Pista(charcos=ch, fondo_real=True).M4.honduraReal
+    assert n(2, 100, 99.99, 0.01) == pytest.approx(0.01) and n(4, 100, 100.004, 0.12) == 0 and n(1, 100, 99.9, 0.1) is None
+
+
+def test_audio_sigue_al_auto_y_diagnostico_de_validacion():
+    p = Pista({'diagHz': 30}, charcos=_ancho())
+    for k in range(40):
+        p.auto(0, 46 + k * (72 / 3.6) * DT, kmh=72)
+        p.paso(dibujar=False)
+    g = _golpes(p)[0]
+    assert abs(g.pos.x - p.G.CARS[0].position.x) < 3, 'el golpe viaja con el auto (antes quedaba atrás)'
+    D = json.loads(p.REG.mmf.texto)
+    assert p.G.SIM and D['t'] > 40 * DT - 2 / 30 and D['audio']['total'] == 2 and D['audio']['honda'] > 0
+    u = D['audio']['ultimos'][-1]
+    assert u['cat'] == 'hondo' and u['n'] == 1 and u['v'] == pytest.approx(20, abs=0.1) and u['h'] == pytest.approx(0.06, abs=0.01)
+    for k in range(int(3 / DT)):
+        p.auto(0, 200, kmh=0)
+        p.paso(dibujar=False)
+    assert all(e.disposed for e in _golpes(p)) and len(p.M4.golpes) == 0, 'los golpes terminados se liberan'
 
 
 def test_diagnostico_en_memoria_compartida():
@@ -635,3 +775,21 @@ def test_vis_demo_sin_herencia_y_en_marcha_relativo_al_auto_atras_y_afuera():
             assert rx * lx + rz * lz < -0.5 * v, 'hacia atrás del auto'
             assert rx * nx + rz * nz > 0, 'al lado de la rueda (afuera)'
             assert (g.vx * lx + g.vz * lz) < 0.31 * v, 'hereda a lo sumo 0,3 de la velocidad del auto'
+
+
+def test_tabla_grande_de_charcos_carga_en_luajit():
+    """pista larga con lluvia: la tabla de puntos (90 000 números) carga y la herramienta de auditoría la lee entera"""
+    n = 15000
+    src = subprocess.run(['node', '-e', f"const E=require(process.argv[1]);const c=[];for(let i=0;i<{n};i++)c.push([4,1000+i*0.37,i*0.53,100+i*0.0013,0.15,0.02+(i%97)*0.001]);process.stdout.write(E.script(c,E.DEF))", str(ROOT / 'src' / 'efectos_agua.js')],
+                         capture_output=True, text=True, check=True).stdout
+    L = LJ.LuaRuntime(unpack_returned_tuples=True)
+    L.execute(MOCK, L.table_from({}), L.table_from({}), False)
+    L.execute(src)
+    assert L.eval('M4 ~= nil')
+    assert L.eval('M4.honduraReal(4, 100, 99.9, 0.12)') is not None
+    import sys
+    sys.path.insert(0, str(ROOT / 'tools' / 'phase41'))
+    from kn5_fisica import charcos_de
+    D = charcos_de(src)
+    assert D.shape == (n, 6) and D[-1][1] == pytest.approx(1000 + (n - 1) * 0.37, abs=0.01)
+    assert charcos_de(script(CHARCOS)).shape == (9, 6)

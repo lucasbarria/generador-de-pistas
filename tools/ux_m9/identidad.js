@@ -1,0 +1,17 @@
+// UX M9: ¿la pantalla nueva cambia lo que se genera? Abre los mismos proyectos en dos index.html (antes y después) y compara, bit a bit, el
+// eje, el terreno, todas las mallas (vértices, UV, caras, material) y la configuración que recibe el motor (opt()). Terreno sintético, sin red.
+// Uso: flock /tmp/chrome.lock node tools/ux_m9/identidad.js <antes.html> <despues.html> <salida.json> [proyecto.pista.json …]
+'use strict';
+const fs = require('fs'), path = require('path'); const { pagina } = require('./pagina.js'), { proyecto } = require('../m8/fixtures.js');
+const HUELLA = `const hex = async b => [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].map(x => x.toString(16).padStart(2, '0')).join('').slice(0, 20), txt = s => new TextEncoder().encode(s).buffer;
+const R = S.result, H = {}, nums = m => { const A = new Float64Array(m.v.length * 3 + (m.uv ? m.uv.length * 2 : 0) + m.f.length * 3); let j = 0; for (const v of m.v) { A[j++] = v[0]; A[j++] = v[1]; A[j++] = v[2]; } if (m.uv) for (const u of m.uv) { A[j++] = u[0]; A[j++] = u[1]; } for (const f of m.f) { A[j++] = f[0]; A[j++] = f[1]; A[j++] = f[2]; } return A; };
+H.eje = await hex(Float64Array.from([].concat(...R.res.C, [...R.res.hs], [...R.res.W])).buffer); H.terreno = await hex(Float64Array.from(R.ter.H).buffer); const L = []; let nv = 0; for (const m of R.meshes) { nv += m.v.length; L.push(m.name + ':' + m.mat + ':' + await hex(nums(m).buffer)); }
+H.mallas = await hex(txt(L.join())); H.nMallas = L.length; H.vertices = nv; H.config = await hex(txt(JSON.stringify(opt()))); H.arq = S.arq; H.km = R.length; const TX = []; for (const k of Object.keys(TEX).filter(k => /^(rs_|mk_|sb_|tc_)/.test(k)).sort()) { const c = TEX[k]; if (c && c.getContext && c.width > 1) TX.push(k + await hex(c.getContext('2d').getImageData(0, 0, c.width, c.height).data.buffer.slice(0))); } H.texturas = await hex(txt(TX.join())); H.nTex = TX.length; return H;`;
+(async () => {
+  const [antes, despues, salida, ...arch] = process.argv.slice(2), F = n => JSON.parse(fs.readFileSync(path.join(__dirname, '../../tests/fixtures', n), 'utf8'));
+  const P = arch.length ? arch.map(a => [path.basename(a), JSON.parse(fs.readFileSync(a, 'utf8'))]) : [['sintetico_mixto_0,5km', proyecto({ tipo: 'mixto', km: 0.5 })], ['sintetico_mixto_0,5km_arq2', { ...proyecto({ tipo: 'mixto', km: 0.5 }), arquitectura: 2, patrones: 2, semillaArboles: 1, ladosIndep: 1 }], ['m3_superficies_barro24', F('m3_superficies_barro24.pista.json')], ['proyecto_legado_pisos', F('proyecto_legado_pisos.pista.json')]];
+  const R = fs.existsSync(salida) ? JSON.parse(fs.readFileSync(salida, 'utf8')) : {}; // reanudable
+  for (const [cual, html] of [['antes', antes], ['despues', despues]]) for (const [n, p] of P) { R[n] = R[n] || {}; if (R[n][cual]) continue; const W = await pagina({ html });
+    try { R[n][cual] = await W.ev(`await loadProject(${JSON.stringify(p)}); await generate(); ${HUELLA}`); if (cual === 'despues') R[n].guardado = await W.ev(`const st = projectState(); return JSON.stringify(st.pick) === ${JSON.stringify(JSON.stringify(p.pick || {}))}`); } catch (e) { R[n][cual] = { error: String(e.message).slice(0, 300) }; } finally { await W.cerrar(); }
+    if (R[n].antes && R[n].despues) R[n].identico = !R[n].antes.error && JSON.stringify(R[n].antes) === JSON.stringify(R[n].despues); fs.writeFileSync(salida, JSON.stringify(R, null, 1)); console.log(n, cual, JSON.stringify(R[n][cual]), R[n].identico); }
+})();

@@ -52,6 +52,15 @@ const po = new Int32Array(N).fill(-1), order = new Uint32Array(N); let np = 0;
 const pc = new Uint32Array(N + 1); for (let v = 0; v < N; v++) if (po[v] >= 0) for (let e = first[v]; e < first[v + 1]; e++) { if (edges[e * EF + eT] === WEAK) continue; const w = to(e); if (po[w] >= 0) pc[w + 1]++; }
 for (let i = 0; i < N; i++) pc[i + 1] += pc[i];
 const pr = new Uint32Array(pc[N]), pf = pc.slice(0, N); for (let v = 0; v < N; v++) if (po[v] >= 0) for (let e = first[v]; e < first[v + 1]; e++) { if (edges[e * EF + eT] === WEAK) continue; const w = to(e); if (po[w] >= 0) pr[pf[w]++] = v; }
+// --marca texto: los objetos con una propiedad cuyo nombre empieza así (tools/m8c6/reabrir.js --vaciar-viejo) y hasta 6 caminos cortos
+// distintos desde la raíz (retenedor directo distinto en cada uno). No arma los dominadores.
+if (o.marca) { const dist = new Int32Array(N).fill(-1), padre = new Int32Array(N).fill(-1), cola = new Uint32Array(N); let qi = 0, qf = 1; dist[0] = 0;
+  while (qi < qf) { const v = cola[qi++]; for (let e = first[v]; e < first[v + 1]; e++) { if (edges[e * EF + eT] === WEAK) continue; const w = to(e); if (dist[w] < 0) { dist[w] = dist[v] + 1; padre[w] = e; cola[qf++] = w; } } }
+  const duenio = e => { let a = 0, b = N; while (b - a > 1) { const m = (a + b) >> 1; if (first[m] <= e) a = m; else b = m; } while (first[a] === first[a + 1]) a--; return a; };
+  const nomb = v => `${tipo(v)}:${String(nom(v)).slice(0, 60)}`, ruta = v => { const L = []; let x = v; while (x && L.length < 40) { const e = padre[x], p = duenio(e); L.push(`.${edgeName(e)} → ${nomb(x)}`); x = p; } return L.reverse().join('\n      '); };
+  for (let v = 0; v < N; v++) for (let e = first[v]; e < first[v + 1]; e++) if (ET[edges[e * EF + eT]] === 'property' && String(edgeName(e)).startsWith(o.marca)) { console.log(`\n${edgeName(e)} en ${nomb(v)} (nodo ${v})`); const R0 = [];
+    for (let k = pc[v]; k < pc[v + 1]; k++) if (dist[pr[k]] >= 0) R0.push(pr[k]); R0.sort((x, y) => dist[x] - dist[y]); for (const p of [...new Set(R0)].slice(0, 6)) { let en = '?'; for (let q = first[p]; q < first[p + 1]; q++) if (to(q) === v && edges[q * EF + eT] !== WEAK) { en = edgeName(q); break; } console.log(`    por .${en} de ${nomb(p)}:\n      ${ruta(p)}`); } }
+  process.exit(0); }
 // ---- dominadores (en números de post-orden) ----
 const idom = new Int32Array(np).fill(-1), R = np - 1; idom[R] = R;
 for (let cambio = true, vuelta = 0; cambio; vuelta++) { cambio = false;

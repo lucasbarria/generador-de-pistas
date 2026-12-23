@@ -5,9 +5,10 @@
 // únicamente alrededor de la zona editada. El perfil del panel y el de la vista 3D muestran lo mismo.
 
 var ED = { prec: 0.01, cpSel: null, cpSpacing: 10, cpInterp: 'pchip', rasType: 'cresta', tool: 'height', active: null, undo: [], redo: [], drag: null, pending: false, gz: [], hover: null, anchor: null, keys: new Set(), commitT: null };
-const ED_KIND = { floor: 'piso', barrier: 'barr', struct: 'estr', place: 'place', profile: 'profile', rasante: 'rasante', height: 'raise', bank: 'bank', jump: 'jump', bump: 'bump', pothole: 'pothole', cattle: 'cattle', width: 'width', curve: 'shape', smooth: 'smooth', ruts: 'ruts' };
+const ED_KIND = { floor: 'piso', barrier: 'barr', struct: 'estr', place: 'place', profile: 'profile', rasante: 'rasante', height: 'raise', bank: 'bank', jump: 'jump', bump: 'bump', pothole: 'pothole', cattle: 'cattle', width: 'width', curve: 'shape', smooth: 'smooth', ruts: 'ruts', serr: 'serr', terreno: 'terreno' };
 const ED_TOOLS = [
   ['place', '🏠 Objetos y árboles', 'Poné árboles (de a uno o con pincel), casas, personas, piedras, puentes y lagos donde quieras. La goma borra.'],
+  ['terreno', '⛰ Terreno', 'Pincel de terreno: subir, bajar, suavizar o aplanar el campo al costado del camino, con el mouse o con números. El camino queda protegido.'],
   ['profile', '📈 Puntos de control', 'Altimetría por puntos: cada punto se edita solo (altura al centímetro, pendiente de entrada y salida, bloqueo). Entre dos extremos fijos: recta, suavizar, cresta o valle.'],
   ['rasante', '⛰ Rasante', 'Cresta, valle, compresión, depresión u ondulaciones con aproximación, zona superior y salida configurables.'],
   ['height', '⇕ Altura / pendiente', 'Punto: subir o bajar. Tramo: manijas al inicio y al final para armar la pendiente; las naranjas alargan la transición.'],
@@ -23,6 +24,7 @@ const ED_TOOLS = [
   ['barrier', '🚧 Barrera', 'Guardarraíl, muro o alambrado pegado al borde del camino, con choque en Assetto Corsa. Elegí el tramo (clic y Shift+clic), el tipo y el lado, y apretá Crear.'],
   ['struct', '🌉 Puente / túnel', 'Puente: tablero recto entre las dos puntas del tramo y terreno cavado abajo (se termina al Generar). Túnel: tubo de hormigón con portales y tierra arriba.'],
   ['ruts', '〰 Huellones', 'Huellas hundidas de las ruedas (ripio blando o barro): elegí el tramo con las manijas de inicio y final; profundidad, ancho de cada huella, separación, irregularidad y transición en las puntas. Siguen la trayectoria de las ruedas (en curva se abren hacia afuera).'],
+  ['serr', '≋ Serrucho', 'Serrucho (calaminas): ondas cortas a lo ancho del camino. Creá uno en el tramo elegido o tocá un serrucho automático para cambiarle amplitud, separación, largo y lado, quitarlo o restaurarlo.'],
 ];
 // parámetros editables con número (clave, nombre, unidad, paso, mín, máx)
 const ED_PARAMS = {
@@ -43,6 +45,7 @@ const ED_PARAMS = {
   barr: () => [['d0', 'Desde', 'm', 1], ['d1', 'Hasta', 'm', 1], ['off', 'Distancia al borde', 'm', 0.1, 0, 4]],
   estr: e => e.tipo === 'puente' ? [['d0', 'Desde', 'm', 1], ['d1', 'Hasta', 'm', 1], ['prof', 'Profundidad del cauce', 'm', 0.5, 1, 30]] : [['d0', 'Desde', 'm', 1], ['d1', 'Hasta', 'm', 1]],
   ruts: e => (e && e.lado ? L => L.filter(q => q[0] !== 'sep').flatMap(q => q[0] === 'rw' ? [q, ...edLatParams(e)] : [q]) : L => L)([['D', 'Profundidad', 'm', 0.01, 0.02, 0.4], ['rw', 'Ancho de cada huella', 'm', 0.01, 0.12, 0.45], ['sep', 'Separación entre huellas (centro a centro)', 'm', 0.02, 1.1, 2.0], ['k', 'Intensidad (× profundidad; 1 = normal)', '', 0.1, 0, 2], ['irr', 'Irregularidad (0 pareja · 1 muy despareja)', '', 0.05, 0, 1], ['ramp', 'Transición en las puntas', 'm', 1, 1, 60], ['d0', 'Desde', 'm', 1], ['d1', 'Hasta', 'm', 1]]),
+  serr: e => serrParams(e), // UX M4
   rasante: e => e.type === 'ondulacion' ? [['h', 'Amplitud', 'm', 0.01, -3, 3], ['n', 'Cantidad de ondas', '', 1, 1, 60], ['wl', 'Largo de cada onda', 'm', 0.5, 2, 200], ['d', 'Centro en', 'm', 1]]
     : [['h', e.h >= 0 ? 'Altura' : 'Profundidad (−)', 'm', 0.01, -20, 20], ['lenIn', 'Aproximación', 'm', 1, 1, 400], ['top', 'Zona superior', 'm', 0.5, 0, 300], ['lenOut', 'Salida', 'm', 1, 1, 400],
       ['pIn', 'Forma de entrada (0,5 temprana · 3 tardía)', '', 0.1, 0.5, 3], ['pOut', 'Forma de salida', '', 0.1, 0.5, 3], ['round', 'Zona superior: 0 plana · 1 redonda', '', 0.05, 0, 1], ['d', 'Centro en', 'm', 1]],
@@ -50,8 +53,8 @@ const ED_PARAMS = {
 
 // ===== UX M2 (22/12/2026): lado de lomos, baches y huellones (src/lateral.js). Un solo dato por edición: lado 'L' | 'R' (sin lado = todo el
 // camino, como siempre). Con lado aparecen los valores laterales; nada de esto se muestra si el motor no lo aplica. =====
-const ED_LADO_KINDS = new Set(['bump', 'pothole', 'ruts']);
-function edLatParams(e) { if (!e || !(e.lado === 'L' || e.lado === 'R')) return []; const R = LATERAL.RANGO;
+const ED_LADO_KINDS = new Set(['bump', 'pothole', 'ruts', 'serr' /* UX M4 */]);
+function edLatParams(e) { if (!e || e.kind === 'serr' || !(e.lado === 'L' || e.lado === 'R')) return []; const R = LATERAL.RANGO;
   return e.kind === 'ruts' ? [['lat', 'Centro de la huella, desde el medio del camino', 'm', 0.05, 0, R.lat[1]]]
     : [['w', 'Ancho', 'm', 0.1, R.w[0], R.w[1]], ['lat', 'Centro, desde el medio del camino', 'm', 0.1, 0, R.lat[1]], ['rot', 'Giro', '°', 5, R.rot[0], R.rot[1]]]; }
 // valor que se ve en el panel (lat siempre en positivo, hacia el lado elegido; sin dato: lo que usa el motor)
@@ -134,7 +137,7 @@ function edElegir(e) { ED.active = e || null; ED.elegido = e && edToolDe(e.kind)
 const edDelClic = e => !(e.lado && ED.clicLado && e.lado !== ED.clicLado);
 function edTarget() {
   { const el = edElegido(); if (el) return el; }
-  const kind = ED_KIND[ED.tool]; if (kind === 'place' || !S.sel) return null;
+  const kind = ED_KIND[ED.tool]; if (kind === 'place' || kind === 'terreno' /* UX M3 */ || !S.sel) return null;
   if (ED.active && ED.active.kind === kind && S.edits.includes(ED.active)) return ED.active;
   const s = S.sel, pt = s.d1 - s.d0 < 1;
   if (kind === 'raise') return S.edits.find(e => e.kind === 'raise' && (pt ? e.d1 - e.d0 < 1 && Math.abs(e.d0 - s.d0) < 1.5 : Math.abs(e.d0 - s.d0) < 1.5 && Math.abs(e.d1 - s.d1) < 1.5)) || null;
@@ -142,7 +145,7 @@ function edTarget() {
   if (kind === 'bank' || kind === 'width' || kind === 'smooth' || kind === 'ruts') { const q = edSecSel(); return S.edits.find(e => e.kind === kind && edDelClic(e) && Math.abs(e.d0 - q.d0) < 1.5 && Math.abs(e.d1 - q.d1) < 1.5) || null; }
   if (kind === 'shape') return null;
   const c = (s.d0 + s.d1) / 2;
-  if (kind === 'profile') { for (let k = S.edits.length - 1; k >= 0; k--) { const e = S.edits[k]; if (e.kind === 'profile' && c >= e.pts[0].d && c <= e.pts[e.pts.length - 1].d) return e; } return null; } return S.edits.find(e => e.kind === kind && edDelClic(e) && c >= edExtent(e)[0] && c <= edExtent(e)[1]) || null;
+  if (kind === 'profile') { for (let k = S.edits.length - 1; k >= 0; k--) { const e = S.edits[k]; if (e.kind === 'profile' && c >= e.pts[0].d && c <= e.pts[e.pts.length - 1].d) return e; } return null; } return S.edits.find(e => e.kind === kind && !e.off /* UX M4 */ && edDelClic(e) && c >= edExtent(e)[0] && c <= edExtent(e)[1]) || null;
 }
 function edMake(kind) {
   const s = S.sel, c = (s.d0 + s.d1) / 2, r = edR();
@@ -156,6 +159,7 @@ function edMake(kind) {
     if (tipo === 'puente') { const h = d => edAt(d).hs; S.edits.push({ kind: 'raise', d0: q.d0, d1: q.d1, h: 0, h1: +(h(q.d1) - h(q.d0)).toFixed(3), lv: 2, f0: 0, f1: 0, puente: true }); }
     return e; }
   if (kind === 'ruts') { const q = edSecSel(); return typeof HUE !== 'undefined' ? HUE.nuevoManual(S.huellones, q.d0, q.d1) : { kind, ...q, D: 0.14, rw: 0.23, sep: 1.56, irr: 0.4, ramp: Math.min(15, (q.d1 - q.d0) / 3) }; } // M3-HUE: con los «Valores para los nuevos» del panel
+  if (kind === 'serr') { const q = edSecSel(); return SERRUCHO.nuevo(q.d0, q.d1); } // UX M4
   if (kind === 'jump') return { kind, d: c, h: 1.2, len: 24, land: 8, ...(ED.saltoForma ? { forma: ED.saltoForma } : {}) }; // sin forma elegida: loma (por defecto)
   if (kind === 'bump') return { kind, d: c, h: 0.5, len: 10 };
   if (kind === 'pothole') return { kind, d: c, h: 0.3, len: 6 };
@@ -201,7 +205,7 @@ function edProfOp(op, amp) {
 function edEnsure() { let e = edTarget(); if (!e) { e = edConLado(edMake(ED_KIND[ED.tool])); if (e) S.edits.push(e); } if (e) ED.active = e; return e; }
 
 // ---------- deshacer ----------
-const edSnap = () => JSON.stringify({ e: S.edits, p: S.placed, ...(S.huellones ? { h: S.huellones } : {}) }); // M3-HUE: los ajustes de huellones automáticos también se deshacen
+const edSnap = () => JSON.stringify({ e: S.edits, p: S.placed, ...(S.huellones ? { h: S.huellones } : {}), ...(S.pincelTerreno ? { t: S.pincelTerreno } : {}) /* UX M3 */, ...(S.arbolesEd ? { a: S.arbolesEd } : {}) /* UX M5 */ }); // M3-HUE: los ajustes de huellones automáticos también se deshacen
 /* M1 (22/12/2026, aprobación UX M8 §3): HISTORIAL POR OPERACIÓN LÓGICA, independiente de OK / Cancelar.
    - Cada operación (un arrastre completo, un botón, un selector, una serie de cambios del mismo número) es UN comando: edPushUndo guarda
      el estado de antes. Cambios seguidos del mismo campo de la misma edición (menos de ED_FUSION_MS entre uno y otro, o con el campo todavía
@@ -233,9 +237,9 @@ const edPending = () => !!ED.session && ED.session.base !== edSnap();
 const edEnCurso = () => !!(ED.drag || ED.numPend || (typeof OB !== 'undefined' && OB && typeof OB.active === 'function' && OB.active()));
 // M1: lo que va al archivo y al autoguardado (projectState): { e, p, h }
 function edEstadoGuardable() {
-  let st = { e: S.edits, p: S.placed, h: S.huellones };
+  let st = { e: S.edits, p: S.placed, h: S.huellones, t: S.pincelTerreno, a: S.arbolesEd };
   if (edEnCurso() && ED.undo.length) { try { st = JSON.parse(ED.undo[ED.undo.length - 1]); } catch (err) { console.warn('M1 estado guardable', err); } }
-  return { e: (st.e || []).filter(edValida), p: st.p || [], h: st.h || null };
+  return { e: (st.e || []).filter(edValida), p: st.p || [], h: st.h || null, t: st.t || null, a: st.a || null };
 }
 // M1: fin de una operación (consolidación): sin datos inválidos nuevos; autoguardado
 function edFinOperacion() {
@@ -247,19 +251,22 @@ function edFinOperacion() {
 }
 let edAutoT = 0; function edAutoguardarPronto() { clearTimeout(edAutoT); edAutoT = setTimeout(() => { if (edEnCurso()) { edAutoguardarPronto(); return; } if (typeof saveAutoNow === 'function') saveAutoNow(); }, 800); }
 function edRestore(snap) {
+  const arbZ = () => JSON.stringify([S.arbolesEd || null, S.placed.filter(o => o.k === 'clear')]), arb0 = arbZ(); // UX M5: cambios de árboles y zonas de la goma
   const st = JSON.parse(snap), lakesBefore = S.placed.filter(o => o.k === 'lake');
   const sameEdits = JSON.stringify(st.e) === JSON.stringify(S.edits) && JSON.stringify(st.h || null) === JSON.stringify(S.huellones || null);
   const iSel = ED.elegido ? S.edits.indexOf(ED.elegido) : -1, kSel = ED.elegido ? ED.elegido.kind : null; // M1: la selección sigue al mismo elemento
   ED.opAbierta = false; ED.ultCmd = null; clearTimeout(ED.commitT); ED.numPend = false; ED.previaE0 = null; if (typeof edPreviaFin === 'function') edPreviaFin();
-  S.edits = st.e; S.placed = st.p || []; S.huellones = st.h || null; ED.active = null; ED.elegido = null; if (OB.sel && !S.placed.includes(OB.sel)) OB.sel = null;
+  S.edits = st.e; S.placed = st.p || []; S.huellones = st.h || null; const terr = JSON.stringify(st.t || null) !== JSON.stringify(S.pincelTerreno || null); S.pincelTerreno = st.t || null; /* UX M3 */ if (terr && typeof pincelCancelar === 'function') pincelCancelar(); ED.active = null; ED.elegido = null; if (OB.sel && !S.placed.includes(OB.sel)) OB.sel = null;
+  S.arbolesEd = st.a || null; if (typeof arbMovCancelar === 'function') arbMovCancelar(); const arb = arb0 !== arbZ(); /* UX M5 */
   if (iSel >= 0 && S.edits[iSel] && S.edits[iSel].kind === kSel) { ED.elegido = ED.active = S.edits[iSel]; }
-  if (!sameEdits) editsChanged();
+  if (!sameEdits) editsChanged(); else if (terr) { liveCommit(); if (typeof pincelPanel === 'function') pincelPanel(); } // UX M3: solo el terreno tocado
+  if (arb && typeof arbAplicar === 'function') { ARB.msg = ''; arbAplicar(); } // UX M5
   const lakes = [...lakesBefore, ...S.placed.filter(o => o.k === 'lake')];
   if (lakes.length && S.base) obLakeCommit(lakes.map(o => obXY(o).concat([o.r]))); else obRefresh();
   obPanel();
 }
 function edUndo(redo) {
-  const from = redo ? ED.redo : ED.undo, to = redo ? ED.undo : ED.redo; if (!from.length || ED.drag) return; // M1: en medio de un arrastre no
+  const from = redo ? ED.redo : ED.undo, to = redo ? ED.undo : ED.redo; if (!from.length || ED.drag || (typeof PT !== 'undefined' && PT.trazo)) return; // M1: en medio de un arrastre no
   const snap = edSnap(); if (!ED.session) ED.session = { base: snap, t: Date.now(), n0: ED.undo.length }; // M1: deshacer después de OK vuelve a dejar algo sin confirmar
   to.push(snap); edRestore(from.pop()); edBar(); edAutoguardarPronto();
 }
@@ -282,7 +289,7 @@ function edCancel() {
   log('Cambios descartados: el tramo quedó como estaba (↶ deshace «Cancelar»).'); edBar(); if (dirty) edAutoguardarPronto();
 }
 // M1: «Volver al último guardado»: el estado del último archivo guardado o abierto (o de la generación). Deshacible.
-function edMarcarGuardado(st) { ED.puntoGuardado = st ? JSON.stringify({ e: st.edits || [], p: st.placed || [], ...(st.huellones ? { h: st.huellones } : {}) }) : edSnap(); }
+function edMarcarGuardado(st) { ED.puntoGuardado = st ? JSON.stringify({ e: st.edits || [], p: st.placed || [], ...(st.huellones ? { h: st.huellones } : {}), ...(st.pincelTerreno ? { t: st.pincelTerreno } : {}), ...(st.arboles ? { a: st.arboles } : {}) }) : edSnap(); }
 function edVolverAlGuardado() {
   const b = ED.puntoGuardado; if (b == null || b === edSnap()) return false;
   ED.opAbierta = false; ED.undo.push(edSnap()); if (ED.undo.length > 200) ED.undo.shift(); ED.redo = []; if (!ED.session) ED.session = { base: b, t: Date.now(), n0: ED.undo.length };
@@ -291,6 +298,8 @@ function edVolverAlGuardado() {
 // descripción de cada operación del historial (comparando el estado antes y después)
 function edOpLabel(a, b) {
   const A = JSON.parse(a), B = JSON.parse(b), ea = A.e || [], eb = B.e || [], txt = e => editTxtPlano(e);
+  if ((A.t || B.t) && typeof pincelEtiqueta === 'function') { const t = pincelEtiqueta(A.t, B.t); if (t) return t; } // UX M3
+  if ((A.a || B.a) && typeof ARBED !== 'undefined') { const t = ARBED.etiqueta(A.a, B.a); if (t) return t; } // UX M5
   if (eb.length > ea.length) return 'Nuevo: ' + txt(eb[eb.length - 1]);
   if (eb.length < ea.length) { const gone = ea.find(x => !eb.some(y => JSON.stringify(y) === JSON.stringify(x))); return 'Borrado: ' + (gone ? txt(gone) : 'cambio'); }
   for (let k = 0; k < eb.length; k++) if (JSON.stringify(ea[k]) !== JSON.stringify(eb[k])) return 'Ajuste: ' + txt(eb[k]);
@@ -303,8 +312,8 @@ function edBar() {
   const dirty = edPending(), n = Math.max(0, ED.undo.length - (ED.session && ED.session.n0 || 0)); // M1: los de la sesión (el historial es más largo)
   $('#edUndoB').disabled = !ED.undo.length; $('#edRedoB').disabled = !ED.redo.length;
   $('#edOk').disabled = !ED.session; $('#edCancel').disabled = !ED.session;
-  $('#edState').textContent = ED.session ? (dirty ? `${n} cambio${n === 1 ? '' : 's'} sin confirmar` : 'Sin cambios pendientes') : 'Todo confirmado';
-  bar.classList.toggle('pend', dirty);
+  $('#edState').textContent = ED.session ? (dirty ? (n ? `${n} cambio${n === 1 ? '' : 's'} sin confirmar` : 'Cambios sin confirmar' /* se deshizo algo ya confirmado */) : 'Sin cambios pendientes') : 'Todo confirmado';
+  bar.classList.toggle('pend', dirty); for (const id of ['edOk', 'edCancel', 'edOk2', 'edCancel2']) { const b = $('#' + id); if (b) b.style.display = dirty ? '' : 'none'; } // UX M9: Confirmar y Cancelar, solo con algo sin confirmar
   if ($('#edBar2')) { $('#edUndo2').disabled = $('#edUndoB').disabled; $('#edRedo2').disabled = $('#edRedoB').disabled; $('#edOk2').disabled = $('#edOk').disabled; $('#edCancel2').disabled = $('#edCancel').disabled;
     $('#edState2').textContent = $('#edState').textContent; $('#edState2').style.color = dirty ? '#ffd200' : ''; }
   const h = $('#edHist'); if (h) { const L = []; for (let k = 0; k < ED.undo.length; k++) L.push(edOpLabel(ED.undo[k], ED.undo[k + 1] || edSnap()));
@@ -338,17 +347,19 @@ async function liveRouteCalc() {
   const R = S.result, L = S.live, B = S.base; if (!R || !L || R.mode !== 'route') return null;
   if (typeof edPreviaFin === 'function') edPreviaFin(true); // M1: la cuenta nunca lee vértices movidos por una vista previa (el núcleo por rango reusa las mallas vecinas)
   const old = R.res, o = R.o, txt = JSON.stringify(S.edits), copia = JSON.parse(txt);
-  const paso = fn => { const vivo = S.edits; S.edits = copia; try { return fn(); } finally { S.edits = vivo; } };
+  const copiaP = typeof CHARCOS !== 'undefined' && CHARCOS.on() ? JSON.parse(JSON.stringify((S.placed || []).filter(CHARCOS.es))) : null; // PHASE41-B: charcos a mano de este momento
+  const paso = fn => { const vivo = S.edits, vp = S.placed; S.edits = copia; if (copiaP) S.placed = copiaP; try { return fn(); } finally { S.edits = vivo; if (copiaP) S.placed = vp; } };
   const vigente = () => S.result === R && S.live === L && R.res === old;
   const args = paso(() => ({ ...L.routeArgs, ...editFns(o, S.lastTotal, B.closed), cache: L.cache }));
   // M8-C2: arquitectura 2 (proyectos nuevos) → el núcleo rehace solo los bloques tocados (firma por estación + lo que cambió en la app)
   // las mallas del camino que están en el visor (ya pasadas por sideToTerrain): esas son las que quedan en los bloques que no se rehacen
-  let prevM = null; if (old && old.arq === 2 && old.arq2 && args.arq === 2) { prevM = R.meshes.filter(m => m.route && !m.cattle); args.rango = { previo: { ...old, meshes: prevM }, sucio: edM8c2Sucios(L, copia), haloCurvas: ED_M8C2.haloCurvas }; }
+  const charR = copiaP ? paso(() => CHARCOS.tramos(old)) : null, charDif = charR ? CHARCOS.distintos(L.charR, charR) : [];
+  let prevM = null; if (old && old.arq === 2 && old.arq2 && args.arq === 2) { prevM = R.meshes.filter(m => m.route && !m.cattle); args.rango = { previo: { ...old, meshes: prevM }, sucio: edM8c2Sucios(L, copia).concat(charDif), haloCurvas: ED_M8C2.haloCurvas }; }
   // ESTABILIDAD-LARGOS: una sola pasada (antes: el perfil entero y, si no alcanzaba, todo el camino de nuevo desde cero). Al
   // llegar al perfil se decide: solo alturas/peralte → se corta ahí; si no, la misma cuenta sigue con las mallas.
   let prof = null, fast = false, secSig = null, corte = false;
   const onPerfil = p => { prof = p; if (ED.rb.again) { corte = true; return false; } // llegó otro pedido: no seguir con esto
-    secSig = edSecSig(copia); fast = !(old.arq === 2) /* M8-C2: en la arquitectura 2 se rehace exacto el bloque (no se mueven vértices a ojo) */ && p.C === old.C && edSame(p.W, old.W, 1e-6) && p.SURF.every((k, i) => k === old.SURF[i]) && secSig === (L.secSig || '[]') && (L.rutSig === undefined || typeof edRutSig !== 'function' || edRutSig(copia) === L.rutSig) && edLatSig(copia) === (L.latSig || '[]') /* UX M2: rehacer las mallas de la calzada */; return !fast; }; // M3-HUE: huellones (a mano, automáticos o barro) cambiados → rehacer la malla
+    secSig = edSecSig(copia); fast = !(old.arq === 2) && !charDif.length /* M8-C2: en la arquitectura 2 se rehace exacto el bloque (no se mueven vértices a ojo) */ && p.C === old.C && edSame(p.W, old.W, 1e-6) && p.SURF.every((k, i) => k === old.SURF[i]) && secSig === (L.secSig || '[]') && (L.rutSig === undefined || typeof edRutSig !== 'function' || edRutSig(copia) === L.rutSig) && edLatSig(copia) === (L.latSig || '[]') /* UX M2: rehacer las mallas de la calzada */; return !fast; }; // M3-HUE: huellones (a mano, automáticos o barro) cambiados → rehacer la malla
   // el resultado guarda cierres sobre las opciones (o) de su cuenta: onPerfil se borra al terminar para que no quede enganchado
   // el camino ANTERIOR (old) de cada resultado nuevo (era una cadena: cada edición retenía todas las anteriores)
   const opc = { ...args, onPerfil }, t0 = performance.now(); let nr;
@@ -360,11 +371,20 @@ async function liveRouteCalc() {
   if (!vigente()) return null; if (corte || ED.rb.again || JSON.stringify(S.edits) !== txt) return 'otra';
   if (!prof) { if (!nr) return null; prof = nr; secSig = edSecSig(copia); fast = false; } // un núcleo sin onPerfil: la cuenta completa sirve igual
   if (nr && nr.arq2 && nr.arq2.rango) ED_M8C2.stats = { ...nr.arq2.rango, ms: Math.round(ED.rb.msUlt) }; // M8-C2: qué bloques se rehicieron
-  return { prof, nr: fast ? null : nr, fast, secSig, ed2: txt, prevM };
+  return { prof, nr: fast ? null : nr, fast, secSig, ed2: txt, prevM, charR: copiaP ? paso(() => CHARCOS.tramos(nr || old)) : null, charDif };
 }
 // UX M2: lomos y baches de un lado (los huellones de un lado van en edRutSig)
 const edLatSig = E => typeof LATERAL === 'undefined' ? '[]' : JSON.stringify((E || []).filter(e => e.kind !== 'ruts' && LATERAL.es2D(e)));
 function liveRoute() { ED.rb.again = true; return edRbStart(); }
+// PHASE41-B: si los charcos a mano sobre la calzada ya no son los del piso actual (uno nuevo, movido, cambiado, borrado o deshecho), se rehace el camino en
+// esos tramos (mismo recorrido que una edición) y el ajuste vuelve a apoyar el agua en su hueco. Mientras se arrastra, no: al soltar.
+function edCharcosVivo() {
+  const R = S.result, L = S.live; if (!R || !L || !L.charR || R.mode !== 'route' || !PV.byMesh || typeof CHARCOS === 'undefined' || !CHARCOS.on()) return null;
+  if ((S.placed || []).some(CHARCOS.es)) R.aguaVieja = true; if (typeof OB !== 'undefined' && (OB.move || OB.paint)) return null;
+  if (ED.rb.run && ED.rb.fase !== 'pint' && ED.rb.fase !== 'commit') return null; // ya se está rehaciendo: el ajuste del final vuelve a mirar
+  if (!CHARCOS.distintos(L.charR, CHARCOS.tramos(R.res)).length) return null; R.aguaVieja = true;
+  try { liveRoute(); return liveCommit(); } catch (e) { return liveFail(e); }
+}
 // M8-C2 (20/12/2026): tramos que la app cambió desde la última cuenta y que el núcleo no ve en sus firmas por estación (máscara del
 // piso, pisos y cunetas a mano, huellones): el largo de cada edición que apareció, cambió o se borró, y los huellones cambiados.
 // Sin referencia (primera edición después de generar sin L.ed2): todo. haloCurvas: lo que alcanza el banco de ripio de una curva
@@ -374,7 +394,7 @@ function edM8c2Sucios(L, E) {
   if (L.ed2 == null) return [[0, 1e12]];
   const A = JSON.parse(L.ed2), sa = new Set(A.map(x => JSON.stringify(x))), sb = new Set(E.map(x => JSON.stringify(x))), out = [];
   for (const e of [...A.filter(x => !sb.has(JSON.stringify(x))), ...E.filter(x => !sa.has(JSON.stringify(x)))]) { let q = null; try { q = edExtent(e); } catch (err) { console.warn('M8-C2 extensión', err); }
-    out.push(q && isFinite(q[0]) && isFinite(q[1]) ? [Math.min(q[0], q[1]), Math.max(q[0], q[1])] : [0, 1e12]); }
+    out.push(q && isFinite(q[0]) && isFinite(q[1]) ? [Math.min(q[0], q[1]), Math.max(q[0], q[1])] : [0, 1e12]); if (e.kind === 'serr' && e.auto && isFinite(e.b0) && isFinite(e.b1)) out.push([e.b0, e.b1]); /* UX M4: también donde estaba el automático */ }
   if (typeof edRutSig === 'function' && L.rutSig !== undefined) { const sig = edRutSig(E); if (sig !== L.rutSig) for (const q of edRutDif(L.rutSig, sig)) out.push([q[0], q[1]]); }
   return out;
 }
@@ -433,12 +453,12 @@ function edRegenerar() {
 // UX M2 · piedras de la calzada. La generación saca las piedras que caen en las huellas (V10.pruneStones), pero la edición en vivo nunca lo
 // hizo: el bloque rehecho las volvía a tener, de los DOS lados. Una edición de un solo lado no puede cambiar el otro, así que en ese caso el
 // bloque rehecho conserva el estado que tenía (podado o no). Las demás ediciones siguen como siempre (ver IMPLEMENTADO_UX_M2 §6).
-const edDeUnLado = e => !!e && (e.lado === 'L' || e.lado === 'R' ? (typeof LATERAL !== 'undefined' && LATERAL.es2D(e)) : (e.side === 'L' || e.side === 'R') && (['section', 'segc', 'seg'].includes(e.kind) || (e.kind === 'piso' && (!e.road || e.road === 'keep'))));
+const edDeUnLado = e => !!e && (e.kind === 'serr' /* UX M4: solo la calzada; el lado, en SERRUCHO.ladoCambio */ || e.lado === 'L' || e.lado === 'R' ? (typeof LATERAL !== 'undefined' && LATERAL.es2D(e)) : (e.side === 'L' || e.side === 'R') && (['section', 'segc', 'seg'].includes(e.kind) || (e.kind === 'piso' && (!e.road || e.road === 'keep'))));
 // 'L' | 'R' = todo lo que cambió desde la última cuenta es de ese lado; 'los dos' = de un lado cada cosa, pero de distintos; null = no
 function edDifLado(L, c, ed2Antes) {
   if (c.ed2 == null || ed2Antes == null) return null; const A = JSON.parse(ed2Antes), B = JSON.parse(c.ed2), sA = new Set(A.map(x => JSON.stringify(x))), sB = new Set(B.map(x => JSON.stringify(x)));
   const dif = [...A.filter(x => !sB.has(JSON.stringify(x))), ...B.filter(x => !sA.has(JSON.stringify(x)))]; let l0 = '', l1 = ''; try { l0 = JSON.stringify(JSON.parse(L.rutSig || '{}').l || 0); l1 = JSON.stringify(JSON.parse(edRutSig(B)).l || 0); } catch (err) { console.warn('M2 piedras', err); }
-  if (dif.length ? !dif.every(edDeUnLado) : l0 === l1) return null; const Q = new Set(dif.map(e => e.lado || e.side)); return Q.size === 1 ? [...Q][0] : 'los dos';
+  if (dif.length ? !dif.every(edDeUnLado) : l0 === l1) return null; const Q = new Set(dif.map(e => e.kind === 'serr' ? SERRUCHO.ladoCambio(e, A, B) : e.lado || e.side)); return Q.size === 1 ? [...Q][0] : 'los dos';
 }
 function edPodaViva(L, c, nr, ed2Antes) {
   const lado = edDifLado(L, c, ed2Antes); L.ladoCommit = L.ladoCommit === undefined || L.ladoCommit === lado ? lado : null; // para liveCommitNow
@@ -447,6 +467,16 @@ function edPodaViva(L, c, nr, ed2Antes) {
   if (!lado) { for (const m of nuevas) off.add(blk(m)); return; }
   V10.pruneStones({ meshes: nuevas.filter(m => m.stones && !off.has(blk(m))), dist: nr.dist });
 }
+// UX M4 · las calcomanías de los pozos se apoyan en la calzada CON los lomos de un lado, huellones y serruchos (así las arma la generación, app.js). La
+// edición en vivo no las movía: quedaban flotando o enterradas hasta regenerar. Se ponen con la misma cuenta; solo los pozos que toca lo que cambió.
+// `autos`: tramos [d0, d1] donde cambió un serrucho AUTOMÁTICO: ése va en la malla (no en lo lateral), así que ahí cambia también la altura base.
+function edPozosLateral(R, antes, r, autos) {
+  const m = R.meshes.find(q => q.name === 'OBJECTS_pozos' && q.lat), A = antes, B = r.lateral, AU = autos && r.meshH ? autos : []; if (!m || (!A && !B && !AU.length) || r.n < 2) return false; let t = false;
+  const Q = m.lat, U = m.latU || (Object.defineProperty(m, 'latU', { value: new Map(), enumerable: false }), m.latU), toca = d => (A && A.toca(d, d)) || (B && B.toca(d, d)), enAuto = d => AU.some(q => d >= q[0] - 1 && d <= q[1] + 1);
+  for (let k = 0; k < m.v.length; k++) { const d = Q[4 * k], au = enAuto(d); if (!au && !toca(d)) continue; const s = Q[4 * k + 1], i = Math.min(r.n - 2, Q[4 * k + 2]), hw = r.W[i] / 2, za = A ? A.z(d, s, hw, r.K[i], r.ejeMuerto(i)) : 0, zb = B ? B.z(d, s, hw, r.K[i], r.ejeMuerto(i)) : 0;
+    const h0 = Q[4 * k + 3], h1 = au ? pozoAltura(r, i, d, s) : h0; if (za === zb && h0 === h1) continue; const V = m.v[k], u = U.has(k) ? U.get(k) : h0 + za + 0.012;
+    V[2] = V[2] === u ? h1 + zb + 0.012 : V[2] + (h1 - h0) + zb - za; /* si otra edición ya la había movido: solo la diferencia */ Q[4 * k + 3] = h1; U.set(k, V[2]); t = true; }
+  if (t && typeof pvSync === 'function') pvSync(m); return t; }
 function liveRouteApply(c) {
   if (typeof edPreviaFin === 'function') edPreviaFin(); // M8-C: la vista previa liviana se deshace antes de aplicar el camino de verdad
   if (typeof edPreviaZonaFin === 'function') edPreviaZonaFin(); /* M8-C3: la vista previa de ancho/superficie/cuneta se saca */
@@ -454,6 +484,7 @@ function liveRouteApply(c) {
   const old = R.res, prof = c.prof, fast = c.fast, secSig = c.secSig, secSig0 = L.secSig || '[]';
   const ed2Antes = L.edPoda != null ? L.edPoda : L.ed2; if (c.ed2 != null) L.edPoda = c.ed2; L.secSig = secSig; if (c.ed2 != null) L.latSig = edLatSig(JSON.parse(c.ed2)); // UX M2
   if (c.ed2 != null) L.ed2 = c.ed2; /* M8-C2: ediciones de esta cuenta (referencia de la próxima) */
+  R.aguaVieja = true; if (c.charR) { L.charR = c.charR; for (const q of c.charDif || []) edRango(L, q[0], q[1]); } // PHASE41-B
   let i0 = Infinity, i1 = -1, runs = [];
   if (fast) {
     const n = old.n, dh = new Float64Array(n), ds = new Float64Array(n);
@@ -502,11 +533,13 @@ function liveRouteApply(c) {
     { const hue = typeof edRutSig === 'function', sig = hue ? edRutSig(S.edits) : JSON.stringify((S.edits || []).filter(e => e.kind === 'ruts').map(e => [e.d0, e.d1, e.D, e.rw, e.sep, e.irr, e.ramp])); // huellones: se repinta la tira donde cambiaron (M3-HUE: solo los tramos que cambiaron, también los automáticos)
       if (L.rutSig !== undefined && L.rutSig !== sig) for (const q of (hue ? edRutDif(L.rutSig, sig) : edDifLista(JSON.parse(L.rutSig || '[]'), JSON.parse(sig)))) if (!(Array.isArray(q) && (q.includes('L') || q.includes('R'))) /* UX M2: el huellón de un lado no cambia la pintura */) edRango(L, q[0] - 20, q[1] + 20); // ESTABILIDAD-LARGOS: cada tramo cambiado por separado (no el casco)
       L.rutSig = sig; }
+    if (typeof SERRUCHO !== 'undefined' && c.ed2 != null && ed2Antes != null) for (const q of SERRUCHO.autosCambio(JSON.parse(ed2Antes), JSON.parse(c.ed2))) edRango(L, q[0] - 10, q[1] + 10); // UX M4: la tira pintada oscurece los valles del serrucho automático
     // ESTABILIDAD-LARGOS: las mallas del camino que salieron IGUALES (fuera de los tramos tocados) no se rehacen en el visor:
     // se conserva la malla vieja (misma geometría en la GPU). Solo se sacan (dispose) y agregan las que cambiaron.
     const re = edReusar(oldRoute, nr.meshes);
     re.quitar.forEach(pvRemove); for (const [v, m] of re.pares) edPasarMalla(v, m);
     const arr0 = R.meshes; R.res = nr; R.meshes = [...keep, ...nr.meshes];
+    if (typeof edPozosLateral === 'function') edPozosLateral(R, old.lateral, nr, typeof SERRUCHO !== 'undefined' && c.ed2 != null && ed2Antes != null ? SERRUCHO.autosCambio(JSON.parse(ed2Antes), JSON.parse(c.ed2)) : null); // UX M4
     arr0.length = 0; // la lista anterior queda vacía: la generación la guarda en un cierre (S.live) y retenía todas las mallas viejas
     re.nuevas.forEach(pvAdd);
     // charcos a mano (objetos.js) se amoldan a la superficie del camino ACTUAL; además así no queda retenido el camino de la
@@ -632,30 +665,10 @@ function liveCommit() {
   if (!Q.run && !Q.again) { liveCommitNow(); return Q.pint ? edRbStart() : Promise.resolve(); } // nada en curso: el ajuste corre ya (como antes); la pintura, después
   Q.commit = true; return edRbStart();
 }
-function liveCommitNow() {
-  const R = S.result, L = S.live; if (!R || !L) return;
-  const r = R.res, B = S.base, routeSegs = r.segs.slice(0, r.segs.length - L.sideSegs.length);
-  const lc = L.ladoCommit; L.ladoCommit = undefined; // UX M2: si solo se editó un lado, lo del otro (charcos, piedras, matas) no se mueve
-  const q0 = L.dirty; L.dirty = null; const xy = L.dirtyXY; L.dirtyXY = false;
-  const only = new Set(L.sbPend || []); L.sbPend = null; // bandas de los costados a repintar (se pintan al final, cediendo: edPintar)
-  const TO = L.terOpts || { flat: 0, blend: 0 }, zonas = q0 ? edZonas(q0, Math.max(TO.flat, r.EX || 0) + TO.blend + (TO.edgeFix ? 55 : 0) + 12) : [];
-  if (q0 && r.sideBands && typeof paintSideBands === 'function') { const SB = r.SB || {}, SP = isFinite(SB.P) && SB.P > 0 ? SB.P : 100; for (const z of (q0.rects || [q0])) if (isFinite(z.d0)) for (let p = Math.floor((z.d0 - 10) / SP); p <= Math.floor((z.d1 + 10) / SP); p++) { only.add('sb_L_' + p); only.add('sb_R_' + p); } }
-  if (q0) {
-    const touched = new Set();
-    // caminos laterales: se vuelven a pegar al camino
-    if (L.sideArgs) {
-      R.meshes.filter(m => m.side).forEach(pvRemove); R.meshes = R.meshes.filter(m => !m.side);
-      const sd = Core.buildSideRoads({ ...L.sideArgs, routeSegs }); sd.meshes.forEach(m => { m.side = true; R.meshes.push(m); pvAdd(m); });
-      L.sideSegs = sd.segs;
-      r.sideJ = sd.junctions.map(p => edNearestD(p[0], p[1]).d);
-    }
-    r.segs = routeSegs.concat(L.sideSegs);
-    // terreno: solo los rectángulos afectados (uno por zona tocada)
-    const ter = R.ter, o = L.terOpts, pad = Math.max(o.flat, r.EX || 0) + o.blend + (o.edgeFix ? 55 : 0) + 12;
-    o.segs = r.segs;
-    for (const qz of zonas) {
-    const q = { minx: qz.minx - pad, miny: qz.miny - pad, maxx: qz.maxx + pad, maxy: qz.maxy + pad };
-    const pt = Core.patchTerrain(ter, o, q), old = new Map();
+// terreno de un rectángulo y lo que se apoya en él. lc: lado editado (UX M2) o null. solo (UX M3): 'pincel' | 'libre' = cambiaron pinceladas, no el camino
+function edTerrenoZona(R, L, r, q, touched, lc, solo) {
+    const ter = R.ter, o = L.terOpts;
+    const pt = Core.patchTerrain(ter, o, q, solo), old = new Map();
     for (let k = 0; k < pt.changed.length; k += 2) old.set(pt.changed[k], pt.changed[k + 1]);
     if (old.size) {
       for (const m of R.meshes) if (m.terrain && m.gk && edHit(edMeshBB(m), q)) {
@@ -664,16 +677,17 @@ function liveCommitNow() {
       }
       // árboles, piedras, alambrados, carteles…: suben o bajan lo mismo que el terreno debajo
       const { nx, ny } = ter, bb = R.bbox, res = o.res;
-      const sgL = lc === 'L' ? 1 : lc === 'R' ? -1 : 0, otroLado = (x, y) => { const p = edNearestD(x, y); return p.dist < 60 && !(p.lat * sgL > r.W[p.i] / 2); }; // ni lo que está sobre la calzada (una edición de un lado no mueve su eje)
+      const sgL = lc === 'L' ? 1 : lc === 'R' ? -1 : 0, enCamino = (x, y) => { const p = edNearestD(x, y), P = r.SP && r.SP[p.i] && r.SP[p.i][p.lat > 0 ? 0 : 1]; return p.dist < 60 && Math.abs(p.lat) <= r.W[p.i] / 2 + (P ? P.xe : 0); } /* UX M3, sin proteger: lo apoyado en el camino (que no se mueve) queda */, otroLado = (x, y) => { const p = edNearestD(x, y); return p.dist < 60 && !(p.lat * sgL > r.W[p.i] / 2); }; // ni lo que está sobre la calzada (una edición de un lado no mueve su eje)
       const dAt = (x, y) => {
         const fi = (x - bb.minx) / res, fj = (y - bb.miny) / res, i = Math.floor(fi), j = Math.floor(fj);
         if (i < 0 || j < 0 || i >= nx - 1 || j >= ny - 1) return 0;
         const a = fi - i, b = fj - j, dk = k => old.has(k) ? ter.H[k] - old.get(k) : 0, k = j * nx + i;
-        const dz = dk(k) * (1 - a) * (1 - b) + dk(k + 1) * a * (1 - b) + dk(k + nx) * (1 - a) * b + dk(k + nx + 1) * a * b; return dz && sgL && otroLado(x, y) ? 0 : dz;
+        const dz = dk(k) * (1 - a) * (1 - b) + dk(k + 1) * a * (1 - b) + dk(k + nx) * (1 - a) * b + dk(k + nx + 1) * a * b; return dz && ((sgL && otroLado(x, y)) || (solo === 'libre' && enCamino(x, y))) ? 0 : dz;
       };
       for (const m of R.meshes) {
-        if (m.terrain || m.route || m.side || m.cattle || !edHit(edMeshBB(m), q)) continue;
+        if (m.terrain || m.route || m.side || m.cattle || (solo && m.placed) || !edHit(edMeshBB(m), q)) continue;
         let t = false; const movidos = new Set();
+        if (m.far && (solo || o.pincel)) { const f = Core.terrenoMenorFn(ter, bb, res); for (const v of m.v) { if (v[0] < q.minx || v[0] > q.maxx || v[1] < q.miny || v[1] > q.maxy) continue; const h = f(v[0], v[1]); if (h != null && h - HZ.SINK !== v[2]) { v[2] = h - HZ.SINK; t = true; } } if (t) touched.add(m); continue; } // UX M3: el horizonte, con la cuenta de buildHorizon
         if (m.block || m.blocks) { // cada árbol / mata / piedra se mueve entero, según el suelo bajo su base (por vértice se deformaba: copas colgando)
           for (const [b0, L] of Core.blocksOf(m)) {
             let z0 = Infinity, bx = 0, by = 0, nb = 0;
@@ -686,7 +700,34 @@ function liveCommitNow() {
         } else for (const v of m.v) { if (movidos.has(v) || v[0] < q.minx || v[0] > q.maxx || v[1] < q.miny || v[1] > q.maxy) continue; const dz = dAt(v[0], v[1]); if (dz) { movidos.add(v); v[2] += dz; t = true; } }
         if (t) touched.add(m);
       }
+      if (R.bibInstancias) for (const b of R.bibInstancias) if (b.x >= q.minx && b.x <= q.maxx && b.y >= q.miny && b.y <= q.maxy) { const dz = dAt(b.x, b.y); if (dz) b.z += dz; } // UX M3: los árboles de la biblioteca se arman al exportar con esta altura. UX M5: también al cambiar la altura del camino (antes quedaban flotando o enterrados en el KN5 hasta regenerar)
     }
+}
+function liveCommitNow() {
+  const R = S.result, L = S.live; if (!R || !L) return;
+  const r = R.res, B = S.base, routeSegs = r.segs.slice(0, r.segs.length - L.sideSegs.length);
+  const lc = L.ladoCommit; L.ladoCommit = undefined; // UX M2: si solo se editó un lado, lo del otro (charcos, piedras, matas) no se mueve
+  const arb5 = typeof arbSoltarBosque === 'function' ? arbSoltarBosque(R) : null; // UX M5: el bosque original vuelve a su lugar; abajo se le aplican otra vez los cambios a mano
+  const q0 = L.dirty; L.dirty = null; const xy = L.dirtyXY; L.dirtyXY = false;
+  if (typeof pincelPreviaFin === 'function') pincelPreviaFin(true); const pz = typeof pincelCambio === 'function' ? pincelCambio(L) : null, touched = new Set(); // UX M3: pinceladas que aparecieron, cambiaron o se borraron
+  const only = new Set(L.sbPend || []); L.sbPend = null; // bandas de los costados a repintar (se pintan al final, cediendo: edPintar)
+  const TO = L.terOpts || { flat: 0, blend: 0 }, zonas = q0 ? edZonas(q0, Math.max(TO.flat, r.EX || 0) + TO.blend + (TO.edgeFix ? 55 : 0) + 12) : [];
+  if (q0 && r.sideBands && typeof paintSideBands === 'function') { const SB = r.SB || {}, SP = isFinite(SB.P) && SB.P > 0 ? SB.P : 100; for (const z of (q0.rects || [q0])) if (isFinite(z.d0)) for (let p = Math.floor((z.d0 - 10) / SP); p <= Math.floor((z.d1 + 10) / SP); p++) { only.add('sb_L_' + p); only.add('sb_R_' + p); } }
+  if (q0) {
+    // caminos laterales: se vuelven a pegar al camino
+    if (L.sideArgs) {
+      R.meshes.filter(m => m.side).forEach(pvRemove); R.meshes = R.meshes.filter(m => !m.side);
+      const sd = Core.buildSideRoads({ ...L.sideArgs, routeSegs }); sd.meshes.forEach(m => { m.side = true; R.meshes.push(m); pvAdd(m); });
+      L.sideSegs = sd.segs;
+      r.sideJ = sd.junctions.map(p => edNearestD(p[0], p[1]).d);
+    }
+    r.segs = routeSegs.concat(L.sideSegs);
+    // terreno: solo los rectángulos afectados (uno por zona tocada)
+    const ter = R.ter, o = L.terOpts, pad = Math.max(o.flat, r.EX || 0) + o.blend + (o.edgeFix ? 55 : 0) + 12;
+    o.segs = r.segs;
+    for (const qz of zonas) {
+    let q = { minx: qz.minx - pad, miny: qz.miny - pad, maxx: qz.maxx + pad, maxy: qz.maxy + pad }; if (o.pincel) q = o.pincel.extender(q, o.res); // UX M3: «Suavizar» lee a los vecinos
+    edTerrenoZona(R, L, r, q, touched, lc);
     // si el camino se movió o se ensanchó: sacar los árboles y piedras que quedaron encima
     if (xy) {
       const gnd = typeof obGround === 'function' ? obGround(typeof ter !== 'undefined' ? ter : undefined) : null, rd = Core.roadDistFn(r.segs, true), M = 20, qq = { minx: q.minx - M, miny: q.miny - M, maxx: q.maxx + M, maxy: q.maxy + M }; // la zona sucia es la del eje: un camino ensanchado llega varios metros más allá
@@ -704,10 +745,16 @@ function liveCommitNow() {
         }
         if (t) touched.add(m);
       }
+      // UX M5: lo mismo con los árboles y las rocas de la biblioteca (solo salen en el KN5; antes quedaban en el medio del camino nuevo hasta regenerar)
+      for (const b of R.bibInstancias || []) if (!b.tapada && b.x >= qq.minx && b.x <= qq.maxx && b.y >= qq.miny && b.y <= qq.maxy && rd(b.x, b.y, 12) < (/^P\d/.test(b.tipo) ? 0.4 : 1.0)) b.tapada = 1;
     }
     } // zonas
-    touched.forEach(pvSync);
   }
+  if (pz) { for (const z of pz.zonas) edTerrenoZona(R, L, r, z, touched, null, pz.solo); pincelTrasCambio(L); }
+  if (arb5) arbRearmar(R, arb5, touched); // UX M5
+  touched.forEach(pvSync); if ((pz || (typeof CHARCOS !== 'undefined' && CHARCOS.on() && ((S.placed || []).some(CHARCOS.es) || (L.charR || []).length))) && S.placed && S.placed.length && typeof obRefresh === 'function') obRefresh(); // UX M3: los objetos puestos a mano se vuelven a apoyar enteros
+  if (q0 && xy && S.pincelTerreno && typeof pincelRevisar === 'function' && pincelRevisar(B, r)) L.terOpts.pincelDato = S.pincelTerreno; // UX M3: ¿el camino se movió cerca de lo editado? (aviso)
+  if (pz && !q0 && !only.size && !L.stripRange) { drawProfile(); edRefresh(true); return; } // UX M3: solo terreno: el camino, sus notas y sus texturas no cambian
   const range = edRangos(L.stripRange); L.stripRange = null;
   if ((only.size && r.sideBands) || range.length) { const Q = ED.rb, P = Q.pint && Q.pint.R === R && Q.pint.L === L ? Q.pint : null; // se suma a lo que ya estaba anotado
     const tmp = {}; for (const q of [...edRangos(P && P.range), ...range]) edRango(tmp, q[0], q[1]);
@@ -733,7 +780,7 @@ const edDiferir = () => !!ED.drag && edLento();
    como el camino rápido de liveRouteApply. Es una vista previa: al soltar se devuelven los vértices EXACTAMENTE a como estaban
    (posiciones, normales y alturas del modelo guardadas) y se consolida con la cuenta de siempre (misma calidad final). */
 const EDPV = { mallas: null, n: 0, ms: 0 };
-const ED_PREVIA_KINDS = new Set(['bump', 'pothole', 'cattle', 'rasante', 'jump', 'raise', 'bank', 'shape']); // M1: + guardaganado, rasante, salto, altura de un punto, peralte y curva (antes: lomo y bache)
+const ED_PREVIA_KINDS = new Set(['bump', 'pothole', 'cattle', 'rasante', 'jump', 'raise', 'bank', 'shape', 'serr' /* UX M4 */]); // M1: + guardaganado, rasante, salto, altura de un punto, peralte y curva (antes: lomo y bache)
 /* M1 (22/12/2026): VISTA PREVIA COMÚN POR VÉRTICES. La misma mecánica de M8-C (mover los vértices de la calzada que ya están en el visor por su
    índice del eje ri y su posición lateral rs) para todas las ediciones cuyo efecto sobre la calzada se puede escribir como una diferencia por
    estación: altura del eje dh (lomo, bache, guardaganado, rasante, salto, altura de un punto: las mismas fórmulas de editFns), pendiente
@@ -865,7 +912,7 @@ function edPreviaZona() {
   // M1: lomo, bache, salto, guardaganado, rasante o altura de un punto RECIÉN CREADOS con un botón (la cuenta arranca enseguida, así que no
   // se pueden mover vértices: la cinta va aparte, a la altura nueva). Solo los nuevos (hay más de ese tipo que en la última cuenta).
   const VK = typeof ED_PREVIA_KINDS !== 'undefined' && typeof edPreviaPerfil === 'function' ? ED_PREVIA_KINDS : null, cuenta = (L2, k) => L2.reduce((t, x) => t + (x && x.kind === k ? 1 : 0), 0);
-  const es2 = e => typeof LATERAL !== 'undefined' && LATERAL.es2D(e), nuevasL = S.edits.filter(e => es2(e) && !sa.has(JSON.stringify(e))), autosL = typeof edPzAutosLado === 'function' ? edPzAutosLado(L.rutSig) : []; // UX M2: con lado, también las que cambiaron (botón de lado)
+  const es2 = e => typeof LATERAL !== 'undefined' && LATERAL.es2D(e), nuevasL = S.edits.filter(e => es2(e) && !e.off && !sa.has(JSON.stringify(e))), autosL = typeof edPzAutosLado === 'function' ? edPzAutosLado(L.rutSig) : []; // UX M2: con lado, también las que cambiaron (botón de lado)
   const nuevasV = VK ? S.edits.filter(e => VK.has(e.kind) && !es2(e) && e.kind !== 'bank' && e.kind !== 'shape' && !(e.kind === 'raise' && !(e.d1 - e.d0 < 1)) && !sa.has(JSON.stringify(e)) && cuenta(S.edits, e.kind) > cuenta(A, e.kind)) : [];
   edPreviaZonaFin(); if ((!nuevas.length && !nuevasV.length && !nuevasL.length && !autosL.length) || !r.C || !r.T || !r.hs || !r.W) return false;
   const iDe = d => { let a = 0, b = n - 1; if (!(d > r.dist[0])) return 0; if (d >= r.dist[n - 1]) return n - 1; while (b - a > 1) { const m = (a + b) >> 1; if (r.dist[m] <= d) a = m; else b = m; } return a; };
@@ -1039,7 +1086,7 @@ function tunnelMeshes(r) {
 // tipo: 'up' = arrastre vertical, 'along' = a lo largo del camino, 'side' = hacia los costados, 'plane' = libre en planta
 const GZ_COL = { cp: 0xff5c8a, cpSel: 0x00e5ff, lock: 0x7d848c, up: 0xff5c8a, both: 0xc77dff, along: 0xffb020, side: 0x2ecc71, plane: 0xffd200, move: 0xffffff };
 function edGizmoDefs() {
-  const r = edR(); if (!r || !S.sel || (ED.tool === 'place' && !edElegido())) return [];
+  const r = edR(); if (!r || !S.sel || ((ED.tool === 'place' || ED.tool === 'terreno') && !edElegido())) return [];
   const e = edTarget(), kind = edKindVista() /* M1: las del elemento elegido, si hay */, s = S.sel, out = [];
   const G = (type, d, lat, yOff, drag, tip, col) => out.push({ type, d: edClampD(d), lat, yOff, drag, tip, col: col || type });
   const clampMin = (v, m) => Math.max(m, v);
@@ -1094,6 +1141,12 @@ function edGizmoDefs() {
     }
     G('along', q.d0, 0, 0.4, (e0, x, e) => { e.d0 = Math.max(0, Math.min(e0.d1 - 2, e0.d0 + x)); }, 'Comienzo del tramo');
     const T0 = r.total; G('along', q.d1, 0, 0.4, (e0, x, e) => { e.d1 = Math.min(T0, Math.max(e0.d0 + 2, e0.d1 + x)); }, 'Final del tramo'); // T0 (no r): las manijas no retienen el camino viejo
+  } else if (kind === 'serr') { // UX M4
+    if (!e || e.off) return out; const mid = (e.d0 + e.d1) / 2, hw = edAt(mid).hw, T0 = r.total;
+    G('up', mid, LATERAL.signo(e) * hw / 2, 1.0, (e0, x, e) => { SERRUCHO.campo(e, 'h', +(e0.h + x * 0.1).toFixed(4)); }, 'Amplitud del serrucho (10 cm de manija = 1 cm)');
+    G('along', e.d0, 0, 0.4, (e0, x, e) => { SERRUCHO.campo(e, 'd0', e0.d0 + x, T0); }, 'Comienzo del serrucho');
+    G('along', e.d1, 0, 0.4, (e0, x, e) => { SERRUCHO.campo(e, 'd1', e0.d1 + x, T0); }, 'Final del serrucho');
+    G('move', mid, hw + 1.2, 0.3, (e0, x, e) => { const L = e0.d1 - e0.d0, a = Math.max(0, Math.min(T0 - L, e0.d0 + x)); e.d0 = a; e.d1 = a + L; }, 'Mover por el camino');
   } else if (kind === 'jump' && e) {
     const land = e.land != null ? e.land : e.len * 0.3;
     G('up', e.d, 0, 1.6, (e0, x, e) => { e.h = Math.max(0.1, e0.h + x); }, 'Altura del salto');
@@ -1232,8 +1285,9 @@ function edScreen(p) {
   return v.z > 1 ? null : { x: (v.x + 1) / 2 * rect.width, y: (1 - v.y) / 2 * rect.height };
 }
 function edPickGizmo(ev) {
+  const R = ev.pointerType === 'touch' ? 28 : 16; // UX M9: con el dedo, más margen
   const rect = PV.renderer.domElement.getBoundingClientRect(), mx = ev.clientX - rect.left, my = ev.clientY - rect.top; let best = null;
-  for (const g of ED.gz) { const s = edScreen(g.pos); if (!s) continue; const d = Math.hypot(s.x - mx, s.y - my); if (d < 16 && (!best || d < best.d)) best = { d, g }; }
+  for (const g of ED.gz) { const s = edScreen(g.pos); if (!s) continue; const d = Math.hypot(s.x - mx, s.y - my); if (d < R && (!best || d < best.d)) best = { d, g }; }
   return best && best.g;
 }
 function edRay(ev) {
@@ -1308,6 +1362,7 @@ function edSelect(d, extend, lat) {
   else if (!extend) {
     // UX M2: lat = dónde se hizo clic a lo ancho (+ = izquierda): los de un lado solo se eligen desde su lado, y tienen prioridad
     const sg = ED.clicLado, ahi = S.edits.filter(e => ['jump', 'bump', 'pothole', 'cattle', 'rasante'].includes(e.kind) || (e.kind === 'ruts' && e.lado && sg === e.lado)).filter(e => { const [a, b] = edExtent(e); return d >= a && d <= b && !(e.lado && sg && e.lado !== sg); });
+    if (ED.tool === 'serr') { const q = S.edits.filter(e => e.kind === 'serr' && !e.off && d >= e.d0 && d <= e.d1 && !(e.lado && sg && e.lado !== sg)); ahi.splice(0, ahi.length, ...q); } // UX M4: con la herramienta Serrucho solo se eligen serruchos (si no hay uno tocado, el panel muestra el automático)
     const hit = (sg && ahi.find(e => e.lado === sg)) || ahi[0];
     if (hit) edElegir(hit); // M1: queda elegido para editarlo; la herramienta NO cambia (antes: ED.tool pasaba a la de la edición)
     else { ED.elegido = null; if (ED.active && !(ED.active.d0 !== undefined && d >= ED.active.d0 && d <= ED.active.d1)) ED.active = null; }
@@ -1340,7 +1395,7 @@ function edPickRoad(ev) {
 function edRefresh(light) {
   if (!PV.scene) return;
   if (PV.invalidate) PV.invalidate(2);
-  const route = !!edR();
+  const route = !!edR(); if (typeof PT !== 'undefined' && PT.ring && !(route && ED.panelOn)) pincelSalir(); // UX M3: editor cerrado: sin aro ni vista previa
   $('#vpanel').style.display = route && ED.panelOn ? '' : 'none'; $('#vprof').style.display = route && ED.panelOn ? '' : 'none';
   $('#editCurves').classList.toggle('on', !!ED.panelOn);
   $('#dragRw').style.display = route && ED.panelOn && edToolVista() === 'curve' ? '' : 'none';
@@ -1352,7 +1407,11 @@ function edRefresh(light) {
 function edPanel(light) {
   const R = S.result, r = edR(); if (!r || !ED.panelOn) return;
   document.querySelectorAll('#vpTools button').forEach(b => b.classList.toggle('on', b.dataset.tool === ED.tool)); // M1: el botón es la herramienta del usuario
+  const m9 = typeof EDM9 !== 'undefined' ? EDM9 : null; if (m9) m9.pintar(); // UX M9: qué herramientas se ven
+  if (ED.tool === 'terreno' && !edElegido() && typeof pincelPanel === 'function') { if (!light || !document.getElementById('ptR')) pincelPanel(); return; } // UX M3: no necesita un punto elegido
   const s = S.sel, h0 = R.h0;
+  if (m9 && m9.panelPropio()) return; // UX M9: nada elegido, o se tocó algo que no es el camino
+  if (!s && ED.tool === 'place') { const o = OB.sel && S.placed.includes(OB.sel) ? OB.sel : null; $('#vpSel').textContent = o ? OB_NAME[o.k] || 'Objeto' : 'Objetos y árboles'; $('#vpSum').textContent = o ? 'Arrastralo para moverlo' : 'Elegí qué poner, o tocá uno'; $('#vpData').innerHTML = ''; $('#vpNear').innerHTML = ''; obPanel(light); return; } // UX M9: no hace falta un punto del camino
   if (!s) { $('#vpSum').textContent = 'Cómo empezar'; $('#vpSel').textContent = 'Hacé clic sobre el camino'; $('#vpData').innerHTML = '<div class="mut">Clic = elegir un punto · Shift+clic = elegir hasta ahí (tramo).</div>'; $('#vpParams').innerHTML = ''; $('#vpNear').innerHTML = ''; return; }
   const d = (s.d0 + s.d1) / 2, p = edAt(d), i = p.i, g = R.info.grip;
   const hAt = x => edAt(x).hs, grade = (hAt(d + 4) - hAt(d - 4)) / 8 * 100;
@@ -1382,6 +1441,7 @@ function edPanel(light) {
   const e = edTarget(), kind = edKindVista(), toolV = edToolVista(); // M1: el panel es el del elemento elegido (si hay); la herramienta no cambia
   if (kind === 'place') { obPanel(light); }
   else if (kind === 'profile' && (!light || !ED.drag)) { edProfilePanel(e); }
+  else if (!kind) { $('#vpParams').innerHTML = m9 ? m9.ayuda() : ''; } // UX M9: sin herramienta elegida
   else if (!light || !ED.drag) {
     const ps = e && ED_PARAMS[e.kind] ? ED_PARAMS[e.kind](e) : [];
     let html = `<div class="vp-t">${ED_TOOLS.find(t => t[0] === toolV)[2]}</div>`;
@@ -1393,22 +1453,24 @@ function edPanel(light) {
     if (kind === 'estr') html += `<label class="vp-p">Tipo <select id="vpEstrT">${[['puente', 'Puente'], ['tunel', 'Túnel']].map(([v, t]) => `<option value="${v}"${(e ? e.tipo : ED.estrTipo || 'puente') === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>`;
     if (kind === 'jump') html += `<label class="vp-p" title="Loma: sube y baja redondeada (la de siempre). Rampa: despega con el labio. Meseta: rampa, plano arriba y recepción. Progresiva: la recepción termina sin golpe de compresión.">Forma <select id="vpJumpF">${SALTO_FORMA_UI.map(([v, t]) => `<option value="${v}"${((e ? e.forma : ED.saltoForma) || '') === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>`;
     if (kind === 'rasante') html += `<label class="vp-p">Tipo <select id="vpRas">${Object.keys(RAS_DEF).map(k => `<option value="${k}"${(e ? e.type : ED.rasType) === k ? ' selected' : ''}>${RAS_NAME[k]}</option>`).join('')}</select></label>`;
-    if (ED_LADO_KINDS.has(kind) && typeof LATERAL !== 'undefined') html += edLadoHtml(e ? e.lado : ED.lado); // UX M2
+    if (ED_LADO_KINDS.has(kind) && !(e && e.off) && typeof LATERAL !== 'undefined') html += edLadoHtml(e ? e.lado : ED.lado); // UX M2
     if (e) {
-      html += `<div class="vp-e"><b>${editTxt(e)}</b> <button class="b sm" id="vpDel" title="Eliminar este cambio (Supr)">🗑 Eliminar</button></div>`;
-      html += ps.map(([key, name, unit, step, mn, mx]) => { const val = e.lado && ['w', 'lat', 'rot'].includes(key) ? edLatValor(e, key) : e[key] != null ? e[key] : (key === 'k' ? 1 : key === 'h1' ? e.h : key === 'f0' || key === 'f1' ? 25 : key === 'r' ? 30 : key === 'land' ? e.len * 0.3 : e.kind === 'jump' && typeof saltoEf === 'function' && saltoEf(e) && saltoEf(e)[key] != null ? saltoEf(e)[key] /* labio, recepción, meseta: lo que calcula la app (GEO-07: caché aparte, no en la edición) */ : 0);
+      html += `<div class="vp-e"><b>${editTxt(e)}</b> ${e.off ? '' : '<button class="b sm" id="vpDel" title="Eliminar este cambio (Supr)">🗑 Eliminar</button>'}${e.kind === 'serr' && e.auto ? ` <button class="b sm" data-svr="1" title="Vuelve a dejar el serrucho automático como lo generó la app">${e.off ? 'Volver a poner' : '↺ Restaurar'}</button>` : ''}</div>`;
+      html += ps.map(([key, name, unit, step, mn, mx]) => { const val = e.lado && ['w', 'lat', 'rot'].includes(key) ? edLatValor(e, key) : e.kind === 'serr' && key === 'largo' ? e.d1 - e.d0 : e[key] != null ? e[key] : (key === 'k' ? 1 : key === 'h1' ? e.h : key === 'f0' || key === 'f1' ? 25 : key === 'r' ? 30 : key === 'land' ? e.len * 0.3 : e.kind === 'jump' && typeof saltoEf === 'function' && saltoEf(e) && saltoEf(e)[key] != null ? saltoEf(e)[key] /* labio, recepción, meseta: lo que calcula la app (GEO-07: caché aparte, no en la edición) */ : 0);
         return `<label class="vp-p">${name} <span><input type="number" data-k="${key}" value="${+(+val).toFixed(3)}" step="${step}"${mn != null ? ` min="${mn}"` : ''}${mx != null ? ` max="${mx}"` : ''}> ${unit}</span></label>`; }).join('');
-      if (e.lado) html += `<button class="b wide" id="vpOtroLado" title="Agrega otro igual a la ${LATERAL.NOMBRE[edOtroLado(e.lado)]}, independiente de este">＋ Otro igual a la ${LATERAL.NOMBRE[edOtroLado(e.lado)]}</button>`;
+      if (e.lado && !e.off) html += `<button class="b wide" id="vpOtroLado" title="Agrega otro igual a la ${LATERAL.NOMBRE[edOtroLado(e.lado)]}, independiente de este">＋ Otro igual a la ${LATERAL.NOMBRE[edOtroLado(e.lado)]}</button>`;
       else if (kind === 'ruts') html += '<button class="b wide" id="vpSeparar" title="Reemplaza este huellón por dos de un lado, para editar cada uno sin tocar el otro">Separar izquierda y derecha</button>';
       const tr = edTransInfo(e); if (tr) html += `<div class="mut">${escHtml(tr)}</div>`;
     } else if (['jump', 'bump', 'pothole', 'cattle', 'rasante'].includes(kind)) html += `<button class="b wide" id="vpMake">Crear ${ED_TOOLS.find(t => t[0] === toolV)[1].slice(2)} acá</button>`;
     else if (kind === 'piso') html += `<button class="b wide" id="vpMake">Aplicar ${s.d1 - s.d0 < 10 ? 'alrededor del punto (±25 m)' : 'al tramo elegido'}</button>`;
     else if (kind === 'barr') html += `<button class="b wide" id="vpMake">Crear barrera ${s.d1 - s.d0 < 10 ? 'alrededor del punto (±25 m)' : 'en el tramo elegido'}</button>`;
-    else if (kind === 'estr') html += s.d1 - s.d0 < 10 ? '<div class="mut">Marcá un tramo: clic al inicio y Shift+clic al final.</div>' : `<button class="b wide" id="vpMake">Crear ${(ED.estrTipo || 'puente') === 'tunel' ? 'túnel' : 'puente'} en el tramo elegido</button>`;
+    else if (kind === 'estr') html += s.d1 - s.d0 < 10 ? '<div class="mut">Marcá un tramo: tocá el inicio, después «Marcar hasta otro punto» y tocá el final (o Shift+clic).</div>' : `<button class="b wide" id="vpMake">Crear ${(ED.estrTipo || 'puente') === 'tunel' ? 'túnel' : 'puente'} en el tramo elegido</button>`;
     else if (kind === 'smooth') html += `<button class="b wide" id="vpMake">Suavizar ${s.d1 - s.d0 < 10 ? 'alrededor del punto (±25 m)' : 'el tramo elegido'}</button>`;
     else if (kind === 'ruts') { html += hueVpHtml((s.d0 + s.d1) / 2); html += `<button class="b wide" id="vpMake">Crear huellones a mano ${s.d1 - s.d0 < 10 ? 'alrededor del punto (±25 m)' : 'en el tramo elegido'}</button>`; }
+    else if (kind === 'serr') html += serrVpHtml((s.d0 + s.d1) / 2) + `<button class="b wide" id="vpMake">Crear serrucho ${s.d1 - s.d0 < 10 ? 'alrededor del punto (±25 m)' : 'en el tramo elegido'}</button>`; // UX M4
     else if (kind === 'shape') html += '<div class="mut">Arrastrá un punto amarillo.</div>';
     else html += '<div class="mut">Arrastrá una manija para crear el cambio.</div>';
+    if (kind === 'serr') html += serrNavHtml();
     html += `<div class="vp-surf adv"><select id="vpSurf">${$('#surfKey').innerHTML}</select><button class="b sm" id="vpSurfGo">Superficie al tramo</button></div>`;
     $('#vpParams').innerHTML = html;
     $('#vpSurf').value = $('#surfKey').value;
@@ -1418,7 +1480,7 @@ function edPanel(light) {
       if (ps2) ps2.onchange = () => { ED.pisoSide = ps2.value; if (e) { edPushUndo(); e.side = ps2.value; editsChanged(); } }; }
     $('#vpParams').querySelectorAll('input[data-k]').forEach(inp => {
       inp.onfocus = () => { inp._undo = false; };
-      inp.oninput = () => { const v = parseFloat(inp.value); if (!isFinite(v)) return; edPushUndo({ clave: 'num:' + inp.dataset.k, ref: e, el: inp }); /* M1: cambios seguidos del mismo campo = un comando */ ED.numPend = true; if (!ED.previaE0 || ED.previaE0.ref !== e) ED.previaE0 = { ref: e, e0: JSON.parse(JSON.stringify(e)) }; /* M8-C */ e[inp.dataset.k] = e.lado && ['w', 'lat', 'rot'].includes(inp.dataset.k) ? edLatNum(e, inp.dataset.k, v) : v;
+      inp.oninput = () => { const v = parseFloat(inp.value); if (!isFinite(v)) return; edPushUndo({ clave: 'num:' + inp.dataset.k, ref: e, el: inp }); /* M1: cambios seguidos del mismo campo = un comando */ ED.numPend = true; if (!ED.previaE0 || ED.previaE0.ref !== e) ED.previaE0 = { ref: e, e0: JSON.parse(JSON.stringify(e)) }; /* M8-C */ if (e.kind === 'serr') SERRUCHO.campo(e, inp.dataset.k, v, edR().total); /* UX M4 */ else e[inp.dataset.k] = e.lado && ['w', 'lat', 'rot'].includes(inp.dataset.k) ? edLatNum(e, inp.dataset.k, v) : v;
         if (e.kind === 'raise' && e.d1 - e.d0 >= 1) { // la altura final sigue a la inicial (tramo horizontal) salvo que el usuario ponga un desnivel
           if (inp.dataset.k === 'h' && !e.man1) { e.h1 = v; const o = $('#vpParams').querySelector('input[data-k="h1"]'); if (o) o.value = v; }
           if (inp.dataset.k === 'h1') e.man1 = Math.abs(v - e.h) > 0.0005; }
@@ -1431,7 +1493,7 @@ function edPanel(light) {
     // UX M2: un botón = un comando del historial
     $('#vpParams').querySelectorAll('button[data-lado]').forEach(b => b.onclick = () => { const l = b.dataset.lado || null; ED.lado = l; if (e && (e.lado || null) !== l) { edPushUndo(); LATERAL.ponerLado(e, l); editsChanged(); } edRefresh(); edPanel(); });
     { const ol = $('#vpOtroLado'), sp = $('#vpSeparar');
-      if (ol) ol.onclick = () => { edPushUndo(); const ne = LATERAL.ponerLado(JSON.parse(JSON.stringify(e)), edOtroLado(e.lado)); S.edits.push(ne); edElegir(ne); editsChanged(); edRefresh(); edPanel(); };
+      if (ol) ol.onclick = () => { edPushUndo(); const ne = LATERAL.ponerLado(e.kind === 'serr' ? SERRUCHO.suelta(e) : JSON.parse(JSON.stringify(e)), edOtroLado(e.lado)); S.edits.push(ne); edElegir(ne); editsChanged(); edRefresh(); edPanel(); };
       if (sp) sp.onclick = () => { edPushUndo(); const c = JSON.parse(JSON.stringify(e)), a = LATERAL.ponerLado({ ...c }, 'L'), z = LATERAL.ponerLado({ ...c }, 'R'); S.edits.splice(S.edits.indexOf(e), 1, a, z); edElegir(a); editsChanged(); edRefresh(); edPanel(); }; }
     const del = $('#vpDel'); if (del) del.onclick = () => edDelete(e);
     const bt = $('#vpBarrT'), bs = $('#vpBarrS'), et = $('#vpEstrT');
@@ -1441,6 +1503,7 @@ function edPanel(light) {
     const jf = $('#vpJumpF'); if (jf) jf.onchange = () => { ED.saltoForma = jf.value || undefined; if (e) { edPushUndo(); if (jf.value) e.forma = jf.value; else delete e.forma; editsChanged(); } edPanel(); };
     const ras = $('#vpRas'); if (ras) ras.onchange = () => { ED.rasType = ras.value; if (e) { edPushUndo(); const d = e.d; for (const k of ['h', 'lenIn', 'top', 'lenOut', 'pIn', 'pOut', 'round', 'n', 'wl']) delete e[k]; Object.assign(e, RAS_DEF[ras.value], { type: ras.value, d }); editsChanged(); } else edPanel(); };
     if (kind === 'ruts' && !e) hueVpWire($('#vpParams'));
+    if (kind === 'serr') serrVpWire($('#vpParams'), e); // UX M4
     const mk = $('#vpMake'); if (mk) mk.onclick = () => { edPushUndo(); const ne = edConLado(edMake(kind)); S.edits.push(ne); ED.active = ne; editsChanged(); };
     $('#vpSurfGo').onclick = () => { edPushUndo(); const ne = { kind: 'surface', ...edSecSel(), key: $('#vpSurf').value }; S.edits.push(ne); editsChanged(); };
   }
@@ -1529,6 +1592,7 @@ function edTransInfo(e) {
 }
 function edDelete(e) {
   if (!e || !S.edits.includes(e)) return;
+  if (e.kind === 'serr' && e.auto) { if (!e.off) { edPushUndo(); e.off = true; editsChanged(); edRefresh(); } return; } // UX M4: eliminar un automático lo saca del camino (borrar la edición lo restauraría: para eso está «Restaurar»)
   edPushUndo(); S.edits.splice(S.edits.indexOf(e), 1); if (ED.active === e) ED.active = null; if (ED.elegido === e) ED.elegido = null; editsChanged();
 }
 
@@ -1697,11 +1761,10 @@ window.addEventListener('resize', () => drawProfile());
 // ---------- eventos de la vista 3D ----------
 ED.panelOn = true;
 $('#editCurves').onclick = () => { ED.panelOn = !ED.panelOn; edRefresh(); edBuildSelMesh(); drawProfile(); };
-// modo simple (03/12, Lucas: "UI fácil, sin tantas cosas técnicas"): las herramientas finas quedan solo en modo avanzado
-const ED_ADV = new Set(['profile', 'rasante', 'bank', 'cattle', 'smooth']); // M3-HUE: «Huellones» también en modo simple
-$('#vpTools').innerHTML = ED_TOOLS.map(([k, name, tip]) => `<button class="b${ED_ADV.has(k) ? ' adv' : ''}" data-tool="${k}" title="${tip}">${name}</button>`).join('');
+// UX M9: cuáles se ven depende de lo que se toca (src/editor_m9.js); «Todas las herramientas» las muestra todas, también en modo simple.
+$('#vpTools').innerHTML = ED_TOOLS.map(([k, name, tip]) => `<button type="button" class="b" data-tool="${k}" title="${tip}">${name}</button>`).join('');
 $('#vpTools').querySelectorAll('button').forEach(b => b.onclick = () => {
-  const t = b.dataset.tool; ED.tool = t; if (ED.active && ED.active.kind !== ED_KIND[t]) ED.active = null; if (ED.elegido && ED.elegido.kind !== ED_KIND[t]) ED.elegido = null;
+  const t = b.dataset.tool; ED.tool = t; if (typeof pincelSalir === 'function') { pincelSalir(); PT.msg = ''; PT.km = null; } /* UX M3 */ if (ED.active && ED.active.kind !== ED_KIND[t]) ED.active = null; if (ED.elegido && ED.elegido.kind !== ED_KIND[t]) ED.elegido = null;
   // M1 (D4): apretar Salto, Lomada, Depresión, Guardaganado o Rasante YA NO crea nada (antes, con un punto elegido, agregaba uno ahí):
   // la herramienta queda «armada» y el panel ofrece «Crear … acá» (un clic deliberado). ED.armado guarda el tipo para la interfaz nueva.
   ED.armado = ['jump', 'bump', 'pothole', 'cattle', 'rasante'].includes(t) ? ED_KIND[t] : null;
@@ -1723,6 +1786,7 @@ function edHookViewer() {
     down = { x: ev.clientX, y: ev.clientY, b: ev.button };
     if (ev.button === 2 || ev.button === 1) { camRepivot(); ED.zoom = null; }
     if (ev.button !== 0 || !edOn()) return;
+    if (ED.tool === 'terreno' && !(edElegido() && edPickGizmo(ev))) { if (pincelAbajo(ev)) { PV.controls.enabled = false; el.setPointerCapture(ev.pointerId); ev.stopImmediatePropagation(); ev.preventDefault(); } return; } // UX M3
     if (ED.tool === 'place' && !(edElegido() && edPickGizmo(ev))) {   // objetos: pintar árboles o arrastrar el objeto elegido (M1: salvo la manija de un elemento elegido)
       if (OB.onDown(ev)) { PV.controls.enabled = false; el.setPointerCapture(ev.pointerId); ev.stopImmediatePropagation(); ev.preventDefault(); }
       return;
@@ -1734,6 +1798,8 @@ function edHookViewer() {
   }, true);
   el.addEventListener('pointermove', ev => {
     if (ED.drag && ED.drag.src === '3d') { edApplyDrag(edDragDelta(ev), ev.shiftKey); return; }
+    if (typeof PT !== 'undefined' && PT.trazo) { pincelMueve(ev); return; } // UX M3
+    if (edOn() && !ev.buttons && typeof pincelOn === 'function' && pincelOn()) { pincelSobre(ev); return; }
     if (OB.active()) { OB.onMove(ev); return; }
     if (edOn() && ED.tool === 'place' && !ev.buttons) { OB.hover(ev); return; }
     if (!edOn() || ev.buttons) return;
@@ -1741,15 +1807,19 @@ function edHookViewer() {
   });
   el.addEventListener('pointerup', ev => {
     if (ED.drag && ED.drag.src === '3d') { edEndDrag(); el.style.cursor = ''; edHint(''); return; }
+    if (typeof PT !== 'undefined' && PT.trazo) { pincelMueve(ev); pincelArriba(); PV.controls.enabled = true; down = null; return; } // UX M3
+    if (edOn() && ED.tool === 'terreno' && !edElegido()) { down = null; return; }
     if (OB.active()) { OB.onUp(ev, false); PV.controls.enabled = true; down = null; return; }
-    const isClick = down && down.b === 0 && Math.hypot(ev.clientX - down.x, ev.clientY - down.y) < 5;
+    const TOL = ev.pointerType === 'touch' ? 12 : 5, isClick = down && down.b === 0 && Math.hypot(ev.clientX - down.x, ev.clientY - down.y) < TOL;
+    if (isClick && edOn() && !PV.drive && typeof EDM9 !== 'undefined' && EDM9.tocar(ev)) { down = null; return; } // UX M9: lo que se toca decide las herramientas
     if (isClick && edOn() && ED.tool === 'place' && !PV.drive) { OB.onUp(ev, true); down = null; return; }
     // clic sin arrastrar sobre el camino = elegir
-    if (down && down.b === 0 && Math.hypot(ev.clientX - down.x, ev.clientY - down.y) < 5 && edR() && !PV.drive) {
+    if (isClick && edOn() && edR() && !PV.drive) { // UX M9: con el editor cerrado se mira, no se elige
       const q = edPickRoad(ev); if (q) edSelect(q.d, ev.shiftKey, q.lat);
     }
     down = null;
   });
+  el.addEventListener('pointercancel', () => { if (typeof ARB !== 'undefined' && ARB.mov) { arbMovCancelar(); PV.controls.enabled = true; down = null; } /* UX M5 */ if (typeof PT !== 'undefined' && PT.trazo) { pincelCancelar(); PV.controls.enabled = true; down = null; } }); // UX M3: un trazo cortado por el sistema no deja nada
   el.addEventListener('contextmenu', ev => ev.preventDefault());
   el.addEventListener('wheel', ev => {
     ev.preventDefault(); if (PV.drive) return;
@@ -1777,8 +1847,13 @@ function edHookViewer() {
     if ((ev.ctrlKey || ev.metaKey) && k === 'y') { ev.preventDefault(); edUndo(true); return; }
     if ((ev.ctrlKey || ev.metaKey) && k === 'enter' && ED.session) { ev.preventDefault(); edConfirm(); return; }
     if ((k === 'delete' || k === 'backspace') && ED.tool === 'place' && OB.sel) { ev.preventDefault(); OB.del(); return; }
+    if ((k === 'delete' || k === 'backspace') && ED.tool === 'place' && typeof ARB !== 'undefined' && ARB.sel) { ev.preventDefault(); const q = arbSel(); if (q && !q.quitado && !ARB.mov) arbQuitar(q); return; } // UX M5
+    if (k === 'escape' && typeof ARB !== 'undefined' && ARB.mov) { arbMovCancelar(); PV.controls.enabled = true; obPanel(); return; }
+    if (k === 'escape' && ED.tool === 'place' && typeof ARB !== 'undefined' && ARB.sel) { arbElegir(null); obRings(); edPanel(); return; }
     if ((k === 'delete' || k === 'backspace') && ED.active) { ev.preventDefault(); edDelete(ED.active); return; }
+    if (k === 'escape' && ED.tool === 'terreno' && pincelCancelar()) { PT.msg = ''; PV.controls.enabled = true; pincelPanel(); return; } // UX M3
     if (k === 'escape' && ED.tool === 'place' && OB.sel) { OB.sel = null; obRings(); obPanel(); return; }
+    if (k === 'escape' && typeof EDM9 !== 'undefined' && EDM9.soltar(true)) return; // UX M9: primero suelta la herramienta
     if (k === 'escape') { S.sel = null; ED.active = null; ED.elegido = null; selInfo(); drawSel(); drawProfile(); edRefresh(); edBuildSelMesh(); return; }
     if ((k === 'h' || k === '?') && !ev.ctrlKey) { camHelp(); return; }
     if (['w', 'a', 's', 'd', 'q', 'e', 'shift', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k) && !ev.ctrlKey && !ev.metaKey) { ED.keys.add(k); if (k.startsWith('arrow')) ev.preventDefault(); }
@@ -1806,7 +1881,8 @@ function camHelp(show) { const h = $('#vhelp'); if (!h) return; const on = show 
   const tog = (btn, key, apply, def) => { const b = $(btn); if (!b) return; const set = v => { st[key] = v; b.classList.toggle('on', v); apply(v); save(); };
     b.onclick = () => set(!(st[key] ?? def)); set(st[key] ?? def); };
   tog('#mapBtn', 'map', v => $('#vnavbox').classList.toggle('hid', !v), true);
-  tog('#profBtn', 'prof', v => { $('#viewer').classList.toggle('noprof', !v); if (v) setTimeout(drawProfile, 0); }, true);
+  const chica = typeof matchMedia === 'function' && matchMedia('(max-width:900px)').matches; // UX M9: en pantalla chica el perfil tapa la pista: arranca oculto y no pisa lo elegido en la compu
+  tog('#profBtn', chica ? 'profChica' : 'prof', v => { $('#viewer').classList.toggle('noprof', !v); if (v) setTimeout(drawProfile, 0); }, !chica);
   const pm = $('#vpMin'); if (pm) { const set = v => { st.pmin = v; $('#vpanel').classList.toggle('min', v); pm.textContent = v ? '▸' : '▾'; pm.title = v ? 'Mostrar el panel' : 'Achicar el panel'; save(); }; pm.onclick = () => set(!st.pmin); set(!!st.pmin); }
   const dd = $('#vpDataBox'); if (dd) { dd.open = !!st.data; dd.addEventListener('toggle', () => { st.data = dd.open; save(); }); }
   if ($('#helpBtn')) $('#helpBtn').onclick = () => camHelp();

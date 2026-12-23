@@ -82,9 +82,10 @@
 
   // Ediciones del proyecto guardadas en d (S.edits: d, d0, d1): al cambiar pre se corren lo mismo para quedar en el mismo lugar del
   // recorrido deportivo. Devuelve copias; no toca las que no tienen d.
+  const claves = e => e && e.kind === 'serr' ? ['d0', 'd1', 'curva', 'b0', 'b1'] : ['d', 'd0', 'd1']; // UX M4: el serrucho guarda además dónde estaba el automático
   function migrarEdiciones(edits, preViejo, preNuevo) {
     const dd = preNuevo - preViejo; if (!dd) return (edits || []).map(e => ({ ...e }));
-    return (edits || []).map(e => { const c = { ...e }; for (const k of ['d', 'd0', 'd1']) if (Number.isFinite(c[k])) c[k] = c[k] + dd; return c; });
+    return (edits || []).map(e => { const c = { ...e }; for (const k of claves(c)) if (Number.isFinite(c[k])) c[k] = c[k] + dd; return c; });
   }
 
   // ---------- geometría: prolongar el eje sin quiebre ----------
@@ -211,7 +212,7 @@
   function correrEdiciones(edits, dd) {
     let n = 0; if (!dd || !Array.isArray(edits)) return 0;
     for (const e of edits) { if (!e || typeof e !== 'object') continue; let t = false;
-      for (const k of ['d', 'd0', 'd1']) if (Number.isFinite(e[k])) { e[k] = +(e[k] + dd).toFixed(3); t = true; }
+      for (const k of claves(e)) if (Number.isFinite(e[k])) { e[k] = +(e[k] + dd).toFixed(3); t = true; }
       if (Array.isArray(e.pts)) for (const p of e.pts) if (p && Number.isFinite(p.d)) { p.d = +(p.d + dd).toFixed(3); t = true; }
       if (t) n++; }
     return n;

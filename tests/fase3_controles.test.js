@@ -42,7 +42,7 @@ test('UI_RANGOS.acotar: vacío o ilegible = valor por defecto; fuera de rango = 
 test('numCtl (app.js): opt() ya no manda 0 ni valores absurdos a la generación', () => {
   const src = funcionDeApp('numCtl');
   const corre = (id, v, def) => { const el = campo(id, v); const numCtl = Function('$', 'UI_RANGOS', 'document', src + '; return numCtl;')(() => el, UI_RANGOS, {}); return numCtl(id, def); };
-  assert.equal(corre('width', '', 7), 7, 'ancho vacío: antes 0 m');
+  assert.equal(corre('width', '', 7), 4, 'ancho vacío: antes 0 m; UX M9-B: el valor de la plantilla (4 m; en un proyecto guardado caminoDef() lo pone en 7)');
   assert.equal(corre('width', '0', 7), 3, 'ancho 0: al mínimo del template');
   assert.equal(corre('width', '80', 7), 20);
   assert.equal(corre('width', '6.5', 7), 6.5);

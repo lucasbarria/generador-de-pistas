@@ -82,6 +82,9 @@ const RGMASK = (() => {
     return { b: CV.B[i] * (1 - u) + CV.B[i + 1] * u, bs: CV.BS[u < 0.5 ? i : i + 1], cut: CV.CUT[i] * (1 - u) + CV.CUT[i + 1] * u, cs: CV.CS[u < 0.5 ? i : i + 1] }; };
   const M = {
     P: { ...DEF }, CV,
+    // UX M9-B (22/12/2026): las medidas del cordón (0,6 m del borde, ±0,5 m) y del banco de ripio de las curvas (1,6 m) son de una calzada de 7 m. En
+    // una de 4 m pisaban la huella de afuera. angosto = true (proyectos nuevos): se achican con el ancho (4 m → ×0,57; de 7 m para arriba, igual).
+    angosto: false, kAncho(hw) { return this.angosto ? Math.max(0.4, Math.min(1, hw / 3.5)) : 1; },
     setCurves(o) { if (!o) { CV.n = 0; return; } Object.assign(CV, o); CV.n = o.B ? o.B.length : 0; },
     cvAt,
     // ESTABILIDAD-LARGOS (integración 20/12): firma del estado que lee at() alrededor de d, para la caché de franjas del núcleo
@@ -94,7 +97,7 @@ const RGMASK = (() => {
         for (let i = a; i <= b; i++) out.push(CV.B[i], CV.BS[i], CV.CUT[i], CV.CS[i]); }
       return Float64Array.from(out);
     },
-    versionBandas() { return JSON.stringify([this.P, FL.P, FL.adv, CV.n, CV.shift, CV.ancho]); },
+    versionBandas() { return JSON.stringify([this.P, FL.P, FL.adv, CV.n, CV.shift, CV.ancho, ...(this.angosto ? ['angosto'] : [])]); },
     // carga los valores del archivo de parámetros (cada entrada { valor, unidad, estado, ... } o un número)
     load(cfg) { if (!cfg) return this; for (const k in DEF) { const v = cfg[k]; const x = v && typeof v === 'object' ? v.valor : v; if (x != null && isFinite(+x)) this.P[k] = +x; } NORM.clear(); NORML.length = 0; NSEM.clear(); NY.clear(); NYL.length = 0; return this; },
     FL,
@@ -121,7 +124,7 @@ const RGMASK = (() => {
       return [[1, 1], [2, -1]].map(([side, sg]) => sh + sg * (sep / 2 + vY(d, 11, sd + 10 + side) * 0.5 * P.corrimiento_huella)); },
     // M8-C5 (21/12/2026): sinVeg = true no calcula el pasto (veg sale NaN): para RELIEF.at/mat, que no lo leen. Lo demás es la misma cuenta.
     at(d, s, hw, geo, sinVeg) {
-      const P = this.P, sd = (P.semilla | 0) * 1000, X = s, Y = d, vnoise2 = geo ? vnoiseGeo : vnoiseG; // M8-C: sin crear la función en cada llamada (misma cuenta)
+      const P = this.P, sd = (P.semilla | 0) * 1000, X = s, Y = d, kA = this.kAncho(hw) /* UX M9-B */, vnoise2 = geo ? vnoiseGeo : vnoiseG; // M8-C: sin crear la función en cada llamada (misma cuenta)
       // el ancho de la huella y su separación no pueden pasar el ancho del camino (caminos angostos)
       const sep = Math.min(P.separacion_huellas, Math.max(0.6, hw * 2 - 1.2)), hw0 = hw;
       const meander = vY(Y, 18, sd + 1) * 0.5 * P.serpenteo_borde;
@@ -140,10 +143,10 @@ const RGMASK = (() => {
       let trk = Math.max(0, Math.min(1, trkMax * (1 - 0.9 * holes * (1 - 0.6 * cut)) * P.intensidad_huellas * (1 + 0.15 * cut) * inroad)); // en curva: huellas más limpias
       const mid = (wd0 - wd1) * 0.5, dr = Math.abs(XT + c0(vnoise2(X, Y, 0.3, 4, 0.55, 1.0, sd + 21)) * 0.12 - mid);
       const rw = P.lomo_medio_ancho * (1 + vY(Y, 14, sd + 22) * 0.25) * (0.8 + 0.45 * cut), ridge = Math.max(0, Math.min(1, ss(dr, geo ? rw + 0.1 : rw, geo ? Math.max(0, rw - 0.3) : rw * 0.25) * (0.35 + 0.9 * vnoise2(X, Y, 1.6, 4, 0.55, 0.8, sd + 23)) * (0.85 + 0.3 * cut))); // lomo más angosto en recta, más marcado en curva
-      const wc = hw0 - (P.cordon_dist_borde + vY(Y, 9, sd + 24) * 0.12), ww = P.cordon_medio_ancho * (1 + vY(Y, 13, sd + 25) * 0.3);
-      const windrow = Math.max(0, Math.min(1, ss(Math.abs(ax - wc), geo ? ww + 0.1 : ww, geo ? Math.max(0, ww - 0.3) : ww * 0.2) * (0.25 + 1.1 * vnoise2(X, Y, 1.3, 5, 0.55, 1.0, sd + 26))));
+      const wc = hw0 - (P.cordon_dist_borde + vY(Y, 9, sd + 24) * 0.12) * kA, ww = P.cordon_medio_ancho * (1 + vY(Y, 13, sd + 25) * 0.3) * kA;
+      const windrow = Math.max(0, Math.min(1, ss(Math.abs(ax - wc), geo ? ww + 0.1 : ww, geo ? Math.max(0, ww - 0.3 * kA) : ww * 0.2) * (0.25 + 1.1 * vnoise2(X, Y, 1.3, 5, 0.55, 1.0, sd + 26))));
       // banco de ripio suelto afuera de la curva (foto 6885): pegado al borde de afuera, se pierde hacia el centro con borde irregular
-      let bank = 0, bankH = 0; if (cv && cv.b > 0.02) { const e = hw0 - X * cv.bs, BW = CV.ancho * (0.85 + 0.3 * vY(Y, 17, sd + 41)) * (0.35 + 0.65 * Math.min(1, cv.b * 1.5));
+      let bank = 0, bankH = 0; if (cv && cv.b > 0.02) { const e = hw0 - X * cv.bs, BW = CV.ancho * kA * (0.85 + 0.3 * vY(Y, 17, sd + 41)) * (0.35 + 0.65 * Math.min(1, cv.b * 1.5));
         bank = Math.max(0, Math.min(1, Math.min(1, 0.45 + 0.8 * cv.b) * ss(e + c0(vnoise2(X, Y, 0.8, 4, 0.55, 1.0, sd + 42)) * 0.35 * BW, BW, BW * 0.2) * (0.8 + 0.4 * vnoise2(X, Y, 1.4, 3, 0.55, 0.6, sd + 43)) * inroad)); }
       if (bank > 0) { trk *= 1 - 0.9 * bank; bankH = bank * Math.min(1, cv.b * 1.3); } // en curvas abiertas el banco es angosto y bajo
       const halo = Math.max(0, Math.min(1, haloMax * (0.35 + 0.9 * vnoise2(X, Y, 0.7, 4, 0.55, 0.5, sd + 33)) * inroad)), notrk = Math.max(0, 1 - Math.max(trk, 0.7 * halo));

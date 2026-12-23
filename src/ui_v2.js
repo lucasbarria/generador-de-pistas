@@ -1,6 +1,7 @@
-/* UX V2 (10/12/2026) — interfaz por pasos detrás de ?ui=v2. Diseño: docs/UX_V2_*.md.
+/* UX M9 (22/12/2026): es el modo EXPERTO de la pantalla principal (mapa_m9.js); ya no hace falta ?ui=v2. ?ui=clasica o ?inicio=0: la barra clásica.
+   UX V2 (10/12/2026) — interfaz por pasos. Diseño: docs/UX_V2_*.md.
    Reglas: una sola instancia de cada control (se MUEVEN con appendChild, nunca se clonan), todo queda dentro de <aside>
-   (projectState/origenes/reset leen «aside …»), el motor y los handlers son los de siempre. Sin ?ui=v2 no se toca nada. */
+   (projectState/origenes/reset leen «aside …»), el motor y los handlers son los de siempre. Con ?ui=clasica no se toca nada. */
 // CLI-01: «Nieve» en la UI simple tiene que dejar una nieve coherente. Antes solo prendía #snow y #snowAlt quedaba
 // en 2500 m s.n.m.: en Patagonia (rutas a 0-1000 m) no nevaba nada. Ahora también prende la nieve en el camino
 // (#snowRoad) y baja la cota a 0 m s.n.m. (nieva todo el tramo). No se deriva de la latitud: el código no tiene
@@ -98,7 +99,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { UIV2_NIE
   'use strict';
   if (typeof location === 'undefined' || typeof document === 'undefined') return; // en node (tests) solo se carga UIV2_NIEVE
   var Q = new URLSearchParams(location.search);
-  if (Q.get('ui') !== 'v2') return;
+  if (Q.get('ui') !== 'v2' && (Q.get('ui') === 'clasica' || Q.get('inicio') === '0')) return;
   var $1 = function (s) { return document.querySelector(s); }, $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
   var byId = function (id) { return document.getElementById(id); };
   // UX-09: los errores de la V2 van al diagnóstico (DIAG, app.js) en lugar de tragarse en silencio
@@ -144,7 +145,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { UIV2_NIE
 
   // ---------- estructura ----------
   var top = document.createElement('div'); top.id = 'v2top';
-  top.innerHTML = '<div id="v2bar"><span>Modo:</span><button type="button" data-m="simple">Simple</button><button type="button" data-m="avanzado">Avanzado</button>' +
+  top.innerHTML = '<div id="v2bar"><button type="button" data-m="simple" title="Volver al mapa con lo necesario">← Simple</button><button type="button" data-m="avanzado">Experto</button>' +
     '<button type="button" data-m="diag" data-modo="avanzado" title="Parámetros internos, logs y herramientas de investigación">Diagnóstico</button><span id="v2guardado" role="status"></span></div>' +
     '<nav id="v2rail" role="tablist" aria-label="Pasos para armar la pista"></nav>';
   var header = aside.querySelector('header'); (header ? header.after(top) : aside.prepend(top));
@@ -200,12 +201,15 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { UIV2_NIE
   // ---------- 2 · Recorrido ----------
   var sec1 = byId('undo') && byId('undo').closest('section');
   var g2 = grupo('recorrido', 'Marcar el tramo', null, ['undo', 'gpsRef']);
-  var p2 = document.createElement('p'); p2.className = 'mut'; p2.textContent = 'Buscá el lugar con el buscador del mapa y hacé clic donde empieza y donde termina el tramo. Un GPX/KML sirve de guía (línea naranja), no define el camino.'; g2.appendChild(p2);
+  var p2 = document.createElement('p'); p2.className = 'mut'; p2.textContent = 'Buscá el lugar con el buscador del mapa y hacé clic en la calle donde empieza el tramo. En cada cruce, clic en la calle verde por la que sigue.'; g2.appendChild(p2);
   if (sec1) { var pasos = sec1.querySelector('ol.pasos'); if (pasos) { pasos.dataset.modo = 'diag'; g2.appendChild(pasos); }
     sec1.querySelectorAll('.tabs').forEach(function (t) { mover(g2, t, 'avanzado'); t.dataset.v2visible = '1'; });
     sec1.querySelectorAll(':scope > [data-only]').forEach(function (w) { g2.appendChild(w); });
     var hint = byId('hint'); if (hint) g2.appendChild(hint); }
   var st = $1('.stage'); if (st) st.dataset.modo = 'diag';
+  // UX M9 (Fase 2/8): buscar alternativas por coordenadas y recargar calles son herramientas de diagnóstico
+  var fa = byId('findAlt') && byId('findAlt').closest('.row'); if (fa) fa.dataset.modo = 'diag'; var ln = byId('loadNet'); if (ln) ln.dataset.modo = 'diag';
+  var m6 = byId('m6Seccion'); if (m6) mover(grupo('proyecto', 'Pistas existentes', null, false), m6);
 
   // ---------- 3 · Entorno ----------
   var g3 = grupo('entorno', 'Paisaje', null, ['biome']);
@@ -263,9 +267,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { UIV2_NIE
   // ---------- M7-G: «Infraestructura de tramo» (cambia la generación) y «Superficies dinámicas» (solo exportación) ----------
   var m7i = byId('m7infra'); if (m7i) { m7i.classList.add('v2keep'); m7i.dataset.v2visible = '1'; var h7 = m7i.querySelector('h2'); if (h7) h7.remove(); mover(grupo('entorno', 'Infraestructura de tramo', null, ['m7ext', 'm7sen', 'm7cronoOn']), m7i); }
   var m7s = byId('supDin'); if (m7s) { m7s.classList.add('v2keep'); m7s.dataset.v2visible = '1'; var h7s = m7s.querySelector('h2'); if (h7s) h7s.remove(); mover(grupo('exportacion', 'Superficies dinámicas (CSP)', null, ['sup_on']), m7s); }
-  // ---------- lo que no se nombró: panel «Otros» (no se pierde nada) ----------
-  var resto = $$('aside > section:not(.v2keep)').filter(function (s) { return s.querySelector('input,select,button'); });
-  if (resto.length) { var gO = grupo('entorno', 'Otros (interfaz clásica)', 'avanzado', false); resto.forEach(function (s) { s.classList.add('v2keep'); gO.appendChild(s); }); }
+  // ---------- UX M9 (Fase 8): lo que caía en «Otros (interfaz clásica)» tiene su grupo ----------
+  var fis = byId('fisBox'); if (fis) mover(grupo('entorno', 'Física de barro, charcos y hielo', 'avanzado', false), fis);
+  var hue = byId('hueBox'); if (hue) mover(grupo('entorno', 'Huellones', 'avanzado', false), hue);
+  // Un control nuevo sin lugar asignado no se pierde, pero tampoco se esconde en un depósito: queda en Diagnóstico y avisa (tests/ux_m9_chrome.test.js exige que no haya ninguno)
+  var resto = $$('aside > section:not(.v2keep)').filter(function (s) { return s.querySelector('input,select,button,textarea'); });
+  if (resto.length) { console.warn('UI: controles sin lugar asignado', resto.map(function (s) { return s.id || s.textContent.trim().slice(0, 40); })); var gO = grupo('entorno', 'Sin clasificar', 'diag', false); resto.forEach(function (s) { s.classList.add('v2keep'); gO.appendChild(s); }); }
   // log → «Detalle técnico»
   var lg = byId('log'); if (lg) { var det = document.createElement('details'); det.id = 'v2log'; det.innerHTML = '<summary>Detalle técnico (log)</summary>'; aside.appendChild(det); det.appendChild(lg); }
   var main = document.createElement('div'); main.id = 'v2main'; main.innerHTML = '<button type="button" class="b" id="v2mainBtn"></button>'; aside.appendChild(main);
@@ -280,11 +287,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { UIV2_NIE
     s._leer = function () { var v = leer(); if (s !== document.activeElement) s.value = v; }; COMP.push(s); return s; }
 
   // ---------- modos ----------
-  function setModoV2(m, quiet) { ['simple', 'avanzado', 'diag'].forEach(function (k) { document.body.classList.toggle('modo-' + k, k === m); });
+  function clase(m) { ['simple', 'avanzado', 'diag'].forEach(function (k) { document.body.classList.toggle('modo-' + k, k === m); }); }
+  function setModoV2(m, quiet) { clase(m); if (window.UIV2 && m !== 'simple') window.UIV2.ultimoExperto = m;
     try { if (typeof setModo === 'function') setModo(m === 'simple' ? 'simple' : 'adv'); } catch (e) { diag(e, 'cambiar de modo'); }
     $$('#v2bar [data-m]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.m === m)); });
     try { localStorage.setItem('uiv2Modo', m); } catch (e) { diag(e, 'recordar el modo'); } if (!quiet) anunciar(); }
-  $$('#v2bar [data-m]').forEach(function (b) { b.onclick = function () { setModoV2(b.dataset.m); }; });
+  $$('#v2bar [data-m]').forEach(function (b) { b.onclick = function () { if (b.dataset.m === 'simple' && window.M9 && window.M9.experto) { window.M9.experto(false); return; } setModoV2(b.dataset.m); }; });
 
   // ---------- riel (←/→/Home/End) ----------
   var actual = 'proyecto';
@@ -306,17 +314,20 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { UIV2_NIE
     var rend = null; try { rend = typeof RenderProfiles !== 'undefined' ? RenderProfiles.serializeOverrides() : null; } catch (e) { diag(e, 'huella: perfiles de render'); }
     var mat = typeof EXPORT_MATERIAL_MODE !== 'undefined' ? EXPORT_MATERIAL_MODE : null;
     var fu = UIV2_HUELLA.fuentes({ gpsRefTrack: S.gpsRefTrack, demCustom: typeof DEM !== 'undefined' ? DEM.custom : null, userNotes: S.userNotes }); // ERR-E2E-01
-    var p = UIV2_HUELLA.calcular(leerControles(), { gen: { rodadas: S.rodadas || null, texOpt: S.texOpt || null, ...(S.huellones ? { huellones: S.huellones } : {}) /* M3-HUE */, fuentes: fu.gen } /* 21/12: sin «entorno» (el panel Entorno nuevo se sacó; no llegaba a la generación) */, exp: { render: rend, material: mat, notas: fu.exp } });
-    var gen = p.gen + '.' + huellaGeo() + '.' + fnv(JSON.stringify([S.edits || [], S.placed || []]));
-    return { gen: gen, todo: gen + '|' + p.exp };
+    var p = UIV2_HUELLA.calcular(leerControles(), { gen: { rodadas: S.rodadas || null, texOpt: S.texOpt || null, ...(S.huellones ? { huellones: S.huellones } : {}) /* M3-HUE */, ...(S.pincelTerreno ? { pincelTerreno: typeof pincelClave === 'function' ? pincelClave(S.pincelTerreno) : S.pincelTerreno } : {}) /* UX M3 */, fuentes: fu.gen } /* 21/12: sin «entorno» (el panel Entorno nuevo se sacó; no llegaba a la generación) */, exp: { render: rend, material: mat, notas: fu.exp } });
+    var gen = p.gen + '.' + huellaGeo() + '.' + fnv(JSON.stringify([S.edits || [], S.placed || [], ...(S.arbolesEd ? [S.arbolesEd] : []) /* UX M5 */]));
+    
+    var pb = UIV2_HUELLA.calcular(leerControles(), { gen: { rodadas: S.rodadas || null, texOpt: S.texOpt || null, fuentes: fu.gen } }); // UX M9: sin lo editado en 3D (eso ya se ve): dice si hay que generar de nuevo
+    return { gen: gen, todo: gen + '|' + p.exp, base: pb.gen + '.' + huellaGeo() };
   }
-  function huellaSegura() { try { return huellas(); } catch (e) { diag(e, 'huella'); var u = 'x' + Date.now() + Math.random(); return { gen: u, todo: u }; } } // si falla, nunca «listo»
+  function huellaSegura() { try { return huellas(); } catch (e) { diag(e, 'huella'); var u = 'x' + Date.now() + Math.random(); return { gen: u, todo: u, base: u }; } } // si falla, nunca «listo»
   var H = { res: null, val: null, ultRes: null, ultVal: null, genInicio: null };
   // la huella se toma al tocar «Generar» (no al ver el resultado): lo que se cambie mientras genera deja la pista desactualizada
-  document.addEventListener('click', function (ev) { if (ev.target && ev.target.closest && ev.target.closest('#gen')) H.genInicio = { h: huellaSegura().gen, seq: typeof EXPORT !== 'undefined' ? EXPORT.genSeq : null }; }, true);
+  document.addEventListener('click', function (ev) { if (ev.target && ev.target.closest && ev.target.closest('#gen')) H.genInicio = { h: huellaSegura().gen, b: huellaSegura().base, seq: typeof EXPORT !== 'undefined' ? EXPORT.genSeq : null }; }, true);
   function estados() {
     var e = {}, hay = !!S.result, hh = huellaSegura(), cur = hh.gen;
-    if (S.result !== H.ultRes) { H.ultRes = S.result; var gi = H.genInicio; H.res = hay ? (gi && gi.seq != null && S.result.genId === gi.seq + 1 ? gi.h : cur) : null; H.genInicio = null; H.val = null; }
+    // UX M9: referencia débil. Con la referencia directa, este módulo (ahora siempre activo) retenía el tramo anterior mientras se generaba el nuevo (lo detectó tests/reabrir_40km)
+    if ((S.result || null) !== (H.ultRes ? H.ultRes.deref() || null : null)) { H.ultRes = S.result ? new WeakRef(S.result) : null; var gi = H.genInicio; var deGen = gi && gi.seq != null && S.result && S.result.genId === gi.seq + 1; H.res = hay ? (deGen ? gi.h : cur) : null; H.resB = hay ? (deGen ? gi.b : hh.base) : null; H.genInicio = null; H.val = null; }
     var vl = typeof VALID !== 'undefined' ? VALID.last : null; if (vl !== H.ultVal) { H.ultVal = vl; H.val = vl ? H.res : null; }
     var tn = byId('tname'); e.proyecto = byId('recover') && byId('recover').style.display !== 'none' ? 'aviso' : (tn && tn.value.trim() ? 'listo' : 'pendiente');
     var rg = (S.routeGeom && S.routeGeom.length >= 2) || !!S.rectBounds, kw = byId('kmWarn'); e.recorrido = rg ? (kw && kw.style.display !== 'none' && kw.textContent.trim() ? 'aviso' : 'listo') : 'pendiente';
@@ -326,11 +337,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { UIV2_NIE
     e.revision = !H.val ? 'pendiente' : (H.val !== H.res || desact || (vl && vl.zones && vl.zones.length) ? 'aviso' : 'listo');
     // UX-04: el ZIP se marca con S.lastZip (lo escribe runExportZip), sea streaming a disco o descarga en memoria
     e.exportacion = UIV2_HUELLA.estadoZip(S.lastZip, S.result, hh.todo, desact);
-    return { e: e, desact: desact, hay: hay, vl: vl, sinConf: sinConf };
+    return { e: e, desact: desact, viejo: !!(hay && H.resB && H.resB !== hh.base), todo: hh.todo, hay: hay, vl: vl, sinConf: sinConf };
   }
   var ultimoResumen = '';
   function actualizar() {
-    var x = estados();
+    var x = estados(); if (window.UIV2) window.UIV2.ultimo = x;
     $$('#v2rail [role=tab]').forEach(function (b) { b.dataset.estado = x.e[b.dataset.paso]; b.setAttribute('aria-label', b.textContent + ' (' + x.e[b.dataset.paso] + ')'); });
     COMP.forEach(function (s) { s._leer && s._leer(); });
     // semáforo de revisión (verde = sin zonas para revisar; amarillo = zonas; rojo = validación sobre un resultado viejo o sin resultado)
@@ -399,7 +410,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { UIV2_NIE
   var nb = document.createElement('button'); nb.type = 'button'; nb.className = 'b'; nb.id = 'v2nuevo'; nb.textContent = '🆕 Nuevo proyecto'; g1.appendChild(nb);
   nb.onclick = function () { if (!confirm('¿Empezar un proyecto nuevo? Se borra el recorrido y las ediciones de esta pantalla (se puede deshacer durante 10 s; tus archivos guardados no se tocan).')) return;
     var snap = null; try { snap = projectState(); } catch (e) { diag(e, 'nuevo proyecto: copia para deshacer'); }
-    try { byId('clear').click(); S.edits = []; S.placed = []; S.patronesV2 = true; /* PROC-02/04: proyecto nuevo = patrones con semilla */ if (typeof editsChanged === 'function') editsChanged(); byId('tname').value = 'Mi pista'; if (typeof resetDefaults === 'function') resetDefaults(); } catch (e) { diag(e, 'nuevo proyecto'); log('Nuevo proyecto: no se pudo limpiar todo (' + e.message + ').', 'err'); }
+    try { byId('clear').click(); S.edits = []; S.placed = []; S.pincelTerreno = null; /* UX M3 */ S.arbolesEd = null; /* UX M5 */ S.patronesV2 = true; /* PROC-02/04: proyecto nuevo = patrones con semilla */ if (typeof editsChanged === 'function') editsChanged(); byId('tname').value = 'Mi pista'; if (typeof resetDefaults === 'function') resetDefaults(); } catch (e) { diag(e, 'nuevo proyecto'); log('Nuevo proyecto: no se pudo limpiar todo (' + e.message + ').', 'err'); }
     toast.innerHTML = 'Proyecto nuevo. <button type="button" class="b" id="v2undoNuevo">Deshacer</button>'; toast.style.display = 'block';
     byId('v2undoNuevo').onclick = function () { if (snap) loadProject(snap); toast.style.display = 'none'; };
     clearTimeout(toast._t); toast._t = setTimeout(function () { toast.style.display = 'none'; }, 10000); };
@@ -409,5 +420,5 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { UIV2_NIE
   var p0 = (function () { try { return localStorage.getItem('uiv2Paso'); } catch (e) { return null; } })(); irA(PASOS.some(function (p) { return p[0] === p0; }) ? p0 : 'proyecto');
   setInterval(actualizar, 1000);
   aside.addEventListener('change', function () { clearTimeout(aside._v2t); aside._v2t = setTimeout(actualizar, 50); });
-  window.UIV2 = { irA: irA, setModo: setModoV2, estados: estados, actualizar: actualizar, panels: panels, huella: function () { return huellaSegura().todo; } };
+  window.UIV2 = { clase: clase, ultimo: null, ultimoExperto: m0 === 'simple' ? 'avanzado' : m0, irA: irA, setModo: setModoV2, estados: estados, actualizar: actualizar, panels: panels, huella: function () { return huellaSegura().todo; } };
 })();

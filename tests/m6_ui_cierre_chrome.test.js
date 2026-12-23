@@ -42,7 +42,7 @@ test('M6 UI cierre (Chrome): corregir identificaciones (también «Sin identific
     const errores = []; page.on('pageerror', e => errores.push(e.message));
     await page.goto(`http://127.0.0.1:${srv.address().port}/index.html`, { waitUntil: 'load', timeout: 180000 });
     await page.waitForFunction(() => window.M6UI && typeof Core !== 'undefined', null, { timeout: 60000 });
-    await page.click('#m8pistas'); // pantalla de inicio (M8) → «Modificar una pista existente»
+    await page.click('#m9kn5'); // panel del mapa (UX M9; antes, inicio M8) → «Modificar una pista existente»
     await page.evaluate(() => { HTMLInputElement.prototype.__click = HTMLInputElement.prototype.click; HTMLInputElement.prototype.click = function () { if (this.type !== 'file') return this.__click(); }; });
     await page.click('#m6EntradaKn5');
     await page.setInputFiles('#m6inKn5', F09);

@@ -47,13 +47,13 @@ test('P2: la tabla Lua está en coordenadas de AC (X = x, Y = nivel, Z = −y) y
 });
 
 const ON = { ...EFX.DEF };
-test('M4: archivos del ZIP — apagado o sin charcos no agrega nada; prendido: script + 4 WAV; sin sonido: solo el script; solo transformación: script', () => {
+test('M4: archivos del ZIP — apagado o sin charcos no agrega nada; prendido: script + 12 WAV; sin sonido: solo el script; solo transformación: script', () => {
   const ch = H.agua(aguaMeshes, H.ruta({ barro: true }), 'lluvia').charcos;
   assert.deepEqual(EFX.archivos(ch, { ...ON, on: false }), [], 'apagado: ZIP como antes');
   assert.deepEqual(EFX.archivos([], ON), []); assert.deepEqual(EFX.archivos(null, ON), []);
   assert.deepEqual(EFX.archivos(ch, { ...ON, salp: false, son: false, deg: false }), [], 'sin salpicaduras, sonido ni transformación no hace falta el script');
   assert.deepEqual(EFX.archivos(ch, { ...ON, salp: false, son: false }).map(f => f.ruta), ['extension/charcos.lua'], 'solo la transformación');
-  const A = EFX.archivos(ch, ON); assert.deepEqual(A.map(f => f.ruta), ['extension/charcos.lua', 'extension/sfx/agua_siseo.wav', 'extension/sfx/agua_golpe_1.wav', 'extension/sfx/agua_golpe_2.wav', 'extension/sfx/agua_golpe_3.wav']);
+  const A = EFX.archivos(ch, ON); assert.deepEqual(A.map(f => f.ruta), ['extension/charcos.lua', ...['agua_fina', 'agua_honda', ...[1, 2, 3, 4].map(k => `agua_leve_${k}`), ...[1, 2, 3, 4].map(k => `agua_hondo_${k}`), 'agua_salida_1', 'agua_salida_2'].map(n => `extension/sfx/${n}.wav`)]);
   assert.deepEqual(EFX.archivos(ch, { ...ON, son: false }).map(f => f.ruta), ['extension/charcos.lua']);
   const lua = A[0].datos; assert.ok(lua.length < 400000, `charcos.lua ${lua.length} B`); assert.match(lua, /^-- charcos\.lua/); assert.ok(lua.includes(EFX.LUA));
   assert.ok(lua.includes(`local HASH = '${EFX.hash(ch)}'`), 'el hash de la tabla va en el script');
@@ -97,19 +97,19 @@ test('M4: controles — por defecto los recomendados; los valores se leen y se a
 
 function leerWav(u8) { const v = new DataView(u8.buffer, u8.byteOffset, u8.byteLength), s = o => String.fromCharCode(...u8.slice(o, o + 4));
   assert.equal(s(0), 'RIFF'); assert.equal(s(8), 'WAVE'); assert.equal(s(12), 'fmt '); assert.equal(s(36), 'data');
-  assert.equal(v.getUint16(20, true), 1, 'PCM'); assert.equal(v.getUint16(22, true), 1, 'mono'); assert.equal(v.getUint32(24, true), EFX.SR); assert.equal(v.getUint16(34, true), 16);
+  assert.equal(v.getUint16(20, true), 1, 'PCM'); assert.equal(v.getUint16(22, true), 1, 'mono'); assert.equal(v.getUint32(24, true), EFX.SRA); assert.equal(v.getUint16(34, true), 16);
   const n = v.getUint32(40, true) / 2; assert.equal(u8.length, 44 + 2 * n); const x = new Float32Array(n); for (let i = 0; i < n; i++) x[i] = v.getInt16(44 + 2 * i, true) / 32768; return x; }
-test('P4: WAV sintéticos válidos, chicos, deterministas; golpes distintos que se apagan; siseo en loop sin clic', () => {
-  const g = [1, 2, 3].map(k => EFX.golpe(k)), si = EFX.siseo();
-  for (const w of [...g, si]) assert.ok(w.length < 120000, `WAV de ${w.length} B`);
-  assert.deepEqual(EFX.golpe(2), g[1], 'determinista');
-  const G = g.map(leerWav); assert.ok(G[0].length !== G[1].length && G[1].length !== G[2].length, 'tres variantes');
-  for (const x of G) { const rms = (a, b) => { let s = 0; for (let i = a; i < b; i++) s += x[i] * x[i]; return Math.sqrt(s / (b - a)); }, q = Math.floor(x.length / 4);
-    assert.ok(rms(0, q) > 4 * rms(3 * q, x.length), 'el golpe decae'); assert.ok(Math.abs(x[x.length - 1]) < 0.01, 'termina en silencio'); }
-  const S = leerWav(si); assert.equal(S.length, 2 * EFX.SR);
-  let dif = 0; for (let i = 1; i < S.length; i++) dif = Math.max(dif, Math.abs(S[i] - S[i - 1]));
-  assert.ok(Math.abs(S[0] - S[S.length - 1]) <= dif, `salto en la unión del loop ${Math.abs(S[0] - S[S.length - 1]).toFixed(3)} > salto máximo interno ${dif.toFixed(3)}`);
-  let e1 = 0, e2 = 0; const h = S.length / 2; for (let i = 0; i < h; i++) { e1 += S[i] ** 2; e2 += S[h + i] ** 2; } assert.ok(e1 / e2 > 0.5 && e1 / e2 < 2, 'siseo parejo (sin fundido a cero)');
+test('PHASE41-B: WAV del agua válidos, chicos y deterministas; lo hondo es más grave que lo leve; los golpes se apagan y los loops cierran sin clic', () => {
+  const A = new Map(EFX.sonidos()), B = new Map(EFX.sonidos()); assert.equal(A.size, 12); let total = 0;
+  for (const [n, w] of A) { total += w.length; assert.deepEqual(w, B.get(n), n + ' determinista'); } assert.ok(total < 1.3e6, `total ${total} B`);
+  const X = Object.fromEntries([...A].map(([n, w]) => [n.replace('.wav', ''), leerWav(w)]));
+  // energía por debajo de 1 kHz (pasa-bajos de un polo): reparto grave/agudo sin FFT
+  const grave = x => { const a = 1 - Math.exp(-2 * Math.PI * 1000 / EFX.SRA); let y = 0, g = 0, t = 0; for (const v of x) { y += a * (v - y); g += y * y; t += v * v; } return g / t; };
+  const rms = (x, a, b) => { let s = 0; for (let i = a; i < b; i++) s += x[i] * x[i]; return Math.sqrt(s / (b - a)); };
+  assert.ok(grave(X.agua_honda) > 4 * grave(X.agua_fina), 'empujar agua suena grave; la película, aguda');
+  const largos = new Set(); for (const k of [1, 2, 3, 4]) { const l = X['agua_leve_' + k], h = X['agua_hondo_' + k]; largos.add(l.length).add(h.length); assert.ok(grave(h) > 1.8 * grave(l), 'hondo ' + k); assert.ok(h.length > 1.8 * l.length, 'el hondo dura más');
+    for (const x of [l, h]) { const q = Math.floor(x.length / 4); assert.ok(rms(x, 0, q) > 4 * rms(x, 3 * q, x.length), 'el golpe decae'); assert.ok(Math.abs(x[x.length - 1]) < 0.01, 'termina en silencio'); } } assert.equal(largos.size, 8, 'ocho golpes distintos');
+  for (const n of ['agua_fina', 'agua_honda']) { const S = X[n], m = S.length >> 1; let d = 0; for (let i = 1; i < S.length; i++) d = Math.max(d, Math.abs(S[i] - S[i - 1])); assert.ok(Math.abs(S[0] - S[S.length - 1]) <= d, n + ': salto en la vuelta'); const q = rms(S, 0, m) / rms(S, m, 2 * m); assert.ok(q > 0.7 && q < 1.4, n + ' parejo'); assert.ok(S.length > 4 * EFX.SRA, 'más de 4 s'); }
 });
 
 test('P2–P4: cableado en la app — rebuild guarda los charcos, buildZip agrega el script solo si hay archivos, controles en el panel y proyectos viejos con los valores por defecto', () => {

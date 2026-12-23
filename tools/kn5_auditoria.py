@@ -126,6 +126,13 @@ def auditar(d, surf_ini_txt=None):
     if L.p != len(d): probs['lectura incompleta'].append(info['lectura'])
     dup_nodes = [f'{n} ×{c}' for n, c in collections.Counter(nodes).items() if c > 1]
     if dup_nodes: probs['nodo duplicado'].extend(dup_nodes)
+    # mismo número y misma superficie en más de una malla física (un número compartido por superficies distintas, 1GRAVEL y 1DIRT, es lo habitual)
+    num_rep = collections.defaultdict(list)
+    for m in meshes:
+        q = re.match(r'^(\d+)([A-Z]+)', m['name'])
+        if q: num_rep[int(q[1]), q[2]].append(m['name'])
+    for (i, k), v in num_rep.items():
+        if len(v) > 1: probs['‼ número de malla física REPETIDO (mismo número y superficie)'].append(f'{i}{k}: {v[:4]}')
     # física: nombres <número><CLAVE> deben existir en surfaces.ini
     keys = set()
     if surf_ini_txt:

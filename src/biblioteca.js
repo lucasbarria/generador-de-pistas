@@ -309,6 +309,12 @@ const BIBLIOTECA = (() => {
   //   cuneta (ditch*, tierra con ramitas 7013) · cordón/ripio (loose 7040) · pasto (grass 7022)
   //   · suelo de bosque (forest, hojarasca) · rocas (rock/boulder con 7006 y 7013).
   // La revisión de 24/11 pidió usarlas DIRECTO: sin re-tinte ni re-escala, tal cual la pintó Claude.
+  // UX M3 (paso 0): cargas de texturas en curso. photoReady las espera (con tope): antes terminaban cuando podían y, si eso era DESPUÉS de que la
+  // primera generación aplicara las del preset, pisaban pasto, bosque y borde (la vista 3D y el KN5 salían distintos entre corridas iguales)
+  const _cargas = [];
+  const anotar = f => (...a) => { const p = f(...a); _cargas.push(p.catch(() => null)); return p; };
+  async function texturasListas(ms = 30000) { let t = null; const todas = (async () => { await cargarCatalogo(); await new Promise(r => setTimeout(r, 0)); await Promise.all(_cargas); return true; })();
+    try { return await Promise.race([todas, new Promise(r => { t = setTimeout(() => r(false), ms); })]); } finally { clearTimeout(t); } }
   async function aplicarTexturasSuelo(TEX, TEX_DEFAULT) {
     if (!TEX) throw new Error('BIBLIOTECA.aplicarTexturasSuelo: falta TEX');
     const puesta = (claves, par) => (async () => {
@@ -440,7 +446,7 @@ const BIBLIOTECA = (() => {
     // 09/12 (Lucas): árboles inclinados por el viento dominante del oeste y barba de viejo (Usnea) colgando de las ramas.
     const LEAN = Math.max(0, Math.min(1.5, +o.lean || 0)), WAZ = o.windAz != null ? +o.windAz : 0, WX = Math.cos(WAZ), WY = Math.sin(WAZ);
     const USN = Math.max(0, Math.min(2, +o.usnea || 0)), USN_DENS = { L_ADU: 1, L_SEC: 1.3, L_REN: 0.55, NIRE: 0.7, L_CAI: 0 };
-    const inst = (tramo && tramo.bibInstancias) || [];
+    const inst = ((tramo && tramo.bibInstancias) || []).filter(i => i && !i.tapada); // UX M5: tapada = quedó debajo del camino al moverlo en el editor (el visor también la saca)
     if (!inst.length) return { meshes: [], fusionadas: 0, lejos: 0, faltantes: [] };
     // cerca del camino, las más cercanas primero (mismo criterio LOD que buildTrees)
     const cerca = seleccionCercana(inst, fullDist, fullMax, o.otrosMax);
@@ -462,8 +468,9 @@ const BIBLIOTECA = (() => {
       // variantes: sub-objetos terminan en _vN/_200X/_400/etc; cada instancia usa los suyos
       for (const i of lista) {
         const esc = +i.escala || 1, g = (+i.giro || 0) * Math.PI / 180, cg = Math.cos(g), sg = Math.sin(g);
-        const hi = (k) => { const v = Math.sin((+i.x) * 12.9898 + (+i.y) * 78.233 + k * 37.719) * 43758.5453; return v - Math.floor(v); };
-        const lk = ARBOLES[i.tipo] && i.tipo !== 'L_CAI' ? LEAN * (0.55 + 0.9 * hi(1)) : 0, la = WAZ + (hi(2) - 0.5) * 0.5, lx = Math.cos(la), ly = Math.sin(la);
+        const X0 = i.hx != null ? i.hx : +i.x, Y0 = i.hy != null ? i.hy : +i.y; /* UX M5: un árbol movido conserva la forma y el color que le tocaron en su lugar original */
+        const hi = (k) => { const v = Math.sin(X0 * 12.9898 + Y0 * 78.233 + k * 37.719) * 43758.5453; return v - Math.floor(v); };
+        const lk = ARBOLES[i.tipo] && i.tipo !== 'L_CAI' ? LEAN * (0.55 + 0.9 * hi(1)) : 0, la = WAZ + (hi(2) - 0.5) * 0.5 + (i.hr ? i.hr * Math.PI / 180 : 0), lx = Math.cos(la), ly = Math.sin(la);
         const inclina = (z) => z > 0 ? 0.18 * lk * z * z / (z + 6) : 0; // copa corrida hacia el este, base firme
         const usnPts = [];
         const sufijos = [String(i.variante).padStart(4, '0'), String(i.variante), 'v' + i.variante];
@@ -569,7 +576,7 @@ const BIBLIOTECA = (() => {
   async function exportarMallasZIP(tramo, add, opts) {
     if (typeof add !== 'function') throw new Error('BIBLIOTECA.exportarMallasZIP: falta la función add() del ZIP');
     const o = opts || {};
-    const inst = (tramo && (tramo.bibInstancias || (tramo.biblioteca && tramo.biblioteca.instancias))) || o.instancias || [];
+    const inst = ((tramo && (tramo.bibInstancias || (tramo.biblioteca && tramo.biblioteca.instancias))) || o.instancias || []).filter(i => i && !i.tapada);
     const usados = new Map(); // tipo → Set de archivos necesarios
     const pedir = (tipo, extras) => { if (!usados.has(tipo)) usados.set(tipo, new Set()); const s = usados.get(tipo); (extras || []).forEach(x => s.add(x)); };
     for (const i of inst) {
@@ -619,7 +626,7 @@ const BIBLIOTECA = (() => {
     sortearArbol, sortearÁrboles: sortearArbol, sortearArboles: sortearArbol,
     sortearRoca, sortearRamas, probarSorteo, demo, rngDe,
     rutaObj, rutaMtl, rutaTextura, impostor, objetosVariante, rolesVegetacion,
-    aplicarTexturasSuelo, aplicarTexturasVegetacion,
+    aplicarTexturasSuelo: anotar(aplicarTexturasSuelo), aplicarTexturasVegetacion: anotar(aplicarTexturasVegetacion), texturasListas,
     exportarMallasZIP, bytesDe, parseOBJ, instanciasAMallas,
     ARBOLES, ROCAS, SUELO,
   };

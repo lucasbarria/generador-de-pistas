@@ -1,0 +1,22 @@
+{
+ "reconPhotos": "Fotos y servicios externos: ocultos por decisión de Lucas (UX_V2_TECHNICAL_AUDIT.md C.4); el código sigue",
+ "reconReviewer": "Fotos y servicios externos: ocultos por decisión de Lucas (UX_V2_TECHNICAL_AUDIT.md C.4); el código sigue",
+ "reconDerive": "Fotos y servicios externos: ocultos por decisión de Lucas (UX_V2_TECHNICAL_AUDIT.md C.4); el código sigue",
+ "reconApplyEvidence": "Fotos y servicios externos: ocultos por decisión de Lucas (UX_V2_TECHNICAL_AUDIT.md C.4); el código sigue",
+ "mlyToken": "Fotos y servicios externos: ocultos por decisión de Lucas (UX_V2_TECHNICAL_AUDIT.md C.4); el código sigue",
+ "reconMlyLicense": "Fotos y servicios externos: ocultos por decisión de Lucas (UX_V2_TECHNICAL_AUDIT.md C.4); el código sigue",
+ "reconMlyStatus": "Fotos y servicios externos: ocultos por decisión de Lucas (UX_V2_TECHNICAL_AUDIT.md C.4); el código sigue",
+ "reconMlySearch": "Fotos y servicios externos: ocultos por decisión de Lucas (UX_V2_TECHNICAL_AUDIT.md C.4); el código sigue",
+ "reconOvTag": "Fotos y servicios externos: ocultos por decisión de Lucas (UX_V2_TECHNICAL_AUDIT.md C.4); el código sigue",
+ "reconOvRadius": "Fotos y servicios externos: ocultos por decisión de Lucas (UX_V2_TECHNICAL_AUDIT.md C.4); el código sigue",
+ "reconOverpass": "Fotos y servicios externos: ocultos por decisión de Lucas (UX_V2_TECHNICAL_AUDIT.md C.4); el código sigue",
+ "gpsFile": "Importador anterior: usa lo mismo que `gpsRef`. Lo leen proyectos y pruebas",
+ "modeSimple": "Selector de la barra clásica: lo reemplazan «Experto» y «← Simple». Se ve con `?inicio=0`",
+ "modeAdv": "Igual que `modeSimple`",
+ "wearSeed": "Lo maneja «Variante de la pista»",
+ "photoTrees": "Experimental, ya estaba oculto",
+ "m7preEd": "Dato interno del proyecto",
+ "m7senPatroDat": "Dato interno del proyecto (imagen del patrocinador)",
+ "m7crono": "Dato interno del proyecto (relojes)",
+ "v2mainBtn": "Botón fijo de Experto en pantallas chicas"
+}

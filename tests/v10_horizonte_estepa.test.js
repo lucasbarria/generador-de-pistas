@@ -103,7 +103,7 @@ test('far relief is smooth and off near the detailed terrain', () => {
   assert.doesNotMatch(src, /x \/ 170, y \/ 170/, 'old 170 m micro noise must be gone');
   assert.match(src, /DEMF\.smoothM = 120/, 'only the far DEM gets extra smoothing');
   assert.match(src, /return h \+ hzLomas\(x, y, bb\) - dc \* dc \* Kc;/);
-  assert.match(src, /if \(t != null\) \{ h = t - HZ\.SINK;/);
+  assert.match(src, /if \(t != null\) \{ h = hBajo\(x, y\) - HZ\.SINK;/); // UX M3: hBajo = el terreno, o el de antes del pincel si era más bajo (comportamiento: ux_m3_pincel, «horizonte»)
 });
 
 test('farland texture blends its edge and drops the green/brown blotches', () => {
@@ -123,7 +123,7 @@ test('farland export keeps the painted ochre canvas instead of the green photo t
   const block = appSrc.slice(marker, appSrc.indexOf('};', marker) + 2);
   assert.doesNotMatch(block, /\bfarland\s*:\s*'tf_pasto_ralo'/, 'farland must not be overwritten by tf_pasto_ralo');
   assert.match(appSrc, /farland NO lleva tile/, 'reason is documented next to the mapping');
-  assert.match(appSrc, /const tf = EXPORT_MATERIAL_MODE === 'photo' \? tfMatExportBytes\(m\) : null;/, 'export still uses tf for near terrain');
+  assert.match(appSrc, /const tf0 = EXPORT_MATERIAL_MODE === 'photo' \? tfMatExportBytes\(m\) : null, tf = [^;\n]*: tf0;/, 'export still uses tf for near terrain'); // PHASE41: las piedras además llevan su tono
 });
 
 test('CSP GrassFX config spawns sparse dry grass without new materials', () => {

@@ -125,13 +125,12 @@ body.simple .adv{display:none!important}.m7sub{font-weight:600;margin:8px 0 2px;
     <div id="viewer"><div id="viewer3d"></div>
       <div id="vtop">
         <div id="vbar"><button id="closeViewer" title="Volver al mapa">← Mapa</button><button id="drive" title="Recorrer el tramo con la cámara">▶ Recorrer</button><button id="editCurves" title="Mostrar u ocultar el editor">✏️ Editor</button>
-          <span class="vsep"></span>
-          <button id="navLow" title="Cámara a ras del piso">👁 Piso</button><button id="navTop" title="Vista desde arriba">⬇ Arriba</button>
+          <button id="vmasBtn" type="button" aria-expanded="false" title="Cámara, mapa chico, perfil, cielo y calidad">👁 Vista ▾</button><span id="vmas" hidden><button id="navLow" title="Cámara a ras del piso">👁 Piso</button><button id="navTop" title="Vista desde arriba">⬇ Arriba</button>
           <button id="mapBtn" title="Mostrar u ocultar el mapa chico">🗺</button><button id="profBtn" title="Mostrar u ocultar el perfil de alturas">📈</button><button id="helpBtn" title="Controles (H)">?</button>
-          <label class="vsel" title="Cielo y luz de la vista previa">Cielo <select id="cielo"><option value="hdri_overcast_soil_puresky" selected>Nublado TdF · HDRI gris en capas</option><option value="hdri_mud_road_puresky">Nublado claro · HDRI</option><option value="nublado">Nublado (dibujado)</option><option value="sol">Sol</option></select></label><label class="vsel" title="Calidad de la vista 3D: rápida (menos resolución, sin sombras ni pasto 3D), media o final (todo). No cambia lo que se exporta.">Vista <select id="pvQual"><option value="rapida">Rápida</option><option value="media">Media</option><option value="final" selected>Final</option></select></label><label class="vsel" id="dragRw" title="Cuánto camino se mueve al arrastrar un punto amarillo">Alcance <select id="dragR"><option value="15">15 m</option><option value="30">30 m</option><option value="50" selected>50 m</option><option value="100">100 m</option><option value="200">200 m</option></select></label></div>
+          <label class="vsel" title="Cielo y luz de la vista previa">Cielo <select id="cielo"><option value="hdri_overcast_soil_puresky" selected>Nublado TdF · HDRI gris en capas</option><option value="hdri_mud_road_puresky">Nublado claro · HDRI</option><option value="nublado">Nublado (dibujado)</option><option value="sol">Sol</option></select></label><label class="vsel" title="Calidad de la vista 3D: rápida (menos resolución, sin sombras ni pasto 3D), media o final (todo). No cambia lo que se exporta.">Vista <select id="pvQual"><option value="rapida">Rápida</option><option value="media">Media</option><option value="final" selected>Final</option></select></label></span><label class="vsel" id="dragRw" title="Cuánto camino se mueve al arrastrar un punto amarillo">Alcance <select id="dragR"><option value="15">15 m</option><option value="30">30 m</option><option value="50" selected>50 m</option><option value="100">100 m</option><option value="200">200 m</option></select></label></div>
         <div id="edBar"><button id="edUndoB" title="Deshacer (Ctrl+Z)">↶</button><button id="edRedoB" title="Rehacer (Ctrl+Y o Ctrl+Shift+Z)">↷</button>
           <span id="edState">Todo confirmado</span><button id="edHistB" title="Historial de la sesión">Historial</button>
-          <button id="edCancel" title="Descartar todo lo hecho desde el último OK">✕ Cancelar</button><button id="edOk" title="Confirmar y guardar los cambios (Ctrl+Enter)">✓ OK</button>
+          <button id="edCancel" title="Descartar todo lo hecho desde la última confirmación">✕ Cancelar</button><button id="edOk" title="Confirmar y guardar los cambios (Ctrl+Enter)">✓ Confirmar</button>
           <div id="edHist" style="display:none"></div></div>
       </div>
       <div id="vhelp" style="display:none"><button id="vhelpX" title="Cerrar">✕</button><b>Controles</b>
@@ -144,15 +143,16 @@ body.simple .adv{display:none!important}.m7sub{font-weight:600;margin:8px 0 2px;
         <kbd>Shift</kbd><span>mantener apretado: moverse 3 veces más rápido</span>
         <kbd>Doble clic</kbd><span>centrar la vista en ese punto</span>
         <kbd>Supr</kbd><span>borrar el cambio elegido · <kbd>Esc</kbd> soltar la selección</span>
-        <kbd>Ctrl+Z / Ctrl+Y</kbd><span>deshacer / rehacer · <kbd>Ctrl+Enter</kbd> OK</span></div></div>
+        <kbd>Ctrl+Z / Ctrl+Y</kbd><span>deshacer / rehacer · <kbd>Ctrl+Enter</kbd> confirmar</span></div></div>
       <div id="vhint" style="display:none"></div>
       <div id="vpanel" style="display:none">
         <div class="vp-h"><b id="vpSel">Hacé clic sobre el camino</b><button id="vpMin" title="Achicar el panel">▾</button></div>
         <details id="vpDataBox"><summary id="vpSum">Datos del punto</summary><div id="vpData"></div></details>
+        <div id="vpGrupos" role="group" aria-label="Qué parte de la pista"></div>
         <div id="vpTools"></div>
         <div id="vpParams"></div>
         <div id="vpNear"></div>
-        <div class="vp-help">Clic izq.: elegir · Clic der.: girar · Rueda: zoom · WASD: moverse · <a href="#" onclick="camHelp(true);return false">más controles (H)</a></div>
+        <div class="vp-help">Clic: elegir · Clic der.: girar · Rueda: zoom · WASD: moverse · <a href="#" onclick="camHelp(true);return false">más controles (H)</a></div>
       </div>
       <canvas id="vprof" style="display:none"></canvas>
       <div id="vnavbox">
@@ -212,14 +212,14 @@ body.simple .adv{display:none!important}.m7sub{font-weight:600;margin:8px 0 2px;
     </section>
     <section>
       <h2>1 · Trazado y mapa</h2>
-      <ol class="pasos simple-only"><li>Buscá el lugar en el buscador del mapa.</li><li>Hacé <b>clic en el camino donde empieza</b> el tramo y después <b>donde termina</b> (un GPX solo sirve de guía).</li><li>Poné un nombre y apretá <b>Generar pista</b>.</li><li><b>Ver en 3D</b> para revisarla y <b>Preparar descarga</b> para llevarla a Assetto Corsa.</li></ol>
+      <ol class="pasos simple-only"><li>Buscá el lugar en el buscador del mapa.</li><li>Hacé <b>clic en el camino donde empieza</b> el tramo. En cada cruce, clic en la calle verde por la que sigue.</li><li>Poné un nombre y apretá <b>Generar pista</b>.</li><li><b>Ver en 3D</b> para revisarla y <b>Preparar descarga</b> para llevarla a Assetto Corsa.</li></ol>
       <div class="tabs adv"><button class="tab" data-mode="route">Tramo / circuito</button><button class="tab" data-mode="area">Zona abierta</button></div>
       <div data-only="route">
         <div class="row" style="margin-top:10px"><button class="b" id="undo">Deshacer punto</button><button class="b" id="clear">Borrar todo</button></div>
         <label class="f adv" style="margin-top:10px">Cómo marcar <select id="traceMode"><option value="pick" selected>Calle por calle</option><option value="free">Línea libre</option><option value="auto">Ruta automática</option></select></label>
         <div class="stage adv"><input id="stA" placeholder="Inicio: -54.6262612, -67.2421884"><input id="stB" placeholder="Fin (opcional)"><button class="b" id="goStage">Ir al tramo</button></div>
         <div class="row adv"><label><input type="checkbox" id="avoidMain" checked> Evitar rutas principales</label><button class="b" id="findAlt">Buscar caminos reales</button></div>
-        <div class="row" style="margin-top:8px;gap:6px;flex-wrap:wrap"><label class="b gpsbtn" title="Se dibuja en naranja como guía y aporta alturas. No define el camino: marcá el tramo con clics sobre el mapa.">🧭 GPX / KML de referencia<input type="file" id="gpsRef" accept=".gpx,.kml,.geojson,.json,.csv" hidden></label><input type="file" id="gpsFile" hidden style="display:none"> <span id="gpsRefInfo" class="hint"></span> <button type="button" class="b" id="gpsRefClear" title="Quitar el GPX de referencia">✕</button></div>
+        <div class="row" style="margin-top:8px;gap:6px;flex-wrap:wrap"><label class="b gpsbtn" title="GPS de referencia (opcional): aporta alturas medidas cuando el recorrido coincide con el tramo. No cambia el trazado que elegiste en el mapa.">🧭 GPS de referencia (opcional)<input type="file" id="gpsRef" accept=".gpx,.kml,.geojson,.json,.csv" hidden></label><input type="file" id="gpsFile" hidden style="display:none"> <span id="gpsRefInfo" class="hint"></span> <button type="button" class="b" id="gpsRefClear" title="Quitar el GPX de referencia">✕</button></div>
         <div class="mut" id="routeInfo">Sin recorrido todavía.</div>
         <label class="f" title="Cada número es otro sorteo de baches, pozos, cunetas, cordón, piedras, matas, rodadas, árboles y horizonte. Mismo número (con el mismo recorrido y las mismas opciones) = misma pista. No cambia: el recorrido, la altura del terreno ni lo que pusiste a mano. En proyectos guardados antes del 21/12/2026 los árboles no cambian con la variante.">Variante de la pista <select id="variante"><option value="1" selected>1</option><option value="2">2</option><option value="3">3</option></select></label>
         <div class="mut" id="zonaInfo">El bioma se detecta solo según dónde marques el tramo.</div>
@@ -264,9 +264,9 @@ body.simple .adv{display:none!important}.m7sub{font-weight:600;margin:8px 0 2px;
 </div>
       <details class="texbox"><summary>Avanzado: camino</summary>
 <details class="texbox" open><summary>Geometría</summary>
-<label class="f">Ancho automático (satélite) <span><input type="checkbox" id="autoWidth" checked></span></label>
-<label class="f">Ancho fijo / por defecto (m) <input id="width" type="number" value="7" min="3" max="20" step="0.5"></label>
-<label class="f" title="Inclinación máxima que se le da al camino en las curvas (0 = plano). Típico ripio: 0–4°.">Peralte en curvas, máximo (°) <input id="autobank" type="number" value="0" min="0" max="20" step="1"></label>
+<label class="f">Ancho automático (satélite) <span><input type="checkbox" id="autoWidth"></span></label>
+<label class="f">Ancho fijo / por defecto (m) <input id="width" type="number" value="4" min="3" max="20" step="0.5"></label>
+<label class="f" title="Inclinación máxima que se le da al camino en las curvas cerradas (0 = plano). Típico ripio: 0–4°. Se calcula solo; en el editor 3D se corrige por tramo.">Peralte automático en curvas, máximo (°) <input id="autobank" type="number" value="4" min="0" max="20" step="0.5"></label>
 <label class="f" title="Largo en metros sobre el que se suaviza la altura del camino: más alto = sube y baja más parejo, menos pozos del dato de altura.">Suavizado de subidas y bajadas (m) <input id="hsmooth" type="number" value="40" min="0" max="200" step="5"></label>
 <label class="f">Altura del camino desde el GPS (si hay) <span><input type="checkbox" id="gpsAlt" checked></span></label>
 <label class="f" title="Ajusta el terreno de los costados para que siga la altura real medida, sin escalones contra el camino.">Terreno de los costados según la altura real <span><input type="checkbox" id="edgeFix" checked></span></label>
@@ -353,7 +353,7 @@ body.simple .adv{display:none!important}.m7sub{font-weight:600;margin:8px 0 2px;
       <button type="button" class="b adv" id="resetDefaults" title="Vuelve todos los controles del panel a sus valores iniciales (no borra el mapa ni el tramo dibujado)">Volver a los valores por defecto</button>
       <div class="f adv" style="display:block;margin:6px 0"><button class="b" id="valBtn" title="Compara el camino con la altura medida y marca en el mapa saltos, pendientes, desvíos, picos del dato y huecos con el terreno">Validar contra los datos</button>
         <label style="margin-left:6px" title="Queda anotado en VALIDACION.txt dentro del ZIP (aprobado o exportado sin aprobar). No bloquea la exportación."><input type="checkbox" id="valOk"> Revisé las zonas y apruebo el tramo</label><div class="mut" id="valOut" style="font-size:12px"></div></div>
-      <button class="b wide" id="zipBtn" style="display:none">Preparar descarga (ZIP)</button>
+      <button class="b wide" id="zipBtn" style="display:none">Preparar descarga</button>
       <a id="dl" href="#">Descargar</a>
       <div id="exportSafe" class="mut" style="font-size:12px;margin-top:6px;display:none"></div>
       <div class="row" id="exportRecovery" style="display:none;margin-top:6px;gap:6px;flex-wrap:wrap">
@@ -547,7 +547,7 @@ body.simple .adv{display:none!important}.m7sub{font-weight:600;margin:8px 0 2px;
     </section>
     <section id="editor" style="display:none">
       <h2>4 · Editar el camino</h2>
-      <div class="row" id="edBar2" style="align-items:center;gap:6px"><button class="b" id="edUndo2" title="Deshacer (Ctrl+Z)">↶</button><button class="b" id="edRedo2" title="Rehacer (Ctrl+Y)">↷</button><span id="edState2" class="mut" style="flex:1">Todo confirmado</span><button class="b" id="edCancel2">Cancelar</button><button class="b" id="edOk2">OK</button></div>
+      <div class="row" id="edBar2" style="align-items:center;gap:6px"><button class="b" id="edUndo2" title="Deshacer (Ctrl+Z)">↶</button><button class="b" id="edRedo2" title="Rehacer (Ctrl+Y)">↷</button><span id="edState2" class="mut" style="flex:1">Todo confirmado</span><button class="b" id="edCancel2">Cancelar</button><button class="b" id="edOk2">Confirmar</button></div>
       <canvas id="profile"></canvas>
       <div class="mut" id="pfStats" style="font-size:12px;margin:4px 0"></div>
       <div class="mut" id="hoverInfo">Pasá el mouse por el perfil para ver cada punto.</div>
@@ -652,6 +652,9 @@ body.simple .adv{display:none!important}.m7sub{font-weight:600;margin:8px 0 2px;
 </script>
 <script>
 /*INICIO_M8*/
+</script>
+<script>
+/*MAPA_M9*/
 </script>
 <script>
 /*M6*/

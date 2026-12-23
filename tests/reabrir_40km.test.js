@@ -41,8 +41,14 @@ test('reabrir y generar de nuevo sueltan el tramo anterior antes de la elevació
     await ev(`await __EB.op('abrirEditor'); await __EB.op('confirmarGuardar'); return true;`);
     const fin1 = await vivoMB();
     assert.ok(await ev(anotar) > 100);
+    // lo que un tramo corto no tiene: puntos críticos de agarre (a 11 y a 40 km la lista no está vacía y sus renglones encierran el resultado),
+    // y un cierre cualquiera que se quede con el resultado: puede retener la cáscara, no el camino (contexto de taludAt, terreno)
+    assert.equal(await ev(`const R = S.result; R.info.grip.crit.push({ i: 5, v: 40, why: 'prueba' }); renderCrit(); return document.querySelectorAll('#crit .crit').length;`) > 0, true);
+    await ev(`window.__cierre = (R => () => R)(S.result); window.__WC = [S.result.res.taludAt, S.result.res.C, S.result.ter, S.result.info].map(x => new WeakRef(x)); __W = __W.slice(2); window.__WR = new WeakRef(document.querySelector('#crit .crit').onclick); return true;`);
     const m2 = await hastaElevacion(`await __EB.op('reabrir');`); // como el banco
     assert.equal(m2.viejo, 0, 'objetos del tramo anterior vivos al bajar la elevación (reabrir)');
+    assert.deepEqual(await ev('return { cierre: !!__cierre(), contenido: __WC.filter(w => w.deref()).length, renglon: !!__WR.deref() };'), { cierre: true, contenido: 0, renglon: false }, 'el tramo viejo sigue retenido');
+    await ev('window.__cierre = null; return true;');
     const nEd = await ev(`return S.edits.length;`); assert.ok(nEd > 0);
     await ev(anotar);
     // con una vista del tramo viejo a medio armar (textura nueva; a 40 km tarda minutos): antes, al terminar, volvía a retener el tramo
@@ -99,4 +105,22 @@ test('vigiaAhogo: corta con mensaje claro solo si varias pruebas seguidas tardan
   assert.equal(corre(() => 5).e, null); assert.ok(corre(() => 5).n <= 5, 'una prueba cada 5 s');
   assert.equal(corre(k => (k % 4 === 3 ? 5 : 3000), 1.02, 2000).e, null, 'lentas sueltas (una recolección que tocó justo) no cortan');
   const libre = corre(() => 3000, 0.8); assert.equal(libre.e, null); assert.equal(libre.n, 0, 'con memoria de sobra ni prueba');
+});
+
+// Sin Chrome: soltar el tramo borra la lista de puntos críticos (sus renglones encierran el resultado) y vacía el resultado y su eje, sin
+// tocar los objetos a los que apuntaban. En un tramo corto esa lista está vacía: por eso las pruebas de 1 a 5 km no veían lo retenido.
+test('m8c4SoltarTramo: borra los puntos críticos y deja vacíos el resultado y su eje', () => {
+  const vm = require('vm'), app = fs.readFileSync(path.join(ROOT, 'src', 'app.js'), 'utf8');
+  const grab = a => { const i = app.indexOf(a); assert.ok(i >= 0, a); let d = 0, j = app.indexOf('{', i); for (; j < app.length; j++) { if (app[j] === '{') d++; else if (app[j] === '}' && --d === 0) break; } return app.slice(i, j + 1); };
+  const els = {}, el = id => els[id] || (els[id] = { filas: [], set innerHTML(h) { this.html = h; this.filas = [...String(h).matchAll(/class="crit" data-k="(\d+)"/g)].map(m => ({ dataset: { k: m[1] } })); }, get innerHTML() { return this.html; }, querySelectorAll() { return this.filas; } });
+  const malla = { v: [[0, 0, 0]] }, C = [[0, 0], [2, 0]], ter = { H: [1] }, zip = { result: null };
+  const res = { C, dist: [0, 2], total: 2, meshes: [malla], taludAt: () => 0 }, R = { res, ter, meshes: [malla], info: { ll: [], grip: { CLS: [3, 3], crit: [{ i: 1, v: 40, why: 'curva' }] } } }; zip.result = R;
+  const c = { console, Object, Map, S: { result: R, lastZip: zip }, TEX: { rs_0: {}, mk_rs_0: {}, grass: {} }, NMAP: {}, REFRESCO: { pendiente: true }, CLS_COL: ['a', 'b', 'c', 'd'], $: s => el(s.slice(1)), document: { getElementById: el } };
+  vm.createContext(c); vm.runInContext([app.slice(app.indexOf('const TEX_TRAMO'), app.indexOf('\n', app.indexOf('const TEX_TRAMO'))), grab('function m8c4SoltarTramo()'), grab('function renderCrit()')].join('\n'), c);
+  c.renderCrit(); assert.equal(els.crit.filas.length, 1); assert.equal(typeof els.crit.filas[0].onclick, 'function');
+  assert.equal(c.m8c4SoltarTramo(), true);
+  assert.equal(els.crit.filas.length, 0, 'los renglones de puntos críticos siguen y encierran el resultado');
+  assert.deepEqual([Object.keys(R), Object.keys(res)], [[], []], 'un cierre viejo todavía llega al camino'); assert.equal(c.S.result, null);
+  assert.deepEqual([malla.v.length, C.length, ter.H.length], [1, 2, 1], 'soltar no modifica lo que apuntaban'); assert.deepEqual(Object.keys(c.TEX), ['grass']); assert.notEqual(zip.result, R);
+  assert.equal(c.m8c4SoltarTramo(), false, 'sin tramo también se puede llamar');
 });

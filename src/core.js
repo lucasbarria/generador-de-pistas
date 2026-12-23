@@ -53,6 +53,23 @@ const Core = (() => {
     if (!closed && keepEnds) { o[0] = a[0]; o[n - 1] = a[n - 1]; }
     return o;
   }
+  // UX M9-B (22/12/2026): PERALTE AUTOMÁTICO de los proyectos nuevos. K: curvatura con signo (1/m, + = izquierda), SURF: clave de piso por
+  // estación. Devuelve grados CON SIGNO de la pendiente transversal (+ = lado izquierdo más alto): curva a la izquierda → negativo (el borde
+  // de afuera, el derecho, queda más alto). cfg.max = grados en curva cerrada sobre ripio.
+  //   1. k = media de K en SUAV m (un quiebre suelto del mapa no es una curva)
+  //   2. objetivo = −signo(k) · max · PISO[clave] · limitar((|k| − 1/R0) / (1/RF − 1/R0), 0, 1)   (0 si el radio es mayor que R0; todo si es ≤ RF)
+  //   3. transición = media del objetivo en TRANS m, y otra de REDON m para que arranque y termine redondeada
+  // La media en una ventana fija acota el cambio por metro sin lazos ni memoria: |cambio| ≤ (máximo − mínimo) / TRANS, o sea max/40 °/m al entrar
+  // o salir de una curva y 2·max/40 °/m en el peor caso (S cerrada, de un lado al otro pasando por 0). Con max = 4: 0,1 y 0,2 °/m.
+  // Cada estación depende solo de su zona (± ALCANCE m): editar una curva no cambia el peralte del resto.
+  const PERALTE = { SUAV: 24, R0: 600, RF: 60, TRANS: 40, REDON: 8, ALCANCE: 40,
+    PISO: { MUD: 0.5, MUDDEEP: 0.5, SOFT: 0.5, SNOW: 0.6, POWDER: 0.5, ICE: 0.35, CLAY: 0.85 } }; // el resto (asfalto, ripio, piedra): 1
+  function perfilPeralte(K, SURF, step, closed, cfg) {
+    const mx = Math.max(0, Math.min(20, +(cfg && cfg.max) || 0)), n = K.length, md = m => Math.max(1, Math.round(m / step / 2)), k0 = 1 / PERALTE.R0, k1 = 1 / PERALTE.RF;
+    if (!(mx > 0)) return new Array(n).fill(0);
+    const obj = smooth1D(K, md(PERALTE.SUAV), closed).map((k, i) => { const f = Math.max(0, Math.min(1, (Math.abs(k) - k0) / (k1 - k0))); return f ? -Math.sign(k) * f * mx * (PERALTE.PISO[SURF[i]] ?? 1) : 0; });
+    return smooth1D(smooth1D(obj, md(PERALTE.TRANS), closed), md(PERALTE.REDON), closed);
+  }
   // M3-ALT fase D: suavizado que conserva rasantes. Polinomio de grado 2 por mínimos cuadrados en ±hw m (pesos de Epanechnikov):
   // un pico o un valle redondo de más de ~2·hw de largo queda casi entero (la caja de 3 pasadas lo achata). hw: número o por estación.
   function suavRasantes(a, step, closed, hw) {
@@ -346,7 +363,7 @@ const Core = (() => {
     return { BL: ARQ2_BL, sinBloque };
   }
   // claves de o que no van en la firma global (las ve la firma por estación, son del editor o son listas cuyo efecto es local)
-  const ARQ2_SIN_FIRMA = new Set(['pts', 'cache', 'rango', 'onPerfil', 'v7Temprano', 'ventana', 'reliefVerificar', 'accesses', 'cuts', 'tranqueras', 'alcantarillas', 'smoothSecs', 'offsetBreaks', 'arq', 'lateral']);
+  const ARQ2_SIN_FIRMA = new Set(['pts', 'cache', 'rango', 'onPerfil', 'v7Temprano', 'ventana', 'reliefVerificar', 'accesses', 'cuts', 'tranqueras', 'alcantarillas', 'smoothSecs', 'offsetBreaks', 'arq', 'lateral', 'serrAuto']);
   // funciones que el editor pone o saca según haya ediciones de ese tipo; su efecto está entero en la firma por estación (eje, perfil, SP)
   const ARQ2_FN_LOCAL = new Set(['shapeAt', 'sectionAt', 'levelApply', 'profileApply', 'raise', 'onPerfil', 'reliefVer', 'bandClassVer', 'reliefFirma', 'bandClassFirma', 'lateral']);
   // M8-C3: Object.keys(x).sort() con memoria de las últimas listas (los objetos de la misma forma dan las mismas claves en el mismo
@@ -407,6 +424,19 @@ const Core = (() => {
   // M8-C3: poda diferida de reliefCache (arquitectura 2): se hace cuando ya se sabe qué bloques se rehacen (ver bandasCache)
   const podarCache = (C, guarda) => { if (C && C.gen > 1) for (const [k, e] of C.filas) if (e.g < C.gen - 1 && !(guarda && guarda(k))) C.filas.delete(k); };
   const mismosNum = (a, b) => { if (a === b) return true; if (!a || !b || a.length !== b.length) return false; for (let i = 0; i < a.length; i++) if (a[i] !== b[i] && !(a[i] !== a[i] && b[i] !== b[i])) return false; return true; };
+  // UX M4 · serrucho de frenada y aceleración, curva por curva. «sharp» (0..1) = cuán cerrada es la curva en cada estación; cada una empuja una zona de
+  // 70 m antes a 35 m después (BZ, en buildRoute). Una curva = estaciones seguidas con sharp > 0 y el mismo sentido de giro. ref = m del punto más cerrado
+  // (la identifica); a, b = tramo donde manda ella; b0, b1 = todo lo que alcanza.
+  const frenadaSharp = K => K.map(k => Math.max(0, Math.min(1, (Math.abs(k) - 1 / 120) / (1 / 25 - 1 / 120))));
+  function frenadas(K, dist, step) { const sh = frenadaSharp(K), n = sh.length, out = [];
+    for (let i = 0; i < n; i++) { if (!(sh[i] > 0)) continue; let j = i, p = i; while (j + 1 < n && sh[j + 1] > 0 && Math.sign(K[j + 1]) === Math.sign(K[i])) { j++; if (sh[j] > sh[p]) p = j; }
+      out.push({ i0: i, i1: j, ref: dist[p], pico: sh[p], b0: Math.max(0, dist[i] - 70), b1: Math.min(dist[n - 1], dist[j] + 35), a: Infinity, b: -Infinity }); i = j; }
+    const W0 = Math.round(70 / step), W1 = Math.round(35 / step), mx = new Float64Array(n), due = new Int32Array(n).fill(-1);
+    out.forEach((c, q) => { for (let i = Math.max(0, c.i0 - W0); i <= Math.min(n - 1, c.i1 + W1); i++) { let v = 0; for (let j = Math.max(i, c.i0); j <= Math.min(c.i1, i + W0); j++) v = Math.max(v, sh[j] * (1 - (j - i) / W0)); for (let j = Math.max(c.i0, i - W1); j <= Math.min(c.i1, i - 1); j++) v = Math.max(v, 0.7 * sh[j] * (1 - (i - j) / W1)); if (v > mx[i]) { mx[i] = v; due[i] = q; } } });
+    for (let i = 0; i < n; i++) if (due[i] >= 0 && mx[i] > 0.05) { const c = out[due[i]]; c.a = Math.min(c.a, dist[i]); c.b = Math.max(c.b, dist[i]); }
+    return out; }
+  // la curva que corresponde a una referencia guardada: la más cercana a menos de 15 m (el mismo margen que el banco de ripio)
+  function frenadaDe(L, ref) { let r = null, m = 15; for (const c of L) { const q = Math.abs(c.ref - ref); if (q < m) { m = q; r = c; } } return r; }
   function counters() { const c = {}; return k => { c[k] = (c[k] || 0) + 1; return c[k]; }; }
   const MAT = { STONY: 'gravel', STONYL: 'loose', STONYN: 'gravel', STONYB: 'loose', GRAVELN: 'gravel', BANK: 'loose', DITCH: 'ditch', ROAD: 'asphalt', GRAVEL: 'gravel', CLAY: 'clay', WET: 'wet', LOOSE: 'loose', MUD: 'mud', SNOW: 'snow', ICE: 'ice', GRASS: 'grass', POWDER: 'powder' };
 
@@ -585,8 +615,11 @@ const Core = (() => {
     // ancho, peralte, superficie
     let W = dist.map(d => o.widthAt ? o.widthAt(d) : o.width);
     W = smooth1D(smooth1D(W, 4, closed), 4, closed);
+    // UX M9-B: con o.peralteAuto (proyectos nuevos) bankAt devuelve null donde no hay un peralte hecho a mano: ahí va el automático
+    const PA = o.peralteAuto ? perfilPeralte(K, dist.map((d, i) => o.surfaceAt ? o.surfaceAt(d, hs[i]) : 'ROAD'), step, closed, o.peralteAuto) : null;
     let SL = dist.map((d, i) => {
-      const deg = o.bankAt ? o.bankAt(d, K[i]) : 0;
+      const deg = o.bankAt ? o.bankAt(d, K[i]) : PA ? null : 0;
+      if (deg === null) return PA ? Math.tan(PA[i] * D2R_) : 0;
       if (typeof deg === 'object') return Math.tan(deg.abs * D2R_); // inclinación fija (+ = lado izquierdo más alto), también en rectas
       const side = Math.max(-1, Math.min(1, K[i] * 150));
       return -Math.tan(deg * D2R_) * side;
@@ -1420,12 +1453,18 @@ const Core = (() => {
     // Es todo continuo (sin bordes verticales): la suspensión lo copia y no hay golpes fantasma.
     // contexto del desgaste en cada punto: curvatura, pendiente, y frenada/aceleración (antes y después de las curvas cerradas)
     const GR = smooth1D(hs.map((h, i) => (hs[Math.min(n - 1, i + 1)] - hs[Math.max(0, i - 1)]) / (2 * step)), 4, closed);
-    const BZ = (() => { const sharp = K.map(k => Math.max(0, Math.min(1, (Math.abs(k) - 1 / 120) / (1 / 25 - 1 / 120)))), z = new Float32Array(n), W0 = Math.round(70 / step), W1 = Math.round(35 / step);
-      for (let i = 0; i < n; i++) { let b = 0; for (let j = i; j <= Math.min(n - 1, i + W0); j++) b = Math.max(b, sharp[j] * (1 - (j - i) / W0)); for (let j = Math.max(0, i - W1); j < i; j++) b = Math.max(b, 0.7 * sharp[j] * (1 - (i - j) / W1)); z[i] = b; } return z; })();
+    const bzDe = sharp => { const z = new Float32Array(n), W0 = Math.round(70 / step), W1 = Math.round(35 / step);
+      for (let i = 0; i < n; i++) { let b = 0; for (let j = i; j <= Math.min(n - 1, i + W0); j++) b = Math.max(b, sharp[j] * (1 - (j - i) / W0)); for (let j = Math.max(0, i - W1); j < i; j++) b = Math.max(b, 0.7 * sharp[j] * (1 - (i - j) / W1)); z[i] = b; } return z; }, BZ = bzDe(frenadaSharp(K));
+    // UX M4 · serruchos automáticos quitados o reemplazados por una edición (o.serrAuto = { f: [ref de cada curva] }; null = ninguno: nada cambia).
+    // BZs = las frenadas sin esas curvas: SOLO lo lee el serrucho (los clavos y el hielo siguen con BZ).
+    const SAU = o.serrAuto && (o.serrAuto.f || []).length ? o.serrAuto : null;
+    const BZs = SAU ? (() => { const sh = frenadaSharp(K), L = frenadas(K, dist, step); let t = false; for (const ref of SAU.f) { const c = frenadaDe(L, ref); if (c) { t = true; for (let i = c.i0; i <= c.i1; i++) sh[i] = 0; } } return t ? bzDe(sh) : null; })() : null;
     const keyAt = d => SURF[Math.max(0, Math.min(segCount - 1, Math.floor(d / step)))];
     const surfMix = d => { const a = keyAt(d - 8), b = keyAt(d + 8); if (a === b) return { a, b, t: 0 };
       let j = Math.max(0, Math.floor((d - 8) / step)); while (j < segCount - 1 && SURF[j] === a) j++; const t = Math.max(0, Math.min(1, (d - (j * step - 8)) / 16)); return { a, b, t: t * t * (3 - 2 * t) }; };
-    const ctxAt = d => { const f = Math.max(0, Math.min(n - 1.001, d / step)), k = Math.floor(f), u = f - k; return { key: surfMix(d), hum: HUM[k] * (1 - u) + HUM[k + 1] * u, hollow: HO[k] * (1 - u) + HO[k + 1] * u, forest: FOR[k], K: K[k] * (1 - u) + K[k + 1] * u, G: GR[k] * (1 - u) + GR[k + 1] * u, BZ: BZ[k] * (1 - u) + BZ[k + 1] * u }; };
+    const ctxBase = d => { const f = Math.max(0, Math.min(n - 1.001, d / step)), k = Math.floor(f), u = f - k; return { key: surfMix(d), hum: HUM[k] * (1 - u) + HUM[k + 1] * u, hollow: HO[k] * (1 - u) + HO[k + 1] * u, forest: FOR[k], K: K[k] * (1 - u) + K[k + 1] * u, G: GR[k] * (1 - u) + GR[k + 1] * u, BZ: BZ[k] * (1 - u) + BZ[k + 1] * u }; };
+    // UX M4: el contexto lleva BZs solo donde cambia (en el resto las firmas por fila no se enteran)
+    const ctxAt = !BZs ? ctxBase : d => { const c = ctxBase(d), f = Math.max(0, Math.min(n - 1.001, d / step)), k = Math.floor(f), u = f - k, b = BZs[k] * (1 - u) + BZs[k + 1] * u; if (b !== c.BZ) c.BZs = b; return c; };
     // RODADAS (10/12, proyecto de realismo): muchas pasadas de vehículos con su propia línea (src/rodadas.js).
     // Se arman ANTES de la malla porque RELIEF.at les suma su hundimiento y el material desplazado (RODADAS.current).
     const RODA = typeof RODADAS !== 'undefined' ? RODADAS : null, rodCfg = o.rodadas || null;
@@ -1456,9 +1495,14 @@ const Core = (() => {
     // guardaganado, labio y pie del salto), así la forma lineal por tramos queda exacta. Una fila de la grilla a menos de
     // 0,1 m de un quiebre se corre al quiebre (sin filas casi pegadas).
     const BRK = edRes && Array.isArray(o.offsetBreaks) ? o.offsetBreaks.filter(Number.isFinite).sort((a, b) => a - b) : [];
-    const edRows = (dA, dB) => { const L = dB - dA, ts = [0.25, 0.5, 0.75], fijo = [false, false, false]; if (!BRK.length || !(L > 0)) return ts;
+    // PHASE41 (proyectos nuevos, o.filasRelieve): filas de más, cada 0,25 m, solo donde hay un pozo o un bache corto. masFilas = estación → fracciones
+    // agregadas. meshHAt usa las mismas filas, así el agua y los calcos siguen apoyados en la malla.
+    if (typeof o.charcosGeo === 'function') o.charcosGeo({ C, T, dist, W, n }); // PHASE41-B: charcos a mano sobre la calzada (agua.js CHARCOS)
+    const masFilas = new Map(); { const L = o.reliefAt && typeof o.filasRelieve === 'function' && !closed ? o.filasRelieve() : null; if (L) { let i = 0; for (const d of L) { if (!(d > dist[0] && d < dist[n - 1])) continue; while (i < n - 2 && dist[i + 1] <= d) i++; while (i > 0 && dist[i] > d) i--; for (const t of [0.125, 0.375, 0.625, 0.875]) if (Math.abs(dist[i] + (dist[i + 1] - dist[i]) * t - d) <= 0.13) { let q = masFilas.get(i); if (!q) masFilas.set(i, q = []); if (!q.includes(t)) q.push(t); } } for (const [i2, q] of masFilas) masFilas.set(i2, [0, 0.25, 0.5, 0.75, 1, ...q].sort((a, b) => a - b)); } }
+    const filaDe = d => { let a = 0, b = n - 1; while (b - a > 1) { const m = (a + b) >> 1; if (dist[m] <= d + 1e-9) a = m; else b = m; } return a; };
+    const edRows = (dA, dB) => { const L = dB - dA, F0 = masFilas.size ? masFilas.get(filaDe(dA)) : null, ts = F0 ? F0.slice(1, -1) : [0.25, 0.5, 0.75], fijo = ts.map(() => false); if (!BRK.length || !(L > 0)) return ts;
       for (const b0 of BRK) for (const b of closed ? [b0, b0 + total] : [b0]) { if (b <= dA + 0.05 || b >= dB - 0.05) continue; const t = (b - dA) / L;
-        let k = -1, m = 0.1 / L; for (let j = 0; j < 3; j++) { const g = Math.abs(ts[j] - t); if (!fijo[j] && g < m) { m = g; k = j; } }
+        let k = -1, m = 0.1 / L; for (let j = 0; j < fijo.length; j++) { const g = Math.abs(ts[j] - t); if (!fijo[j] && g < m) { m = g; k = j; } }
         if (k >= 0) { ts[k] = t; fijo[k] = true; } else if (ts.every(x => Math.abs(x - t) * L > 0.01)) ts.push(t); }
       return ts.sort((a, b) => a - b); };
     const addEd = (q, A, B) => { if (!edRes) return q; const t = Math.max(0, Math.min(1, (q.d - A.d) / ((B.d - A.d) || 1))), r = edRes(q.d, A.cols[0].i, B.cols[0].i, t);
@@ -1488,7 +1532,10 @@ const Core = (() => {
       q = { d: dist[a] * (1 - u) + dist[b] * u, hw: Wat(fr) / 2, k: latK(fr), em: ejeMuerto(fr), S: u ? A.map((x, j) => x + (B[j] - x) * u) : A, v: new Map() }; LCACHE.set(r, q); return q; };
     const latV = (q, j) => { let v = q.v.get(j); if (v === undefined) { const s = q.S[j]; v = (o.reliefAt && Math.abs(s) < q.hw - 0.01 ? o.reliefAt(q.d, s, q.hw, ctxAt(q.d)) : 0) + LAT2.z(q.d, s, q.hw, q.k, q.em); q.v.set(j, v); } return v; };
     const latCol = (S, s) => { let j = 0; while (j < S.length - 2 && S[j + 1] <= s) j++; return j; };
-    const meshHLat = (d, fi, s, base, i0, i1, t, hw) => { const q = fi * 4, r0 = Math.floor(q + 1e-9), tr = Math.max(0, q - r0), A = latFila(r0), B = tr > 1e-9 ? latFila(r0 + 1) : A, S = tr > 1e-9 ? A.S.map((x, j) => x + (B.S[j] - x) * tr) : A.S;
+    // filas de la malla (en cuartos de estación) que encierran al índice fi: [fila de atrás, fila de adelante, fracción]
+    const entreFilas = fi => { const q = fi * 4, F = masFilas.size ? masFilas.get(Math.floor(fi + 1e-9)) : null; if (!F) { const r0 = Math.floor(q + 1e-9); return [r0, r0 + 1, q - r0]; }
+      const i0 = Math.floor(fi + 1e-9), t = fi - i0; let k = 0; while (k < F.length - 2 && F[k + 1] <= t + 1e-9) k++; return [(i0 + F[k]) * 4, (i0 + F[k + 1]) * 4, (t - F[k]) / (F[k + 1] - F[k])]; };
+    const meshHLat = (d, fi, s, base, i0, i1, t, hw) => { const [r0, r1, tr0] = entreFilas(fi), tr = Math.max(0, tr0), A = latFila(r0), B = tr > 1e-9 ? latFila(r1) : A, S = tr > 1e-9 ? A.S.map((x, j) => x + (B.S[j] - x) * tr) : A.S;
       const j = latCol(S, s), u = Math.max(0, Math.min(1, (s - S[j]) / ((S[j + 1] - S[j]) || 1))), f = Q => latV(Q, j) + (latV(Q, j + 1) - latV(Q, j)) * u, h0 = f(A); let out = base + h0 + (f(B) - h0) * tr;
       if (edRes && i1 > i0) out += edRes(dist[i0] * (1 - t) + dist[i1] * t, i0, i1, t) * (edTaper(S[j], hw) * (1 - u) + edTaper(S[j + 1], hw) * u); return out; };
     // ¿la fila tiene algo cambiado del lado de s? Del otro lado (y en el eje) la cuenta es la de siempre: mismos números
@@ -1497,7 +1544,7 @@ const Core = (() => {
     const meshHFis = (d, fi, s, sinLat) => { const i0 = Math.max(0, Math.min(n - 1, Math.floor(fi))), i1 = Math.min(n - 1, i0 + 1), t = Math.max(0, Math.min(1, fi - i0)), hw = Wat(fi) / 2;
       const base = surfH(i0, s) * (1 - t) + surfH(i1, s) * t; if (LAT2 && !sinLat && Math.abs(s) < hw - 0.01 && latCerca(d) && latCambia(i0, i1, s)) return meshHLat(d, fi, s, base, i0, i1, t, hw); if ((!o.reliefAt && !edRes) || Math.abs(s) >= hw - 0.01) return base;
       // la malla tiene filas cada 0,5 m (4 por estación) y columnas SCR·hw: relieve exacto en esa grilla e interpolación bilineal
-      const q = fi * 4, r0 = Math.floor(q + 1e-9), r1 = r0 + 1, tr = q - r0, f = s / hw; let j = 0; while (j < SCR.length - 2 && SCR[j + 1] < f) j++;
+      const [r0, r1, tr] = entreFilas(fi), f = s / hw; let j = 0; while (j < SCR.length - 2 && SCR[j + 1] < f) j++;
       const sa = SCR[j] * hw, sb = SCR[j + 1] * hw, u = Math.max(0, Math.min(1, (s - sa) / ((sb - sa) || 1)));
       let out = base;
       if (o.reliefAt) {
@@ -1509,6 +1556,7 @@ const Core = (() => {
       // apaga hacia el borde con la misma interpolación entre columnas que la malla
       if (edRes && i1 > i0) out += edRes(dist[i0] * (1 - t) + dist[i1] * t, i0, i1, t) * (edTaper(sa, hw) * (1 - u) + edTaper(sb, hw) * u);
       return out; };
+    if (typeof o.charcosResolver === 'function') o.charcosResolver({ dist, n, altura: meshHFis, limpiar: () => { RCACHE.clear(); LCACHE.clear(); } }); // PHASE41-B: hondura de cada hueco con la altura real de la malla
     // 12/12 BARRO CON VOLUMEN (foto f104cbb4 de Lucas): en el MUD la malla FÍSICA queda invisible (physOnly) y lo que se ve es una
     // PIEL fina (OBJECTS_BARRO_SURCO, sin colisión) = malla física + extra visual (surco más hondo, lomos con grumos; RODADAS.dz con
     // c.vis). SKINS guarda ese extra en la grilla fina de cada piel; meshHAt (calcos, agua) devuelve la altura VISIBLE y meshHFis la
@@ -1547,7 +1595,7 @@ const Core = (() => {
       const AR = [T, hs, W, SL, SURF, K, CS, SLL, SLR, OFL, OFR, DLs, DRs, CROWN, HUM, HO, FOR, WETP, GR, BZ, CKL, CKR, ENL, ENR, OFF, OFFF, LAM, ...sideW(0), ...sideW(1), TERR ? TERR.wL : null, TERR ? TERR.wR : null];
       const PZ = ROD ? ROD.passes : [];
       for (let i = 0; i < n; i++) { H.ini(); H.n(dist[i]); H.n(C[i][0]); H.n(C[i][1]); for (const A of AR) H.any(A ? A[i] : null);
-        H.any(SP[i]); H.any(o.rutAt ? o.rutAt(dist[i]) : null); { const fl = LAT2 ? LAT2.firma(dist[i], 2 * step) : null; H.any(fl ? [fl, ejeMuerto(i)] : null); } /* UX M2 */; H.n(o.bridge ? (o.bridge(C[i][0], C[i][1]) ? 1 : 0) : -1);
+        H.any(SP[i]); H.any(o.rutAt ? o.rutAt(dist[i]) : null); { const fl = LAT2 ? LAT2.firma(dist[i], 2 * step) : null; H.any(fl ? [fl, ejeMuerto(i)] : null); } /* UX M2 */; if (BZs && BZs[i] !== BZ[i]) { H.n(-77); H.n(BZs[i]); } /* UX M4 */; H.n(o.bridge ? (o.bridge(C[i][0], C[i][1]) ? 1 : 0) : -1);
         for (const P of PZ) if (P.I[i] !== 0 || P.principal || (!P.salida && !P.curva)) { H.n(P.c[i]); H.n(P.I[i]); if (P.sepArr) H.n(P.sepArr[i]); }
         H.fin(out2); SIG[2 * i] = out2[0]; SIG[2 * i + 1] = out2[1]; }
       const R0 = o.rango, P0 = R0 && R0.previo, PA = P0 && P0.arq2;
@@ -1603,9 +1651,9 @@ const Core = (() => {
         if (fueraGrupo(c, B)) aContador(m); stoneGroups.set(gk, m); }
       return m; };
     // una piedra: centro + anillo medio + anillo exterior hundido (nc lados irregulares); p = cuánto sobresale, r = radio
-    const putStone = (m, x, y, h, r, p, el, rot, sd, ri, rs, nc) => {
+    const putStone = (m, x, y, h, r, p, el, rot, sd, ri, rs, nc, inc) => { // inc(dx, dy) = cuánto sube el piso ahí (PHASE41, proyectos nuevos)
       const b = m.v.length, cr = Math.cos(rot), sr = Math.sin(rot), uo = (Math.floor(hash2(sd, 3, 501) * 4) + 0.5) / 4, vo = (Math.floor(hash2(sd, 4, 502) * 4) + 0.5) / 4, tilt = (hash2(sd, 5, 503) - 0.5) * 0.35 * p;
-      const P = (lx, ly, z) => { lx *= el; const X = x + lx * cr - ly * sr, Y = y + lx * sr + ly * cr; m.v.push([X, Y, h + z + tilt * lx / Math.max(r, 1e-4)]); m.uv.push([uo + lx * 0.4, vo + ly * 0.4]); m.ri.push(ri); m.rs.push(rs); };
+      const P = (lx, ly, z) => { lx *= el; const X = x + lx * cr - ly * sr, Y = y + lx * sr + ly * cr; m.v.push([X, Y, h + (inc ? inc(X - x, Y - y) : 0) + z + tilt * lx / Math.max(r, 1e-4)]); m.uv.push([uo + lx * 0.4, vo + ly * 0.4]); m.ri.push(ri); m.rs.push(rs); };
       const top = 0.85 + 0.3 * hash2(sd, 6, 504); P((hash2(sd, 7, 505) - 0.5) * r * 0.3, (hash2(sd, 8, 506) - 0.5) * r * 0.3, p * top);
       for (let k = 0; k < nc; k++) { const a = (k + 0.35 * (hash2(sd, k, 507) - 0.5)) / nc * 6.2832, q = 0.38 + 0.14 * hash2(sd, k, 508); P(Math.cos(a) * r * q, Math.sin(a) * r * q, p * (0.72 + 0.2 * hash2(sd, k, 509))); }
       for (let k = 0; k < nc; k++) { const a = (k + 0.5 + 0.4 * (hash2(sd, k, 510) - 0.5)) / nc * 6.2832, q = 0.9 + 0.25 * hash2(sd, k, 511); P(Math.cos(a) * r * q, Math.sin(a) * r * q, -0.006 - 0.006 * hash2(sd, k, 512)); }
@@ -1613,27 +1661,31 @@ const Core = (() => {
     };
     // gravilla visual (LAT-B T2): una de las PIEDRA.NVAR variantes reutilizadas (Core.varPiedra): < 3 cm 'fina' (7 vért./6 tri),
     // ≥ 3 cm 'canto' (13 vért./17 tri, la forma de la Etapa 5). Celda de textura, alargue y giro siguen saliendo del hash de cada piedra.
-    const putPebble = (m, x, y, h, r, p, rot, sd, ri, rs) => {
+    const putPebble = (m, x, y, h, r, p, rot, sd, ri, rs, inc) => {
       const uo = (Math.floor(hash2(sd, 1, 520) * 4) + 0.5) / 4, vo = (Math.floor(hash2(sd, 2, 521) * 4) + 0.5) / 4, el = 0.7 + 0.5 * hash2(sd, 3, 526);
-      ponerVarPiedra(m, varPiedra(r < PIEDRA.FINA_R ? 'fina' : 'canto', Math.floor(hash2(sd, 19, 542) * PIEDRA.NVAR)), x, y, h, r, p, el, rot, uo, vo, ri, rs, 0, null);
+      ponerVarPiedra(m, varPiedra(r < PIEDRA.FINA_R ? 'fina' : 'canto', Math.floor(hash2(sd, 19, 542) * PIEDRA.NVAR)), x, y, h, r, p, el, rot, uo, vo, ri, rs, inc ? p * (0.25 + 0.3 * hash2(sd, 20, 543)) /* PHASE41: enterrada 25–55 % */ : 0, inc ? (dx, dy) => h + inc(dx, dy) : null);
     };
     const placeStones = (secs, key) => {
       const amt = STONY[key] * stoneAmt; if (!(amt > 0)) return;
       for (let k = 0; k + 1 < secs.length; k++) {
         const A = secs[k], B = secs[k + 1], dl = B.d - A.d; if (!(dl > 0.05) || A.cols.length !== B.cols.length) continue;
         const nC = A.cols.length, s0 = A.cols[0].s, s1 = A.cols[nC - 1].s, hw = (s1 - s0) / 2; if (!(hw > 1)) continue;
-        const tw = Math.min(hw * 0.62, 0.78), di = Math.round(A.d * 2);
+        const tw = Math.min(hw * 0.62, 0.78), di = o.relieve2 ? Math.round(A.d * 8) : Math.round(A.d * 2) /* PHASE41: hay filas cada 0,25 m en los pozos */;
+        // PHASE41 (proyectos nuevos): cada piedra copia la inclinación del piso donde está. Con el borde a la altura del centro, en huellas, pozos y cordones
+        // la mitad de abajo quedaba en el aire. inclinación = plano de la celda (dirección del camino y a lo ancho).
+        const inc0 = !o.relieve2 ? null : (P, t, s) => { const e = 0.12, q = (a, b) => { const x = at(a, b); return x.h; }, t0 = Math.max(0, t - e / dl), t1 = Math.min(1, t + e / dl), sa = Math.max(s0, s - e), sb = Math.min(s1, s + e), gl = (q(t1, s) - q(t0, s)) / Math.max(0.02, (t1 - t0) * dl), gs = (q(t, sb) - q(t, sa)) / Math.max(0.02, sb - sa);
+          const A0 = A.cols[0], A9 = A.cols[nC - 1], L = Math.hypot(A9.x - A0.x, A9.y - A0.y) || 1, nx = (A9.x - A0.x) / L, ny = (A9.y - A0.y) / L; return (dx, dy) => gs * (dx * nx + dy * ny) + gl * (dx * ny - dy * nx); };
         // altura de la calzada (con relieve) en (t a lo largo, s a lo ancho), interpolada en la grilla de la cinta
         const at = (t, s) => { let j = 0; while (j < nC - 2 && A.cols[j + 1].s < s) j++; const a0 = A.cols[j], a1 = A.cols[j + 1], b0 = B.cols[j], b1 = B.cols[j + 1], u = Math.max(0, Math.min(1, (s - a0.s) / ((a1.s - a0.s) || 1)));
           const L = (p, q) => p + (q - p) * u, ia = L(a0.i, a1.i), ib = L(b0.i, b1.i);
           // el cuadrado se parte en dos triángulos (no sabemos cuál diagonal): la altura más alta de las dos maneras, así nada queda enterrado
           const h1 = u > t ? a0.h + (a1.h - a0.h) * u + (b1.h - a1.h) * t : a0.h + (b0.h - a0.h) * t + (b1.h - b0.h) * u, h2 = u + t < 1 ? a0.h + (a1.h - a0.h) * u + (b0.h - a0.h) * t : b1.h + (b0.h - b1.h) * (1 - u) + (a1.h - b1.h) * (1 - t);
-          return { x: L(a0.x, a1.x) * (1 - t) + L(b0.x, b1.x) * t, y: L(a0.y, a1.y) * (1 - t) + L(b0.y, b1.y) * t, h: Math.max(h1, h2), i: ia * (1 - t) + ib * t }; };
+          return { x: L(a0.x, a1.x) * (1 - t) + L(b0.x, b1.x) * t, y: L(a0.y, a1.y) * (1 - t) + L(b0.y, b1.y) * t, h: o.relieve2 ? (h1 + h2) / 2 : Math.max(h1, h2), i: ia * (1 - t) + ib * t }; };
         for (let c = 0, nc = Math.ceil((s1 - s0) / 0.5); c < nc; c++) {
           const sc0 = s0 + c * 0.5;
           for (let q = 0; q < 6; q++) {
             const sd = hash2(di, c * 16 + q, 530) * 1e9 | 0, s = sc0 + 0.5 * hash2(di, c * 16 + q, 531), a = Math.abs(s), f = a / hw; if (a > hw - 0.12) continue;
-            const bk = o.bankAt ? o.bankAt(A.d + dl * 0.5, s, hw) : 0;   // Etapa 5: banco de ripio afuera de la curva (foto 6885): piedras sueltas encima y en el borde
+            const bk = o.bankAt && !o.peralteAuto /* UX M9-B: acá bankAt es el peralte (la app lo pisa), no el banco de ripio */ ? o.bankAt(A.d + dl * 0.5, s, hw) : 0;   // Etapa 5: banco de ripio afuera de la curva (foto 6885): piedras sueltas encima y en el borde
             const zone = bk > 0.35 ? 'banco' : Math.abs(a - tw) < 0.3 ? 'huella' : f > 0.8 ? 'banquina' : a < tw ? 'centro' : 'entreHuellaYBorde';
             // densidad por m² — física / visual — según la zona (camino de camiones: huellas compactas, piedras sueltas a los costados)
             const D = { huella: [0.008, 0.5], centro: [0.06, 3.2] /* test233: el tránsito acumula ripio suelto entre las huellas */, entreHuellaYBorde: [0.07, 3.5], banquina: [0.22, 10], banco: [0.35 * bk, 30 * bk] }[zone], cell = 0.5 * dl / 6; // 6 intentos por celda
@@ -1647,11 +1699,11 @@ const Core = (() => {
               let p = r * (big ? 0.24 + 0.06 * hash2(sd, 13, 536) : 0.16 + 0.12 * hash2(sd, 13, 536));
               if (zone === 'huella') p = Math.min(p, 0.02); // las ruedas de los camiones las aplastaron
               p = Math.min(p, r * 0.3); // ancho ≥ 3,3 × alto: laderas de ~35° como máximo (sin picos de colisión)
-              putStone(stoneMesh(key, A.d), P.x, P.y, P.h, r, p, 0.75 + 0.5 * hash2(sd, 14, 537), hash2(sd, 15, 538) * 6.283, sd, P.i, s, big ? 8 : 6);
+              putStone(stoneMesh(key, A.d), P.x, P.y, P.h, r, p, 0.75 + 0.5 * hash2(sd, 14, 537), hash2(sd, 15, 538) * 6.283, sd, P.i, s, big ? 8 : 6, inc0 && inc0(P, t, s));
               stats.phys++; stats.physByZone[zone]++; if (big) stats.big++;
             } else if (r0 < (D[0] + D[1]) * amt * cell) { // gravilla visual
               if (o.stonesVis != null && o.stonesVis < 1 && hash2(sd, 17, 540) > o.stonesVis) continue; // tramo largo: menos gravilla VISUAL (la física, que siente la suspensión, no cambia)
-              const r = 0.016 + (zone === 'banquina' || zone === 'banco' ? 0.044 : 0.026) * hash2(sd, 16, 539) ** 1.5; /* v16 (Claude 30/11, Lucas: 'las piedras son planas'): cantos de 3–12 cm, más en el borde (foto 7040) */ /* cantos de 2–7 cm (foto 6885) */ putPebble(pebbleMesh(A.d, r), P.x, P.y, P.h, r, r * (0.5 + 0.3 * hash2(sd, 17, 540)), hash2(sd, 18, 541) * 6.283, sd, P.i, s); stats.vis++;
+              const r = 0.016 + (zone === 'banquina' || zone === 'banco' ? 0.044 : 0.026) * hash2(sd, 16, 539) ** 1.5; /* v16 (Claude 30/11, Lucas: 'las piedras son planas'): cantos de 3–12 cm, más en el borde (foto 7040) */ /* cantos de 2–7 cm (foto 6885) */ putPebble(pebbleMesh(A.d, r), P.x, P.y, P.h, r, r * (0.5 + 0.3 * hash2(sd, 17, 540)), hash2(sd, 18, 541) * 6.283, sd, P.i, s, inc0 && inc0(P, t, s)); stats.vis++;
             }
           }
         }
@@ -1857,6 +1909,10 @@ const Core = (() => {
       const ARC = A2 ? rows.map(rowArc) : null; // M8-C2: ancho de textura POR PIEZA de 100 m (SBWP), no el máximo de todo lo anterior
       const pieces = new Map(), piece = p => { let m = pieces.get(p); if (!m) { m = newMesh(`SIDEVIS_${tag}_${p}`, `sb_${tag}_${p}`); m.sideVis = true; m.map = new Map(); if (A2) { m.blk = BLQ(p * SB_P); m.__sbp = p; m.__a2uv = []; } pieces.set(p, m); } return m; };
       let prev = null;
+      // PHASE41 (proyectos nuevos) · fundido cuneta → talud: las caras de afuera de la banda se repiten con el pasto del talud (material fade_i_<tipo>, mezcla real)
+      // y se apagan hacia el camino en 0,9–1,9 m (ancho variable). Mismos vértices + 8 mm: apoya siempre en la banda. Antes el corte banda/talud era una
+      // línea recta: el fundido GBAND se arma pero el KN5 no lo lleva (app.js, filtro del modo foto).
+      const FUN = new Map(), fund = (d, mt) => { const k = Math.floor(CLB(d) / SB_P) + '|' + mt; let m = FUN.get(k); if (!m) { m = newMesh(`SIDEVIS_BLEND_BT${tag}_${mt}_${Math.floor(CLB(d) / SB_P)}_${Math.round(inner[0].d)}`, 'fade_i_' + mt); m.sideVis = true; m.blend = true; m.map = new Map(); if (A2) m.blk = BLQ(Math.floor(CLB(d) / SB_P) * SB_P); FUN.set(k, m); } return m; }, fundR = d => { const k = 'R|' + Math.floor(CLB(d) / SB_P); let m = FUN.get(k); if (!m) { m = newMesh(`SIDEVIS_BLEND_RB${side > 0 ? 'R' : 'L'}_${Math.floor(CLB(d) / SB_P)}_${Math.round(inner[0].d)}`, 'fade_i_road'); m.sideVis = true; m.blend = true; m.map = new Map(); if (A2) m.blk = BLQ(Math.floor(CLB(d) / SB_P) * SB_P); FUN.set(k, m); } return m; }, anchoR = d => 0.9 + 1.1 * fnz(d / 9.1, side * 431 + 11), anchoF = d => 0.9 + 1.0 * (0.6 * fnz(d / 7.1, side * 521 + 3) + 0.4 * fnz(d / 2.3, side * 527 + 9));
       for (let q = 0; q < rows.length - 1; q++) { const A = rows[q], B = rows[q + 1]; if (B.d - A.d > 6) { prev = null; continue; }
         for (let r = 0; r < NSR; r++) { const u0 = r / NSR, u1 = (r + 1) / NSR, dm = A.d + (B.d - A.d) * (u0 + u1) / 2, p = Math.floor(CLB(dm) / SB_P), m = piece(p), v0 = p * SB_P - SB_M;
           if (A2) { const kW = m.mat; SBWP[kW] = Math.max(SBWP[kW] || 0, ARC[q], ARC[q + 1]); }
@@ -1872,12 +1928,19 @@ const Core = (() => {
               if (TALF && a.e != null && b.e != null) h += relieveAt(d, a.e + (b.e - a.e) * uu, side);
               // S2: separa el proxy visual de la calzada 1,2 cm en los primeros 30 cm; la colisión
               // (ribbon physOnly) queda en la altura real. Así no compiten dos mallas casi coplanarias.
-              if (arc < 0.3) h += 0.012 * (1 - arc / 0.3);
+              if (arc < 0.3 && !o.relieve2 /* PHASE41: sin el escalón de 1,2 cm en el borde de la calzada; la física es invisible y no compite */) h += 0.012 * (1 - arc / 0.3);
               out.push({ x, y, h, d, arc }); }
             return out; };
           const ra = row(u0), rb = row(u1), key = (uu, c) => Math.round((A.d + (B.d - A.d) * uu) * 1000) * 64 + c;
           const vid = (rr, uu, c) => { const k = key(uu, c); if (m.map.has(k)) return m.map.get(k); const pt = rr[c]; m.v.push([pt.x, pt.y, pt.h]); m.uv.push([Math.min(0.999, pt.arc / bandW), o.sbExactV ? (pt.d - v0) / (SB_P + 2 * SB_M) : (pt.d - v0) / (SB_ASPECT * bandW)]); if (A2) m.__a2uv.push(pt.arc, pt.d); /* test203: con sbExactV la V coincide con el pintado (antes 2× y repetida) */ m.map.set(k, m.v.length - 1); return m.v.length - 1; };
-          for (let c = 0; c < A.P.length - 1; c++) { const a = vid(ra, u0, c), b = vid(rb, u1, c), cc = vid(rb, u1, c + 1), dd = vid(ra, u0, c + 1); if (side > 0) m.f.push([a, b, cc], [a, cc, dd]); else m.f.push([a, cc, b], [a, dd, cc]); } } }
+          for (let c = 0; c < A.P.length - 1; c++) { const a = vid(ra, u0, c), b = vid(rb, u1, c), cc = vid(rb, u1, c + 1), dd = vid(ra, u0, c + 1); if (side > 0) m.f.push([a, b, cc], [a, cc, dd]); else m.f.push([a, cc, b], [a, dd, cc]); }
+          if (o.relieve2 && o.fade !== false) { const M = fund(dm, (o.sideMatAt && o.sideMatAt(A.d, side)) || 'grass'), fa = ra[ra.length - 1].arc, fb = rb[rb.length - 1].arc, wa = Math.min(anchoF(ra[0].d), 0.7 * fa), wb = Math.min(anchoF(rb[0].d), 0.7 * fb);
+            const V = (rr, uu, c, ft, w) => { const k = key(uu, c); if (M.map.has(k)) return M.map.get(k); const pt = rr[c]; M.v.push([pt.x, pt.y, pt.h + 0.008]); M.uv.push([0.03 + 0.89 * Math.min(1, (ft - pt.arc) / Math.max(0.2, w)) /* lejos de los bordes: AC repite la textura y en los mips se colaba el otro lado */, pt.d / 6]); M.map.set(k, M.v.length - 1); return M.v.length - 1; };
+            // y del otro lado, el ripio de la calzada sobre la banquina (antes una franja aparte: la banda asomaba 1–2 mm a 10 cm del borde y quedaba una línea recta)
+            { const R = fundR(dm), wra = Math.min(anchoR(ra[0].d), 0.6 * fa), wrb = Math.min(anchoR(rb[0].d), 0.6 * fb), Vr = (rr, uu, c, w) => { const k = key(uu, c); if (R.map.has(k)) return R.map.get(k); const pt = rr[c]; R.v.push([pt.x, pt.y, pt.h + 0.01]); R.uv.push([0.03 + 0.89 * Math.min(1, pt.arc / Math.max(0.2, w)), pt.d / 8]); R.map.set(k, R.v.length - 1); return R.v.length - 1; };
+              for (let c = 0; c < A.P.length - 1; c++) { if (ra[c].arc >= wra && rb[c].arc >= wrb) break; const a = Vr(ra, u0, c, wra), b = Vr(rb, u1, c, wrb), cc = Vr(rb, u1, c + 1, wrb), dd = Vr(ra, u0, c + 1, wra); if (side > 0) R.f.push([a, b, cc], [a, cc, dd]); else R.f.push([a, cc, b], [a, dd, cc]); } }
+            for (let c = 0; c < A.P.length - 1; c++) { if (fa - ra[c + 1].arc >= wa && fb - rb[c + 1].arc >= wb) continue; const a = V(ra, u0, c, fa, wa), b = V(rb, u1, c, fb, wb), cc = V(rb, u1, c + 1, fb, wb), dd = V(ra, u0, c + 1, fa, wa); if (side > 0) M.f.push([a, b, cc], [a, cc, dd]); else M.f.push([a, cc, b], [a, dd, cc]); } } } }
+      for (const m of FUN.values()) { delete m.map; if (m.f.length) meshes.push(m); }
       // 6 umbrales para las 5 franjas que esperan sb_* y GrassFX: 0, ripio, ripio, canal, canal y PIE EXTERIOR del cordón (z=9).
       // Para perfiles heredados con menos puntos se usan sus puntos finales, pero el conteo sigue siendo 6.
       const AK_Z = [1, 2, 3, 4, zEnd];
@@ -2082,6 +2145,16 @@ const Core = (() => {
           for (let j = 0; j < nmax; j++) { const a = vid(ra, j), b = vid(rb, j), c = vid(rb, j + 1), dd = vid(ra, j + 1); tri(a, b, c); tri(a, c, dd); }
           ra = rb; } }
     }
+    // PHASE41 (proyectos nuevos) · donde el talud cambia de tipo (sideMatAt) había una línea recta atravesada. El tipo de atrás sigue 5 m sobre el nuevo y se apaga
+    // (fade_i_<tipo>, mezcla real), con el borde desparejo a lo alto del talud. Grilla de ~0,5 × 0,35 m con el mismo relieve que la malla fina.
+    function parcheTalud(rows, side, run) { const LP = 5, tag = side > 0 ? 'L' : 'R';
+      for (let k = 0; k + 1 < rows.length; k++) { const A = rows[k]; if (!A) continue; const ant = k > 0 ? rows[k - 1] && rows[k - 1].mat : run.i0 > 0 ? o.sideMatAt(dist[run.i0 - 1], side) : null; if (!ant || ant === A.mat) continue;
+        let z = k; while (z + 1 < rows.length && rows[z + 1] && rows[z + 1].d - A.d <= LP + 0.01 && rows[z + 1].d - rows[z].d <= 6) z++; const L = rows[z].d - A.d; if (L < 1.5) continue;
+        const m = newMesh(`SIDEVIS_BLEND_TT${tag}_${Math.round(A.d)}`, 'fade_i_' + ant); m.sideVis = true; m.blend = true; if (A2) m.blk = BKD(A.d + 0.01); let pr = null; const ds = []; for (let q = k; q < z; q++) for (let t = 0; t < 4; t++) ds.push([q, t / 4]); ds.push([z - 1, 1]);
+        for (const [q, t] of ds) { const P = rows[q], Q = rows[q + 1], d = P.d + (Q.d - P.d) * t, e0 = P.cols[0].e + (Q.cols[0].e - P.cols[0].e) * t, pe = P.cols[P.cols.length - 1].e, e1 = pe + (Q.cols[Q.cols.length - 1].e - pe) * t, NE = 14, fila = []; if (!(e1 - e0 > 0.25)) { pr = null; continue; }
+          for (let j = 0; j <= NE; j++) { const e = e0 + (e1 - e0) * j / NE, a = rowAt(P, Math.min(e, pe)), b = rowAt(Q, Math.min(e, Q.cols[Q.cols.length - 1].e)), w = L * (0.62 + 0.38 * fnz(e / 0.9, side * 613 + Math.round(A.d))); fila.push(m.v.length); m.v.push([a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.h + (b.h - a.h) * t + (TALF ? relieveAt(d, e, side) : 0) + 0.02]); m.uv.push([0.03 + 0.89 * Math.min(1, (d - A.d) / w), e / 6]); }
+          if (pr) for (let j = 0; j < NE; j++) { const [a, b, c, e] = [pr[j], fila[j], fila[j + 1], pr[j + 1]]; for (const T of [[a, b, c], [a, c, e]]) { const [P0, P1, P2] = T.map(i => m.v[i]); m.f.push((P1[0] - P0[0]) * (P2[1] - P0[1]) - (P1[1] - P0[1]) * (P2[0] - P0[0]) >= 0 ? T : [T[0], T[2], T[1]]); } } pr = fila; }
+        if (m.f.length) meshes.push(m); } }
     for (const side of [1, -1]) {
       const Dd = side > 0 ? DLs : DRs, SLs = side > 0 ? SLL : SLR, onBridge = i => o.bridge && o.bridge(C[i][0], C[i][1]);
       // cuneta con barro y agua donde el suelo es húmedo; con piedra donde corta la ladera en seco; normal en el resto
@@ -2101,7 +2174,7 @@ const Core = (() => {
           const i = ii % n, hw = W[i] / 2, sp0 = SP[i][side > 0 ? 0 : 1], P = sp0.pts;
           const col = ([e, h], u) => { const [x, y] = pos(i, side * (hw + e)); return { x, y, h: hCapLat(i, side * (hw + e), h), u, i, sc: side * hw, e }; }, d = dist[i] + (ii >= n ? total : 0);
           const A = P.slice(0, cut + 1).map((q, k) => col(q, q[2] != null ? q[2] : U[k])), Bc = P.slice(cut).map((q, k) => { const c = col(q, q[2] != null ? q[2] : q[0] / 5);
-            if (o.sideLumpAt && k > 0 && k < P.length - cut - 2) c.h += o.sideLumpAt(d, side, q[0]); return c; }); // montículos del talud (catálogo de costados)
+            if (o.sideLumpAt && k > 0 && k < P.length - cut - 2) c.h += o.sideLumpAt(d, side, q[0]) * (o.relieve2 ? (x => x * x * (3 - 2 * x))(Math.max(0, Math.min(1, (q[0] - P[cut][0]) / 0.9))) : 1); /* PHASE41: el montículo crece desde el borde de la cuneta; entero desde el 2.º punto (a veces a 5 cm) hacía una pared de hasta 18 cm */ return c; }); // montículos del talud (catálogo de costados)
           // tira de barranco (biblioteca): en la cuneta va en la pared de afuera (del fondo al borde); sin cuneta, en el primer tramo del talud. u = 0 abajo, 1 arriba, a escala real
           const rv = a => side > 0 ? a : a.slice().reverse(), nz = (arr, P0, k0) => { const e0 = P0[k0][0], e1 = P0[k0 + arr.length - 1][0]; return arr.map((c, k) => ({ ...c, u: (P0[k0 + k][0] - e0) / Math.max(0.3, e1 - e0) })); };
           let Ain = A, Bout = Bc;
@@ -2166,11 +2239,11 @@ const Core = (() => {
               const dx = a.x - b.x, dy = a.y - b.y, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, P = k => ({ x: a.x + ux * k, y: a.y + uy * k, h: a.h + 0.025 * k });
               return { d: r.d, cols: [a, P(0.7), P(1.4), P(2.1)] }; });
             // test203: el ripio del camino también cubre el borde HACIA ADENTRO (0,5–0,9 m) con manchas: sin línea recta en el borde de calzada
-            for (const m of fadeStrips(RD, (q, cs) => [0, 1], 'road', d => 0.5 + 0.4 * fnz(d / 6.3, side * 509 + 2), 'RBIN' + (side > 0 ? 'R' : 'L'), { next: () => cnt('BLEND') }, 0.018, 8)) meshes.push(m);
+            for (const m of fadeStrips(RD, (q, cs) => [0, 1], o.relieve2 ? 'i_road' : 'road', d => 0.5 + 0.4 * fnz(d / 6.3, side * 509 + 2), 'RBIN' + (side > 0 ? 'R' : 'L'), { next: () => cnt('BLEND') }, o.relieve2 ? 0.01 : 0.018, 8)) meshes.push(m);
             // test203: el pasto del talud entra en manchas sobre el final de la banda (1,0–2,0 m): sin corte banda→pasto
-            for (const m of fadeStrips(inner, (q, cs) => side > 0 ? [cs.length - 1, -1] : [0, 1], (outer[0] && outer[0].mat) || 'grass', d => 1.0 + 1.0 * fnz(d / 7.1, side * 521 + 3), 'GBAND' + (side > 0 ? 'R' : 'L'), { next: () => cnt('BLEND') }, 0.012, undefined, TALH(side))) meshes.push(m);
+            if (!o.relieve2) /* PHASE41: en proyectos nuevos lo hace sideBand (fade_i_*) */ for (const m of fadeStrips(inner, (q, cs) => side > 0 ? [cs.length - 1, -1] : [0, 1], (outer[0] && outer[0].mat) || 'grass', d => 1.0 + 1.0 * fnz(d / 7.1, side * 521 + 3), 'GBAND' + (side > 0 ? 'R' : 'L'), { next: () => cnt('BLEND') }, 0.012, undefined, TALH(side))) meshes.push(m);
             void RD; // test201 (Lucas: "no deben ir manchas de la cuneta hacia el piso principal"): al revés, el ripio del CAMINO se derrama sobre la banda
-            for (const m of fadeStrips(inner, (q, cs) => side > 0 ? [0, 1] : [cs.length - 1, -1], 'road', d => 0.9 + 1.0 * fnz(d / 9.1, side * 431 + 11), 'RB' + (side > 0 ? 'R' : 'L'), { next: () => cnt('BLEND') }, 0.014, 8, TALH(side))) meshes.push(m);
+            if (!o.relieve2) for (const m of fadeStrips(inner, (q, cs) => side > 0 ? [0, 1] : [cs.length - 1, -1], 'road', d => 0.9 + 1.0 * fnz(d / 9.1, side * 431 + 11), 'RB' + (side > 0 ? 'R' : 'L'), { next: () => cnt('BLEND') }, 0.014, 8, TALH(side))) meshes.push(m);
           }
           // v15b: fundidos entre franjas (ripio suelto -> fondo -> pared, pasto -> banquina, etc.). Por fila se
           // recorren las franjas de adentro hacia afuera; en cada cambio de material va una franja con la
@@ -2184,7 +2257,7 @@ const Core = (() => {
             const BN = inner.map((_, q) => bnds(q)), combosF = new Set();
             BN.forEach(L => L.forEach((b, j) => combosF.add(j + '|' + b.mat)));
             // calzada -> primera franja: ripio del camino (foto de 8 m) deshilachado sobre el borde
-            for (const m of fadeStrips(inner, (q, cs) => side > 0 ? [0, 1] : [cs.length - 1, -1], 'road', d => 0.8 + 1.0 * fnz(d / 9.1, side * 431 + 11) /* test178 (Lucas: 'no veo transición'): 0,8–1,8 m variable */, 'R' + (side > 0 ? 'R' : 'L'), { next: () => cnt('BLEND') }, 0.012, 8, TALH(side))) meshes.push(m);
+            for (const m of fadeStrips(inner, (q, cs) => side > 0 ? [0, 1] : [cs.length - 1, -1], o.relieve2 ? 'i_road' : 'road', d => 0.8 + 1.0 * fnz(d / 9.1, side * 431 + 11) /* test178 (Lucas: 'no veo transición'): 0,8–1,8 m variable */, 'R' + (side > 0 ? 'R' : 'L'), { next: () => cnt('BLEND') }, 0.012, 8, TALH(side))) meshes.push(m);
             for (const cf of combosF) { const [js, fm] = cf.split('|'), j = +js;
               for (const m of fadeStrips(inner, q => { const b = BN[q][j]; return b && b.mat === fm ? [b.col, b.dir] : null; }, fm, d => 0.6 + 0.8 * fnz(d / 7.3, side * 401 + 3 + j * 17), 'B' + j + (side > 0 ? 'R' : 'L'), { next: () => cnt('BLEND') }, undefined, undefined, TALH(side))) meshes.push(m); }
             // test178: también hacia ADENTRO (el material de afuera se derrama sobre el de adentro): mezcla a los dos lados del límite
@@ -2205,7 +2278,7 @@ const Core = (() => {
           if (o.fade !== false) {
             const kAt = kk => (q, cs) => cs.length > 6 ? (side > 0 ? [kk, 1] : [cs.length - 1 - kk, -1]) : null;
             // sesión 2 (difuminado irregular): el ripio del CAMINO también se derrama sobre la banquina de la cuneta (antes solo en tramos sin cuneta): sin línea en el borde de la calzada
-            for (const m of fadeStrips(inner, kAt(0), 'road', d => 0.7 + 1.0 * fnz(d / 9.1, side * 431 + 11), 'R' + (side > 0 ? 'R' : 'L') + 'D', { next: () => cnt('BLEND') }, 0.014, 8, TALH(side))) meshes.push(m);
+            for (const m of fadeStrips(inner, kAt(0), o.relieve2 ? 'i_road' : 'road', d => 0.7 + 1.0 * fnz(d / 9.1, side * 431 + 11), 'R' + (side > 0 ? 'R' : 'L') + 'D', { next: () => cnt('BLEND') }, 0.014, 8, TALH(side))) meshes.push(m);
             for (const m of fadeStrips(inner, kAt(2), 'loose', d => 0.8 + 1.2 * fnz(d / 7.3, side * 401 + 3) /* spec3: ancho variable 0,45–1,65 m, sin franja recta */, 'DBOT' + (side > 0 ? 'R' : 'L'), { next: () => cnt('BLEND') }, 0.012, 8, TALH(side))) meshes.push(m);
             for (const m of fadeStrips(inner, kAt(5), run.key === 'DITCHMUD' ? 'ditchmud' : (o.ditchBotMat || 'ditch'), d => 0.3 + 0.9 * fnz(d / 5.9, side * 409 + 5), 'DWALL' + (side > 0 ? 'R' : 'L'), { next: () => cnt('BLEND') }, undefined, undefined, TALH(side))) meshes.push(m);
           }
@@ -2239,6 +2312,7 @@ const Core = (() => {
         if (wall.length > 1) for (const m of ribbonMeshes(wall, false, key, o.ditchWallMat || o.bankMat, 1.5, { next: () => cnt(key) }, 1500, null, /^(grass|tuft|bank)$/.test(o.ditchWallMat || o.bankMat || '') ? EDGE_TILE : ROAD_TILE_M)) meshes.push(m);
         if (bankP.length > 1) for (const m of ribbonMeshes(bankP, false, key, o.bankMat, 2, { next: () => cnt(key) }, 1500, null, /^(grass|tuft|bank)$/.test(o.bankMat || '') ? EDGE_TILE : ROAD_TILE_M)) meshes.push(m); // test28b
         // el talud cambia de tipo a lo largo (pasto con flores, tierra con agujas de pino, pasto seco con piedras): una malla por tramo
+        if (o.relieve2 && o.fade !== false && o.sideMatAt) parcheTalud(talRows, side, run); // PHASE41
         if (TALF) taludFino(talRows, side); // LAT-C T4: malla visual fina del talud (cercana), la cinta de arriba queda como nivel intermedio
         let a0 = 0; for (let k = 1; k <= outer.length; k++) { if (k < outer.length && (outer[k].mat || 'grass') === (outer[a0].mat || 'grass')) continue;
           const part = outer.slice(a0, Math.min(outer.length, k + 1)); if (part.length > 1) for (const m of ribbonMeshes(part, false, 'GRASS', outer[a0].mat || 'grass', 7, { next: () => 500 + cnt('GRASS') }, 1500, null, /^(grass|tuft)$/.test(outer[a0].mat || 'grass') ? GRASS_TILE : EDGE_TILE)) meshes.push(m); a0 = k; }
@@ -2425,7 +2499,7 @@ const Core = (() => {
           // filas intermedias cada 0,5 m como la malla, y altura sobre la malla real + 8 mm (clavos + 10 mm)
           // (con capa de hielo: filas cada 0,25 m, para que el recorte por cobertura siga el borde curvo y termine en punta)
           const parts = Math.max(1, (rodCfg && rodCfg.filas) || 4) * (capaOn || BARRO9 ? 2 : 1);
-          const fine = []; for (let k = 0; k < secs.length; k++) { const A = secs[k], B = secs[k + 1]; fine.push(A); if (B && !A.skip && !B.skip) for (const q of subSecs(A, B, parts)) { q.skip = false; fine.push(q); } }
+          const fine = []; for (let k = 0; k < secs.length; k++) { const A = secs[k], B = secs[k + 1]; fine.push(A); const XF = masFilas.size && parts === 4 ? masFilas.get(A.cols[0] ? A.cols[0].i : -1) : null; /* PHASE41: en un pozo, las mismas filas que la malla */ if (B && !A.skip && !B.skip) for (const q of subSecs(A, B, XF ? XF.slice(1, -1) : parts)) { q.skip = false; if (XF) q.pozo = true; fine.push(q); } }
           // cobertura de hielo por fila y por LADO de la rueda: cada mitad de la cinta se recorta hacia el centro según la cobertura
           // en el centro, a media mitad y en el borde de esa mitad (la menor manda) → la cinta no sale del borde curvo del hielo.
           // Clavos: f = cobertura; huella del piso: f = 1 − cobertura (con el máximo de los tres puntos). Fila con f < 6 %: se saltea
@@ -2440,7 +2514,7 @@ const Core = (() => {
               if (fC < FMIN || Math.max(fs[0], fs[2]) < FMIN) { fine[k] = { ...q, skip: true }; continue; }
               fine[k] = { ...q, cols: q.cols.map((c, j) => { const f = j === 1 ? 1 : Math.max(FMIN, fs[j]); return { ...c, x: c1.x + (c.x - c1.x) * f, y: c1.y + (c.y - c1.y) * f, sc: c1.sc + (c.sc - c1.sc) * f, s: c1.s + (c.s - c1.s) * f, u: c1.u + (c.u - c1.u) * f }; }) }; } }
           const lift = MAT === CLV ? 0.010 : 0.008;
-          for (const q of fine) if (!q.skip) { const sinL = !!LAT2 && !(lejos(Math.floor(q.cols[0].i)) && lejos(Math.min(n - 1, Math.ceil(q.cols[0].i)))); for (const c of q.cols) c.h = meshH(q.d, c.i, c.s, sinL) + lift; }
+          for (const q of fine) if (!q.skip) { const sinL = !!LAT2 && !(lejos(Math.floor(q.cols[0].i)) && lejos(Math.min(n - 1, Math.ceil(q.cols[0].i)))); for (const c of q.cols) c.h = meshH(q.d, c.i, c.s, sinL) + lift + (q.pozo ? 0.006 : 0); }
           if (MAT === CLV) {
             // CLAVOS (hielo fase 2): el atlas tiene 8 columnas = 4 estados de maniobra (recta, curva leve, curva fuerte, frenada)
             // × 2 edades (fresca: pasada con edad ≥ 0,6; vieja: el resto). Cambiar de columna entre dos filas estiraría la textura
@@ -2735,7 +2809,7 @@ const Core = (() => {
     if (h < 0) h *= 0.4; // test162 (KN5 medido): los bajos dejaban el camino sobre un terraplén de 4 m → predominan lomas y montículos
     return h * K; }
   const reliefRamp = (best, xe) => { let w = (best - (xe || 6) - 3) / 42; w = w < 0 ? 0 : w > 1 ? 1 : w; return w * w * (3 - 2 * w); };
-  function terrainPointH(ctx, x, y) {
+  function terrainPointH(ctx, x, y, sinLagos /* UX M3: la altura antes del pincel (los lagos van después) */) {
     const { o, cs, hx, hy, cells, rr1 } = ctx, bbox = o.bbox, F = o.flat, B = o.blend, depth = o.depth;
     const cx = Math.floor((x - bbox.minx) / cs), cy = Math.floor((y - bbox.miny) / cs);
     let h = o.height(x, y); const hNat = h;
@@ -2774,7 +2848,7 @@ const Core = (() => {
         if (o.paisaje) h += reliefAt(o.paisaje, x, y) * reliefRamp(best, xe);
       }
       if (o.carve) { const cv = o.carve(x, y); if (cv > 0) h = Math.min(h, hNat - 0.15) - cv; }
-      if (o.lakes) h = lakeAdj(o.lakes, x, y, h);
+      if (o.lakes && !sinLagos) h = lakeAdj(o.lakes, x, y, h);
       return h;
     }
     const Fz = bS ? Math.max(F, bS[9] || 0) : F, dd = bS ? (bS[10] || 0) : 0;
@@ -2798,7 +2872,7 @@ const Core = (() => {
     }
     if (o.paisaje && bS) h += reliefAt(o.paisaje, x, y) * reliefRamp(best, Fz + 4);
     if (o.carve) { const cv = o.carve(x, y); if (cv > 0) h = Math.min(h, hNat - 0.15) - cv; } // el cauce sigue su nivel natural aunque el camino suba al puente
-    if (o.lakes) h = lakeAdj(o.lakes, x, y, h);
+    if (o.lakes && !sinLagos) h = lakeAdj(o.lakes, x, y, h);
     return h;
   }
   // lagos puestos a mano: lecho hundido adentro y orilla aplanada hasta el nivel del agua
@@ -2810,15 +2884,36 @@ const Core = (() => {
     }
     return h;
   }
+  // UX M3 · m desde lo que ocupa el camino (≤ 0 = calzada, cordón, cuneta, banquina o talud, o el camino lateral aplanado); Infinity = lejos.
+  // Es el mínimo entre TODOS los tramos cercanos, cada uno con el ancho de su costado de ESE lado (terrainPointH usa solo el más cercano)
+  function caminoFn(ctx) {
+    const { o, cs, hx, hy, cells } = ctx, bbox = o.bbox, libre = s => s[12] !== undefined && !isNaN(s[4]) ? null : Math.max(o.flat, s[9] || 0);
+    let mx = 0; for (const s of o.segs) { const f = libre(s); mx = Math.max(mx, s[6] + (f == null ? Math.max(s[14], s[15]) : f)); } const rr = Math.ceil((mx + 2 * o.res + 62) / cs);
+    return (x, y) => { const cx = Math.floor((x - bbox.minx) / cs), cy = Math.floor((y - bbox.miny) / cs); let m = Infinity;
+      for (let Y = Math.max(0, cy - rr); Y <= Math.min(hy - 1, cy + rr); Y++) for (let X = Math.max(0, cx - rr); X <= Math.min(hx - 1, cx + rr); X++) { const list = cells[Y * hx + X]; if (!list) continue;
+        for (const si of list) { const s = o.segs[si], vx = s[2] - s[0], vy = s[3] - s[1], L2 = vx * vx + vy * vy || 1e-9; let t = ((x - s[0]) * vx + (y - s[1]) * vy) / L2; t = t < 0 ? 0 : t > 1 ? 1 : t;
+          const dx = s[0] + vx * t - x, dy = s[1] + vy * t - y, f = libre(s), e = Math.sqrt(dx * dx + dy * dy) - s[6] - (f != null ? f : vx * (y - s[1]) - vy * (x - s[0]) > 0 ? s[14] : s[15]); if (e < m) m = e; } }
+      return m; };
+  }
+  // UX M3 · pincel de terreno (src/pincel.js, o.pincel): evaluador sobre la grilla del terreno. null sin pinceladas (la altura de siempre)
+  const pincelGrilla = (ctx, nx, ny, hay) => { const { o } = ctx; return o.pincel ? o.pincel.grilla({ nx, ny, res: o.res, minx: o.bbox.minx, miny: o.bbox.miny, hay, base: (x, y) => terrainPointH(ctx, x, y, true), camino: caminoFn(ctx) }) : null; };
+  const conLagos = (o, x, y, h) => o.lakes ? lakeAdj(o.lakes, x, y, h) : h;
+  // altura de cada punto editado SIN el pincel (ter.sinPincel): el horizonte, que pasa por debajo del borde del terreno, usa la menor de las dos
+  const anotaSin = (ter, k, h, s) => { if (s !== h) (ter.sinPincel || (ter.sinPincel = new Map())).set(k, Math.fround(s)); else if (ter.sinPincel) ter.sinPincel.delete(k); };
+  function terrenoMenorFn(ter, bbox, res) { const f = terrainHeightFn(ter, bbox, res); if (!ter.sinPincel || !ter.sinPincel.size) return f; const { nx, H, sinPincel: M } = ter, h0 = k => M.has(k) ? M.get(k) : H[k];
+    return (x, y) => { const t = f(x, y); if (t == null) return t; const fi = (x - bbox.minx) / res, fj = (y - bbox.miny) / res, i = Math.floor(fi), j = Math.floor(fj), k = j * nx + i, a = fi - i, b = fj - j; return Math.min(t, h0(k) * (1 - a) * (1 - b) + h0(k + 1) * a * (1 - b) + h0(k + nx) * (1 - a) * b + h0(k + nx + 1) * a * b); }; }
+  const terrenoPincel = (ter, o) => pincelGrilla(terrainCtx(o), ter.nx, ter.ny, (i, j) => ter.need[j * ter.nx + i] === 1); // para la vista previa
   // recalcula el terreno solo dentro de un rectángulo (edición en vivo). Devuelve los puntos de la grilla que cambiaron.
-  function patchTerrain(ter, o, rect) {
-    const ctx = terrainCtx(o), { bbox, res } = o, { nx, ny, H, need } = ter, changed = [];
+  // solo (UX M3) = 'pincel' (cambiaron pinceladas con el camino protegido) | 'libre': exacto (sin la tolerancia de 0,1 mm: deshacer vuelve al
+  // mismo número) y, protegido, sin mirar siquiera los puntos que el pincel no puede tocar: el camino y lo enterrado quedan bit a bit
+  function patchTerrain(ter, o, rect, solo) {
+    const ctx = terrainCtx(o), { bbox, res } = o, { nx, ny, H, need } = ter, changed = [], PZ = pincelGrilla(ctx, nx, ny, (i, j) => need[j * nx + i] === 1);
     const i0 = Math.max(0, Math.floor((rect.minx - bbox.minx) / res)), i1 = Math.min(nx - 1, Math.ceil((rect.maxx - bbox.minx) / res));
     const j0 = Math.max(0, Math.floor((rect.miny - bbox.miny) / res)), j1 = Math.min(ny - 1, Math.ceil((rect.maxy - bbox.miny) / res));
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-      const k = j * nx + i; if (!need[k]) continue;
-      const h = terrainPointH(ctx, bbox.minx + i * res, bbox.miny + j * res);
-      if (Math.abs(h - H[k]) > 1e-4) { changed.push(k, H[k]); H[k] = h; }
+      const k = j * nx + i; if (!need[k]) continue; if (solo && !(solo === 'libre' ? PZ.libreDeBorde(i, j) : PZ.libreDeCamino(i, j))) continue;
+      const x = bbox.minx + i * res, y = bbox.miny + j * res, toca = PZ && PZ.toca(i, j), h = toca ? conLagos(o, x, y, PZ.altura(i, j)) : terrainPointH(ctx, x, y); if (PZ) anotaSin(ter, k, h, toca ? conLagos(o, x, y, PZ.base(i, j)) : h);
+      if (solo ? Math.fround(h) !== H[k] : Math.abs(h - H[k]) > 1e-4) { changed.push(k, H[k]); H[k] = h; }
     }
     return { changed, i0, i1, j0, j1 };
   }
@@ -2839,14 +2934,14 @@ const Core = (() => {
       }
       pr = yieldIfOver(t0y); if (pr) { await pr; t0y = performance.now(); } }
     }
-    const H = new Float32Array(nx * ny), need = new Uint8Array(nx * ny);
+    const H = new Float32Array(nx * ny), need = new Uint8Array(nx * ny), PIN = {}, PZ = pincelGrilla(ctx, nx, ny, (i, j) => !near || !!near[Math.floor((bbox.miny + j * res - bbox.miny) / cs) * hx + Math.floor((bbox.minx + i * res - bbox.minx) / cs)] /* la misma cuenta que need, abajo */);
     for (let j = 0; j < ny; j++) {
       const y = bbox.miny + j * res;
       for (let i = 0; i < nx; i++) {
         const x = bbox.minx + i * res, cx = Math.floor((x - bbox.minx) / cs), cy = Math.floor((y - bbox.miny) / cs);
         if (near && !near[cy * hx + cx]) continue;
         need[j * nx + i] = 1;
-        H[j * nx + i] = terrainPointH(ctx, x, y);
+        if (PZ && PZ.toca(i, j)) { const h = H[j * nx + i] = conLagos(o, x, y, PZ.altura(i, j)); anotaSin(PIN, j * nx + i, h, conLagos(o, x, y, PZ.base(i, j))); } else H[j * nx + i] = terrainPointH(ctx, x, y);
       }
       if (progress && j % 50 === 0) progress(0.5 * j / ny);
       pr = yieldIfOver(t0y); if (pr) { await pr; t0y = performance.now(); }
@@ -2880,7 +2975,7 @@ const Core = (() => {
       if ((pr = yieldIfOver(t0y)) != null) { if (progress) progress(0.5 + 0.5 * ++doneB / nBlock); await pr; t0y = performance.now(); } else doneB++;
     }
     if (progress) progress(1);
-    return { meshes, nx, ny, H, need, CH };
+    return { meshes, nx, ny, H, need, CH, ...PIN };
   }
 
 
@@ -2944,7 +3039,9 @@ const Core = (() => {
     else if (m.block) for (let b = 0; b + m.block <= m.v.length; b += m.block) out.push([b, m.block]);
     return out;
   }
-  async function buildTrees(o, progress) {
+  // UX M5 (23/12/2026): la forma de un árbol, aparte del reparto. La usan buildTrees (todo el bosque) y arbolSuelto (uno solo, editor):
+  // misma cuenta, así un árbol movido es el mismo árbol.
+  function treeTools(o) {
     const { ter, bbox, res } = o, nx = ter.nx, ny = ter.ny, H = ter.H, need = ter.need;
     const hAt = (x, y) => {
       const fi = (x - bbox.minx) / res, fj = (y - bbox.miny) / res, i = Math.floor(fi), j = Math.floor(fj);
@@ -2953,84 +3050,9 @@ const Core = (() => {
       const a = fi - i, b = fj - j;
       return { h: H[k] * (1 - a) * (1 - b) + H[k + 1] * a * (1 - b) + H[k + nx] * (1 - a) * b + H[k + nx + 1] * a * b, slope: Math.hypot(H[k + 1] - H[k], H[k + nx] - H[k]) / res };
     };
-    const rd = roadDistFn(o.segs, true), base = o.base || 4, cand = [], CL = o.clear || 3;
-    const seed = o.seed | 0; // Fase 2: semilla opcional por tramo; 0 conserva el patrón histórico
-    // VEG-01 (13/12/2026): límite del bosque. o.treeline = { tl: altura del límite (m s. n. m., SIDECAT.treeline), h0: altura
-    // del origen local }. Arriba de tl ± 60 m (ruido de ~150 m, el borde no es una curva de nivel) no hay árboles; en la franja
-    // de 80 m por debajo quedan cada vez menos y más bajos (hasta 0,4 de la altura) y, pegado al límite, achaparrados (forma
-    // de arbusto, como la lenga achaparrada del límite en Tierra del Fuego). Sin o.treeline (proyectos guardados antes) no cambia nada.
-    const TL = o.treeline && Number.isFinite(+o.treeline.tl) ? { tl: +o.treeline.tl, h0: +o.treeline.h0 || 0, franja: o.treeline.franja > 0 ? +o.treeline.franja : 80, ruido: o.treeline.ruido >= 0 ? +o.treeline.ruido : 60 } : null;
-    let nSobreLimite = 0, nFranja = 0;
-    // Tarea B (24/11/2026): Biblioteca claude_v1. La DISTRIBUCIÓN no cambia: se sortea la
-    // variante/escala/giro de cada árbol colocado y se registra SOLO la instancia
-    // (posición/tipo/variante/escala/giro, regla de peso del catálogo); las mallas OBJ se
-    // copian al ZIP al exportar. El visor sigue dibujando la versión simple (lámina/3D).
-    const bib = (typeof window !== 'undefined' && window.BIBLIOTECA && window.BIBLIOTECA.listo) ? window.BIBLIOTECA : null;
-    const bibRng = bib ? bib.rngDe((seed ^ 0x4142) | 0) : null; // misma semilla del tramo ⇒ mismo bosque
-    const bibInst = [];
-    if (typeof window !== 'undefined') window.__bibDebug = { bib: !!bib, listo: bib ? bib.listo() : null, rng: !!bibRng, placed: 0, pushed: 0, errors: [] };
-    // el barrido de candidatos recorre toda la zona en grilla; en tramos largos son millones de celdas,
-    // así que cede el hilo cada tanto (si no, el navegador corta la página)
-    let gyTot = Math.ceil(bbox.maxy / base) - Math.floor(bbox.miny / base), gyI = 0, t0v = performance.now(), prv = null;
-    for (let gy = Math.floor(bbox.miny / base); gy <= Math.ceil(bbox.maxy / base); gy++) {
-      gyI++;
-      for (let gx = Math.floor(bbox.minx / base); gx <= Math.ceil(bbox.maxx / base); gx++) {
-        const r0 = hash2(gx, gy, 1 + seed), [x, y] = treeCell(gx, gy, base, seed, o.jitter);
-        const t = hAt(x, y); if (!t || t.slope > 1.3) continue;
-        const sp = o.spacingAt(x, y, t.h, t.slope); if (!sp) continue;
-        let kind = o.kindAt(x, y, t.h), hs = 1;
-        if (TL) { // VEG-01
-          const lim = TL.tl + (vn2c(x / 150, y / 150, 31 + seed) - 0.5) * 2 * TL.ruido, f = (t.h + TL.h0 - (lim - TL.franja)) / TL.franja;
-          if (f >= 1) { nSobreLimite++; continue; }
-          if (f > 0) { if (hash2(gx, gy, 7 + seed) < 0.75 * f) continue; hs = 1 - 0.6 * f; if (f > 0.6 && hash2(gx, gy, 8 + seed) < (f - 0.6) / 0.4) kind = 2; nFranja++; }
-        }
-        const dr = rd(x, y, 120);
-        // franja pegada al camino: monte bajo denso (como en los caminos de bosque reales)
-        // dr = distancia desde la línea libre (fin de la cuneta, o la berma donde no hay cuneta)
-        const edge = dr >= 0 && dr < CL + 5;
-        // bosquecillos y claros: la densidad cambia por manchones (ruido de ~60 m y ~18 m), nunca una pared pareja
-        const cl = vn2c(x / 60, y / 60, 11 + seed) * 0.7 + vn2c(x / 18, y / 18, 12 + seed) * 0.3;
-        if (!edge && kind !== 2 && cl < 0.2) continue; // claro natural
-        const dens = (base * base) / (sp * sp) * treeEdgeFactor(edge, x, y, o.edgeBoost) * (0.35 + 1.3 * Math.max(0, cl - 0.15));
-        if (r0 > dens) continue;
-        if (edge && dr < CL + 0.7 && treeEdgeShrub(gx, gy, seed, o.edgeShrub)) kind = 2; else if (dr < CL) continue;
-        if (dr < 0) continue; // no dentro de la cuneta
-        cand.push([x, y, t.h, kind, hash2(gx, gy, 4 + seed), hash2(gx, gy, 5 + seed), r0 * (1 + Math.max(0, Math.min(dr, 140) - 40) / 50), edge && kind === 2, hs]);
-      }
-      if ((prv = yieldIfOver(t0v)) != null) { if (progress) progress(0.4 * gyI / gyTot); await prv; t0v = performance.now(); }
-    }
-    let list = cand;
-    if (list.length > o.maxTrees) { list = cand.slice().sort((a, b) => a[6] - b[6]).slice(0, o.maxTrees); }
-    // troncos con choque (objetos WALL) para los árboles cercanos al camino
-    const walls = [];
-    if (o.trunkDist) {
-      let wm = null, tw = 0;
-      for (const [x, y, h, kind, ra] of list) {
-        if (kind === 2 || rd(x, y, o.trunkDist + 1) > o.trunkDist) continue;
-        if (!wm || wm.v.length > 50000) { wm = newMesh(`${o.wallCounter()}WALL`, 'bark'); wm.block = 18; wm.physOnly = true; /* test242: el cilindro de choque se veía como un tronco grueso recto al lado del árbol inclinado; el tronco visible lo pone el árbol */ walls.push(wm); }
-        const r = kind === 0 ? 0.14 + ra * 0.1 : 0.12 + ra * 0.12, top = 2.8, b = wm.v.length, N = 8;
-        for (let k = 0; k <= N; k++) { const a = k / N * Math.PI * 2; wm.v.push([x + Math.cos(a) * r, y + Math.sin(a) * r, h - 0.5], [x + Math.cos(a) * r * 0.8, y + Math.sin(a) * r * 0.8, h + top]); wm.uv.push([k / N, 0], [k / N, 2]); }
-        for (let k = 0; k < N; k++) { const a0 = b + k * 2, a1 = b + k * 2 + 2; wm.f.push([a0, a1, a1 + 1], [a0, a1 + 1, a0 + 1]); }
-        if ((++tw & 2047) === 0 && (prv = yieldIfOver(t0v)) != null) { await prv; t0v = performance.now(); }
-      }
-    }
-    const meshes = [...walls], PER = 3000;
-    // ---------- vegetación 3D con niveles de detalle de Assetto Corsa (lodIn/lodOut por malla, agrupadas en celdas de 90 m) ----------
-    // A (≤ 40 m del camino): 3D completo hasta 110 m · 3D simple 110–320 m · lámina más allá
-    // B (≤ 200 m): 3D simple hasta 320 m · lámina más allá · C (lejos): lámina (no se distingue a esa distancia)
-    const CELL = 90, LOD = { full: [0, 110], simple: [110, 320], simpleB: [0, 320], card: [320, 20000], cardC: [0, 20000] };
-    // M5-I1: topes por km (topePorKm): hasta KM_REF (8 km) son los de siempre (1800 / 9000 / 400); más largo crecen con el largo, para que
-    // un tramo largo tenga los mismos árboles completos por km que uno de 8 km (antes 1800 para todo el recorrido: 36 por km a 50 km).
-    const AMAX = topePorKm(o.max3d || 1800, o.km), BMAX = topePorKm(o.maxSimple || 9000, o.km), BIBMAX = topePorKm(o.bibFullMax || 400, o.km), season = o.season || 'summer';
-    const groups = new Map(); let n3d = 0, nSimple = 0, nCard = 0, nLogs = 0, nShrub = 0;
-    // M5-I5: generación por sector (o.ventana): un grupo de una celda que no puede caer en el sector (ni en su halo) se arma igual (mismas
-    // cuentas, topes, nombres y orden) pero sus vértices se sueltan al terminar cada árbol (ver finally): g._off guarda cuántos había.
-    const VEN = o.ventana && o.C && o.dist ? ventanaSector(o.C, o.dist, o.ventana) : null, celdaFuera = new Map(), tocadas = new Set();
-    const fueraCelda = (x, y) => { const cx = Math.floor(x / CELL), cy = Math.floor(y / CELL), k = cx + ',' + cy; let f = celdaFuera.get(k);
-      if (f === undefined) celdaFuera.set(k, f = VEN.fueraRect(cx * CELL - 15, cy * CELL - 15, (cx + 1) * CELL + 15, (cy + 1) * CELL + 15)); return f; }; // ±15 m: copas y láminas salen de la celda
-    const grp = (x, y, tag, mat, lod, show) => { const key = Math.floor(x / CELL) + ',' + Math.floor(y / CELL) + '|' + tag + '|' + mat + '|' + lod[1]; let g = groups.get(key);
-      if (!g || g.v.length + (g._off || 0) > 60000) { g = newMesh('TREES_' + tag + '_' + (meshes.length), mat); g.blocks = []; if (mat !== 'bark') g.n = []; g.lod = lod; g.pvHide = !show; if (VEN && fueraCelda(x, y)) { g.fuera = true; g._off = 0; g._offF = 0; } groups.set(key, g); meshes.push(g); }
-      if (g.fuera) tocadas.add(g); return g; };
+    const rd = roadDistFn(o.segs, true), LOD = { full: [0, 110], simple: [110, 320], simpleB: [0, 320], card: [320, 20000], cardC: [0, 20000] };
+    const hash01 = (a, b, k) => { const v = Math.sin(a * 12.9898 + b * 78.233 + k * 37.719) * 43758.5453; return v - Math.floor(v); };
+    const LVAR = (x, y) => o.leafVar ? ['leaves', 'leavesb', 'leavesc'][Math.floor(hash01(x, y, 991) * 3)] : 'leaves';
     const R = (x, y, k) => hash2(Math.round(x * 7.1), Math.round(y * 7.3), k);
     // tubo cónico a lo largo de una polilínea (tronco o rama), caras hacia afuera
     const tube = (M, pts, rads, sides, vS) => { const b0 = M.v.length; let acc = 0;
@@ -3099,22 +3121,120 @@ const Core = (() => {
         let N4 = null; // la cara de atrás tiene las mismas 4 normales que la de adelante (mismas posiciones): se comparten
         for (const back of [0, 1]) { const c = M.v.length; M.v.push([x - dx, y - dy, z0], [x + dx, y + dy, z0], [x + dx, y + dy, z0 + Ht], [x - dx, y - dy, z0 + Ht]); M.uv.push(UV[0], UV[1], UV[2], UV[3]);
           if (back) M.f.push([c, c + 2, c + 1], [c, c + 3, c + 2]); else M.f.push([c, c + 1, c + 2], [c, c + 2, c + 3]); if (!N4) N4 = M.v.slice(c).map(q => nn(q[0], q[1], q[2])); M.n.push(N4[0], N4[1], N4[2], N4[3]); } } };
-    // reparto por distancia al camino (los más cercanos primero)
-    const ranked = list.map(t => [t, rd(t[0], t[1], 260)]).sort((p, q) => p[1] - q[1]); let nA = 0, nB = 0, iRk = 0, nBibFull = 0, nCastor = 0;
-    const LVAR = (x, y) => o.leafVar ? ['leaves', 'leavesb', 'leavesc'][Math.floor(hash01(x, y, 991) * 3)] : 'leaves';
-    const hash01 = (a, b, k) => { const v = Math.sin(a * 12.9898 + b * 78.233 + k * 37.719) * 43758.5453; return v - Math.floor(v); };
     // 09/12 (Lucas): árboles inclinados por el viento dominante (oeste → la copa se corre al este)
     const LEAN = Math.max(0, Math.min(1.5, +o.lean || 0)), WAZ = o.windAz != null ? +o.windAz : 0;
     const leanTree = (t, ms) => { if (!LEAN || !ms.length || t[3] === 2) return; const k = LEAN * (0.55 + 0.9 * t[5]), a = WAZ + (t[4] - 0.5) * 0.5, cx = Math.cos(a), cy = Math.sin(a), seen = new Set();
       for (const [M, b] of ms) { if (seen.has(M.v)) continue; seen.add(M.v); const hecho = new Map(); /* FASE3 §9: un vértice compartido (cara de adelante y de atrás de un racimo) sigue compartido después de inclinar */ for (let i = b; i < M.v.length; i++) { const v = M.v[i], z = v[2] - t[2]; if (z <= 0) continue; const w = hecho.get(v); if (w) { M.v[i] = w; continue; } const d = 0.18 * k * z * z / (z + 6); hecho.set(v, M.v[i] = [v[0] + d * cx, v[1] + d * cy, v[2]]); } } };
-    for (const [t, dr] of ranked) { const leanMs = []; try {
+    const tronco = (M, x, y, h, kind, ra) => {
+      const r = kind === 0 ? 0.14 + ra * 0.1 : 0.12 + ra * 0.12, top = 2.8, b = M.v.length, N = 8;
+      for (let k = 0; k <= N; k++) { const a = k / N * Math.PI * 2; M.v.push([x + Math.cos(a) * r, y + Math.sin(a) * r, h - 0.5], [x + Math.cos(a) * r * 0.8, y + Math.sin(a) * r * 0.8, h + top]); M.uv.push([k / N, 0], [k / N, 2]); }
+      for (let k = 0; k < N; k++) { const a0 = b + k * 2, a1 = b + k * 2 + 2; M.f.push([a0, a1, a1 + 1], [a0, a1 + 1, a0 + 1]); } };
+    // dibuja un árbol en las mallas que da grp(x, y, etiqueta, material, lod, se ve). ramasDe(): ramas hacia el camino [[azimut, largo, alto]…] o null
+    const plantar = (t, tier, dead, grp, mark, ramasDe) => { const [x, y, h, kind] = t, LMde = (tag, lod, show) => dead ? { v: [], uv: [], n: [], f: [] } : grp(x, y, tag, LVAR(x, y), lod, show);
+      if (tier === 'A') {
+        if (kind === 2) { const BM = grp(x, y, 'A0b', 'bark', [0, 90], true), LM = grp(x, y, 'A0l', 'leaves', [0, 90], true); mark(BM); mark(LM); shrub(t, BM, LM); const CM = grp(x, y, 'A2', 'tree', [90, 20000], false); mark(CM); card(t, CM); return 'shrub'; }
+        for (const [tg, full, lod, show] of [['A0', true, LOD.full, true], ['A1', false, LOD.simple, false]]) { const BM = grp(x, y, tg + 'b', 'bark', lod, show), LM = LMde(tg + 'l', lod, show); mark(BM); mark(LM); (kind === 0 ? conifer : broadleaf)(t, full, BM, LM); }
+        if (ramasDe) { try { const L = ramasDe(); if (L && L.length) { const BM = grp(x, y, 'A0b', 'bark', LOD.full, true); mark(BM);
+          for (const [az, La, al] of L) { const zr = h + al; tube(BM, [[x, y, zr], [x + Math.cos(az) * La, y + Math.sin(az) * La, zr + 0.12 * La]], [0.05, 0.015], 4, 1.5); } } } catch (e) { /* sin catálogo no se dibujan ramas extra */ } }
+        if (!dead) { const CM = grp(x, y, 'A2', 'tree', LOD.card, false); mark(CM); card(t, CM); } return 'A'; }
+      if (tier === 'B' && kind !== 2) { const BM = grp(x, y, 'B1b', 'bark', LOD.simpleB, true), LM = LMde('B1l', LOD.simpleB, true); mark(BM); mark(LM); (kind === 0 ? conifer : broadleaf)(t, false, BM, LM);
+        if (!dead) { const CM = grp(x, y, 'B2', 'tree', LOD.card, false); mark(CM); card(t, CM); } return 'B'; }
+      const CM = grp(x, y, 'C2', 'tree', LOD.cardC, true); mark(CM); card(t, CM); return 'C'; };
+    return { hAt, rd, LOD, LEAN, hash01, tube, leanTree, tronco, plantar };
+  }
+  async function buildTrees(o, progress) {
+    const { bbox } = o, T = treeTools(o), { hAt, rd, leanTree, hash01, LOD, LEAN, tube, plantar, tronco } = T; // UX M5: la forma de cada árbol sale de treeTools (también la usa el editor)
+    const base = o.base || 4, cand = [], CL = o.clear || 3;
+    const seed = o.seed | 0; // Fase 2: semilla opcional por tramo; 0 conserva el patrón histórico
+    // VEG-01 (13/12/2026): límite del bosque. o.treeline = { tl: altura del límite (m s. n. m., SIDECAT.treeline), h0: altura
+    // del origen local }. Arriba de tl ± 60 m (ruido de ~150 m, el borde no es una curva de nivel) no hay árboles; en la franja
+    // de 80 m por debajo quedan cada vez menos y más bajos (hasta 0,4 de la altura) y, pegado al límite, achaparrados (forma
+    // de arbusto, como la lenga achaparrada del límite en Tierra del Fuego). Sin o.treeline (proyectos guardados antes) no cambia nada.
+    const TL = o.treeline && Number.isFinite(+o.treeline.tl) ? { tl: +o.treeline.tl, h0: +o.treeline.h0 || 0, franja: o.treeline.franja > 0 ? +o.treeline.franja : 80, ruido: o.treeline.ruido >= 0 ? +o.treeline.ruido : 60 } : null;
+    let nSobreLimite = 0, nFranja = 0;
+    // Tarea B (24/11/2026): Biblioteca claude_v1. La DISTRIBUCIÓN no cambia: se sortea la
+    // variante/escala/giro de cada árbol colocado y se registra SOLO la instancia
+    // (posición/tipo/variante/escala/giro, regla de peso del catálogo); las mallas OBJ se
+    // copian al ZIP al exportar. El visor sigue dibujando la versión simple (lámina/3D).
+    const bib = (typeof window !== 'undefined' && window.BIBLIOTECA && window.BIBLIOTECA.listo) ? window.BIBLIOTECA : null;
+    const bibRng = bib ? bib.rngDe((seed ^ 0x4142) | 0) : null; // misma semilla del tramo ⇒ mismo bosque
+    const bibInst = [];
+    if (typeof window !== 'undefined') window.__bibDebug = { bib: !!bib, listo: bib ? bib.listo() : null, rng: !!bibRng, placed: 0, pushed: 0, errors: [] };
+    // el barrido de candidatos recorre toda la zona en grilla; en tramos largos son millones de celdas,
+    // así que cede el hilo cada tanto (si no, el navegador corta la página)
+    let gyTot = Math.ceil(bbox.maxy / base) - Math.floor(bbox.miny / base), gyI = 0, t0v = performance.now(), prv = null;
+    for (let gy = Math.floor(bbox.miny / base); gy <= Math.ceil(bbox.maxy / base); gy++) {
+      gyI++;
+      for (let gx = Math.floor(bbox.minx / base); gx <= Math.ceil(bbox.maxx / base); gx++) {
+        const r0 = hash2(gx, gy, 1 + seed), [x, y] = treeCell(gx, gy, base, seed, o.jitter);
+        const t = hAt(x, y); if (!t || t.slope > 1.3) continue;
+        const sp = o.spacingAt(x, y, t.h, t.slope); if (!sp) continue;
+        let kind = o.kindAt(x, y, t.h), hs = 1;
+        if (TL) { // VEG-01
+          const lim = TL.tl + (vn2c(x / 150, y / 150, 31 + seed) - 0.5) * 2 * TL.ruido, f = (t.h + TL.h0 - (lim - TL.franja)) / TL.franja;
+          if (f >= 1) { nSobreLimite++; continue; }
+          if (f > 0) { if (hash2(gx, gy, 7 + seed) < 0.75 * f) continue; hs = 1 - 0.6 * f; if (f > 0.6 && hash2(gx, gy, 8 + seed) < (f - 0.6) / 0.4) kind = 2; nFranja++; }
+        }
+        const dr = rd(x, y, 120);
+        // franja pegada al camino: monte bajo denso (como en los caminos de bosque reales)
+        // dr = distancia desde la línea libre (fin de la cuneta, o la berma donde no hay cuneta)
+        const edge = dr >= 0 && dr < CL + 5;
+        // bosquecillos y claros: la densidad cambia por manchones (ruido de ~60 m y ~18 m), nunca una pared pareja
+        const cl = vn2c(x / 60, y / 60, 11 + seed) * 0.7 + vn2c(x / 18, y / 18, 12 + seed) * 0.3;
+        if (!edge && kind !== 2 && cl < 0.2) continue; // claro natural
+        const dens = (base * base) / (sp * sp) * treeEdgeFactor(edge, x, y, o.edgeBoost) * (0.35 + 1.3 * Math.max(0, cl - 0.15));
+        if (r0 > dens) continue;
+        if (edge && dr < CL + 0.7 && treeEdgeShrub(gx, gy, seed, o.edgeShrub)) kind = 2; else if (dr < CL) continue;
+        if (dr < 0) continue; // no dentro de la cuneta
+        cand.push([x, y, t.h, kind, hash2(gx, gy, 4 + seed), hash2(gx, gy, 5 + seed), r0 * (1 + Math.max(0, Math.min(dr, 140) - 40) / 50), edge && kind === 2, hs, gx, gy]);
+      }
+      if ((prv = yieldIfOver(t0v)) != null) { if (progress) progress(0.4 * gyI / gyTot); await prv; t0v = performance.now(); }
+    }
+    let list = cand;
+    if (list.length > o.maxTrees) { list = cand.slice().sort((a, b) => a[6] - b[6]).slice(0, o.maxTrees); }
+    // troncos con choque (objetos WALL) para los árboles cercanos al camino
+    const walls = [];
+    if (o.trunkDist) {
+      let wm = null, tw = 0;
+      let iL = -1;
+      for (const [x, y, h, kind, ra] of list) { iL++;
+        if (kind === 2 || rd(x, y, o.trunkDist + 1) > o.trunkDist) continue;
+        if (!wm || wm.v.length > 50000) { wm = newMesh(`${o.wallCounter()}WALL`, 'bark'); wm.block = 18; wm.arb = []; wm.physOnly = true; /* test242: el cilindro de choque se veía como un tronco grueso recto al lado del árbol inclinado; el tronco visible lo pone el árbol */ walls.push(wm); }
+        wm.arb.push(iL); tronco(wm, x, y, h, kind, ra);
+        if ((++tw & 2047) === 0 && (prv = yieldIfOver(t0v)) != null) { await prv; t0v = performance.now(); }
+      }
+    }
+    const meshes = [...walls], PER = 3000;
+    // ---------- vegetación 3D con niveles de detalle de Assetto Corsa (lodIn/lodOut por malla, agrupadas en celdas de 90 m) ----------
+    // A (≤ 40 m del camino): 3D completo hasta 110 m · 3D simple 110–320 m · lámina más allá
+    // B (≤ 200 m): 3D simple hasta 320 m · lámina más allá · C (lejos): lámina (no se distingue a esa distancia)
+    const CELL = 90;
+    // M5-I1: topes por km (topePorKm): hasta KM_REF (8 km) son los de siempre (1800 / 9000 / 400); más largo crecen con el largo, para que
+    // un tramo largo tenga los mismos árboles completos por km que uno de 8 km (antes 1800 para todo el recorrido: 36 por km a 50 km).
+    const AMAX = topePorKm(o.max3d || 1800, o.km), BMAX = topePorKm(o.maxSimple || 9000, o.km), BIBMAX = topePorKm(o.bibFullMax || 400, o.km), season = o.season || 'summer';
+    const groups = new Map(); let n3d = 0, nSimple = 0, nCard = 0, nLogs = 0, nShrub = 0;
+    // M5-I5: generación por sector (o.ventana): un grupo de una celda que no puede caer en el sector (ni en su halo) se arma igual (mismas
+    // cuentas, topes, nombres y orden) pero sus vértices se sueltan al terminar cada árbol (ver finally): g._off guarda cuántos había.
+    const VEN = o.ventana && o.C && o.dist ? ventanaSector(o.C, o.dist, o.ventana) : null, celdaFuera = new Map(), tocadas = new Set();
+    const fueraCelda = (x, y) => { const cx = Math.floor(x / CELL), cy = Math.floor(y / CELL), k = cx + ',' + cy; let f = celdaFuera.get(k);
+      if (f === undefined) celdaFuera.set(k, f = VEN.fueraRect(cx * CELL - 15, cy * CELL - 15, (cx + 1) * CELL + 15, (cy + 1) * CELL + 15)); return f; }; // ±15 m: copas y láminas salen de la celda
+    const grp = (x, y, tag, mat, lod, show) => { const key = Math.floor(x / CELL) + ',' + Math.floor(y / CELL) + '|' + tag + '|' + mat + '|' + lod[1]; let g = groups.get(key);
+      if (!g || g.v.length + (g._off || 0) > 60000) { g = newMesh('TREES_' + tag + '_' + (meshes.length), mat); g.blocks = []; g.arb = []; if (mat !== 'bark') g.n = []; g.lod = lod; g.pvHide = !show; if (VEN && fueraCelda(x, y)) { g.fuera = true; g._off = 0; g._offF = 0; } groups.set(key, g); meshes.push(g); }
+      if (g.fuera) tocadas.add(g); return g; };
+    // reparto por distancia al camino (los más cercanos primero)
+    const ranked = list.map((t, i) => [t, rd(t[0], t[1], 260), i]).sort((p, q) => p[1] - q[1]); let nA = 0, nB = 0, iRk = 0, nBibFull = 0, nCastor = 0;
+    // UX M5: qué árbol es cada uno (celda de la grilla: la identidad estable) y qué bloques lo dibujan (m.arb, un número por bloque).
+    // fl: tipo (0–2) · 0/4/8 = nivel A/B/C · 16 lo dibuja la biblioteca · 32 seco (castores) · 64 arbusto de borde · 128 tronco caído · 256 claro, no se dibuja
+    const nA5 = list.length, B5 = { v: 1, seed, base, jitter: o.jitter == null ? 1 : o.jitter, n: nA5, gx: new Int32Array(nA5), gy: new Int32Array(nA5), fl: new Uint16Array(nA5), bib: new Int32Array(nA5).fill(-1), hs: new Map(), rm: new Map() }, deL = new Int32Array(nA5); let iA = -1;
+    for (const [t, dr, iL] of ranked) { const leanMs = []; iA++; deL[iL] = iA; B5.gx[iA] = t[9]; B5.gy[iA] = t[10]; if (t[8] !== 1) B5.hs.set(iA, t[8]); try {
       // cada árbol puede llevar cientos de triángulos: en tramos largos esto tarda minutos, se cede el hilo seguido
       if ((iRk++ & 511) === 511 && (prv = yieldIfOver(t0v)) != null) { if (progress) progress(0.4 + 0.6 * iRk / ranked.length); await prv; t0v = performance.now(); }
       const [x, y, h, kind, ra] = t, tier = dr <= 40 && nA < AMAX ? 'A' : dr <= 200 && nB < BMAX ? 'B' : 'C';
       // 09/12 (Lucas): bosque afectado por castores — solo junto a agua/mallín (castorAt lo decide la app con el mapa), nunca pegado al camino
       const cz = o.castorAt && kind === 1 && dr > 45 /* test245: un seco pelado a 25 m del camino desentonaba; Lucas no quiere pelados cerca */ ? +o.castorAt(x, y) || 0 : 0, dead = cz > 0 && hash01(x, y, 777) < cz;
-      if (dead && tier === 'C' && hash01(x, y, 778) < 0.6) { nCastor++; continue; } // claro abierto en el bosque roído
-      const mark = M => { if (M.blocks) M.blocks.push(M.v.length); if (LEAN) leanMs.push([M, M.v.length]); }; let bibFull = false;
+      if (dead && tier === 'C' && hash01(x, y, 778) < 0.6) { nCastor++; B5.fl[iA] = kind | 256; continue; } // claro abierto en el bosque roído
+      B5.fl[iA] = kind | (tier === 'A' ? 0 : tier === 'B' ? 4 : 8) | (dead ? 32 : 0) | (t[7] ? 64 : 0);
+      const mark = M => { if (M.blocks) { M.blocks.push(M.v.length); M.arb.push(iA); } if (LEAN) leanMs.push([M, M.v.length]); }; let bibFull = false;
       // Biblioteca claude_v1 (Tarea B): registro de instancia por árbol colocado.
       // kind 1 (latifoliada) → L_REN · kind 0 (conífera, rara) → L_ADU · kind 2 (arbusto de borde) → NIRE.
       if (bib && bibRng) {
@@ -3122,51 +3242,37 @@ const Core = (() => {
           let sw = bib.sortearArbol(kind === 2 || (!dead && bibRng() < 0.5) ? 'NIRE' : 'L_REN', bibRng); /* 10/12: ñire arreglado (UV de hojas y pie centrado): mitad ñire tupido, mitad lenga cerca del camino */ if (sw.tipo === 'L_REN' && !dead) sw.escala = +(sw.escala * 0.8).toFixed(3); if (dead) sw = bib.sortearArbol('L_REN', bibRng, { seca: true }); /* 08/12 (Lucas: árbol pelado feo): L_ADU sale ralo y espinoso, va L_REN tupido */ for (let k = 0; k < 6 && sw.seca && dr < 45 && !dead; k++) sw = bib.sortearArbol('L_REN', bibRng); // 03/12 (Lucas): nada de árboles secos pelados cerca del camino
           if (t[8] < 1) sw.escala = +(sw.escala * t[8]).toFixed(3); // VEG-01: más bajos cerca del límite del bosque
           const ins = { x: +x.toFixed(2), y: +y.toFixed(2), z: +h.toFixed(2), tipo: sw.tipo, variante: sw.variante, escala: sw.escala, giro: sw.giro, dr: +dr.toFixed(1) };
-          bibInst.push(ins);
+          B5.bib[iA] = bibInst.length; bibInst.push(ins);
           // v17 (Claude 30/11, Lucas: "los árboles no son los que hiciste"): dentro de 40 m (y hasta 400, mismo criterio que
           // BIBLIOTECA.instanciasAMallas) el árbol lo pone la biblioteca; no se dibuja ADEMÁS el procedural encima.
           // VEG-05: la instancia queda marcada (full) y la fusión toma exactamente esas, con un tope aparte para rocas y troncos.
-          if (dr <= 40 && nBibFull < BIBMAX) { bibFull = true; nBibFull++; ins.full = 1; } else ins.full = 0;
+          if (dr <= 40 && nBibFull < BIBMAX) { bibFull = true; nBibFull++; ins.full = 1; B5.fl[iA] |= 16; } else ins.full = 0;
           if (typeof window !== 'undefined' && window.__bibDebug) window.__bibDebug.pushed++; // dr: distancia al camino, para el LOD de la fusi?n
         } catch (e) { if (typeof window !== 'undefined' && window.__bibDebug) { window.__bibDebug.errors.push(String(e && e.message || e)); } }
       }
       if (typeof window !== 'undefined' && window.__bibDebug) window.__bibDebug.placed++;
       // tronco caído en el suelo del bosque (cerca del camino, no pegado)
-      if (o.logs !== false && tier === 'A' && kind === 1 && ra < (dead ? 0.35 : 0.04) && dr > CL + 2 && dr < (dead ? 40 : 30)) { const BM = grp(x, y, 'A0b', 'bark', LOD.full, true), a2 = t[5] * Math.PI * 2, L = 3 + ra * 60, he = hAt(x + Math.cos(a2) * L, y + Math.sin(a2) * L); if (he) { mark(BM);
+      if (o.logs !== false && tier === 'A' && kind === 1 && ra < (dead ? 0.35 : 0.04) && dr > CL + 2 && dr < (dead ? 40 : 30)) { const BM = grp(x, y, 'A0b', 'bark', LOD.full, true), a2 = t[5] * Math.PI * 2, L = 3 + ra * 60, he = hAt(x + Math.cos(a2) * L, y + Math.sin(a2) * L); if (he) { mark(BM); B5.fl[iA] |= 128;
           tube(BM, [[x, y, h + 0.15], [x + Math.cos(a2) * L, y + Math.sin(a2) * L, he.h + 0.12]], [0.2 + t[5] * 0.15, 0.12], 6, 2); nLogs++;
           if (bib && bibRng) { try { const sc = bib.sortearArbol('L_CAI', bibRng); bibInst.push({ x: +x.toFixed(2), y: +y.toFixed(2), z: +h.toFixed(2), tipo: 'L_CAI', variante: sc.variante, escala: sc.escala, giro: sc.giro, dr: +dr.toFixed(1) }); } catch (e) { } }
           continue; } }
-      if (tier === 'A') { nA++; if (bibFull) { n3d++; continue; } // v17: la geometría es la de la biblioteca (tronco con colisión sigue en WALL)
-        if (kind === 2) { const BM = grp(x, y, 'A0b', 'bark', [0, 90], true), LM = grp(x, y, 'A0l', 'leaves', [0, 90], true); mark(BM); mark(LM); shrub(t, BM, LM); nShrub++; const CM = grp(x, y, 'A2', 'tree', [90, 20000], false); mark(CM); card(t, CM); continue; }
-        for (const [tg, full, lod, show] of [['A0', true, LOD.full, true], ['A1', false, LOD.simple, false]]) { const BM = grp(x, y, tg + 'b', 'bark', lod, show), LM = dead ? { v: [], uv: [], n: [], f: [] } : grp(x, y, tg + 'l', LVAR(x, y), lod, show); mark(BM); mark(LM); (kind === 0 ? conifer : broadleaf)(t, full, BM, LM); }
-        // Ramas hacia el camino (Tarea B, decisión de Lucas 16:53): 0..3 ramas de 1,5–3,2 m a
-        // 1–3 m de alto, dibujadas como tubos de corteza hacia el eje del camino. SIN colisión:
-        // van a la malla visual 'bark', jamás a walls/WALL.
-        if (bib && bibRng && kind === 1 && dr >= 0 && dr < CL + 5) {
-          try {
-            const ramas = bib.sortearRamas(bibRng);
-            if (ramas.length) {
-              const gx = rd(x + 0.5, y, 60) - rd(x - 0.5, y, 60), gy = rd(x, y + 0.5, 60) - rd(x, y - 0.5, 60);
-              const hacia = Math.atan2(gy, gx) + Math.PI; // dirección hacia el eje del camino
-              const BM = grp(x, y, 'A0b', 'bark', LOD.full, true); mark(BM);
-              for (const r of ramas) {
-                const az = hacia + (r.azimut_deg - 180) * Math.PI / 180, L = r.largo_m, zr = h + r.altura_m;
-                tube(BM, [[x, y, zr], [x + Math.cos(az) * L, y + Math.sin(az) * L, zr + 0.12 * L]], [0.05, 0.015], 4, 1.5);
-              }
-            }
-          } catch (e) { /* sin catálogo no se dibujan ramas extra */ }
-        }
-        if (!dead) { const CM = grp(x, y, 'A2', 'tree', LOD.card, false); mark(CM); card(t, CM); } n3d++; continue; }
-      if (tier === 'B' && kind !== 2) { nB++; if (dead) nCastor++; const BM = grp(x, y, 'B1b', 'bark', LOD.simpleB, true), LM = dead ? { v: [], uv: [], n: [], f: [] } : grp(x, y, 'B1l', LVAR(x, y), LOD.simpleB, true); mark(BM); mark(LM); (kind === 0 ? conifer : broadleaf)(t, false, BM, LM);
-        if (!dead) { const CM = grp(x, y, 'B2', 'tree', LOD.card, false); mark(CM); card(t, CM); } nSimple++; continue; }
-      const CM = grp(x, y, 'C2', 'tree', LOD.cardC, true); mark(CM); card(t, CM); nCard++;
+      if (tier === 'A') { nA++; if (bibFull) { n3d++; continue; } } // v17: la geometría es la de la biblioteca (tronco con colisión sigue en WALL)
+      else if (tier === 'B' && kind !== 2) { nB++; if (dead) nCastor++; }
+      // Ramas hacia el camino (Tarea B, decisión de Lucas 16:53): 0..3 ramas de 1,5–3,2 m a
+      // 1–3 m de alto, dibujadas como tubos de corteza hacia el eje del camino. SIN colisión:
+      // van a la malla visual 'bark', jamás a walls/WALL. Devuelve [[azimut, largo, alto]…]
+      const ramasDe = bib && bibRng && kind === 1 && dr >= 0 && dr < CL + 5 ? () => { const ramas = bib.sortearRamas(bibRng); if (!ramas.length) return null;
+        const gx = rd(x + 0.5, y, 60) - rd(x - 0.5, y, 60), gy = rd(x, y + 0.5, 60) - rd(x, y - 0.5, 60), hacia = Math.atan2(gy, gx) + Math.PI; // dirección hacia el eje del camino
+        const L = ramas.map(r => [hacia + (r.azimut_deg - 180) * Math.PI / 180, r.largo_m, r.altura_m]); B5.rm.set(iA, L); return L; } : null;
+      const q = plantar(t, tier, dead, grp, mark, ramasDe); if (q === 'shrub') nShrub++; else if (q === 'A') n3d++; else if (q === 'B') nSimple++; else nCard++;
     } finally { leanTree(t, leanMs);
       if (tocadas.size) { for (const g of tocadas) { g._off += g.v.length; g._offF += g.f.length; g.v = []; g.uv = []; g.f = []; if (g.n) g.n = []; g.blocks = []; } tocadas.clear(); } } } // M5-I5
     // control de calidad: dentro de 40 m del camino no debe quedar ningún árbol de láminas visible de cerca
     const planesNear = ranked.filter(([t, dr]) => dr <= 40).length - Math.min(AMAX, ranked.filter(([t, dr]) => dr <= 40).length);
+for (const w of walls) for (let i = 0; i < w.arb.length; i++) w.arb[i] = deL[w.arb[i]]; for (const g of meshes) if (g.arb) g.arb = Int32Array.from(g.arb); // UX M5: número de árbol = lugar en el orden por distancia (gx, gy…)
     for (const g of meshes) if (g.fuera) g.fuera = { v: g._off, f: g._offF }; // M5-I5: vacías, con lo que habrían tenido
     return { meshes, count: list.length, candidates: cand.length, trunks: walls.reduce((a, m) => a + m.f.length / 16, 0), nSobreLimite, nFranja, n3d, nLogs, nSimple, nCard, nShrub, planesNear, season, nCastor,
-      bibInstancias: bibInst.length ? bibInst : undefined }; // Tarea B: SOLO posición/tipo/variante/escala/giro
+      bibInstancias: bibInst.length ? bibInst : undefined, bosque: B5 }; // Tarea B: SOLO posición/tipo/variante/escala/giro
   }
 
 
@@ -3175,6 +3281,16 @@ const Core = (() => {
   const ICO_T = (1 + Math.sqrt(5)) / 2;
   const ICO_V = [[-1, ICO_T, 0], [1, ICO_T, 0], [-1, -ICO_T, 0], [1, -ICO_T, 0], [0, -1, ICO_T], [0, 1, ICO_T], [0, -1, -ICO_T], [0, 1, -ICO_T], [ICO_T, 0, -1], [ICO_T, 0, 1], [-ICO_T, 0, -1], [-ICO_T, 0, 1]].map(v => { const L = Math.hypot(...v); return v.map(c => c / L); });
   const ICO_F = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
+  // UX M5: un árbol solo, con la misma forma que le dio buildTrees. T = treeTools(o); q = { gx, gy, fl (como bosque.fl), hs, rm } y F = { seed, base, jitter }.
+  // Devuelve { x, y, h, kind, ra, rb, piezas: [malla suelta con tag, mat, lod, pvHide] }; h null = ahí no hay terreno generado.
+  function arbolCelda(F, gx, gy) { const [x, y] = treeCell(gx, gy, F.base, F.seed, F.jitter); return { x, y, ra: hash2(gx, gy, 4 + F.seed), rb: hash2(gx, gy, 5 + F.seed) }; }
+  function arbolSuelto(T, F, q) {
+    const c = arbolCelda(F, q.gx, q.gy), g = T.hAt(c.x, c.y), kind = q.fl & 3, piezas = [], out = { ...c, h: g ? g.h : null, kind, piezas }; if (!g || (q.fl & (16 | 128 | 256))) return out; // de la biblioteca, caído o claro: sin mallas propias
+    const t = [c.x, c.y, g.h, kind, c.ra, c.rb, 0, !!(q.fl & 64), q.hs == null ? 1 : q.hs], ms = [], M = new Map();
+    T.plantar(t, (q.fl & 12) === 0 ? 'A' : (q.fl & 12) === 4 ? 'B' : 'C', !!(q.fl & 32), (x, y, tag, mat, lod, show) => { const k = tag + '|' + mat; let m = M.get(k); if (!m) { m = newMesh(tag, mat); m.tag = tag; if (mat !== 'bark') m.n = []; m.lod = lod; m.pvHide = !show; M.set(k, m); piezas.push(m); } return m; },
+      m => { if (T.LEAN && m.tag) ms.push([m, m.v.length]); }, q.rm && q.rm.length ? () => q.rm : null);
+    T.leanTree(t, ms); return out;
+  }
   function terrainHeightFn(ter, bbox, res) {
     const { nx, ny, H, need } = ter;
     return (x, y) => {
@@ -3185,6 +3301,20 @@ const Core = (() => {
       return H[k] * (1 - a) * (1 - b) + H[k + 1] * a * (1 - b) + H[k + nx] * (1 - a) * b + H[k + nx + 1] * a * b;
     };
   }
+  // PHASE41 (23/12/2026): UNA roca apoyada en el suelo. Esfera de 42 puntos deformada con ruido suave (sin puntas), achatada, inclinada con la pendiente y con
+  // la base enterrada: hund = parte del alto bajo el suelo. zAt(x, y) = altura del suelo. Las caras que quedan enteras bajo tierra no se guardan.
+  // Devuelve cuánto sobresale (m).
+  let ROCA42 = null; function roca42() { if (ROCA42) return ROCA42; const V = ICO_V.map(v => v.slice()), F = [], M = new Map(), med = (a, b) => { const k = a < b ? a + '|' + b : b + '|' + a; if (M.has(k)) return M.get(k); const v = V[a].map((x, i) => x + V[b][i]), L = Math.hypot(...v); V.push(v.map(x => x / L)); M.set(k, V.length - 1); return V.length - 1; };
+    for (const [a, b, c] of ICO_F) { const p = med(a, b), q = med(b, c), r = med(c, a); F.push([a, p, r], [p, b, q], [r, q, c], [p, q, r]); } return ROCA42 = { V, F }; }
+  function rocaSuelo(m, x, y, zAt, r, q) { const R = roca42(), sd = q.sd | 0, sx = q.sx || 1.2, sz = q.sz || 0.8, ca = Math.cos(q.ang || 0), sa = Math.sin(q.ang || 0), hund = q.hund ?? 0.4, h0 = zAt(x, y); if (h0 == null || !isFinite(h0)) return 0;
+    const e = r * 0.8, gx = ((zAt(x + e, y) ?? h0) - (zAt(x - e, y) ?? h0)) / (2 * e), gy = ((zAt(x, y + e) ?? h0) - (zAt(x, y - e) ?? h0)) / (2 * e), lim = v => Math.max(-0.7, Math.min(0.7, v)) * 0.8, tx = lim(gx), ty = lim(gy);
+    const f1 = 6.283 * hash2(sd, 1, 801), f2 = 6.283 * hash2(sd, 2, 801), f3 = 6.283 * hash2(sd, 3, 801), P = R.V.map(([X, Y, Z], k) => { const f = 1 + 0.16 * Math.sin(2.1 * X + f1) + 0.13 * Math.sin(2.6 * Z + 1.3 * Y + f2) + 0.09 * Math.sin(4.3 * X - 3.7 * Z + f3) + 0.1 * (hash2(sd, k, 802) - 0.5), lx = X * f * r * sx, ly = -Z * f * r, lz = (Y > 0 ? Math.pow(Y, 0.8) : Y) * f * r * sz; return [lx * ca - ly * sa, lx * sa + ly * ca, lz]; });
+    let lo = Infinity, hi = -Infinity; for (const p of P) { p[2] += p[0] * tx + p[1] * ty; } for (const p of P) { const d = p[2] - p[0] * tx - p[1] * ty; lo = Math.min(lo, d); hi = Math.max(hi, d); }
+    let zc = h0 - lo - (hi - lo) * hund; const G = P.map(p => zAt(x + p[0], y + p[1]) ?? h0); { let ex = -Infinity; R.V.forEach((v, k) => { if (v[1] < -0.45) ex = Math.max(ex, zc + P[k][2] - G[k]); }); if (ex > -0.03) zc -= ex + 0.03; } // ningún punto de la base asoma
+    const b = m.v.length; let sobre = 0; const usa = new Map(), id = k => { if (!usa.has(k)) { usa.set(k, m.v.length); m.v.push([x + P[k][0], y + P[k][1], zc + P[k][2]]); m.uv.push([0.5 + (P[k][0] * ca + P[k][1] * sa) / 1.6 + hash2(sd, 5, 803), 0.5 + (P[k][2] + 0.5 * (P[k][1] * ca - P[k][0] * sa)) / 1.6 + hash2(sd, 6, 803)]); } return usa.get(k); };
+    P.forEach((p, k) => { sobre = Math.max(sobre, zc + p[2] - G[k]); }); if (sobre < 0.01) return 0;
+    for (const [a, c, d] of R.F) if (Math.max(zc + P[a][2] - G[a], zc + P[c][2] - G[c], zc + P[d][2] - G[d]) > -0.06) m.f.push([id(a), id(c), id(d)]); void b; return sobre; }
+
   function buildRocks(o) {
     const r = o.r, hAt = terrainHeightFn(o.ter, o.bbox, o.res), groups = { wall: [], vis: [] };
     let count = 0, big = 0;
@@ -3244,6 +3374,9 @@ const Core = (() => {
           }
         } catch (e) { if (typeof window !== 'undefined' && window.__bibDebug) { window.__bibDebug.errors = window.__bibDebug.errors || []; window.__bibDebug.errors.push(String(e && e.message || e)); } }
       }
+      if (o.relieve2) { // PHASE41 (proyectos nuevos): 10–60 cm de radio (casi todas chicas) en lugar de hasta 2,9 m; choca lo que sobresale más de 15 cm
+        const r1 = 0.1 + 0.5 * Math.pow(hash2(i, side, 12), 3.2), zAt = o.sueloVis || hAt, T = { v: [], uv: [], f: [] }, sobre = rocaSuelo(T, x, y, zAt, r1, { sx: 1 + 0.5 * hash2(i, side, 16), sz: 0.65 + 0.25 * hash2(i, side, 17), ang: hash2(i, side, 14) * 6.283, sd: i * 2 + (side > 0 ? 1 : 0), hund: 0.35 + 0.2 * hash2(i, side, 18) }); if (!(sobre > 0)) continue;
+        const wall = sobre > 0.15, m = meshFor(wall), b = m.v.length; for (const v of T.v) m.v.push(v); for (const v of T.uv) m.uv.push(v); for (const f of T.f) m.f.push(f.map(k => b + k)); if (!m.blocks) { m.blocks = []; delete m.block; } m.blocks.push(b); count++; if (wall) big++; continue; }
       const isWall = size > 0.9, m = meshFor(isWall), b = m.v.length, rot = hash2(i, side, 14) * 6.283, cr = Math.cos(rot), sr = Math.sin(rot);
       ICO_V.forEach(([X, Y, Z], k) => {
         const f = size * (0.7 + 0.6 * hash2(i * 13 + k, side, 15));
@@ -3573,6 +3706,6 @@ const Core = (() => {
     return { n, largo, total, bordes, deD, de, dePieza, cercana };
   }
 
-  return { formaLocal, TALUD_FINO, KM_REF, topePorKm, teselasCorredor, zoomDEM, planSectores, ventanaSector, suavRasantes, radioPorResolucion, tangents, clasificarTerreno, rampaTalud, CLASES_TERRENO, reliefAt, MAT, profileInterp, blocksOf, buildTrees, buildRocks, roadDistFn, patchTerrain, terrainHeightFn, makeProj, resample, smooth1D, buildRoute, buildRouteAsync, buildArea, buildSideRoads, buildTerrain, toOBJ, toOBJParts, toOBJBlob, toMTL, computeNormals, clodN, yieldIfOver, GEO03: DESVIO, dificultadTramo, calzadasSePisan, PIEDRA, varPiedra, rocasCostado };
+  return { rocaSuelo, frenadas, frenadaDe, terrenoPincel, terrenoMenorFn, terrenoLagos: conLagos, formaLocal, TALUD_FINO, KM_REF, topePorKm, teselasCorredor, zoomDEM, planSectores, ventanaSector, suavRasantes, perfilPeralte, PERALTE, radioPorResolucion, tangents, clasificarTerreno, rampaTalud, CLASES_TERRENO, reliefAt, MAT, profileInterp, blocksOf, buildTrees, treeTools, arbolSuelto, arbolCelda, buildRocks, roadDistFn, patchTerrain, terrainHeightFn, makeProj, resample, smooth1D, buildRoute, buildRouteAsync, buildArea, buildSideRoads, buildTerrain, toOBJ, toOBJParts, toOBJBlob, toMTL, computeNormals, clodN, yieldIfOver, GEO03: DESVIO, dificultadTramo, calzadasSePisan, PIEDRA, varPiedra, rocasCostado };
 })();
 if (typeof module !== 'undefined') module.exports = Core;

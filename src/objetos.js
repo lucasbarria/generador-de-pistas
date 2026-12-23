@@ -153,8 +153,20 @@ const OB_BB = new WeakMap();
 function obBBox(m) { const c = OB_BB.get(m); if (c && c.v === m.v && c.n === m.v.length) return c.bb;
   let a = Infinity, b = Infinity, cc = -Infinity, d = -Infinity; for (const v of m.v) { if (v[0] < a) a = v[0]; if (v[0] > cc) cc = v[0]; if (v[1] < b) b = v[1]; if (v[1] > d) d = v[1]; }
   const bb = { minx: a, miny: b, maxx: cc, maxy: d }; OB_BB.set(m, { v: m.v, n: m.v.length, bb }); return bb; }
+// PHASE41: altura EXACTA del suelo que se ve en (x, y): el triángulo más alto de calzada, costado o terreno que pasa por ese punto (si no hay, base).
+// La grilla de cada malla se arma recién cuando se consulta un punto adentro de su rectángulo.
+const OB_SUELO = /^(grass|side_|sb_|ditch|verge|bank|weed|tc_|loose|dirt|gravel|cordon|wall|canal|rs_|asphalt|road|mud|clay|snow|ice|stony)/;
+function obSueloVisible(base, meshes) {
+  const L = (meshes || []).filter(m => !(m.placed || m.physOnly || m.pvHide || m.stones || m.blend) && (OB_SUELO.test(String(m.mat || '')) || m.terrain)).map(m => ({ m, bb: obBBox(m), G: null })), C = 2;
+  const grilla = q => { const G = new Map(), V = q.m.v; q.m.f.forEach((t, k) => { const [a, b, c] = t.map(i => V[i]); for (let i = Math.floor(Math.min(a[0], b[0], c[0]) / C); i <= Math.floor(Math.max(a[0], b[0], c[0]) / C); i++) for (let j = Math.floor(Math.min(a[1], b[1], c[1]) / C); j <= Math.floor(Math.max(a[1], b[1], c[1]) / C); j++) { const w = i * 1e6 + j, l = G.get(w); if (l) l.push(k); else G.set(w, [k]); } }); return G; };
+  return (x, y) => { let hv = -Infinity; for (const q of L) { if (x < q.bb.minx || x > q.bb.maxx || y < q.bb.miny || y > q.bb.maxy) continue; const V = q.m.v; for (const k of (q.G || (q.G = grilla(q))).get(Math.floor(x / C) * 1e6 + Math.floor(y / C)) || []) { const [a, b, c] = q.m.f[k].map(i => V[i]), D = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]); if (Math.abs(D) < 1e-9) continue;
+        const u = ((x - a[0]) * (c[1] - a[1]) - (y - a[1]) * (c[0] - a[0])) / D, v = ((b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0])) / D; if (u < -1e-6 || v < -1e-6 || u + v > 1.000001) continue; const h = a[2] + u * (b[2] - a[2]) + v * (c[2] - a[2]); if (h > hv) hv = h; } }
+    return hv > -Infinity ? hv : base(x, y); };
+}
 function obGroundVis(base, meshes) {
   if (!meshes || !meshes.length || !S.placed.length) return base;
+  // Abajo: la altura es la del vértice MÁS ALTO en ±1,5 m; al lado de una cuneta o un talud, lo puesto queda en el aire. Proyectos nuevos: la exacta.
+  if (typeof relieveV2 === 'function' && relieveV2()) return obSueloVisible(base, meshes);
   const P = S.placed.map(o => { const [x, y] = obXY(o), r = (o.len || o.w || o.r || 10) + 8; return [x, y, r]; });
   const near = (x, y) => P.some(([px, py, r]) => Math.abs(x - px) < r && Math.abs(y - py) < r), G = new Map();
   // M8-C (20/12): una malla cuyo rectángulo no toca el cuadrado de ningún objeto no tiene vértices «cerca»: se salta sin recorrer
@@ -232,7 +244,7 @@ function obMeshes(B, ter, meshes) {
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const u = x / W, v = y / H, fib = vn(u, v, 48, 6) * 0.6 + vn(u, v, 96, 12) * 0.4, crack = Math.pow(1 - Math.abs(vn(u, v, 24, 3) - 0.5) * 2, 10), tone = vn(u, v, 6, 2);
       const L = 0.42 + 0.35 * fib - 0.3 * crack, o = (y * W + x) * 4; d[o] = 255 * L * (0.78 + 0.12 * tone); d[o + 1] = 255 * L * (0.7 + 0.08 * tone); d[o + 2] = 255 * L * 0.6; d[o + 3] = 255; }
     g.putImageData(im, 0, 0); cv.__obj = 1; TEX.nbark = cv; }
-  let nLog = 0;
+  let nLog = 0; const V2R = typeof relieveV2 === 'function' && relieveV2() && typeof Core !== 'undefined' && !!Core.rocaSuelo; // PHASE41
   const natMesh = (o, x, y, h, ang, s) => { const sd = o.sd || 1, t = o.t || 'tronco';
     if (t === 'tronco') { const L = (3 + 2.5 * rnd(sd, 1)) * s, r = (0.14 + 0.1 * rnd(sd, 2)) * s, ca = Math.cos(ang) * L / 2, sa = Math.sin(ang) * L / 2;
       const hA = hAt(x - ca, y - sa), hB = hAt(x + ca, y + sa), m = M(`${9300 + (++nLog)}WALL`, 'nbark');
@@ -244,6 +256,10 @@ function obMeshes(B, ter, meshes) {
     else if (t === 'arbusto' || t === 'calafate') { const cal = t === 'calafate', m = pool(cal ? 'cala' : 'bush', i => M(`OBJECTS_NAT_${cal ? 'CALAFATE' : 'ARBUSTO'}_${i}`, matOk('leaves', 'tree')));
       leafy(m, x, y, h, (cal ? 1.1 : 1.6) * s, (cal ? 1.3 : 1.8) * s, ang, cal ? 5 : 4, sd);
       if (!cal) for (let k = 0; k < 3; k++) cyl(pool('branch', i => M('OBJECTS_NAT_RAMAS_' + i, 'nbark')), [x, y, h - 0.1], [x + (rnd(sd, k) - 0.5) * 0.6 * s, y + (rnd(sd, k + 4) - 0.5) * 0.6 * s, h + 0.7 * s], 0.04 * s, 0.015 * s, 4); }
+    else if (V2R && (t === 'roca' || t === 'piedras')) { const una = (m, px, py, r, sx, ang2, sd2, hund) => Core.rocaSuelo(m, px, py, hAt, r, { sx, sz: 0.8, ang: ang2, sd: sd2, hund }); // PHASE41: apoyadas en el suelo real, con la base enterrada
+      if (t === 'roca') una(pool('rockw', i => M(`${9250 + i}WALL`, 'boulder')), x, y, (0.45 + 0.35 * rnd(sd, 1)) * s, 1.25, ang, sd, 0.42);
+      else { const N = 5 + Math.floor(5 * rnd(sd, 2)); for (let k = 0; k < N; k++) { const rr = (0.15 + 1.25 * Math.pow(rnd(sd, k + 11), 0.8)) * s, a = rnd(sd, k + 31) * 6.283, r = (0.05 + 0.2 * Math.pow(rnd(sd, k + 20), 2)) * s; // tamaños y lugares sueltos, no una espiral pareja
+        una(r > 0.12 ? pool('rockw', i => M(`${9250 + i}WALL`, 'boulder')) : pool('pebbles', i => M('OBJECTS_NAT_PIEDRAS_' + i, 'boulder')), x + Math.cos(a) * rr, y + Math.sin(a) * rr, r, 1 + 0.5 * rnd(sd, k + 41), rnd(sd, k + 51) * 6.283, sd + k * 7, 0.35 + 0.2 * rnd(sd, k + 61)); } } }
     else if (t === 'roca') { const r = (0.45 + 0.35 * rnd(sd, 1)) * s; blob(pool('rockw', i => M(`${9250 + i}WALL`, 'boulder')), x, y, h - r * 0.35, r, 1.25, 1, 0.75, ang, sd); } // ~40 % enterrada
     else if (t === 'piedras') { const m = pool('pebbles', i => M('OBJECTS_NAT_PIEDRAS_' + i, 'boulder'));
       for (let k = 0; k < 5 + Math.floor(5 * rnd(sd, 2)); k++) { const rr = Math.sqrt(rnd(sd, k + 11)) * 1.4 * s, a = k * 2.39996 + ang, px = x + Math.cos(a) * rr, py = y + Math.sin(a) * rr, r = (0.08 + 0.2 * Math.pow(rnd(sd, k + 20), 2)) * s;
@@ -253,8 +269,10 @@ function obMeshes(B, ter, meshes) {
         for (let j = 0; j < 3; j++) { const u = (j + 1) / 3, px = x + Math.cos(a + (rnd(sd, k * 7 + j) - 0.5) * 0.6) * L * u, py = y + Math.sin(a + (rnd(sd, k * 7 + j) - 0.5) * 0.6) * L * u, P1 = [px, py, hAt(px, py) + 0.06 * (1 - u)];
           cyl(m, P0, P1, 0.05 * s * (1 - j * 0.25), 0.05 * s * (1 - (j + 1) * 0.25), 5); P0 = P1; } } }
     else if (t === 'charco') { if (!TEX.puddle && typeof puddleCanvas === 'function') TEX.puddle = puddleCanvas(); // se amolda: llena pozos, huellas o cuneta hasta su nivel
-      const m = M(`${9750 + (++nWater)}${(o.prof ?? 6) > 8 ? 'POOL' : 'PUDDLE'}`, TEX.puddle ? 'puddle' : 'ditchbot'), gAt = typeof aguaGround === 'function' ? aguaGround(globalThis.AGUA_RES, hAt) : hAt;
-      aguaFill(m, x, y, (1.2 + 1.8 * rnd(sd, 1)) * s, (o.prof ?? 6) / 100, gAt); }
+      const F2 = typeof aguaFisV2 === 'function' && aguaFisV2(); // PHASE41-B: proyectos nuevos, el agua es sólo visual y llena la forma real del piso (pozos y huellas); la física va en el fondo (aguaFisica)
+      const m = M(F2 ? `OBJECTS_AGUA_MANO_${++nWater}` : `${9750 + (++nWater)}${(o.prof ?? 6) > 8 ? 'POOL' : 'PUDDLE'}`, TEX.puddle ? 'puddle' : 'ditchbot'), gAt = typeof aguaGround === 'function' ? aguaGround(globalThis.AGUA_RES, hAt, F2) : hAt;
+      if (F2) CHARCOS.hond.set(CHARCOS.clave(o), aguaFillV2(m, x, y, CHARCOS.radioAgua(o), (o.prof ?? 6) / 100, gAt).hondura); // PHASE41-B: sin pasar del desborde; sobre la calzada, en su hueco (CHARCOS)
+      else aguaFill(m, x, y, (1.2 + 1.8 * rnd(sd, 1)) * s, (o.prof ?? 6) / 100, gAt); }
     else if (t === 'monticulo') { const m = pool('mound', i => M('OBJECTS_NAT_MONTICULO_' + i, matOk('ditchbot', 'boulder'))), R = (1.2 + 0.8 * rnd(sd, 1)) * s, Hm = (0.2 + 0.25 * rnd(sd, 2)) * s, NR = 4, NA = 12, P = [];
       for (let ir = 0; ir <= NR; ir++) for (let ia = 0; ia < NA; ia++) { const u = ir / NR, a = ia / NA * 2 * Math.PI + ang, rr = R * u * (0.85 + 0.3 * rnd(sd, ia)), px = x + Math.cos(a) * rr * 1.3, py = y + Math.sin(a) * rr;
         P.push([px, py, hAt(px, py) - 0.06 + Hm * Math.pow(Math.cos(u * Math.PI / 2), 2) * (0.85 + 0.3 * rnd(sd, ia + ir * 31))]); }
@@ -273,6 +291,7 @@ function obMeshes(B, ter, meshes) {
       const m = pool('people', i => M('OBJECTS_PEOPLE_' + i, 'people'));
       const list = o.k === 'person' ? [[0, 0, o.v || 0]] : Array.from({ length: o.n || 10 }, (_, i) => { const r = (o.r || 4) * Math.sqrt(((i * 0.618034) % 1)), a = i * 2.39996; return [Math.cos(a) * r, Math.sin(a) * r, i]; });
       for (const [dx, dy, v] of list) { const px = x + dx, py = y + dy, slot = Math.abs(v) % 4; billboard(m, px, py, hAt(px, py) - 0.05, 1.75 * s, 0.62 * s, ang + v * 0.7, slot / 4, (slot + 1) / 4); }
+    } else if (o.k === 'rock' && V2R) { Core.rocaSuelo(pool('rock', i => M(`${9200 + i}WALL`, 'boulder')), x, y, hAt, 0.6 * s, { sx: 1.2, sz: 0.85, ang, sd: Math.round(o.ll[0] * 1e5) ^ Math.round(o.ll[1] * 1e5), hund: 0.38 }); // PHASE41
     } else if (o.k === 'rock') {
       const m = pool('rock', i => M(`${9200 + i}WALL`, 'boulder')), r = 0.6 * s, b = m.v.length;
       OB_ICO.V.forEach(([X, Y, Z], k) => { const f = r * (0.75 + 0.5 * ((Math.sin(k * 12.9898 + o.ll[0] * 1e5) * 43758.5453) % 1 + 1) % 1); const lx = X * f * 1.2, ly = -Z * f, lz = Y * f * 0.8; m.v.push([x + lx * Math.cos(ang) - ly * Math.sin(ang), y + lx * Math.sin(ang) + ly * Math.cos(ang), h - r * 0.25 + lz]); m.uv.push([(X + 1) / 2, (Y + 1) / 2]); });
@@ -357,6 +376,9 @@ function obMeshes(B, ter, meshes) {
   return out.filter(m => m.f.length);
 }
 
+// PHASE41-B: hondura que quedó de verdad (proyectos nuevos)
+function obCharcoTxt(o) { if (typeof CHARCOS === 'undefined' || !aguaFisV2()) return ''; const h = CHARCOS.hond.get(CHARCOS.clave(o)), p = o.prof ?? 6; if (h == null) return '';
+  return `<div class="mut">${h <= 0 ? 'Acá el piso no junta agua (escurre): el charco queda seco. Movelo a un lugar más bajo o a la calzada.' : `Hondura lograda: <b>${(h * 100).toFixed(1).replace('.', ',')} cm</b>${h * 100 < p * 0.9 ? ` de ${p} pedidos: más agua se desbordaría.` : '.'}`}</div>`; }
 // ---------- actualización en vivo ----------
 function obRefresh() {
   const R = S.result; if (!R || R.mode !== 'route' || !PV.byMesh) return;
@@ -368,6 +390,7 @@ function obRefresh() {
   if (typeof edReusar === 'function' && typeof edPasarMalla === 'function') { const re = edReusar(viejas, nm); re.quitar.forEach(pvRemove); for (const [v, m] of re.pares) edPasarMalla(v, m); re.nuevas.forEach(pvAdd); OB.ultRefresh = { nuevas: re.nuevas.length, reusadas: re.reusadas, quitadas: re.quitar.length }; }
   else { viejas.forEach(pvRemove); nm.forEach(pvAdd); }
   obRings(); obDrawMini(); if (PV.invalidate) PV.invalidate(2);
+  if (typeof edCharcosVivo === 'function') edCharcosVivo(); // PHASE41-B: un charco nuevo, movido, cambiado o borrado rehace el piso de su lugar
 }
 function obSchedule() { if (OB.pending) return; OB.pending = true; requestAnimationFrame(() => { OB.pending = false; obRefresh(); obPanel(true); }); }
 // el lago cambió: recalcular el terreno solo alrededor de él
@@ -411,7 +434,7 @@ function obPaintAt(x, y, erase) {
     const ll = obLL(x, y), near = S.placed.find(o => o.k === 'clear' && Math.hypot(...(([a, b]) => [a - x, b - y])(obXY(o))) < r * 0.4);
     if (!near) S.placed.push({ k: 'clear', ll, r }); else near.r = Math.max(near.r, r);
     OB.clearXY = S.placed.filter(o => o.k === 'clear').map(o => { const [cx, cy] = obXY(o); return [cx, cy, o.r * o.r]; });
-    obClearAuto(x, y, r);
+    if (!(typeof arbGoma === 'function' && arbGoma(x, y, r))) obClearAuto(x, y, r); // UX M5: con el bosque identificado salen enteros (también del KN5) y ↶ los devuelve
     return S.placed.length !== before || true;
   }
   // densidad: árboles cada 100 m². Se completa lo que falta dentro del círculo, separados al menos 1,6 m
@@ -473,6 +496,7 @@ function obNew(type, p) {
 }
 OB.onDown = ev => {
   if (ED.tool !== 'place' || !S.result) return false;
+  if (typeof arbAbajo === 'function' && arbAbajo(ev)) return true; // UX M5: arrastrar el árbol automático elegido
   if (OB.type === 'brush' || OB.type === 'erase') {
     const p = obHit(ev); if (!p) return false;
     edPushUndoPlaced(); OB.paint = { erase: OB.type === 'erase' || ev.shiftKey }; obPaintAt(p.x, p.y, OB.paint.erase); obSchedule(); return true;
@@ -484,6 +508,7 @@ OB.onDown = ev => {
   return false;
 };
 OB.onMove = ev => {
+  if (typeof ARB !== 'undefined' && ARB.mov) { arbMueve(ev); return; } // UX M5
   if (OB.paint) { const now = performance.now(); if (now - OB.lastPaint < 35) return; OB.lastPaint = now; const p = obHit(ev); if (p) { obPaintAt(p.x, p.y, OB.paint.erase || ev.shiftKey); obSchedule(); obRings(p); } return; }
   if (OB.move) { const p = obHit(ev); if (!p) return; OB.move.o.ll = obLL(p.x + OB.move.dx, p.y + OB.move.dy); if (OB.move.o.k === 'bridge') OB.move.o.top = +p.h.toFixed(2); OB.move.moved = true; obSchedule(); return; }
 };
@@ -493,9 +518,10 @@ OB.hover = ev => {
   const near = OB.type === 'select' ? obNear(ev, 24) : null;
   PV.renderer.domElement.style.cursor = near && near === OB.sel ? 'move' : OB.type === 'select' ? (near ? 'pointer' : '') : OB.type === 'brush' || OB.type === 'erase' ? 'crosshair' : 'copy';
 };
-OB.active = () => !!(OB.paint || OB.move);
+OB.active = () => !!(OB.paint || OB.move || (typeof ARB !== 'undefined' && ARB.mov));
 OB.onUp = (ev, click) => {
-  if (OB.paint) { OB.paint = null; obRefresh(); obPanel(); saveSoon(); return true; }
+  if (typeof ARB !== 'undefined' && ARB.mov) { arbArriba(ev); return true; } // UX M5
+  if (OB.paint) { if (OB.paint.erase && typeof arbGoma === 'function') arbGoma(0, 0, 0, true); OB.paint = null; obRefresh(); obPanel(); saveSoon(); return true; }
   if (OB.move) { const mv = OB.move; OB.move = null; if (!mv.moved) { ED.undo.pop(); return true; } if (mv.o.k === 'lake') { const [x, y] = obXY(mv.o); obLakeCommit([mv.lake0, [x, y, mv.o.r]]); } else obRefresh(); obPanel(); saveSoon(); return true; }
   if (!click || ED.tool !== 'place') return false;
   if (OB.type === 'select') { OB.sel = obNear(ev, 24) || null; obRings(); obPanel(); return true; }
@@ -531,6 +557,7 @@ function obRings(p) {
     const o = OB.sel, [x, y] = obXY(o), r = o.k === 'lake' ? o.r : o.k === 'bridge' || o.k === 'tape' ? (o.len || 20) / 2 : o.k === 'fence' ? (o.len || 60) / 2 : o.k === 'gate' ? 2.2 : o.k === 'culvert' ? (o.w || 12) / 2 : o.k === 'stump' ? 0.6 : o.k === 'sign' ? 2 : o.k === 'cone' ? 0.6 : o.k === 'shed' ? 9 * (o.s || 1) : o.k === 'house' ? 5.5 * (o.s || 1) : o.k === 'crowd' ? (o.r || 4) + 1 : 1.5;
     OB.selRing = obCircle(r, 0x00e5ff); OB.selRing.position.set(x, (o.k === 'bridge' ? o._top : obGround()(x, y)) + 0.3, -y); PV.scene.add(OB.selRing);
   }
+  if (typeof arbCapa === 'function') arbCapa(); // UX M5: siluetas, borrados y el árbol elegido
   if (PV.invalidate) PV.invalidate(2);
 }
 
@@ -538,6 +565,7 @@ function obRings(p) {
 function obPanel(light) {
   if (ED.tool !== 'place' || !$('#vpParams')) return;
   if (light && (OB.paint || OB.move)) { const st = $('#obStats'); if (st) st.textContent = obStats(); return; }
+  if (typeof arbPanel === 'function' && !OB.sel && OB.type === 'select' && arbPanel()) return; // UX M5: el árbol automático elegido
   const t = OB_TYPES.find(q => q[0] === OB.type), o = OB.sel && S.placed.includes(OB.sel) ? OB.sel : null;
   const num = (id, label, val, step, unit, mn, mx) => `<label class="vp-p">${label} <span><input type="number" id="${id}" value="${val}" step="${step}"${mn != null ? ` min="${mn}"` : ''}${mx != null ? ` max="${mx}"` : ''}> ${unit}</span></label>`;
   let html = `<div class="ob-types">${OB_TYPES.map(([k, n, tip]) => `<button class="b${k === OB.type ? ' on' : ''}" data-ob="${k}" title="${tip}">${n}</button>`).join('')}</div><div class="vp-t">${t[2]}</div>`;
@@ -562,7 +590,7 @@ function obPanel(light) {
     if (o.k === 'tree') html += num('obTh', 'Altura', o.h, 0.5, 'm', 0.5, 45) + num('obRot', 'Giro', o.rot || 0, 5, '°');
     if (['house', 'shed', 'person', 'crowd', 'rock', 'nat'].includes(o.k)) html += num('obS', 'Tamaño', o.s || 1, 0.1, '×', 0.2, 6);
     if (o.k === 'nat') html += natSel('obNt', o.t);
-    if (o.k === 'nat' && o.t === 'charco') html += num('obProf', 'Profundidad del agua', o.prof ?? 6, 1, 'cm', 1, 40) + `<div class="mut">El agua se queda en lo bajo: llena el pozo, la huella o la cuneta donde hiciste clic. «Tamaño» = hasta dónde puede extenderse.</div>`;
+    if (o.k === 'nat' && o.t === 'charco') html += num('obProf', 'Profundidad del agua', o.prof ?? 6, 1, 'cm', 1, 40) + `<div class="mut">El agua se queda en lo bajo: llena el pozo, la huella o la cuneta donde hiciste clic. «Tamaño» = hasta dónde puede extenderse.</div>${obCharcoTxt(o)}`;
     if (o.k !== 'lake' && o.k !== 'bridge') html += `<div class="row"><button class="b sm" id="obDup">⧉ Duplicar</button></div>`;
     if (o.k === 'sign') { html += signSel('obSt', o.t) + num('obS', 'Tamaño', o.s || 1, 0.1, '×', 0.3, 4); if (signTipo(o.t)[1] < 0) html += `<label class="vp-p">Texto <input type="text" id="obTxt" maxlength="40" value="${String(o.txt || '').replace(/"/g, '&quot;')}"></label>`; }
     if (o.k === 'tape') html += num('obBl', 'Largo', o.len || 20, 1, 'm', 2, 300);
@@ -575,11 +603,12 @@ function obPanel(light) {
     if (o.k === 'lake') html += num('obLr', 'Radio', o.r, 1, 'm', 3, 300) + num('obLd', 'Profundidad', o.depth || 2, 0.5, 'm', 0.3, 20);
     if (o.k === 'bridge') html += num('obBl', 'Largo', o.len || 24, 1, 'm', 4, 300) + num('obBw', 'Ancho', o.w || 7, 0.5, 'm', 2, 30) + num('obBt', 'Altura de la calzada', ((o.top || 0) + (o.lift || 0) + S.result.h0).toFixed(2), 0.1, 'm');
   }
+  if (typeof arbResumenHtml === 'function') html += arbResumenHtml(); // UX M5
   html += `<div class="vp-t">Puestos a mano: <span id="obStats">${obStats()}</span></div>
     <div class="row"><button class="b sm" id="obClrT">Borrar árboles puestos</button><button class="b sm" id="obClrZ">Devolver árboles automáticos</button></div>`;
-  $('#vpParams').innerHTML = html;
+  $('#vpParams').innerHTML = html; if (typeof arbResumenWire === 'function') arbResumenWire();
   const on = (id, fn) => { const el = $('#' + id); if (el) el.onchange = () => { const v = parseFloat(el.value); if (isFinite(v)) fn(v, el); }; };
-  $('#vpParams').querySelectorAll('[data-ob]').forEach(b => b.onclick = () => { OB.type = b.dataset.ob; obPanel(); obRings(null); });
+  $('#vpParams').querySelectorAll('[data-ob]').forEach(b => b.onclick = () => { OB.type = b.dataset.ob; obPanel(); obRings(null); if (typeof EDM9 !== 'undefined') EDM9.pintar(); }); // UX M9: «Listo» aparece al elegir qué poner
   const sp = $('#obSp'); if (sp) sp.onchange = () => { OB.species = sp.value; if (sp.value === 'selva') { OB.hMin = 9; OB.hMax = 20; } else if (sp.value === 'arbusto') { OB.hMin = 1.2; OB.hMax = 3; } else if (sp.value === 'pino') { OB.hMin = 8; OB.hMax = 16; } else { OB.hMin = 6; OB.hMax = 13; } obPanel(); };
   on('obHmin', v => { OB.hMin = Math.min(v, OB.hMax); }); on('obHmax', v => { OB.hMax = Math.max(v, OB.hMin); });
   { const e = $('#obSignT'); if (e) e.onchange = () => { OB.signT = e.value; }; }
@@ -609,7 +638,7 @@ function obPanel(light) {
     on('obBl', ch(v => { o.len = v; })); on('obBw', ch(v => { o.w = v; })); on('obDiam', ch(v => { o.diam = v; })); on('obBt', ch(v => { o.top = v - S.result.h0; o.lift = 0; }));
   }
   $('#obClrT').onclick = () => { edPushUndoPlaced(); S.placed = S.placed.filter(q => q.k !== 'tree'); if (OB.sel && OB.sel.k === 'tree') OB.sel = null; obRefresh(); obPanel(); };
-  $('#obClrZ').onclick = () => { if (!S.placed.some(q => q.k === 'clear')) return; edPushUndoPlaced(); S.placed = S.placed.filter(q => q.k !== 'clear'); OB.clearXY = []; log('Las zonas borradas vuelven a tener árboles automáticos al regenerar (botón Generar).'); obPanel(); };
+  $('#obClrZ').onclick = () => { if (!S.placed.some(q => q.k === 'clear')) return; edPushUndoPlaced(); S.placed = S.placed.filter(q => q.k !== 'clear'); OB.clearXY = []; if (typeof arbAplicar === 'function') arbAplicar(); /* UX M5: las de esta sesión vuelven ya */ log('Las zonas borradas vuelven a tener árboles automáticos al regenerar (botón Generar).'); obPanel(); };
 }
 
 // ---------- navegación simple: mapa chico, botones y barra de kilómetros ----------

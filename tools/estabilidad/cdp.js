@@ -73,10 +73,10 @@ function banderasGPU(gpu, plataforma = process.platform) {
   if (gpu !== 'ventana') b.unshift('--headless=new');
   return b;
 }
-async function abrir({ html, root, terreno, chrome = process.env.CHROME_PATH || '/usr/bin/google-chrome', heapMB = 4096, log = () => {}, gpu = null, jsExtra = '', salida = null }) { // jsExtra: más banderas de V8 (p. ej. --trace-gc); salida: archivo para lo que Chrome escribe (las líneas de --trace-gc)
+async function abrir({ html, root, terreno, chrome = process.env.CHROME_PATH || '/usr/bin/google-chrome', heapMB = 4096, log = () => {}, gpu = null, jsExtra = '', salida = null, red = null, consulta = '', ventana = '1400,900' }) { // UX M9: red(url) → { status, tipo, cuerpo } | null (null = lo de siempre); consulta: «?…» de la página // jsExtra: más banderas de V8 (p. ej. --trace-gc); salida: archivo para lo que Chrome escribe (las líneas de --trace-gc)
   const srv = await servidor(root, html), port = srv.address().port, cdpPort = await freePort();
   const perfil = fs.mkdtempSync(path.join(os.tmpdir(), PREFIJO_PERFIL)); PERFILES_VIVOS.add(perfil); ganchoSalida(); try { fs.writeFileSync(path.join(perfil, '.harness_pid'), String(process.pid)); } catch (e) { /* solo informativo */ }
-  const ch = spawn(chrome, [`--remote-debugging-port=${cdpPort}`, `--user-data-dir=${perfil}`, '--no-first-run', '--no-default-browser-check', '--window-size=1400,900',
+  const ch = spawn(chrome, [`--remote-debugging-port=${cdpPort}`, `--user-data-dir=${perfil}`, '--no-first-run', '--no-default-browser-check', `--window-size=${ventana}`,
     ...banderasGPU(gpu), '--no-sandbox', '--disable-dev-shm-usage', `--js-flags=--max-old-space-size=${heapMB} --expose-gc${jsExtra ? ' ' + jsExtra : ''}`, 'about:blank'], { stdio: salida ? ['ignore', fs.openSync(salida, 'w'), 'ignore'] : 'ignore' });
   let muerto = false; ch.on('exit', () => { muerto = true; });
   const get = u => new Promise((res, rej) => http.get(u, r => { let d = ''; r.on('data', c => d += c); r.on('end', () => { try { res(JSON.parse(d)); } catch (e) { rej(e); } }); }).on('error', rej));
@@ -94,6 +94,8 @@ async function abrir({ html, root, terreno, chrome = process.env.CHROME_PATH || 
     if (m.method === 'Fetch.requestPaused') { const q = m.params, u = q.request.url;
       try {
         if (u.startsWith(`http://127.0.0.1:${port}/`)) return void await S('Fetch.continueRequest', { requestId: q.requestId });
+        const rr = red ? await red(u) : null;
+        if (rr) return void await S('Fetch.fulfillRequest', { requestId: q.requestId, responseCode: rr.status || 200, responseHeaders: [{ name: 'Content-Type', value: rr.tipo || 'application/octet-stream' }, { name: 'Access-Control-Allow-Origin', value: '*' }], body: Buffer.from(rr.cuerpo || '').toString('base64') });
         const t = /terrarium\/(\d+)\/(\d+)\/(\d+)\.png/.exec(u);
         if (t) { const k = t.slice(1).join('/'); let b = tiles.get(k); if (!b) { b = teselaTerrarium(terreno, +t[1], +t[2], +t[3]); tiles.set(k, b); }
           return void await S('Fetch.fulfillRequest', { requestId: q.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: 'image/png' }, { name: 'Access-Control-Allow-Origin', value: '*' }], body: b.toString('base64') }); }
@@ -108,7 +110,7 @@ async function abrir({ html, root, terreno, chrome = process.env.CHROME_PATH || 
   await S('Fetch.enable', { patterns: [{ urlPattern: '*', requestStage: 'Request' }] });
   await S('Page.enable'); await S('Runtime.enable'); await S('Performance.enable'); await S('Inspector.enable').catch(() => {});
   await S('Page.addScriptToEvaluateOnNewDocument', { source: "window.__lt=[];try{new PerformanceObserver(l=>{for(const e of l.getEntries())window.__lt.push([Math.round(e.startTime),Math.round(e.duration)])}).observe({entryTypes:['longtask']})}catch(e){}" });
-  await S('Page.navigate', { url: `http://127.0.0.1:${port}/index.html` });
+  await S('Page.navigate', { url: `http://127.0.0.1:${port}/index.html${consulta}` });
   // M8-C4 (PC de Lucas, Windows): matar el árbol de procesos de Chrome (taskkill /T) y esperar a que suelte el perfil antes de borrarlo;
   // el borrado se reintenta y si igual falla (EPERM/EBUSY) se avisa sin tirar excepción (antes cerrar() rompía y Chrome quedaba vivo).
   const cerrados = []; // registro de lo que se cerró (pid, tipo, motivo)

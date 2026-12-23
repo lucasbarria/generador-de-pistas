@@ -72,13 +72,13 @@ test('Fase 1 «Que no mienta»: controles, persistencia, recuperar y proyecto nu
     const perd = await ev(`await loadProject(JSON.parse(${JSON.stringify(r1.st)})); await __espera(1500); const f = __foto(), g = ${JSON.stringify(r1.f)}, out = {};
       for (const k of Object.keys(g)) if (String(f[k]) !== String(g[k])) out[k] = [g[k], f[k]]; return out;`);
     assert.deepEqual(perd, {}, 'controles que no vuelven al reabrir');
-    // UX-012 con la pantalla inicial de M8: el autoguardado de la recarga anterior se ofrece en la pantalla inicial (antes quedaba tapado)
+    // UX-012: el autoguardado de la recarga anterior se ofrece a la vista en la pantalla principal (UX M9: panel del mapa; en M8, la pantalla inicial)
     await ev(`window.__P = ${JSON.stringify(P)}; await loadProject(__P); saveAutoNow(); return true;`);
     await W.recargar(); await ev(HERRAMIENTAS);
-    const rec = await ev(`const m = document.getElementById('m8rec'); return { barra: $('#recover').style.display !== 'none', inicio: document.getElementById('m8ini').style.display !== 'none', aviso: m ? m.textContent : null };`);
+    const rec = await ev(`const m = $('#recover'); return { barra: m.style.display !== 'none', inicio: !!m.closest('#m9') && m.offsetParent !== null, aviso: m.textContent };`);
     assert.equal(rec.barra, true); assert.equal(rec.inicio, true); assert.match(rec.aviso || '', /trabajo sin guardar/i);
-    const des = await ev(`document.getElementById('m8recNo').click(); await __espera(200); return { quedan: AG.ofrecibles().length, aviso: document.getElementById('m8rec').textContent, descartado: !!localStorage.getItem(AUTOGUARDADO.DESCARTADO), boton: [...document.querySelectorAll('button')].some(x => x.textContent === 'Recuperar lo descartado') };`);
-    assert.equal(des.quedan, 0); assert.match(des.aviso, /descartado/); assert.equal(des.descartado, true); assert.equal(des.boton, true);
+    const des = await ev(`$('#recoverNo').click(); await __espera(200); return { quedan: AG.ofrecibles().length, aviso: document.getElementById('v2toast').offsetParent !== null || getComputedStyle(document.getElementById('v2toast')).display === 'block' ? document.getElementById('v2toast').textContent : '', descartado: !!localStorage.getItem(AUTOGUARDADO.DESCARTADO), boton: [...document.querySelectorAll('button')].some(x => x.textContent === 'Recuperar lo descartado') };`);
+    assert.equal(des.quedan, 0); assert.match(des.aviso, /descartó/); assert.equal(des.descartado, true); assert.equal(des.boton, true);
     // UX-015: con el visor abierto no se ven los controles del mapa; al cerrarlo vuelven
     const v3 = await ev(`$('#viewer').style.display = 'block'; await __espera(700); const a = getComputedStyle(document.querySelector('.leaflet-control-container')).display;
       $('#viewer').style.display = 'none'; await __espera(700); return [a, getComputedStyle(document.querySelector('.leaflet-control-container')).display];`);

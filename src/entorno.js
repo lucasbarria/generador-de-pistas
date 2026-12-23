@@ -178,7 +178,7 @@ async function buildHorizon(B, o, res, ter, meshes) {
     DEMF.lat0 = B.lat0; DEMF.smoothM = 120; await DEMF.load(s, w, n, e, 11); B.farDem = { tiles: DEMF.tiles, z: 11 }; } // suavizado solo del modelo lejano (nunca del terreno detallado)
   else { DEMF.tiles = B.farDem.tiles; DEMF.z = B.farDem.z; }
   if (B.farOsm === undefined) { try { B.farOsm = await overpassFar(B, ext); } catch (e) { B.farOsm = null; } } // null = no respondió (no se reintenta en cada regeneración)
-  const osm = B.farOsm, hT = Core.terrainHeightFn(ter, bb, o.res), off = B.demOff || 0;
+  const osm = B.farOsm, hT = Core.terrainHeightFn(ter, bb, o.res), hBajo = Core.terrenoMenorFn(ter, bb, o.res) /* UX M3: bajo una loma del pincel el horizonte queda a la altura de antes (no asoma contra el borde) */, off = B.demOff || 0;
   // borde de la elevación fina (tiles cargados a z de DEM): se mezcla con la gruesa en los últimos 500 m
   let tx0 = Infinity, tx1 = -Infinity, ty0 = Infinity, ty1 = -Infinity; for (const k of DEM.tiles.keys()) { const [a, b] = k.split(',').map(Number); tx0 = Math.min(tx0, a); tx1 = Math.max(tx1, a); ty0 = Math.min(ty0, b); ty1 = Math.max(ty1, b); }
   const mppF = 156543.03 * Math.cos(B.lat0 * D2R) / 2 ** DEM.z, Kc = (1 - 0.13) / (2 * 6371000);
@@ -190,7 +190,7 @@ async function buildHorizon(B, o, res, ter, meshes) {
     return h + hzLomas(x, y, bb) - dc * dc * Kc; }; // lomas suaves, apagadas en el bbox: la malla cercana sigue con t - HZ.SINK
   const xs = hzAxis(hx), ys = hzAxis(hy), NX = xs.length, NY = ys.length, V = [], UV = [], inside = new Uint8Array(NX * NY);
   for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) { const x = cx + xs[i], y = cy + ys[j], t = hT(x, y); let h;
-    if (t != null) { h = t - HZ.SINK; inside[j * NX + i] = 1; } else h = hAt(x, y);
+    if (t != null) { h = hBajo(x, y) - HZ.SINK; inside[j * NX + i] = 1; } else h = hAt(x, y);
     V.push([x, y, h]); UV.push([(x - (cx - ext)) / (2 * ext), (y - (cy - ext)) / (2 * ext)]); }
   const F = []; for (let j = 0; j < NY - 1; j++) for (let i = 0; i < NX - 1; i++) { const a = j * NX + i, b = a + 1, c = a + NX + 1, d = a + NX;
     if (inside[a] && inside[b] && inside[c] && inside[d]) continue; F.push([a, b, c], [a, c, d]); }

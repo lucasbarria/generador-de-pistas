@@ -131,6 +131,17 @@ class Pista:
                 'blend': self.lista(R.blend)}
 
 
+def _sin_audio(h):
+    """PHASE41-B: el sonido del agua se rehízo (dos loops por auto, golpes leve/hondo): se prueba en test_charcos_lua.py. El resto sigue igual a M4"""
+    h.pop('eventos', None)
+    if h['mmf']:
+        h['mmf'].pop('audio', None)
+        for c in h['mmf'].get('contactos') or []:
+            c.pop('fina', None)
+            c.pop('honda', None)
+    return h
+
+
 def _sin_nucleo(h):
     """el diagnóstico del núcleo (clave «nucleo») es lo único que se agrega cuando el núcleo está activo"""
     if h['mmf']:
@@ -174,12 +185,12 @@ CH2 = tira(0.75) + tira(4.0) + tira(-0.75, h=0.012, tipo=2)
 @pytest.mark.parametrize('nombre', list(ESCENARIOS))
 def test_agua_migrada_al_nucleo_igual_a_m4(nombre):
     cfg, kw = ESCENARIOS[nombre]
-    ref = escenario(generar(CH2, ref=True), cfg, **kw).huella()
-    nuevo = escenario(generar(CH2), cfg, **kw).huella()
+    ref = _sin_audio(escenario(generar(CH2, ref=True), cfg, **kw).huella())
+    nuevo = _sin_audio(escenario(generar(CH2), cfg, **kw).huella())
     for k in ref:
         assert nuevo[k] == ref[k], (nombre, k)
     # con el núcleo ACTIVO (eje + familias) y las ruedas sobre ROAD el agua tampoco cambia
-    activo = _sin_nucleo(escenario(generar(CH2, sup=recta()), cfg, **kw).huella())
+    activo = _sin_nucleo(_sin_audio(escenario(generar(CH2, sup=recta()), cfg, **kw).huella()))
     for k in ref:
         assert activo[k] == ref[k], (nombre, 'núcleo activo', k)
 

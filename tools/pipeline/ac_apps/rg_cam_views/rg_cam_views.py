@@ -96,6 +96,14 @@ def compute_view(req, car_pos, forward):
     """Calcula posición/dirección de cámara en mundo para un pedido de vista."""
     p = _vec(car_pos)
     f = _unit(forward[0], 0.0, forward[2])
+    # PHASE41: pose ABSOLUTA en el mundo de AC (cam_abs / look_abs). El auto estacionado se
+    # corre y gira de a poco (medido el 23/12: 1 grado y 0,3 m en 6 min); relativo al auto,
+    # una vista a 1,5 km quedaba a 10-15 m del lugar pedido.
+    if req.get("cam_abs") and req.get("look_abs"):
+        cam = _vec(req["cam_abs"])
+        q = _vec(req["look_abs"])
+        return (cam, _unit(q[0] - cam[0], q[1] - cam[1], q[2] - cam[2]),
+                (0.0, 1.0, 0.0), _unit(f[2], 0.0, -f[0]))
     # Con Y arriba, right = forward x up = (fz, 0, -fx).
     right = _unit(f[2], 0.0, -f[0])
     ahead = float(req.get("ahead_m", 0.0))

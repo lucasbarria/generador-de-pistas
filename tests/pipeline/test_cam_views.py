@@ -142,6 +142,14 @@ class AppGeometryTests(unittest.TestCase):
         self.assertNotEqual(win[1], curb[1])
         self.assertEqual(win[3], (1.0, 0.0, 0.0))     # right = forward x up
 
+    def test_pose_absoluta_no_depende_del_auto(self):
+        req = {'ahead_m': 1500, 'cam_abs': [10, 5, -20], 'look_abs': [10, 5, -30]}
+        a = self.mod.compute_view(req, (0, 0, 0), (0, 0, 1))
+        b = self.mod.compute_view(req, (0.3, 0, 9), (-0.02, 0, 1))
+        self.assertEqual(a[:2], b[:2])
+        self.assertEqual(a[0], (10.0, 5.0, -20.0))
+        self.assertEqual(a[1], (0.0, 0.0, -1.0))
+
     def test_forward_resolucion_por_cadena(self):
         # Con velocidad real: rumbo desde la velocidad.
         self.assertEqual(self.mod.forward_from_velocity((1.0, 0.0, 0.0)), (1.0, 0.0, 0.0))

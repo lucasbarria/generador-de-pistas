@@ -8,7 +8,7 @@ function bloque(ini) { const i = src.indexOf(ini); assert.ok(i >= 0, 'falta ' + 
 function app() {
   const H = {}, S = { wps: [[1, 2]], markers: [], side: [], patronesV2: false }, G = { path: [5, 6], steps: [2], virtual: [] };
   const $ = id => (H[id] = H[id] || {}), nada = () => {};
-  const code = `let clearUndo = null;\n${bloque("$('#undo').onclick = () => {")};\n${bloque("$('#clear').onclick = () => {")};`;
+  const code = `let clearUndo = null;\n${bloque("function proyectoNuevoMarcas() {")}\n${bloque("$('#undo').onclick = () => {")};\n${bloque("$('#clear').onclick = () => {")};`;
   new Function('$', 'S', 'G', 'map', 'buildGraph', 'drawSide', 'drawTrace', 'refreshRoute', 'traceMode', 'log', 'addWp', code)(
     $, S, G, { removeLayer: nada }, nada, nada, nada, nada, () => 'pick', nada, ll => S.wps.push(ll));
   return { S, G, borrar: () => H['#clear'].onclick(), deshacer: () => H['#undo'].onclick() };

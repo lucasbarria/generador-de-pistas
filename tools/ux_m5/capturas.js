@@ -1,0 +1,7 @@
+// UX M5: capturas livianas para el informe: elegido, arrastrando y soltado (cámara baja, monte ralo SINTÉTICO). Uso: flock /tmp/chrome.lock node tools/ux_m5/capturas.js carpeta
+'use strict';
+const { pagina } = require('./abrir.js'), path = require('path'), fs = require('fs');
+(async () => { const D = path.resolve(process.argv[2] || '.'); fs.mkdirSync(D, { recursive: true }); const W = await pagina({ km: 0.4, tierra: 'scrub', densidad: '0.5', heapMB: 3000 }); try { await W.generar();
+  const px = await W.ev(`const T = edR().total, q = window.__q = __A5.buscar(T * 0.5, 13, f => (f & 511) === 5 || (f & 511) === 1, 60), n = edNearestD(q.x, q.y), p = edAt(n.d - 24, 0), t = v3(q.x, q.y, arbAltura(q.x, q.y) + 1.5); __A5.entorno(); arbElegir(q.k); edRefresh(); PV.controls.target.copy(t); PV.camera.position.copy(v3(p.x, p.y, p.h + 9)); PV.controls.update(); PV.invalidate(5); await new Promise(r => setTimeout(r, 1500)); return __A5.px(q.x, q.y);`);
+  await W.captura(path.join(D, '1_elegido.jpg')); const b = [px[0] - 110, px[1] + 40]; await W.arrastrar(px, b, { soltar: false }); await W.captura(path.join(D, '2_arrastrando.jpg')); await W.soltar(b); await W.captura(path.join(D, '3_soltado.jpg'));
+  await W.ev(`__A5.boton('#arbDesp'); PV.invalidate(5); return 1;`); await W.captura(path.join(D, '4_borrados_alrededor.jpg')); } catch (e) { console.log(e); } await W.cerrar(); process.exit(0); })();

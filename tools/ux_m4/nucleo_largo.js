@@ -1,0 +1,13 @@
+// UX M4: cuánto cuesta en tramos largos, SOLO el núcleo (Node, sin navegador ni app): buscar los serruchos automáticos de frenada, armar la lista
+// y rehacer por rango (arquitectura 2) al crear / cambiar / quitar. Recorrido sintético con curvas cerradas; opciones «liviano» de tools/m8c2/fixtures.js.
+// Uso: node --max-old-space-size=6000 tools/ux_m4/nucleo_largo.js --km 40 [--rango]   (--rango arma las mallas enteras: mucha memoria)
+'use strict';
+const path = require('path'), SRC = path.join(__dirname, '..', '..', 'src'), F = require('../m8c2/fixtures.js')(SRC), L = require(path.join(SRC, 'lateral.js')), SR = require(path.join(SRC, 'serrucho.js')), FX = require('./fixture.js');
+const a = process.argv.slice(2), km = +a[a.indexOf('--km') + 1] || 40, C = F.Core, ms = f => { const t = performance.now(), v = f(); return [+(performance.now() - t).toFixed(1), v]; };
+const pts = FX.eje('cerrado', km).map(([la, lo]) => [(lo + 67.93) * 111320 * Math.cos(-53.86 * Math.PI / 180), (la + 53.86) * 111320]), o = { ...F.casos.liviano(km, { pts }), ...F.edits([]), arq: 2 };
+const P = C.buildRoute({ ...o, profileOnly: true }), [t1, FR] = ms(() => C.frenadas(P.K, P.dist, 2)), aut = FR.filter(c => c.b - c.a >= 2).map(c => ({ ref: c.ref, d0: c.a, d1: c.b, b0: c.b0, b1: c.b1, h: 0.011 * c.pico, onda: 1.8, ramp: 5 }));
+const muchas = Array.from({ length: 500 }, (_, k) => k % 2 && aut[k % aut.length] ? SR.deAuto(aut[k % aut.length]) : { kind: 'serr', d0: 100 + k * km * 1.9, d1: 130 + k * km * 1.9, h: 0.02, onda: 2, ramp: 6 }), [t2] = ms(() => SR.lista(aut, muchas));
+const out = { km, estaciones: P.n, automaticos: aut.length, msBuscarAutomaticos: t1, msLista500Ediciones: t2, bytesPorEdicion: Math.round(JSON.stringify(muchas).length / 500) };
+if (a.includes('--rango')) { const cache = { keyFn: () => '' }, con = E => ({ lateral: E.length ? () => L.crear(E) : null, ...(SR.quitados(E) ? { serrAuto: SR.quitados(E) } : {}) }), [t0, r0] = ms(() => C.buildRoute({ ...o, cache })); let prev = r0; out.msTodo = t0; out.rango = [];
+  const e = { kind: 'serr', d0: km * 500, d1: km * 500 + 50, h: 0.02, onda: 2, ramp: 6 }, q = SR.deAuto(aut[aut.length >> 1]); for (const [op, E, su] of [['crear', [e], [[e.d0, e.d1]]], ['amplitud', [{ ...e, h: 0.03 }], [[e.d0, e.d1]]], ['quitar un automático', [{ ...e, h: 0.03 }, { ...q, off: true }], [[q.b0, q.b1]]], ['restaurarlo', [{ ...e, h: 0.03 }], [[q.b0, q.b1]]]]) { const [t, r] = ms(() => C.buildRoute({ ...o, cache, ...con(E), rango: { previo: prev, sucio: su, haloCurvas: 200 } })); prev = r; out.rango.push({ op, ms: t, modo: r.arq2.rango.modo, bloques: r.arq2.rango.bloques, de: r.arq2.rango.total }); } }
+console.log(JSON.stringify(out, null, 1));

@@ -124,7 +124,7 @@ function setMode(m) {
   document.querySelectorAll('[data-only]').forEach(el => el.style.display = el.dataset.only === m ? '' : 'none');
   S.picking = null; updateHint();
   if (m === 'area') clearTraceLayers(); else if (traceMode() === 'pick' || sideOn()) { drawNet(); drawTrace(); }
-  drawSide();
+  drawSide(); genHabilitar();
 }
 document.querySelectorAll('.tab').forEach(t => t.onclick = () => setMode(t.dataset.mode));
 
@@ -138,7 +138,9 @@ function updateHint() {
   else h.textContent = 'Usá "Dibujar zona" y marcá dos esquinas.';
 }
 
+const m9On = () => typeof M9 !== 'undefined' && M9.activo && M9.activo(); // UX M9: pantalla principal (src/mapa_m9.js); en Experto y ?inicio=0, lo de siempre
 map.on('click', e => {
+  if (m9On() && S.mode === 'route' && !S.picking) { M9.clic(e); return; }
   if (S.mode === 'route' && !S.picking && sideOn()) { sideClick(e); return; }
   if (S.mode === 'route' && !S.picking) { if (traceMode() === 'pick') traceClick(e); else addWp(e.latlng); return; }
   if (S.picking === 'rect1') { S.rectStart = e.latlng; S.picking = 'rect2'; updateHint(); return; }
@@ -146,7 +148,7 @@ map.on('click', e => {
     const b = L.latLngBounds(S.rectStart, e.latlng);
     if (S.rect) map.removeLayer(S.rect);
     S.rect = L.rectangle(b, { color: '#ffd200', weight: 2, fillOpacity: 0.06 }).addTo(map);
-    S.rectBounds = b; S.picking = null; S.ways = null; if (S.waysLayer) map.removeLayer(S.waysLayer);
+    S.rectBounds = b; S.picking = null; S.ways = null; if (S.waysLayer) map.removeLayer(S.waysLayer); genHabilitar();
     const km2 = areaKm2(b); $('#areaInfo').textContent = `Zona: ${km2.toFixed(2)} km²` + (km2 > 6 ? ' — grande: la generación va a tardar y el archivo pesará mucho' : '');
     updateHint(); return;
   }
@@ -176,7 +178,7 @@ function addWp(ll) {
   S.markers.push(m); refreshRoute();
 }
 $('#undo').onclick = () => {
-  if (clearUndo && !G.path.length && !S.wps.length) { const c = clearUndo; clearUndo = null; G.path = c.path; G.steps = c.steps; G.virtual = c.virtual; S.side = c.side; S.patronesV2 = c.patronesV2; S.semArbV2 = c.semArbV2; S.ladosIndep = c.ladosIndep /* UX M2 */; S.arq = c.arq /* M8-C2 */; buildGraph(); drawSide(); c.wps.forEach(ll => addWp(ll)); traceMode() === 'pick' ? drawTrace() : refreshRoute(); log('Recorrido recuperado.'); return; }
+  if (clearUndo && !G.path.length && !S.wps.length) { const c = clearUndo; clearUndo = null; G.path = c.path; G.steps = c.steps; G.virtual = c.virtual; S.side = c.side; S.patronesV2 = c.patronesV2; S.semArbV2 = c.semArbV2; S.fisV2 = c.fisV2; S.ladosIndep = c.ladosIndep /* UX M2 */; S.relV2 = c.relV2 /* PHASE41 */; S.arq = c.arq /* M8-C2 */; if (c.camino) caminoVolver(c.camino); /* UX M9-B */ buildGraph(); drawSide(); c.wps.forEach(ll => addWp(ll)); traceMode() === 'pick' ? drawTrace() : refreshRoute(); log('Recorrido recuperado.'); return; }
   clearUndo = null;
   if (traceMode() === 'pick') {
     if (G.steps.length) G.path.length = G.steps.pop();
@@ -187,17 +189,23 @@ $('#undo').onclick = () => {
 };
 let clearUndo = null; // UX-011: «Borrar todo» se puede deshacer
 $('#clear').onclick = () => {
-  clearUndo = { path: G.path.slice(), steps: G.steps.slice(), virtual: (G.virtual || []).slice(), side: S.side.slice(), wps: S.wps.slice(), patronesV2: S.patronesV2, semArbV2: S.semArbV2, ladosIndep: S.ladosIndep, arq: S.arq /* M8-C2 */ };
+  clearUndo = { path: G.path.slice(), steps: G.steps.slice(), virtual: (G.virtual || []).slice(), side: S.side.slice(), wps: S.wps.slice(), patronesV2: S.patronesV2, semArbV2: S.semArbV2, ladosIndep: S.ladosIndep, fisV2: S.fisV2, relV2: S.relV2 /* PHASE41 */, arq: S.arq /* M8-C2 */, camino: typeof caminoEstado === 'function' ? caminoEstado() : null /* UX M9-B */ };
   if (G.path.length || S.wps.length || S.side.length) log('Recorrido borrado. «Deshacer punto» lo vuelve a poner.');
   // 13/12 PROC-02/04: un recorrido nuevo es una pista nueva: accesos y cunetas con la semilla del proyecto aunque antes se haya abierto
   // un proyecto viejo (S.patronesV2 = false). «Deshacer punto» devuelve el recorrido con su marca.
-  S.patronesV2 = true; S.semArbV2 = true; S.ladosIndep = true; /* UX M2: charcos (agua.js) y terreno enterrado (core.js terrainPointH) de cada lado por separado */ // Fase 1 (21/12): proyecto nuevo = la Variante también sortea los árboles
-  /* M8-C2 */ S.arq = 2; // recorrido nuevo = proyecto nuevo: arquitectura 2 del núcleo (edición por bloques)
-  /* M8-C3 */ if (typeof m8c3BotonCopiaVer === 'function') m8c3BotonCopiaVer();
+  proyectoNuevoMarcas();
   G.path = []; G.steps = []; G.virtual = []; buildGraph(); S.side = []; drawSide();
   S.wps = []; S.markers.forEach(m => map.removeLayer(m)); S.markers = [];
   traceMode() === 'pick' ? drawTrace() : refreshRoute();
 };
+// UX M9: lo que distingue a un proyecto nuevo de uno abierto (antes adentro de «Borrar todo»): también lo usa la pantalla principal al abrir la página
+function proyectoNuevoMarcas() {
+  S.patronesV2 = true; S.semArbV2 = true; S.ladosIndep = true; S.fisV2 = true; /* PHASE41-B: agua física en el fondo, WALL propia de AC */ /* UX M2: charcos (agua.js) y terreno enterrado (core.js terrainPointH) de cada lado por separado */ // Fase 1 (21/12): proyecto nuevo = la Variante también sortea los árboles
+  S.relV2 = true; // PHASE41: piedras, pozos y costados integrados al terreno
+  if (typeof caminoNuevo === 'function') caminoNuevo(); // UX M9-B: 4 m fijos y peralte automático (lo escrito a mano se respeta)
+  /* M8-C2 */ S.arq = 2; // recorrido nuevo = proyecto nuevo: arquitectura 2 del núcleo (edición por bloques)
+  /* M8-C3 */ if (typeof m8c3BotonCopiaVer === 'function') m8c3BotonCopiaVer();
+}
 $('#traceMode').onchange = () => {
   const pick = traceMode() === 'pick';
   S.markers.forEach(m => pick ? map.removeLayer(m) : m.addTo(map));
@@ -207,25 +215,33 @@ $('#traceMode').onchange = () => {
 };
 $('#closed').onchange = () => traceMode() === 'pick' ? drawTrace() : refreshRoute();
 $('#loadNet').onclick = () => loadView().catch(e => setInfo(e.message));
-const setInfo = t => $('#routeInfo').textContent = t;
+// UX M9: con fijo = 1 el aviso no lo pisa un redibujado en los 6 s siguientes (antes duraba 350 ms y no se llegaba a leer)
+let infoFija = 0; if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('click', () => { infoFija = 0; }, true); // otra acción del usuario lo suelta
+const setInfo = (t, fijo) => { if (!fijo && Date.now() < infoFija) return; infoFija = fijo ? Date.now() + 6000 : 0; $('#routeInfo').textContent = t; };
 // UX-025: sin recorrido, un mapa alejado no es un error: mensaje inicial neutro
 function netInfo(e) { setInfo(/muy grande/i.test(e.message) && !(G.path && G.path.length) && !S.wps.length ? 'Buscá un lugar o subí un GPX para empezar. Acercá el mapa para ver las calles.' : e.message); }
 
 let routeReq = 0;
+// UX M9: ruta por calles entre puntos [[lat, lon]…]. Devuelve { pts, desvios (m de cada punto a la calle) } o tira un error con el motivo.
+// Nunca devuelve una recta en lugar de la ruta.
+async function rutaOSRM(pts) {
+  const coords = pts.map(p => `${p[1].toFixed(6)},${p[0].toFixed(6)}`).join(';'); let j;
+  try { j = await fetchT(`https://router.project-osrm.org/route/v1/driving/${coords}?overview=full&geometries=geojson&continue_straight=true`, { leer: r => r.json() }); }
+  catch (e) { throw new Error('No se pudo conectar con el servicio de rutas.'); }
+  const g = j && j.code === 'Ok' && j.routes && j.routes[0] && j.routes[0].geometry && j.routes[0].geometry.coordinates;
+  if (!g || g.length < 2) throw new Error('No hay una ruta por calles entre esos puntos.');
+  return { pts: g.map(c => [c[1], c[0]]), desvios: (j.waypoints || []).map(w => +w.distance || 0) };
+}
 async function refreshRoute() {
   S.markers.forEach((m, i) => m.setIcon(wpIcon(i, S.markers.length)));
   const id = ++routeReq;
   let pts = S.wps.map(p => [p.lat, p.lng]);
   if ($('#closed').checked && pts.length > 2) pts = pts.concat([pts[0]]);
   let geom = pts;
-  if (traceMode() === 'auto' && pts.length > 1) {
-    try {
-      const coords = pts.map(p => `${p[1].toFixed(6)},${p[0].toFixed(6)}`).join(';');
-      const j = await fetchT(`https://router.project-osrm.org/route/v1/driving/${coords}?overview=full&geometries=geojson&continue_straight=true`, { leer: r => r.json() });
-      if (id !== routeReq) return;
-      if (j.code === 'Ok') geom = j.routes[0].geometry.coordinates.map(c => [c[1], c[0]]);
-      else setInfo('No se encontró ruta por calles; uso línea recta.');
-    } catch (e) { setInfo('Sin conexión al ruteador; uso línea recta.'); }
+  if (traceMode() === 'auto' && pts.length > 1) { // UX M9: si falla, NO hay recorrido (antes quedaba una recta y el aviso se pisaba)
+    setRouteGeom([], ''); setInfo('Buscando la ruta por calles…');
+    try { geom = (await rutaOSRM(pts)).pts; }
+    catch (e) { if (id === routeReq) setInfo(e.message + ' No se marcó ningún recorrido: probá de nuevo, mové los puntos o marcalo calle por calle.'); return; }
   }
   if (id !== routeReq) return;
   setRouteGeom(geom, `${S.wps.length} puntos`);
@@ -274,7 +290,7 @@ function setRouteGeom(geom, extra) {
   S.routeLine = geom.length > 1 ? L.polyline(geom, { color: '#ffd200', weight: 6, opacity: 0.95, interactive: false }).addTo(map) : null;
   let d = 0; for (let i = 1; i < geom.length; i++) d += map.distance(geom[i - 1], geom[i]);
   setInfo(geom.length > 1 ? `Recorrido: ${(d / 1000).toFixed(2)} km · ${extra}` : 'Sin recorrido todavía.');
-  kmCheck(geom.length > 1 ? d / 1000 : 0);
+  kmCheck(geom.length > 1 ? d / 1000 : 0); genHabilitar();
   if (S.recon) {
     resetReconAssist();
     Recon.syncRouteFromLegacy(S.recon, { routeGeom: geom, gps: S.gpsTrack, path: G.path, wps: S.wps });
@@ -418,7 +434,7 @@ async function loadTiles(bounds, maxTiles = 60) {
   if (fails) log(`${fails} sectores de calles no se pudieron descargar; probá "Recargar calles".`, 'err');
   const out = [];
   for (let tx = tx0; tx <= tx1; tx++) for (let ty = ty0; ty <= ty1; ty++) { const c = T.cache.get(tx + '/' + ty); if (c) out.push(...c.lines); }
-  return { lines: out, box: [tx0 * EXT, ty0 * EXT, (tx1 + 1) * EXT, (ty1 + 1) * EXT] };
+  return { fallas: fails, lines: out, box: [tx0 * EXT, ty0 * EXT, (tx1 + 1) * EXT, (ty1 + 1) * EXT] };
 }
 
 // ---------- Tipo de suelo (bosque, pasto, agua…) desde las mismas teselas ----------
@@ -474,16 +490,17 @@ const G = { nodes: new Map(), edges: new Map(), adj: new Map(), lines: [], path:
 
 async function loadView() {
   if ((traceMode() !== 'pick' && !sideOn()) || S.mode !== 'route') return;
-  if (map.getZoom && map.getZoom() < 12) { setInfo('Acercá el mapa (zoom) para ver y elegir las calles.'); return; }
+  if (map.getZoom && map.getZoom() < 12) { redEstado('lejos'); setInfo('Acercá el mapa (zoom) para ver y elegir las calles.'); return; }
   const before = T.cache.size;
-  setInfo('Cargando calles…');
-  const r = await loadTiles(map.getBounds().pad(0.1));
+  setInfo('Cargando calles…'); redEstado('cargando'); let r;
+  try { r = await loadTiles(map.getBounds().pad(0.1)); } catch (e) { redEstado(/muy grande/i.test(e.message) ? 'lejos' : 'error'); throw e; }
   if (T.cache.size !== before || !G.edges.size) {
     G.lines = []; for (const v of T.cache.values()) G.lines.push(...v.lines);
     buildGraph(); drawNet();
   }
-  drawTrace();
+  redEstado(r.fallas ? 'error' : 'ok'); drawTrace();
 }
+function redEstado(e) { G.red = e; if (m9On()) M9.pintar(); } // UX M9: 'lejos' | 'cargando' | 'ok' | 'error' (calles de la vista)
 let viewTimer = null;
 map.on('moveend', () => { clearTimeout(viewTimer); viewTimer = setTimeout(() => loadView().catch(netInfo), 400); });
 
@@ -595,7 +612,7 @@ async function traceClick(ev) {
     G.steps.push(G.path.length); G.path.push(virtualAt(s)); drawTrace(); return;
   }
   const s = snap(ev.latlng, candidates());
-  if (!s || s.d > 25) { setInfo('Esa calle no sale del final del tramo: elegí una verde, o activá "Puntos libres" para cruzar por donde el mapa no tiene camino.'); flashCands(); return; }
+  if (!s || s.d > 25) { setInfo('Esa calle no sale del final del tramo: elegí una verde, o activá "Puntos libres" para cruzar por donde el mapa no tiene camino.', 1); flashCands(); return; }
   G.steps.push(G.path.length);
   let end = endKey(), e = s.e;
   if (oe.shiftKey) {
@@ -610,8 +627,10 @@ async function traceClick(ev) {
 }
 
 // seguir solo mientras no haya cruce; si se llega al borde de lo descargado, descargar lo siguiente
-async function followRoad() {
+async function followRoad(maxKm) { // maxKm (UX M9): deja de avanzar al pasar ese largo
+  let largo = 0; if (maxKm) for (let i = 1; i < G.path.length; i++) largo += map.distance(keyLL(G.path[i - 1]), keyLL(G.path[i]));
   for (let guard = 0; guard < 400; guard++) {
+    if (maxKm && largo > maxKm * 1000) break;
     const end = endKey(); if (end === G.path[0] || isFree(end)) break;
     if (end.includes('.') && (G.adj.get(end) || []).length === 1) {
       const ll = keyLL(end), before = T.cache.size;
@@ -621,7 +640,7 @@ async function followRoad() {
       buildGraph(); drawNet(); continue;
     }
     const c = candidates(); if (c.length !== 1 || (G.adj.get(end) || []).length !== 2) break;
-    appendEdge(G.edges.get(c[0]), end);
+    appendEdge(G.edges.get(c[0]), end); if (maxKm) largo += edgeLen(G.edges.get(c[0]));
   }
 }
 function clearTraceLayers() { for (const k of ['candLayer', 'startMarker', 'netLayer']) if (G[k]) { map.removeLayer(G[k]); G[k] = null; } }
@@ -630,7 +649,8 @@ function drawNet() {
   if ((traceMode() !== 'pick' && !sideOn()) || S.mode !== 'route') return;
   G.netLayer = L.layerGroup([...G.edges.values()].map(e => L.polyline(e.pts, { color: e.info.unpaved ? '#b08d5f' : '#4a7fd6', weight: 3, opacity: 0.6, interactive: false }))).addTo(map);
 }
-function drawTrace() {
+function drawTrace() { drawTraceBase(); if (m9On()) M9.pintar(); } // UX M9: la pantalla principal dibuja sus alternativas encima
+function drawTraceBase() {
   if (traceMode() !== 'pick') return;
   if (G.candLayer) { map.removeLayer(G.candLayer); G.candLayer = null; }
   if (G.startMarker) { map.removeLayer(G.startMarker); G.startMarker = null; }
@@ -1315,7 +1335,9 @@ const TF_MAT = {
   grass: 'tf_pasto_ralo', verge: 'tf_pasto_ralo', forest: 'tf_pasto_ralo',
   // farland NO lleva tile: paintFarland() ya pinta la estepa ocre calibrada en HZ.COL.
   // En v10 tfMatExportBytes('farland') sobreescribía ese lienzo con tf_pasto_ralo y el horizonte salía verde.
-  side_a: 'tf_pasto_ralo', side_b: 'tf_coiron', side_c: 'tf_pasto_ralo', side_d: 'tf_coiron',
+  // 23/12: tf_coiron_1k.dds NO es un tile de suelo: es la lámina de 8 matas sobre fondo negro. Usada acá dejaba una franja negra entre el talud
+  // y el campo (visor y KN5). El borde de bosque/coirón usa el mismo pasto ralo que side_a/side_c; las matas 3D son otra cosa (entorno.js).
+  side_a: 'tf_pasto_ralo', side_b: 'tf_pasto_ralo', side_c: 'tf_pasto_ralo', side_d: 'tf_pasto_ralo',
 };
 const TF_BYTES = {}, TF_CANVAS = {};
 function tfBytes(name) {
@@ -1813,6 +1835,13 @@ function hieloCfg() {
 // hielo fase 2: #hielo_clavos (por defecto activado) → el piso ICE usa las huellas de neumáticos con clavos (perfil hielo_clavos).
 // Va también en rodadasCfg() porque el piso ICE puede no tener capa de hielo (cobertura 0 → hieloCfg() = null).
 function hieloClavos() { const e = typeof document !== 'undefined' ? document.getElementById('hielo_clavos') : null; return e ? !!e.checked : true; }
+// PHASE41: opacidad del fundido con mezcla real: 1 en el límite y 0 a lo ancho de la franja, con lenguas y manchas de dos tamaños (sin rampa pareja)
+function fundidoAlfa(u, fino, grueso) { const t = Math.max(0, Math.min(1, (1.05 - u * 1.15 + (grueso - 0.5) * 0.6 * Math.min(1, u * 4) + (fino - 0.5) * 0.4 * Math.min(1, u * 4) - 0.1) / 0.8)), f = u > 0.82 ? Math.max(0, (0.9 - u) / 0.08) : 1; return u < 0.04 ? 1 : t * t * (3 - 2 * t) * f; }
+// PHASE41: el fundido al color medio que LLEVA el talud en el KN5 (con su curva y su mojado). × 1,6: el talud es multicapa con detalle gris 128
+// (128 / 255 · 1,6 · 2 frente a ksPerPixelAT; el 2 sale de fade_road, que con × 1,2 iguala a la calzada en AC, test98)
+function fundidoIgualar(cv, mat) { try { if (!cv || !cv.__raw || !TEX[mat]) return; const b = dxtWet(kn5MatTexData(mat), typeof aguaCfg === 'function' ? aguaCfg().hum : 0), s = ddsToCanvas(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)), q = canvasPixels(s), T = [0, 0, 0], M = [0, 0, 0], d = cv.__raw; let n = 0, k = 0;
+    for (let i = 0; i < q.length; i += 4 * 7) { for (let c = 0; c < 3; c++) T[c] += q[i + c]; n++; } for (let i = 0; i < d.length; i += 4) { if ((i / 4) % cv.width > cv.width * 0.35) continue; for (let c = 0; c < 3; c++) M[c] += d[i + c]; k++; } // solo donde el fundido tapa: el lado que toca el talud
+    const F = T.map((v, c) => v / n * 1.6 / Math.max(1, M[c] / k)); for (let i = 0; i < d.length; i += 4) for (let c = 0; c < 3; c++) d[i + c] = Math.min(255, d[i + c] * F[c]); } catch (e) { log('Fundido del talud: ' + e.message, 'warn'); } }
 function fadeCanvas(k) {
   if (RODADA_VAR[k]) return rodadaCanvas(k);
   if (/^fade_(tr|mancha)_/.test(k)) return parcheCanvas(k);
@@ -1821,17 +1850,19 @@ function fadeCanvas(k) {
   if (k === 'fade_huella') return huellaCanvas();
   if (k === 'fade_lomo') return lomoCanvas(); // test66
   if (k === 'fade_pastoborde') return pastoBordeCanvas(); // test87
-  const inner = String(k).slice(5); let src = null;
+  const INT = /^fade_i_/.test(k) /* PHASE41 */, inner = String(k).slice(INT ? 7 : 5), LADO = INT && inner !== 'road'; let src = null;
   try { const b = EXPORT_MATERIAL_MODE === 'photo' ? (inner === 'road' ? rbrPhotoBytes() : /^(ditchwall|ditchbot)$/.test(inner) && cunetaBytes() ? cunetaBytes() /* test179: el fundido usa la MISMA foto que la cuneta */ : /^(grass|side_c)$/.test(inner) && taludBytes() ? (taludTonedBytes() || taludBytes()) /* test220 */ /* test179: y el del pasto la foto del talud (antes verde liso) */ : tfMatExportBytes(inner)) : null; if (b) src = ddsToCanvas(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); } catch (e) { src = null; }
   const VERDE = EXPORT_MATERIAL_MODE === 'photo' && /^(tc_)/.test(inner) /* test179: grass/ditchwall ya traen su foto */; if (VERDE) src = null; // test97: fundido verde = color del pasto/talud de foto
   if (!src && !VERDE && TEX[inner] && TEX[inner].width) src = TEX[inner];
-  const RD = inner === 'road' || (EXPORT_MATERIAL_MODE === 'photo' && /^(loose|ditchwall|ditchbot|grass|side_c)$/.test(inner)); // test179: fotos de 8 m (cuneta/talud) a la misma escala que su malla // 06/12: el talud de ripio suelto usa la foto de 8 m del camino
-  const W = 256, H = RD ? 4096 : 1024, GY = RD ? 5 : 1, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d');
-  if (src) { const tw = RD ? PHOTO_TILE_M : 1.5, fw = inner === 'road' ? 0.9 : RD ? 1.0 : 0.45, cw = Math.max(8, Math.round(src.width * fw / tw)); x.drawImage(src, 0, 0, cw, src.height, 0, 0, W, H); } // road: tile de 8 m a lo largo
+  const RD = inner === 'road' || (!LADO && EXPORT_MATERIAL_MODE === 'photo' && /^(loose|ditchwall|ditchbot|grass|side_c)$/.test(inner)); // test179: fotos de 8 m (cuneta/talud) a la misma escala que su malla // 06/12: el talud de ripio suelto usa la foto de 8 m del camino
+  let IGU = null; const W = 256, H = RD ? 4096 : LADO ? 2048 : 1024, GY = RD ? 5 : LADO ? 4 : 1, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d');
+  if (src) { const tw = RD ? PHOTO_TILE_M : 1.5, fw = inner === 'road' ? 0.9 : RD ? 1.0 : 0.45, cw = Math.max(8, Math.round(src.width * fw / tw)); if (LADO) { const T8 = /^(grass|side_c)$/.test(inner) && EXPORT_MATERIAL_MODE === 'photo' && taludBytes() ? 8 : 1.5, nv = Math.max(1, Math.round(6 / T8)), cx = Math.max(8, Math.min(src.width, Math.round(src.width * 1.4 / T8))); for (let j = 0; j < nv; j++) x.drawImage(src, 0, 0, cx, T8 > 6 ? Math.round(src.height * 6 / T8) : src.height, 0, H * j / nv, W, H / nv);
+      { const m1 = document.createElement('canvas'); m1.width = m1.height = 32; const mx = m1.getContext('2d'), med = (s, a, b, c, e) => { mx.clearRect(0, 0, 32, 32); mx.drawImage(s, a, b, c, e, 0, 0, 32, 32); const q = mx.getImageData(0, 0, 32, 32).data, t = [0, 0, 0]; for (let i = 0; i < q.length; i += 4) for (let k = 0; k < 3; k++) t[k] += q[i + k] / 1024; return t; }, T0 = med(src, 0, 0, src.width, src.height), T1 = med(cv, 0, 0, W, H), hum = typeof aguaCfg === 'function' ? Math.min(1, aguaCfg().hum) : 0; IGU = T0.map((v, k) => v / Math.max(1, T1[k]) * (1 - 0.22 * hum)); } /* color medio = el de la foto entera, y tan mojado como el talud (dxtWet) */ } /* PHASE41: 1,4 m a lo ancho × 6 m a lo largo, a escala real */ else x.drawImage(src, 0, 0, cw, src.height, 0, 0, W, H); } // road: tile de 8 m a lo largo
   else { x.fillStyle = VERDE ? '#252b19' /* test98: test97 salía verde menta claro */ : '#948b7c'; x.fillRect(0, 0, W, H); }
-  const im = x.getImageData(0, 0, W, H), d = im.data, GTF = EXPORT_MATERIAL_MODE === 'photo' && /^(grass|side_c)$/.test(inner), DTF = EXPORT_MATERIAL_MODE === 'photo' && DITCH_TINT.on && /^(ditchbot|ditchmud|ditchwall)$/.test(inner); let DYm = 0.4; if (DTF) { let t = 0, k = 0; for (let i = 0; i < d.length; i += 4 * 131) { t += (d[i] + d[i + 1] + d[i + 2]) / 765; k++; } DYm = k ? t / k : 0.4; }
+  const im = x.getImageData(0, 0, W, H), d = im.data, GTF = !LADO && EXPORT_MATERIAL_MODE === 'photo' && /^(grass|side_c)$/.test(inner), DTF = EXPORT_MATERIAL_MODE === 'photo' && DITCH_TINT.on && /^(ditchbot|ditchmud|ditchwall)$/.test(inner); let DYm = 0.4; if (DTF) { let t = 0, k = 0; for (let i = 0; i < d.length; i += 4 * 131) { t += (d[i] + d[i + 1] + d[i + 2]) / 765; k++; } DYm = k ? t / k : 0.4; }
   // la calzada en AC es ksMultilayer (detalle+mascara la oscurecen ~20 %); el fundido es ksPerPixelAT: se iguala
-  const KD = EXPORT_MATERIAL_MODE === 'photo' ? (VERDE ? 1 : 1.2) /* test98: 1,5 salía más claro que el camino; test97: perPixelAT se ve más oscuro que el multilayer (como huellas KD 1,5) */ : inner === 'road' ? 0.78 : 1; // medido en test12 (franja 150 vs calzada 120)
+  // PHASE41: el talud es multicapa con detalle gris 128 (× 1,6) y la calzada lleva gris 98: con 1,2 para la calzada, al talud le toca 1,2 · 128 / 98
+  const KD = LADO ? 1.57 : EXPORT_MATERIAL_MODE === 'photo' ? (VERDE ? 1 : 1.2) /* test98: 1,5 salía más claro que el camino; test97: perPixelAT se ve más oscuro que el multilayer (como huellas KD 1,5) */ : inner === 'road' ? 0.78 : 1; // medido en test12 (franja 150 vs calzada 120)
   const hsh = (i, j) => { const v = Math.sin(i * 127.1 + j * 311.7 + 7.3) * 43758.5453; return v - Math.floor(v); };
   const vnz = (u, v, gx, gy) => { const fx = u * gx, fy = v * gy, i = Math.floor(fx), j = Math.floor(fy), a = fx - i, b = fy - j, sa = a * a * (3 - 2 * a), sb = b * b * (3 - 2 * b);
     const h = (ii, jj) => hsh(ii, ((jj % gy) + gy) % gy); return (h(i, j) * (1 - sa) + h(i + 1, j) * sa) * (1 - sb) + (h(i, j + 1) * (1 - sa) + h(i + 1, j + 1) * sa) * sb; };
@@ -1849,10 +1880,11 @@ function fadeCanvas(k) {
     const gU = Math.pow(1 - u, 1.25), Nn = 0.5 * vnz(u, v, 3, 10 * GY) + 0.3 * vnz(u, v, 9, 37 * GY) + 0.2 * hsh(px * 0.913 + 5, py * 1.17 + 3);
     const a = u < 0.04 ? 1 : u > 0.97 ? 0 : Math.max(0, Math.min(1, (gU - Nn + 0.06) * 7 + 0.5));
     const dz = (hsh(px * 1.37 + 3, py * 0.71 + 11) - 0.5) * 0.5 * (1 - Math.abs(2 * a - 1)); // test178: tramado fino (alpha-to-coverage / recorte): la mezcla se ve como granos, sin línea
-    const o4 = (py * W + px) * 4; d[o4 + 3] = Math.round(Math.max(0, Math.min(1, a + dz)) * 255);
+    const o4 = (py * W + px) * 4; d[o4 + 3] = Math.round((INT ? fundidoAlfa(u, nz, vnz(u, v, 3, 10 * GY)) : Math.max(0, Math.min(1, a + dz))) * 255);
     if (GTF && !_taludToned) { d[o4] = Math.min(255, d[o4] * 1.55); d[o4 + 1] = Math.min(255, d[o4 + 1] * 1.5); d[o4 + 2] = Math.min(255, d[o4 + 2] * 1.35); } /* test221: con talud entonado no se aclara (franja verde lima en 220) */ // test204: la foto del talud viene oscura (media 18): el fundido de pasto salía como franja negra
     if (DTF) { const c = ditchTint01(d[o4] / 255, d[o4 + 1] / 255, d[o4 + 2] / 255, DYm); d[o4] = c[0] * 255; d[o4 + 1] = c[1] * 255; d[o4 + 2] = c[2] * 255; } // test171: mismo tono que el fondo de cuneta
     if (SM) { const t = Math.min(1, u * 1.1); d[o4] *= 1 - 0.14 * t; d[o4 + 1] *= 1 - 0.22 * t; d[o4 + 2] *= 1 - 0.34 * t; }
+    if (IGU) { d[o4] *= IGU[0]; d[o4 + 1] *= IGU[1]; d[o4 + 2] *= IGU[2]; }
     if (KD !== 1) { d[o4] *= KD; d[o4 + 1] *= KD; d[o4 + 2] *= KD; }
     if (VERDE) { const k = 0.8 + nz * 0.4; d[o4] *= k; d[o4 + 1] *= k; d[o4 + 2] *= k; }
   }
@@ -1924,11 +1956,26 @@ const TF_SOIL_EXPORT = new Set(['loose', 'ditch', 'ditchbot', 'ditchwall', 'ditc
 function tfMatCanvas(mat) { const name = TF_MAT[mat]; return name ? tfCanvas(name) : null; }
 // Misma curva SOIL_GRADE que la calzada, aplicada a los endpoints RGB565 de todos los bloques
 // DXT1 (incluidos mips). No se tocan los índices: el grano de la foto queda intacto.
+// PHASE41 (23/12, AC): side_a / side_b / side_d (pasto ralo) salían quemados, blanco y celeste, y el GrassFX tomaba ese blanco: la foto pasaba por la curva de la
+// CALZADA (contraste 1,45) y sus puntas claras llegaban a 255 (media 50,53,41, el doble que side_c). Ahora van al tono del talud que se ve bien
+// (side_c, taludTonedBytes: fracción del ripio), con el dibujo de la foto en luminancia y sin puntas. Solo el KN5; la vista previa no lo usa.
+const LADO_TONO = { side_a: [0.4, 0.52, 0.38], side_b: [0.45, 0.5, 0.4], side_d: [0.46, 0.49, 0.41] }, LADO_CONTRASTE = 0.45, LADO_TOPE = [0.45, 1.6], LADO_CACHE = {};
+function ladoTonoPixeles(d, T) { // d: RGBA de la foto sin curva (se modifica) → media T, luminancia de la foto con menos contraste y topes
+  let Ym = 0, n = 0; for (let i = 0; i < d.length; i += 4) { Ym += d[i] + d[i + 1] + d[i + 2]; n++; } Ym = Math.max(1, Ym / Math.max(1, n));
+  let s = 0; const K = new Float32Array(n); for (let i = 0, j = 0; i < d.length; i += 4, j++) { K[j] = Math.max(LADO_TOPE[0], Math.min(LADO_TOPE[1], 1 + ((d[i] + d[i + 1] + d[i + 2]) / Ym - 1) * LADO_CONTRASTE)); s += K[j]; }
+  const q = n / Math.max(1e-6, s); for (let i = 0, j = 0; i < d.length; i += 4, j++) { const k = K[j] * q; for (let c = 0; c < 3; c++) d[i + c] = Math.min(255, T[c] * k); } return d;
+}
+function ladoTonoBytes(mat) {
+  try { const S0 = sbMeans(); if (!S0 || !S0.loose) return null; const kk = S0.stamp + '|' + S0.loose.map(v => Math.round(v)).join(); if (LADO_CACHE[mat] && LADO_CACHE[mat].kk === kk) return LADO_CACHE[mat].b;
+    const cv = tfCanvas(TF_MAT[mat]), w = cv.width, h = cv.height, c2 = document.createElement('canvas'); c2.width = w; c2.height = h; const x = c2.getContext('2d'); x.drawImage(cv, 0, 0); const im = x.getImageData(0, 0, w, h);
+    ladoTonoPixeles(im.data, LADO_TONO[mat].map((f, i) => f * S0.loose[i])); x.putImageData(im, 0, 0); const b = canvasToDDS(c2, null, true, false); LADO_CACHE[mat] = { kk, b }; return b; } catch (e) { return null; }
+}
 function tfMatExportBytes(mat) {
   // test28b (fix negro): rbrPhotoBytes() YA viene calibrado (PHOTO_GAIN en los endpoints DXT):
   // pasarlo por RenderProfiles.albedo lo calibraba DOS veces y quedaba en ~[23,21,17] = cuneta
   // negra en AC. El suelo de borde se exporta byte-exacto como la calzada (rs_*).
   if (EXPORT_MATERIAL_MODE === 'photo' && TF_SOIL_EXPORT.has(mat)) return rbrPhotoBytes();
+  if (EXPORT_MATERIAL_MODE === 'photo' && LADO_TONO[mat]) { const b = ladoTonoBytes(mat); if (b) return b; }
   const src = tfMatBytes(mat); if (!src) return null;
   // Los tiles comparten la curva de calzada del perfil AC (mismo gain/contraste/pivote de v9).
   // RenderProfiles.albedo() respeta el orden de endpoints DXT1 y redondea como la auditoría.
@@ -2405,6 +2452,7 @@ function buildPhotoTreeAtlas() {
   if (b) x.drawImage(b, S * 3, 0, S, S); else x.drawImage(proc, P * 3, 0, P, P, S * 3, 0, S, S);
   return c;
 }
+var pastoPedido = false; // UX M3 (paso 0): loadProject o el usuario ya eligieron el pasto (var: el manejador puede correr antes de que photoReady termine)
 const photoReady = (async () => {
   try {
     if (!(await uiAssetsOk())) throw new Error('imágenes de assets_ui no disponibles');
@@ -2431,6 +2479,12 @@ const photoReady = (async () => {
         .catch(e => log('Vegetación claude_v1: no se pudieron aplicar las texturas (' + (e && e.message || e) + '); quedan las procedurales.', 'err')); // SEG3-09
     }).catch(e => console.warn('Biblioteca claude_v1:', e.message || e));
     try { renderPhotoMatPanel(); } catch (e) { console.warn(e); }
+    // UX M3 (paso 0): se esperan ANTES de dar por listas las fotos (generar espera a photoReady), así el orden es siempre fotos → biblioteca → proyecto → pack
+    if (window.BIBLIOTECA && BIBLIOTECA.texturasListas) {
+      const poner = () => { if (typeof PACK !== 'undefined' && PACK.on && Object.keys(PACK.set).some(k => TEX[k] !== PACK.set[k])) PACK.apply(); // un pack propio que ya estaba puesto vuelve a mandar
+        if (pastoPedido) $('#grassType').onchange(); }; // un proyecto abierto ANTES de que llegaran (pasto, borde y costado de la cuneta los fija el proyecto): queda igual que si se abre después
+      if (await BIBLIOTECA.texturasListas(60000)) poner();
+      else { log('Las texturas de la biblioteca claude_v1 tardan en cargar: se sigue sin esperarlas (si generás ahora, el pasto y el borde pueden salir distintos que la próxima vez).', 'warn'); BIBLIOTECA.texturasListas(3600000).then(ok => { if (ok) poner(); }); } }
     if (typeof refreshPreviewTextures === 'function' && S.result) refreshPreviewTextures();
   } catch (e) { uiAssetError(new Error('No se pudieron decodificar las imágenes de assets_ui: ' + (e && e.message ? e.message : e))); }
 })();
@@ -2713,6 +2767,7 @@ $('#photoTrees').onchange = () => { TEX.tree = buildPhotoTreeAtlas(); TEX_DEFAUL
 $('#gravelStyle').onchange = async () => { await applyGravelStyle(); refreshPreviewTextures(); };
 $('#season').onchange = () => { TEX.tree = buildPhotoTreeAtlas(); if ($('#season').value === 'autumn') TEX.tree = autumnTint(TEX.tree); else if ($('#season').value === 'spring') TEX.tree = springTint(TEX.tree); TEX_DEFAULT.tree = TEX.tree; refreshPreviewTextures(); };
 $('#grassType').onchange = () => {
+  pastoPedido = true;
   const SV = (typeof B !== 'undefined' && B && B.satVeg) || null, EP = rgSteppePalette(PHYS);
   const steppe = !SV || SV.cover < 0.15;
   const GROUND = (REFS.cal && REFS.cal.verge) || (SV && SV.ground) || (EP && EP.rgb_medido);
@@ -2742,7 +2797,7 @@ function applyCustomTexture(slot, imgEl) {
 function refreshPreviewTextures() {
   if (PV.mats) { for (const k in PV.mats) pvDispose(PV.mats[k]); PV.mats = {}; }
   if (!S.result) return; if (REFRESCO.pausas) { REFRESCO.pendiente = true; return; }
-  showPreview(S.result, true);
+  const v = $('#viewer'), cerrada = PV.renderer && v && v.style.display !== 'block'; showPreview(S.result, true); if (cerrada) v.style.display = 'none'; // UX M9: refrescar texturas no abre la vista 3D si estaba cerrada (pasaba al abrir un proyecto)
 }
 /* REABRIR-40KM (22/12/2026): abrir un proyecto toca pack, temporada, pasto y ripio, y cada uno rearmaba ENTERA la vista 3D del tramo
    anterior (4 a la vez, sin esperarse: a 40 km, 4 × 21 900 mallas). Mientras se abre un proyecto o empieza una generación el pedido se
@@ -3406,6 +3461,26 @@ function m7ExtInfo(zona) {
 }
 const escHtml7 = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 if (typeof document !== 'undefined') setTimeout(() => { for (const id of ['m7ext', 'm7extPre', 'm7extPost', 'rallyZones']) { const x = $('#' + id); if (x) x.addEventListener('change', () => m7ExtInfo(S.result && S.result.res ? S.result.res.zone : null)); } m7ExtInfo(null); }, 0);
+// UX M9-B (22/12/2026) · CAMINO DE LOS PROYECTOS NUEVOS (campo `camino: 2`; S.camV2 !== false, igual que S.patronesV2): ancho fijo de 4 m con la
+// medición por satélite apagada (la casilla y autoWidthProfile siguen: se puede prender), peralte automático (Core.perfilPeralte, hasta #autobank
+// grados; el peralte hecho a mano manda) y máscara del piso proporcionada en calzadas angostas. Un proyecto guardado sin el campo conserva TODO
+// lo suyo (ancho, satélite, peralte 0° o la fórmula vieja) y sale idéntico.
+const CAMINO_NUEVO = { width: '4', autoWidth: false, autobank: '4' }, CAMINO_VIEJO = { width: '7', autoWidth: true, autobank: '0' };
+// PHASE41 (23/12/2026) · RELIEVE INTEGRADO de los proyectos nuevos (campo `relieve: 2`; S.relV2 !== false, igual que S.patronesV2): forma de piedras,
+// rocas y pozos y fundido de los costados. Un proyecto guardado sin el campo conserva su forma; los defectos claros se corrigen en todos (PHASE41/).
+const relieveV2 = () => typeof S !== 'undefined' && !!S && S.relV2 !== false;
+if (typeof LATERAL !== 'undefined') LATERAL.irregular = relieveV2;
+const caminoV2 = () => typeof S !== 'undefined' && !!S && S.camV2 !== false;
+const caminoPoner = (V, si) => { for (const [id, v] of Object.entries(V)) { const el = typeof document !== 'undefined' ? document.getElementById(id) : null; if (!el || (si && !si(id, el))) continue; if (el.type === 'checkbox') el.checked = !!v; else el.value = v; } };
+// valores «por defecto» de la época del proyecto (campo vacío, «Volver al automático», reset): en uno guardado siguen siendo 7 m / satélite / 0°
+const caminoDef = () => { for (const [id, v] of Object.entries(S.camV2 !== false ? CAMINO_NUEVO : CAMINO_VIEJO)) { const el = document.getElementById(id); if (!el) continue; if (el.type === 'checkbox') { const c = el.checked; el.defaultChecked = !!v; el.checked = c; } else { const c = el.value; el.defaultValue = v; el.value = c; } } };
+const caminoEstado = () => { const v = {}, m = {}; for (const id of Object.keys(CAMINO_NUEVO)) { const el = document.getElementById(id); if (el) { v[id] = el.type === 'checkbox' ? el.checked : el.value; m[id] = [el.dataset.manual, el.dataset.origen]; } } return { v, m, camV2: S.camV2 }; };
+const caminoVolver = q => { S.camV2 = q.camV2; caminoDef(); caminoPoner(q.v); for (const [id, [a, b]] of Object.entries(q.m)) { const d = document.getElementById(id).dataset; if (a) d.manual = a; else delete d.manual; if (b) d.origen = b; else delete d.origen; } };
+// recorrido nuevo: valores de proyecto nuevo salvo lo que el usuario escribió a mano en esta sesión
+function caminoNuevo() { S.camV2 = true; caminoDef(); caminoPoner(CAMINO_NUEVO, (id, el) => !el.dataset.manual); }
+// proyecto abierto: `camino: 2` = nuevo. Los campos que el archivo no trae toman el valor de SU época (no el de la plantilla de hoy ni el del proyecto anterior)
+function caminoCargar(st) { const IN = st.inputs || {}; S.camV2 = st.camino === 2 || (st.camino == null && !!st.__nuevoM8); caminoDef();
+  caminoPoner(S.camV2 ? CAMINO_NUEVO : CAMINO_VIEJO, id => !(id in IN) || (id === 'width' && (IN.width === '' || !isFinite(+IN.width)))); }
 function opt() {
   return {
     name: $('#tname').value.trim() || 'Mi pista', width: numCtl('width', 7), surface: $('#surface').value,
@@ -3428,7 +3503,11 @@ $('#snow').onchange = () => $('#snowOpts').style.display = $('#snow').checked ? 
 
 // ---------- Generación ----------
 $('#gen').onclick = () => generate().catch(e => { log('Error: ' + e.message, 'err'); console.error(e); busy(false); });
-function busy(b) { $('#gen').disabled = b; document.querySelectorAll('#editor button').forEach(x => x.disabled = b); }
+// UX M9: sin recorrido (o zona) «Generar pista» queda apagado y dice por qué
+let genOcupado = false;
+function genFalta() { return S.mode === 'route' ? (S.routeGeom && S.routeGeom.length > 1 ? '' : 'Falta el recorrido: marcalo en el mapa.') : (S.rectBounds ? '' : 'Falta la zona: dibujala en el mapa.'); }
+function genHabilitar() { const b = $('#gen'), f = genFalta(); b.disabled = genOcupado || !!f; b.title = f; }
+function busy(b) { genOcupado = !!b; genHabilitar(); document.querySelectorAll('#editor button').forEach(x => x.disabled = b); }
 
 function dataKey(o) {
   return JSON.stringify(S.mode === 'route' ? ['r', S.routeGeom, o.margin, o.z, o.closed, $('#demSrc') ? $('#demSrc').value : 'auto', ...($('#altCostura') && $('#altCostura').checked ? ['costura'] : []), ...m7ExtClave(o) /* M7-B: con extensión nueva, la zona de datos crece */] : ['a', S.rectBounds && [S.rectBounds.getSouth(), S.rectBounds.getWest(), S.rectBounds.getNorth(), S.rectBounds.getEast()], S.ways && S.ways.length, o.z]);
@@ -3689,7 +3768,7 @@ function m8c4SoltarTramo() {
   try { if (typeof edPreviaZonaFin === 'function') edPreviaZonaFin(); if (typeof edPreviaFin === 'function') edPreviaFin(); } catch (e) { console.warn('M8-C4 vista previa del editor', e); }
   try { if (typeof PVGRASS !== 'undefined' && PVGRASS.clear) { PVGRASS.clear(); PVGRASS.R = null; PVGRASS.hT = null; PVGRASS.hB = null; PVGRASS.last = null; } } catch (e) { console.warn('M8-C4 pasto', e); } // PVGRASS.R guardaba el resultado entero (update() no corre sin R; showPreview hace prep(R) del nuevo)
   if (typeof PV !== 'undefined' && PV) { PV.turno = (PV.turno || 0) + 1; PV.vista = null; } REFRESCO.pendiente = false; // una vista de este tramo a medio armar para acá (ver showPreview)
-  if (typeof PV !== 'undefined' && PV && PV.group) { while (PV.group.children.length) { const c = PV.group.children.pop(); if (c.geometry) c.geometry.dispose(); } PV.terrain = []; PV.byMesh = new Map(); if (PV.invalidate) PV.invalidate(2); }
+  if (typeof PV !== 'undefined' && PV && PV.group) { while (PV.group.children.length) { const c = PV.group.children.pop(); if (c.geometry) c.geometry.dispose(); } PV.terrain = []; PV.byMesh = new Map(); if (PV.renderer && PV.scene && PV.camera && !PV.ctxLost && $('#viewer') && $('#viewer').style.display !== 'block') { try { PV.renderer.render(PV.scene, PV.camera); } catch (e) { console.warn('visor: cuadro vacío', e); } } /* UX M9: con la vista cerrada no se dibuja otro cuadro, y el último retenía las mallas del tramo */ if (PV.invalidate) PV.invalidate(2); }
   if (typeof globalThis !== 'undefined') globalThis.AGUA_RES = null; // la generación nueva pone el suyo
   if (R && R.meshes) R.meshes.length = 0; // por si alguna lista vieja (un cierre de la generación anterior) todavía la apunta
   if (R && R.res && R.res.meshes) R.res.meshes.length = 0;
@@ -3706,11 +3785,17 @@ function m8c4SoltarTramo() {
   for (const P of [typeof PROF !== 'undefined' ? PROF : null, typeof PROF3 !== 'undefined' ? PROF3 : null]) if (P && typeof P === 'object') { P.X = null; P.Y = null; P.inv = () => 0; P.handles = []; P.lock = null; }
   // los controles del panel del editor se arman en cada edPanel() y sus manejadores encierran el eje (`r`): se vacían (el próximo
   // edPanel, con el resultado nuevo, los vuelve a armar)
-  if (typeof document !== 'undefined') for (const id of ['vpParams', 'vpData', 'vpNear', 'vpSum']) { const el = document.getElementById(id); if (el) el.innerHTML = ''; }
+  // «crit» (puntos críticos de agarre): cada renglón encierra el resultado entero. En un tramo corto la lista está vacía; a 11 km ya no, y a
+  // 40 km dejaba ~1 GB vivo durante toda la generación siguiente (PC de Lucas, 22/12/2026)
+  if (typeof document !== 'undefined') for (const id of ['vpParams', 'vpData', 'vpNear', 'vpSum', 'crit']) { const el = document.getElementById(id); if (el) el.innerHTML = ''; }
   try { if (typeof renderNotes === 'function') renderNotes(); } catch (e) { console.warn('M8-C4 notas', e); } // sin resultado vacía la lista (sus botones encierran R)
   // las rodadas del camino anterior (core.js las deja en RODADAS.current, con cierres sobre su eje): la generación nueva arranca como
   // la primera de la página (sin rodadas) y pone las suyas
   if (typeof RODADAS !== 'undefined' && RODADAS) RODADAS.current = null;
+  /* REABRIR-40KM: por si queda otro cierre viejo con el resultado o su eje (un botón de una lista, un temporizador): los dos objetos se
+     vacían, así lo que retiene es una cáscara y no el camino (taludAt, meshH… guardan el contexto entero de Core.buildRoute, ~25 MB/km).
+     Solo se borran las referencias de estos dos objetos: nada de lo que apuntan se modifica. */
+  for (const X of [R && R.res, R]) if (X) for (const k of Object.keys(X)) delete X[k];
   return !!R;
 }
 async function fetchBase(o, key, modoPrevio = S.base ? S.base.mode : null) { // modoPrevio: modo de la base anterior (generate ya la soltó)
@@ -3866,6 +3951,7 @@ function editFns(o, total, closed) {
   const inSec = (d, e) => d >= e.d0 && d <= e.d1;
   const JG = new Map(), jg = e => { if (!JG.has(e)) JG.set(e, SALTO_FORMAS.includes(e.forma) ? saltoGeo(e) : null); return JG.get(e); };
   const es2D = typeof LATERAL !== 'undefined' ? LATERAL.es2D : null, lateral = typeof latFn === 'function' ? latFn() : null; // UX M2 (src/lateral.js)
+  const serrAuto = typeof SERRUCHO !== 'undefined' && S.edits.some(e => e.kind === 'serr' && e.auto) ? SERRUCHO.quitados(S.edits) : null; // UX M4
   const viejo = e => e.muestreo === 'estaciones'; // GEO-06: edición de un proyecto guardado antes de la malla fina
   // GEO-06: quiebres de las ediciones puntuales (la malla de la calzada pone una fila justo ahí: forma exacta)
   const md = d => (closed && total ? ((d % total) + total) % total : d), brk = [];
@@ -3894,15 +3980,18 @@ function editFns(o, total, closed) {
       }
       return s;
     };
+  const autoP = S.camV2 !== false && o.autoBank > 0; // UX M9-B: peralte automático (proyectos nuevos)
   const hayViejas = S.edits.some(e => viejo(e) && ED_OFFSET.has(e.kind) && !(es2D && es2D(e)));
   return {
     offsetBreaks: brk,
+    ...(autoP ? { peralteAuto: { max: o.autoBank } } : {}),
     offsetAt: d => offset(d, false),
     ...(lateral ? { lateral } : {}), // UX M2: solo si hay alguna edición de un lado
+    ...(serrAuto ? { serrAuto } : {}), // UX M4: serruchos automáticos quitados o reemplazados
     ...(hayViejas ? { offsetFinoAt: d => offset(d, true) } : {}), // sin ediciones viejas: todas a la malla fina (igual que offsetAt)
     rutAt: d => (typeof RUTS !== 'undefined' ? RUTS.at(d) : PHOTOMAT.rutAt(d)),
     widthAt: d => { let w = S.autoW ? S.autoW(d) : o.width; for (const e of S.edits) if (e.kind === 'width' && inSec(d, e)) w = e.w; return w; },
-    bankAt: (d, k) => { for (let i = S.edits.length - 1; i >= 0; i--) { const e = S.edits[i]; if (e.kind === 'bank' && inSec(d, e)) return e.abs ? { abs: e.deg } : e.deg; } return o.autoBank * Math.min(1, Math.abs(k) * 30); },
+    bankAt: (d, k) => { for (let i = S.edits.length - 1; i >= 0; i--) { const e = S.edits[i]; if (e.kind === 'bank' && inSec(d, e)) return e.abs ? { abs: e.deg } : e.deg; } if (autoP) return null; /* UX M9-B: sin peralte a mano, el automático del núcleo */ return o.autoBank * Math.min(1, Math.abs(k) * 30); },
     surfaceAt: (d, h) => {
       for (let i = S.edits.length - 1; i >= 0; i--) { const e = S.edits[i]; if ((e.kind === 'surface' || (e.kind === 'piso' && e.road && e.road !== 'keep')) && inSec(d, e)) return e.kind === 'piso' ? e.road : e.key; }
       if (o.snow && o.snowRoad && h + S.base.h0 >= o.snowAlt) return 'SNOW';
@@ -4762,14 +4851,14 @@ async function findAlternatives() {
     .bindTooltip(`Opción ${i + 1}: ${a.km.toFixed(1)} km · ${a.dirt.toFixed(1)} km de tierra · ${a.main.toFixed(1)} km por ruta principal`, { sticky: true })
     .on('click', () => useAlternative(a, ka)))).addTo(map);
   map.fitBounds(L.latLngBounds(A, Bp).pad(0.1));
-  $('#routeInfo').innerHTML = ('Encontré ' + alts.length + ' opción(es) por caminos del mapa. ' + alts.map((a, i) => `<b style="color:${cols[i]}">Opción ${i + 1}</b>: ${a.km.toFixed(1)} km, ${a.dirt.toFixed(1)} km de tierra, ${a.main.toFixed(1)} km por ruta principal`).join(' · ') + '. Revisalas sobre el satélite y hacé clic en la que corresponde al camino real.');
+  infoFija = Date.now() + 20000; $('#routeInfo').innerHTML = ('Encontré ' + alts.length + ' opción(es) por caminos del mapa. ' + alts.map((a, i) => `<b style="color:${cols[i]}">Opción ${i + 1}</b>: ${a.km.toFixed(1)} km, ${a.dirt.toFixed(1)} km de tierra, ${a.main.toFixed(1)} km por ruta principal`).join(' · ') + '. Revisalas sobre el satélite y hacé clic en la que corresponde al camino real.');
   drawNet();
 }
 function useAlternative(a, start) {
   G.path = [start]; G.steps = [0]; let end = start;
   for (const id of a.path) { const e = G.edges.get(id); appendEdge(e, end); end = e.a === end ? e.b : e.a; }
   if (S.altLayer) { map.removeLayer(S.altLayer); S.altLayer = null; }
-  drawTrace(); setInfo(`Recorrido elegido: ${a.km.toFixed(1)} km. Podés seguir ajustándolo cruce por cruce o con puntos libres.`);
+  infoFija = 0; drawTrace(); setInfo(`Recorrido elegido: ${a.km.toFixed(1)} km. Podés seguir ajustándolo cruce por cruce o con puntos libres.`);
 }
 // ---------- Texturas reales del terreno: imágenes con licencia que permite usarlas dentro de la pista ----------
 // Esri (el satélite del mapa) se usa solo para ver y analizar: sus condiciones no permiten exportar sus imágenes.
@@ -5885,6 +5974,8 @@ const V10 = (() => {
       m.v = nv; m.uv = nu; m.f = keep;
       if (m.ri) m.ri = nri; if (m.rs) m.rs = nrs; if (m.ds) m.ds = nds;
     }
+    // 23/12: un grupo que perdió todas sus piedras no puede quedar vacío (en el KN5 daba centro/radio NaN: el preflight lo bloquea)
+    if (removed) { let k = 0; for (const m of res.meshes) if (!(m.stones && m.f && !m.f.length)) res.meshes[k++] = m; res.meshes.length = k; }
     return removed;
   }
   return { zones, at, coord, offset, photoUV, centers, lines, pruneStones, seed };
@@ -6011,6 +6102,15 @@ function curvasPanel() { const el = document.getElementById('curvasList'); if (!
 function floorKey(d, base) { if (base !== 'GRAVEL' && base !== 'LOOSE') return base; const p = RGMASK.floorP(d, 0, null); if (p <= 0.001) return base; if (p >= 0.999) return 'STONY';
   const L = (PHYS && PHYS.superficies && PHYS.superficies.mancha_m && +PHYS.superficies.mancha_m.valor) || 3, k = Math.floor(d / L), h = Math.abs(Math.sin(k * 127.1 + 311.7) * 43758.5453) % 1;
   return h < p ? 'STONY' : base; }
+// PHASE41: hondura (m) de un pozo automático en (d, s), proyectos nuevos. Contorno desparejo (tres lóbulos con la semilla del pozo), girado igual que su
+// agua, fondo ancho y borde que llega a cero sin quiebre. La malla de la calzada tiene filas cada 0,25 m ahí (filasRelieve).
+function pozoZ(p, d, s, hw) { const sc = Math.max(-hw + 0.4, Math.min(hw - 0.4, p.s)), u = d - p.d, v = s - sc, C = Math.cos(p.rot), S1 = Math.sin(p.rot), a = (u * C + v * S1) / (p.r * p.el), b = (v * C - u * S1) / p.r, q0 = a * a + b * b; if (q0 >= 1.62) return 0;
+  const t = Math.atan2(b, a), q = q0 / (1 + 0.13 * Math.sin(2 * t + p.v2) + 0.09 * Math.sin(3 * t + p.v2 * 1.7) + 0.05 * Math.sin(5 * t + p.v2 * 2.3)) ** 2; return q >= 1 ? 0 : p.dep * (1 - q) * (1 - q) * (1 + 0.6 * q); }
+// PHASE41: distancias con filas de más en la malla de la calzada (cada 0,25 m en vez de 0,5): pozos automáticos y baches cortos hechos a mano
+function filasRelieve() { if (!relieveV2()) return null; const L = new Set(), pon = (a, b) => { for (let k = Math.ceil(a * 4); k <= Math.floor(b * 4); k++) L.add(k / 4); };
+  for (const p of RELIEF.POZOS || []) pon(p.d - p.r * p.el * 1.15, p.d + p.r * p.el * 1.15); for (const e of S.edits) if ((e.kind === 'pothole' || e.kind === 'bump') && e.len <= 4) pon(e.d - e.len * 0.6, e.d + e.len * 0.6);
+  if (typeof CHARCOS !== 'undefined') for (const p of CHARCOS.P) pon(p.d - p.E, p.d + p.E); // PHASE41-B: huecos de los charcos a mano
+  return L.size ? [...L].sort((x, y) => x - y) : null; }
 const RELIEF = {
   amp: () => { const v = $('#relief') ? +$('#relief').value : 1; return isFinite(v) ? v : 1; },
   env(total) { // humedad y bosque cada 20 m (sirve en cualquier lugar con foto satelital)
@@ -6027,14 +6127,17 @@ const RELIEF = {
     const at = A => d => { const f = Math.max(0, Math.min(n - 1.001, d / 20)), k = Math.floor(f), u = f - k; return A[k] * (1 - u) + A[k + 1] * u; };
     this.humAt = at(H); this.forestAt = at(F); this.H = H; this.ok = ok;
     // pozos visibles (03/12): uno cada ~22 m en promedio (más en lo húmedo), casi todos en las huellas; 5–12 cm de hondo
-    { const dens = $('#pozos') ? +$('#pozos').value : 1, R = rngOf(4211 + Math.round((+($('#wearSeed') && $('#wearSeed').value) || 1) * 17)), P = [];
+    { const dens = $('#pozos') ? +$('#pozos').value : 1, R = rngOf(4211 + Math.round((+($('#wearSeed') && $('#wearSeed').value) || 1) * 17)), P = [], kS = typeof caminoV2 === 'function' && caminoV2() && !$('#autoWidth')?.checked ? Math.min(1, numCtl('width', 7) / 7) : 1; /* UX M9-B: los pozos fuera de la huella, dentro de la calzada angosta (no amontonados en el borde) */
       if (dens > 0) for (let dd = 40; dd < total - 40; dd += 6) { const hk = this.humAt(dd); if (R() > 0.27 * dens * (0.6 + 0.9 * hk)) continue;
-        const enHuella = R() < 0.75, s0 = enHuella ? (R() < 0.5 ? -1 : 1) * (0.78 + (R() - 0.5) * 0.3) : (R() * 2 - 1) * 2.2;
+        const enHuella = R() < 0.75, s0 = enHuella ? (R() < 0.5 ? -1 : 1) * (0.78 + (R() - 0.5) * 0.3) : (R() * 2 - 1) * 2.2 * kS;
         // 13/12 (Lucas: "pozos aleatorios, diferentes largos, cortos"): tamaño y alargamiento con colas largas (muchos chicos, algunos
         // grandes y alargados a lo largo de la huella) y a veces un grupo de 2–3 pozos seguidos.
         const pz = (d, s) => P.push({ d, s, r: 0.22 + 1.05 * R() ** 2.2 + 0.25 * hk, el: 1 + 2.6 * R() ** 2, dep: 0.04 + R() * 0.08 + 0.03 * hk, rot: (R() - 0.5) * 0.6 });
         const d0 = dd + R() * 6; pz(d0, s0); if (R() < 0.22) { const ng = 1 + (R() < 0.4 ? 1 : 0); for (let g = 0; g < ng; g++) pz(d0 + (g + 1) * (0.9 + R() * 2.2), s0 + (R() - 0.5) * 0.35); } }
-      P.sort((a, b) => a.d - b.d); this.POZOS = P; } // ordenados por d (búsqueda binaria en el relieve; los grupos pueden pasar al siguiente paso)
+      // PHASE41 (proyectos nuevos): medidas que la malla puede mostrar y una pared que se puede pasar. Con r 0,22 m el pozo caía entre dos filas (un pico);
+      // con 12 cm de hondo la pared pasaba de 40°; y r · el llegaba a 5 m (una zanja). Mismo sorteo: cambian el tamaño y la forma, no el lugar.
+      if (relieveV2()) for (const p of P) { p.r = Math.max(0.3, Math.min(0.85, p.r)); p.el = Math.max(1, Math.min(p.el, 1.6 / p.r)); p.dep = Math.min(p.dep, 0.02 + 0.2 * p.r); p.v2 = Math.round(p.d * 1000) % 997 + 1; }
+      P.sort((a, b) => a.d - b.d); this.POZOS = P; this.POZLARGO = P.reduce((m, p) => Math.max(m, p.r * p.el * (p.v2 ? 1.28 : 1)), 0); } // ordenados por d (búsqueda binaria en el relieve; los grupos pueden pasar al siguiente paso)
     return this;
   },
   // desgaste: intensidad general, tránsito y semilla (la misma semilla da exactamente las mismas irregularidades)
@@ -6047,6 +6150,9 @@ const RELIEF = {
         if (Z.some(z => d0 < z.d1 + 40 && d0 + L > z.d0 - 40)) continue; Z.push({ d0, d1: d0 + L }); i++; } Z.sort((a, b) => a.d0 - b.d0); }
     return (this.SZ = { Z, onda: (C && +C.onda_m) || 1.5, amp: ((C && +C.amplitud_m) || 0.012) * I, ramp: (C && +C.rampa_m) || 6 }); },
   serr(d) { const S2 = this.serrZonas(); for (const z of S2.Z) if (d > z.d0 && d < z.d1) { const r = Math.min(1, (d - z.d0) / S2.ramp, (z.d1 - d) / S2.ramp); return { w: r * r * (3 - 2 * r), onda: S2.onda, amp: S2.amp }; } return 0; },
+  // UX M4: medidas del serrucho de frenada en d (las de la cuenta de at): amplitud con BZ = 1 y separación entre crestas
+  serrFrenada(d, corrug) { const k = PHYSG.k('serrucho'), v = (f, x) => PHYSG.v('serrucho', f, x), Tr = this.T ?? 1, sd = (this.SD ?? 1) * 7.31, wear = (this.W ?? 1) * (0.55 + 0.45 * vn2(d / 160, 3.3, 120 + sd)) * (0.8 + 0.4 * Tr);
+    return { amp: v('amplitud_m', 0.011) * wear * Tr * corrug * k, onda: v('onda_min_m', 1.6) + v('onda_extra_m', 0.4) * vn2(d / 50, 7.7, 125 + sd) }; },
   // desnivel (m) del piso en (d, s): c = { hum, hollow, forest, K, G, BZ } del núcleo (curvatura, pendiente, frenada/aceleración)
   at(d, s, hw, c) {
     const A = this.A ?? 1; if (!A) return 0;
@@ -6054,11 +6160,11 @@ const RELIEF = {
     // La forma y el lugar de huellas, lomo y cordones salen de la máscara V3 (RGMASK): la misma que se pinta en la tira.
     const Q = PHYSG, K_ = k => Q.k(k), v = (k, f, def) => Q.v(k, f, def);
     const Wr = this.W ?? 1, Tr = this.T ?? 1, sd = (this.SD ?? 1) * 7.31, H = (x, y, k) => hashUm(x, y, k + sd), N = (x, y, k) => vn2(x, y, k + sd), Nm = (x, y, k) => vn2m(x, y, k + sd); // M8-C5: hashUm/vn2m = con memoria (mismos valores); Nm solo en los ruidos que dependen de d
-    const w = Math.max(c.hum, c.hollow * 0.8), K = c.K || 0, G = Math.abs(c.G || 0), BZ = c.BZ || 0, a = Math.abs(s), g = geoMix(c); // g: cuánto de cada irregularidad lleva este material
+    const w = Math.max(c.hum, c.hollow * 0.8), K = c.K || 0, G = Math.abs(c.G || 0), BZ = (c.BZs !== undefined ? c.BZs : c.BZ) || 0 /* UX M4: sin las frenadas editadas; acá BZ solo lo usa el serrucho */, a = Math.abs(s), g = geoMix(c); // g: cuánto de cada irregularidad lleva este material
     const m = RGMASK.at(d, s, hw, true, true /* M8-C5: sin el pasto (no se lee acá): misma cuenta del resto */), tw = m.tc;
     const fpv = m.fp != null ? m.fp : 0, FQ = kk => RGMASK.floorParam(kk, fpv); // Etapa 5: relieve según el tipo de piso (pedregoso más irregular; ripio más liso y amontonado en lomo y bordes)
     const wear = Wr * (0.55 + 0.45 * Nm(d / 160, 3.3, 120)) * (0.8 + 0.4 * Tr);                    // el desgaste cambia a lo largo (sectores más o menos castigados)
-    let z = 0, k;
+    let z = 0, k, zPz = 0;
     if ((k = K_('ondulacion_general'))) z += (N(d / v('ondulacion_general', 'largo_m', 7), s / v('ondulacion_general', 'ancho_m', 2.2), 91) - 0.5) * (v('ondulacion_general', 'amplitud_seco_m', 0.02) + v('ondulacion_general', 'amplitud_humedo_extra_m', 0.03) * w) * g.ondul * k;
     if ((k = K_('ondulacion_longitudinal'))) z += (Nm(d / v('ondulacion_longitudinal', 'largo_m', 23), 0.7, 121) - 0.5) * v('ondulacion_longitudinal', 'amplitud_m', 0.03) * wear * g.ondul * k;
     // huellas de las ruedas hundidas y lomo central más alto (más en curvas, subidas y con camiones), con la forma de la máscara
@@ -6106,9 +6212,10 @@ const RELIEF = {
         const pd = k2 * CL + H(k2, 9, 142) * CL, ps = (H(k2, 9, 143) * 2 - 1) * hw * 0.6, L2 = 0.5 + 1.5 * H(k2, 9, 144), W2 = 0.4 + 0.8 * H(k2, 9, 145), e2 = Math.max(Math.abs(d - pd) - L2, Math.abs(s - ps) - W2);
         if (e2 < 0.1) z += (H(k2, 9, 146) < 0.6 ? 1 : -1) * (0.003 + 0.005 * H(k2, 9, 147)) * Math.min(1, (0.1 - e2) / 0.1) * g.patch; } }
     // pozos visibles (lista de env): cuenco suave (sin bordes verticales), con la textura oscura encima
-    if (this.POZOS && this.POZOS.length) { const P = this.POZOS; let lo = 0, hi = P.length; while (lo < hi) { const m2 = (lo + hi) >> 1; if (P[m2].d < d - 2) lo = m2 + 1; else hi = m2; }
-      for (let j = lo; j < P.length && P[j].d < d + 2; j++) { const p = P[j], ss = Math.max(-hw + 0.4, Math.min(hw - 0.4, p.s)), x2 = ((d - p.d) / (p.r * p.el)) ** 2 + ((s - ss) / p.r) ** 2;
+    if (this.POZOS && this.POZOS.length) { const P = this.POZOS; let lo = 0, hi = P.length; const LM = Math.max(2, this.POZLARGO || 0); /* PHASE41: con ±2 m fijos, un pozo de más de 4 m quedaba cortado por una pared vertical de hasta 15 cm */ while (lo < hi) { const m2 = (lo + hi) >> 1; if (P[m2].d < d - LM) lo = m2 + 1; else hi = m2; }
+      for (let j = lo; j < P.length && P[j].d < d + LM; j++) { const p = P[j]; if (p.v2) { const h = pozoZ(p, d, s, hw); z -= h; zPz += h; continue; } const ss = Math.max(-hw + 0.4, Math.min(hw - 0.4, p.s)), x2 = ((d - p.d) / (p.r * p.el)) ** 2 + ((s - ss) / p.r) ** 2;
         if (x2 < 1) z -= p.dep * 0.5 * (1 + Math.cos(Math.PI * Math.sqrt(x2))); } }
+    if (typeof CHARCOS !== 'undefined' && CHARCOS.L.length) { const h = CHARCOS.z(d, s, hw); if (h > zPz * A) z -= h / A - zPz; } // PHASE41-B: hueco de un charco a mano; sobre un pozo, el más hondo de los dos
     return z * A * Math.min(1, (hw - a) / 0.5);
   },
   twAt(d, hw) { return RGMASK.at(d, 0, hw).tc; }, // centro de la huella (m desde el eje): el de la máscara V3
@@ -6209,9 +6316,12 @@ const PHOTOMAT = {
     const P = this.st.p;
     M.forEach((m, i) => { m.scale = 5; const r = abSynth(m, P, 1000 + i * 77); m.tex = 'ab_' + m.id.slice(3); TEX[m.tex] = r.c; TEX[m.tex + '_lo'] = r.lo; m.height = r.h; NMAP[m.tex] = normalFromCanvas(r.h, 3.2); m.texLo = m.tex + '_lo'; });
     this.mats = M.filter(m => !m.verge); this.all = M; this.dirty = false;
-    if (this.verge && TEX.grass) { const g0 = TEX.grass, c = this.verge.dry && this.verge.green ? mixCol(this.verge.dry, this.verge.green, this.verge.share ?? 0.5) : (this.verge.dry || this.verge.green); TEX.grass = tint(g0, `rgb(${c.join(',')})`, 0.3); TEX.verge = makeVergeTex(); TEX.grass = g0; }
+    this.banquina();
     return M;
   },
+  // borde pasto–ripio con el color de las fotos. UX M3 (paso 0): aparte, porque abrir un proyecto lo vuelve a armar sin teñir y solo la PRIMERA
+  // generación de la página pasaba por build(): la segunda salía con otro borde
+  banquina() { if (this.verge && TEX.grass) { const g0 = TEX.grass, c = this.verge.dry && this.verge.green ? mixCol(this.verge.dry, this.verge.green, this.verge.share ?? 0.5) : (this.verge.dry || this.verge.green); TEX.grass = tint(g0, `rgb(${c.join(',')})`, 0.3); TEX.verge = makeVergeTex(); TEX.grass = g0; } },
   active(B, res) {
     const mode = ($('#photoMat') && $('#photoMat').value) || 'auto';
     const C = res.C[res.C.length >> 1], [la, lo] = B.P.inv(C[0], C[1]), near = Math.hypot((la - this.CENTER[0]) * 111320, (lo - this.CENTER[1]) * 111320 * Math.cos(la * D2R)) < this.RADIUS;
@@ -6305,7 +6415,7 @@ const PHOTOMAT = {
     return { a: i1, b: i2, pb: i2 < 0 ? 0 : v2 / (v1 + v2) }; },
   prepare(B, res) {
     this.on = this.active(B, res); if (!this.on) return false;
-    if (this.dirty || !this.mats.length) this.build();
+    if (this.dirty || !this.mats.length) this.build(); else this.banquina();
     this.distribute(res.total); return true;
   },
 };
@@ -6437,6 +6547,9 @@ async function regenRoadTextures(range) {
 // el grano y las piedras los ponen 4 capas fotográficas tileadas compartidas
 // (512×4096, 8 celdas) con mult=10 → ~1 m por celda. La máscara RGBA por tramo
 // decide la mezcla. Esto iguala el piso de RBR 7006 y deja al shader AC hacer el detalle.
+// altura de la calcomanía de un pozo en (dl, sl): la de la malla, sin lo lateral. La usan la generación y la edición en vivo (edPozosLateral)
+function pozoAltura(res, i, dl, sl) { let k = i; while (k > 0 && res.dist[k] > dl) k--; while (k < res.n - 2 && res.dist[k + 1] <= dl) k++;
+  return res.meshH(dl, k + Math.max(0, Math.min(1, (dl - res.dist[k]) / ((res.dist[k + 1] - res.dist[k]) || 2))), sl, true); }
 const STRIP_LEN = 80, STRIP_W = 128, STRIP_H = 1024, MASK_W = 128, MASK_H = 512;
 const ROAD_TILE_MULT = 10, ROAD_TILE_FLOOR = 12, ROAD_MACRO_GAIN = 0.88;
 // V6 fix: el detalle tiene que ser un atlas de 8 celdas (512×4096) para que
@@ -6529,14 +6642,14 @@ const M8C_PINT = (() => {
     return JSON.stringify([k, HW, total, STRIP_W, STRIP_H, MASK_W, MASK_H, RGMASK.versionBandas(), V10.seed(), RGLIB.cfg, (SURF.GRAVEL && SURF.GRAVEL.col) || null,
       RGL ? ['W', 'E', 'T', 'L', 'S', 'B', 'V'].map(q => idOf(RGL[q])).concat([RGL.hasE ? 1 : 0]) : 0, idOf(PHYS), geo, sel('relief'), sel('pozos'), sel('wearSeed'), sel('wear'), sel('traffic'),
       typeof RELIEF !== 'undefined' ? [RELIEF.A, RELIEF.W, RELIEF.T, RELIEF.SD, RELIEF.total, idOf(RELIEF.POZOS)] /* SZ (zonas de serrucho) sale de total y PHYS, que ya están */ : 0,
-      typeof CURVAS !== 'undefined' ? [CURVAS.H, idOf(CURVAS.HB) && CURVAS.HB ? CURVAS.HB.length : 0] : 0, typeof RODADAS !== 'undefined' && RODADAS.current ? 1 : 0]);
+      typeof CURVAS !== 'undefined' ? [CURVAS.H, idOf(CURVAS.HB) && CURVAS.HB ? CURVAS.HB.length : 0] : 0, typeof RODADAS !== 'undefined' && RODADAS.current ? 1 : 0].concat(typeof CHARCOS === 'undefined' ? [] : CHARCOS.L.filter(p => p.d > k * STRIP_LEN - 5 && p.d < (k + 1) * STRIP_LEN + 5).map(p => [p.d, p.s, p.r, p.dep])));
   }
   // firma de una fila del relieve del camino (RELIEF.at en d con el contexto c del núcleo): máscara V3 en d, contexto, banco de curva,
   // rodadas y huellones del barro. Lo global va en reliefVer. Devuelve [h1, h2].
   const RF = new Uint32Array(2);
   function reliefFirma(d, c, dist, W) { H.ini(); H.n(d); H.arr(RGMASK.firmaBandas(d));
-    if (c) { H.s(c.key ? c.key.a + '|' + c.key.b : ''); for (const q of [c.key ? c.key.t : 0, c.hum, c.hollow, c.forest, c.K, c.G, c.BZ, c.vis ? 1 : 0]) H.n(q); } else H.n(-7);
-    H.n(typeof CURVAS !== 'undefined' && CURVAS.HB ? CURVAS.HB[Math.max(0, Math.round(d))] : -1); rodadas({ dist, W }, d); H.fin(RF, 0); return RF; }
+    if (c) { H.s(c.key ? c.key.a + '|' + c.key.b : ''); for (const q of [c.key ? c.key.t : 0, c.hum, c.hollow, c.forest, c.K, c.G, c.BZ, c.vis ? 1 : 0]) H.n(q); if (c.BZs !== undefined) { H.n(-77); H.n(c.BZs); } /* UX M4 */ } else H.n(-7);
+    H.n(typeof CURVAS !== 'undefined' && CURVAS.HB ? CURVAS.HB[Math.max(0, Math.round(d))] : -1); rodadas({ dist, W }, d); if (typeof CHARCOS !== 'undefined' && CHARCOS.L.length) CHARCOS.firma(d, H); H.fin(RF, 0); return RF; }
   function reliefVer() { const geo = typeof document !== 'undefined' ? [...document.querySelectorAll('input[id^="geo_"]')].map(e => e.checked ? 1 : 0).join('') : '';
     return JSON.stringify([typeof RELIEF !== 'undefined' ? [RELIEF.A, RELIEF.W, RELIEF.T, RELIEF.SD, RELIEF.total, idOf(RELIEF.POZOS)] /* SZ (zonas de serrucho) sale de total y PHYS, que ya están */ : 0, RGMASK.versionBandas(), geo, idOf(PHYS), typeof PHYS !== 'undefined' ? JSON.stringify(PHYS) : '',
       typeof CURVAS !== 'undefined' ? [CURVAS.H, CURVAS.HB ? CURVAS.HB.length : -1] : 0, typeof RODADAS !== 'undefined' && RODADAS.current ? [RODADAS.current.n, RODADAS.current.step, RODADAS.current.passes.length] : 0, typeof rodadasCfg === 'function' ? JSON.stringify(rodadasCfg()) : '']); }
@@ -6577,7 +6690,7 @@ async function buildRoadStrips(B, res, o = {}, opt = {}) {
     const rowBase = d => { const fy = Math.max(0, Math.min(GN - 1.001, (d - d0) / 0.1)), j = Math.floor(fy); F.n(d); F.n(at(d).hw); F.n(gsig[2 * j]); F.n(gsig[2 * j + 1]); F.n(gsig[2 * j + 2]); F.n(gsig[2 * j + 3]); F.arr(RGMASK.firmaBandas(d)); };
     for (let py = 0; py < STRIP_H; py++) { const d = Math.min(total, d0 + (1 - (py + 0.5) / STRIP_H) * STRIP_LEN); F.ini(); F.n(d); if (RGL) rowBase(d); F.fin(sigC, py); }
     for (let my = 0; my < MASK_H; my++) { const d = Math.min(total, d0 + (1 - (my + 0.5) / MASK_H) * STRIP_LEN); F.ini(); rowBase(d);
-      const c = r.ctxAt ? r.ctxAt(d) : null; if (c) { F.s(c.key ? c.key.a + '|' + c.key.b : ''); for (const q of [c.key ? c.key.t : 0, c.hum, c.hollow, c.forest, c.K, c.G, c.BZ]) F.n(q); } else F.n(-7);
+      const c = r.ctxAt ? r.ctxAt(d) : null; if (c) { F.s(c.key ? c.key.a + '|' + c.key.b : ''); for (const q of [c.key ? c.key.t : 0, c.hum, c.hollow, c.forest, c.K, c.G, c.BZ]) F.n(q); if (c.BZs !== undefined) { F.n(-77); F.n(c.BZs); } /* UX M4 */ } else F.n(-7);
       F.n(typeof CURVAS !== 'undefined' && CURVAS.HB ? CURVAS.HB[Math.max(0, Math.round(d))] : -1); M8C_PINT.rodadas(r, d); F.fin(sigM, my); }
     const glob = M8C_PINT.global(k, HW, total, RGL), prev = po && po.parcial && M8C_PINT.on ? cv.__m8c : null, mk0 = TEX['mk_' + strips[k].name];
     const usable = !!(prev && prev.glob === glob && mk0 && mk0.__raw && mk0.__raw.length === MASK_W * MASK_H * 4 && cv.width === STRIP_W && cv.height === STRIP_H);
@@ -6844,7 +6957,7 @@ async function rebuildGen(keepCam) {
       if (AC && Array.isArray(AC.valor)) { const near = AC.valor.map(c => ({ c, d: proj(c.lat, c.lon) })).filter(q => q.d != null);
         if (near.length) { start = AC.inicio || start; for (const q of near) pts.push({ d: q.d, from: q.c.desde, to: q.c.hasta, len: q.c.transicion_m, irr: q.c.irregularidad }); } }
       const ed = S.edits.filter(e => e.kind === 'floor').map(e => ({ d0: e.d0, d1: e.d1, type: e.type, len: e.len, irr: e.irr }));
-      RGMASK.setFloors(start, pts, ed); S.floorAuto = { start, pts }; S.floorSig = JSON.stringify(ed); S.floorEd = ed; S.bankEd = S.edits.filter(e => e.kind === 'bank').map(e => ({ ...e })); S.bankSig = JSON.stringify(S.bankEd); S.floorTotal = cum[cum.length - 1]; setTimeout(() => floorInfo(false), 0);
+      RGMASK.angosto = caminoV2(); /* UX M9-B: antes de armar nada que lea la máscara */ RGMASK.setFloors(start, pts, ed); S.floorAuto = { start, pts }; S.floorSig = JSON.stringify(ed); S.floorEd = ed; S.bankEd = S.edits.filter(e => e.kind === 'bank').map(e => ({ ...e })); S.bankSig = JSON.stringify(S.bankEd); S.floorTotal = cum[cum.length - 1]; setTimeout(() => floorInfo(false), 0);
       if (pts.length || ed.length) log(`Tipos de piso: ${start} desde el inicio${pts.map(p => `, ${p.to} desde ${(p.d / 1000).toFixed(2)} km (transición ${p.len} m)`).join('')}${ed.length ? ` · ${ed.length} tramo(s) editado(s)` : ''}.`); }
     { const tt = rPts.reduce((a, p, i) => i ? a + Math.hypot(p[0] - rPts[i - 1][0], p[1] - rPts[i - 1][1]) : 0, 0); RELIEF.env(tt); RELIEF.A = RELIEF.amp(); RELIEF.setWear(); }
     SIDECAT.on = SIDECAT.active(); if (SIDECAT.on) { SIDECAT.build(); SIDECAT.prepAlt(B, rPts); }
@@ -6870,7 +6983,7 @@ async function rebuildGen(keepCam) {
       } }
     const FIS_GEN = fisAplicar(); // M3-FIS: agarre/resistencia de barro, charcos y hielo + profundidad del barro (malla)
     const routeArgs = { lat0: B.lat0, barroProf: FIS_GEN.prof, barroRampa: 8, ...(S.ladosIndep ? { ladosIndep: true } : {}) /* UX M2 */, ...(typeof HUE !== 'undefined' ? { barroDeepK: d => HUE.barroK(HUE.efectivo(S.huellones), d) /* M3-HUE: intensidad del barro (editor de huellones): sin huellas no hay barro profundo */ } : {}), ...(S.patronesV2 !== false ? { semillaPatrones: (bordeSeed() >>> 0) || 1 } : {}), /* 13/12 CLI-04 (hemisferio) y PROC-02/04 (solo proyectos nuevos) */ semillaBordes: bordeSeed(), rodadas: rodadasCfg(), parches: parchesCfg(), hielo: hieloCfg(), ditchTypeAt: (d, sd) => { const e = SEGC_AT(d, sd, 'forma'); return e ? e.forma : null; }, ditchFloorAt: (d, sd) => PISO_AT(d, sd), bankAt: (d, s, hw) => { const m = RGMASK.at(d, s, hw); return m.bank || 0; }, ditchBotMat: 'ditchbot', ditchWallMat: 'ditchwall', onCurv: (K, dist, step, closed, total) => CURVAS.build(K, dist, step, closed, total), bandClass: (d, s, hw) => CURVAS.bandClass(d, s, hw), ...(R5V ? {} : { bandClassFirma: d => RGMASK.firmaBandas(d), bandClassVer: () => 'cls1|' + RGMASK.versionBandas() }) /* ESTABILIDAD-LARGOS: caché de franjas del núcleo para el editor (CURVAS.bandClass solo lee RGMASK.at); no en la generación por sector de M5 (un proceso por sector, sin editor) */, cun5: PHYSG.on('cunetas_v5') ? PHYSG.ent('cunetas_v5') : null, sbExactV: EXPORT_MATERIAL_MODE === 'photo', suavizado: ($('#suavizado') && $('#suavizado').value !== '' ? Math.max(0, Math.min(100, +$('#suavizado').value)) : 60) / 100 /* test187: suavizado general de las cunetas y taludes (0 = aristas, 100 = muy redondeado) */, sideVis: PHYSG.on('bordes_rio_grande') /* test183: banda pintada única (sin franjas con corte) también fuera del preset */, bordes: PHYSG.on('bordes_rio_grande') && (typeof PRESETS === 'undefined' || PRESETS.cur === 'ripio_rio_grande') ? { ...PHYSG.ent('bordes_rio_grande'), seed: (typeof RELIEF !== 'undefined' && RELIEF.SD) || 1, forzar: (typeof $ !== 'undefined' && $('#cunVar') && $('#cunVar').value !== 'auto') ? $('#cunVar').value : null } : null, tal: PHYSG.on('taludes') ? { ...PHYSG.ent('taludes'), k: PHYSG.k('taludes'), fp: d => RGMASK.FL.pBase(d).w } : null, bareAt: S.autoW ? S.autoW.bare : null, clearAt: S.autoW ? S.autoW.clear : null, roadH, raise, bridge: BRs.length ? (x, y) => BRs.some(b => Math.hypot(x - b.p[0], y - b.p[1]) < b.half) : null, pts: rPts, closed: B.closed, width: o.width, hSmooth: o.hSmooth, ...altPerfilArgs(B) /* M3-ALT fase D: solo con «Según la fuente» */, ...altTerrenoArgs(B) /* M3-ALT-C: solo con «Adaptar el terreno al camino» */, height: B.height, lines: o.lines, ditch: o.ditch, terrRes: o.res, shoulder: Math.min(3.5, o.res * 1.5 + 1),
-      humAt: RELIEF.humAt, forestAt: RELIEF.forestAt, bankMat: TEX.bank && PACK.on ? 'bank' : null, bankLen: 5, sideMatAt: SIDECAT.on ? (d, sd) => SIDECAT.typeAt(d, sd) : null, sideLumpAt: SIDECAT.on ? (d, sd, e) => SIDECAT.lumpAt(d, sd, e) : null, reliefAt: RELIEF.A ? (d, s, hw, c) => RELIEF.at(d, s, hw, c) : null, ...(RELIEF.A && !R5V ? { reliefFirma: M8C_PINT.reliefFirma, reliefVer: M8C_PINT.reliefVer, reliefVerificar: !!M8C_PINT.verificar } : {}) /* M8-C: caché exacta del relieve por fila en el editor (ver core.js addRelief) */, roadCols: PHYSG.cols(), ditchP: { k: PHYSG.k('cunetas'), bmin: PHYSG.v('cunetas', 'profundidad_bosque_min_m', 0.38), bext: PHYSG.v('cunetas', 'profundidad_bosque_extra_m', 0.22), cmin: PHYSG.v('cunetas', 'profundidad_campo_min_m', 0.16), cext: PHYSG.v('cunetas', 'profundidad_campo_extra_m', 0.12) }, stones: RELIEF.A && $('#stones') ? +$('#stones').value : (RELIEF.A ? 1 : 0), stonesVis: LARGO.stones /* tramo largo: solo gravilla visual */, accesses: ACCS, procAccess: !$('#access') || $('#access').checked, ...(S.arq === 2 ? { arq: 2, alTotal: t => { RUTS.totalArq2 = t; } /* M8-C5: largo de esta cuenta para los huellones automáticos */ } : {}) /* M8-C2: proyectos nuevos */ };
+      humAt: RELIEF.humAt, forestAt: RELIEF.forestAt, bankMat: TEX.bank && PACK.on ? 'bank' : null, bankLen: 5, sideMatAt: SIDECAT.on ? (d, sd) => SIDECAT.typeAt(d, sd) : null, sideLumpAt: SIDECAT.on ? (d, sd, e) => SIDECAT.lumpAt(d, sd, e) : null, reliefAt: RELIEF.A ? (d, s, hw, c) => RELIEF.at(d, s, hw, c) : null, ...(relieveV2() ? { relieve2: true, filasRelieve } : {}) /* PHASE41 */, ...(typeof CHARCOS !== 'undefined' && CHARCOS.on() && RELIEF.A ? { charcosGeo: r => CHARCOS.geo(r), charcosResolver: r => CHARCOS.resolver(r) } : {}) /* PHASE41-B */, ...(RELIEF.A && !R5V ? { reliefFirma: M8C_PINT.reliefFirma, reliefVer: M8C_PINT.reliefVer, reliefVerificar: !!M8C_PINT.verificar } : {}) /* M8-C: caché exacta del relieve por fila en el editor (ver core.js addRelief) */, roadCols: PHYSG.cols(), ditchP: { k: PHYSG.k('cunetas'), bmin: PHYSG.v('cunetas', 'profundidad_bosque_min_m', 0.38), bext: PHYSG.v('cunetas', 'profundidad_bosque_extra_m', 0.22), cmin: PHYSG.v('cunetas', 'profundidad_campo_min_m', 0.16), cext: PHYSG.v('cunetas', 'profundidad_campo_extra_m', 0.12) }, stones: RELIEF.A && $('#stones') ? +$('#stones').value : (RELIEF.A ? 1 : 0), stonesVis: LARGO.stones /* tramo largo: solo gravilla visual */, accesses: ACCS, procAccess: !$('#access') || $('#access').checked, ...(S.arq === 2 ? { arq: 2, alTotal: t => { RUTS.totalArq2 = t; } /* M8-C5: largo de esta cuenta para los huellones automáticos */ } : {}) /* M8-C2: proyectos nuevos */ };
     S.live = { /* M8-C2 */ ed2: JSON.stringify(S.edits), routeArgs, cache: { keyFn: () => JSON.stringify(S.edits.filter(e => e.kind === 'shape' || e.kind === 'segc' || e.kind === 'piso')) }, sideArgs: null, sideSegs: [], ...(typeof edRutSig === 'function' ? { rutSig: edRutSig(S.edits) } : {}) /* M3-HUE: huellones con que se generó (para rehacer la malla en vivo si cambian) */, ...(typeof edSecSig === 'function' ? { secSig: edSecSig(S.edits) } : {}), ...(typeof edLatSig === 'function' ? { latSig: edLatSig(S.edits) } : {}) /* UX M2 */ /* M8-C: secciones con que se generó (sin esto la 1.ª edición daba por cambiadas TODAS las cunetas/secciones del proyecto y repintaba sus bandas: 50 en 4 km) */ };
     // M5-I7: con la ventana, cada vez que el camino cede el hilo se recortan las mallas que ya están terminadas (costados, calcos,
     // cunetas…): no se juntan las de todo el recorrido. Quedan enteras hasta después las que todavía se usan completas: las piedras
@@ -6967,7 +7080,8 @@ async function rebuildGen(keepCam) {
   }
   const CARVE = B.mode === 'route' && S.water && S.water.ww.length ? makeCarve(S.water.ww) : null;
   if (CARVE) log(`Ríos y arroyos: ${S.water.ww.length} tramos de agua en la zona${S.crossings.length ? ` · el camino cruza ${S.crossings.filter(b => b.bridge).length} puente(s) y ${S.crossings.filter(b => !b.bridge).length} alcantarilla(s)` : ''}.`);
-  const terOpts = { ...(S.ladosIndep ? { ladosIndep: true } : {}), /* UX M2 */
+  if (B.mode === 'route' && S.pincelTerreno) pincelRevisar(B, res); // UX M3: avisa si el trazado o la elevación cambiaron debajo de lo editado
+  const terOpts = { ...(S.ladosIndep ? { ladosIndep: true } : {}), /* UX M2 */ ...(B.mode === 'route' && S.pincelTerreno ? pincelTerOpts(B) : {}), /* UX M3 */
     lakes: B.mode === 'route' ? obLakes(B) : null,
     paisaje: B.mode === 'route' ? paisajeCfg() : null, carve: CARVE, edgeFix: o.edgeFix && B.mode === 'route', bbox: B.bbox, res: o.res, margin: B.mode === 'route' ? o.margin : Infinity, segMargin, segs: res.segs, height: B.height, heightS: B.heightS,
     flat: o.res * 1.5, blend: Math.max(12, o.res * 3), depth: 0.15,
@@ -6981,7 +7095,7 @@ async function rebuildGen(keepCam) {
     },
   };
   const ter = await Core.buildTerrain(terOpts, p => { memGenPaso('terreno'); $('#prog').textContent = `Terreno ${(p * 100).toFixed(0)}%`; }); memGenCheck('terreno');
-  if (B.mode === 'route') S.live.terOpts = terOpts; else S.live = null;
+  if (B.mode === 'route') S.live.terOpts = terOpts; else S.live = null; if (terOpts.pincel) pincelAfuera(B, ter); // UX M3
   meshes.push(...ter.meshes);
   // texturas del terreno: solo materiales internos, mezclados según suelo, pendiente, altura y cercanía a ríos
   S.imgStats = null;
@@ -7009,7 +7123,7 @@ async function rebuildGen(keepCam) {
   let rk = null;
   if (B.mode === 'route' && o.rocks > 0) {
     const r = res;
-    rk = Core.buildRocks({
+    rk = Core.buildRocks({ ...(relieveV2() ? { relieve2: true, sueloVis: obSueloVisible(Core.terrainHeightFn(ter, B.bbox, o.res), meshes) } : {}), // PHASE41
       r, ter, bbox: B.bbox, res: o.res, wallCounter,
       cordonPiedras: +(($('#cordon_piedras') || {}).value || 1.2),
       cordonPiedrasAt: (d, sd) => SEGC_PIED(d, sd), // test56: morro por tramo (tierra sola / con piedras / al azar)
@@ -7046,11 +7160,14 @@ async function rebuildGen(keepCam) {
     // todos: la densidad cercana no cambia). «auto» en tramos largos: el mismo factor (antes multiplicaba la densidad recortada).
     const tuftCap = Math.round(260000 * Math.max(1, LARGO.km * LARGO.tuft / 3));
     const TSLOT = { side_c: [2, 5, 7, 4] }, ALL8 = [0, 1, 2, 3, 4, 5, 6, 7];
+    // PHASE41: adentro de una horquilla el talud de un tramo pisa el del otro y la mata quedaba a la altura del que no se ve (hasta 2 m en el aire, medido en el
+    // KN5). Todos los proyectos: baja la que flota más de 8 cm; en los nuevos, todas apoyan en el suelo que se ve.
+    const VM = typeof obSueloVisible === 'function' ? obSueloVisible(hT, meshes) : null, apoya = A => { if (!A || !VM) return A; const hv = VM(A.x, A.y); return hv != null && isFinite(hv) && (relieveV2() || A.h - hv > 0.08) ? Object.assign({}, A, { h: hv }) : A; };
     const MC = matasCostado(res, {
-      at: (i, sd, d, e) => { const A = res.taludAt ? res.taludAt(d, e, sd) : null;
+      at: (i, sd, d, e) => apoya((() => { const A = res.taludAt ? res.taludAt(d, e, sd) : null;
         if (A) { if (A.zona === 'campo') { const t = hT(A.x, A.y); if (t != null && t > A.h) return Object.assign({}, A, { h: t }); } return A; }
         const k = Math.max(0, Math.min(res.n - 1, i)), lat = sd * (res.W[k] / 2 + e), nx = -res.T[k][1], ny = res.T[k][0], a = d - res.dist[k], x = res.C[k][0] + nx * lat + res.T[k][0] * a, y = res.C[k][1] + ny * lat + res.T[k][1] * a, h = sideH(k, sd, e, x, y);
-        return h == null ? null : { x, y, h, zona: null, sobreCanal: null, eCresta: null }; },
+        return h == null ? null : { x, y, h, zona: null, sobreCanal: null, eCresta: null }; })()),
       tipo: (d, sd) => { const key = SIDECAT.typeAt(d, sd); return { key, tuft: SIDECAT.TYPES[key].tuft, slots: TSLOT[key] || ALL8 }; },
       seg: SEG_AT, salta: (i, sd, d) => (res.accessPts || []).some(a => Math.abs(a.d - d) < 8), pisada: SAL.length ? pisada : null,
       cuneta: (i, sd) => sd > 0 ? res.DL[i] : res.DR[i], f: LARGO.tuft, cap: tuftCap, tuftN: TUFT_N });
@@ -7059,7 +7176,7 @@ async function rebuildGen(keepCam) {
     // piedras chicas y medianas sueltas sobre la loma de la cuneta y el talud (solo visuales, el auto no choca)
     // LAT-B T6 (16/12/2026): piedras del costado redondeadas y semienterradas, en grupos al pie del talud y en el fondo de la cuneta, con la
     // textura de las piedras del ripio (antes: octaedros claros `boulder` sueltos = las «pirámides blancas» de c192.jpg). Ver Core.rocasCostado.
-    const rkR = Core.rocasCostado(res, { rocasAt: (i, sd) => SIDECAT.TYPES[SIDECAT.typeAt(res.dist[i], sd)].rocks, sueloAt: sideH, k: res.sideBands ? 0.9 : 1 }), rk = rkR.mesh, nr = rkR.n;
+    const rkR = Core.rocasCostado(res, { rocasAt: (i, sd) => SIDECAT.TYPES[SIDECAT.typeAt(res.dist[i], sd)].rocks, sueloAt: relieveV2() ? (V => (i, sd, e, x, y) => V(x, y))(obSueloVisible(hT, meshes)) /* PHASE41: el suelo que se ve en ese punto */ : sideH, k: res.sideBands ? 0.9 : 1 }), rk = rkR.mesh, nr = rkR.n;
     // test82 (Claude 2/12, Lucas: "ramas en las cunetas"): palitos secos tirados en el fondo y el labio de la cuneta.
     { const br = { name: 'OBJECTS_ramas', mat: TEX.trunk ? 'trunk' : 'boulder', v: [], uv: [], f: [] }; let nb = 0;
       for (let i = 0; i < res.n; i += 2) for (const sd of [1, -1]) { const P = res.SP && res.SP[i] && res.SP[i][sd > 0 ? 0 : 1]; if (!P || P.Dd <= 0.12) continue;
@@ -7073,17 +7190,21 @@ async function rebuildGen(keepCam) {
         [[0, 3, 5], [0, 5, 2], [2, 5, 4], [2, 4, 1], [1, 4, 3], [1, 3, 0]].forEach(([p, q, w]) => br.f.push([bb + p, bb + q, bb + w])); nb++; }
       if (nb) meshes.push(br); }
     // pozos (03/12): calcomanía oscura sobre cada hundimiento de RELIEF.POZOS (mismo lugar, misma forma)
-    if (RELIEF.POZOS && RELIEF.POZOS.length) { const pz = { name: 'OBJECTS_pozos', mat: 'fade_pozo', v: [], uv: [], f: [] }; const hmax = res.total;
+    // PHASE41: en proyectos nuevos no va. Era un parche con foto de piedras, borde recortado y altura calculada aparte (con otra humedad y sin la grilla de
+    // la malla): partes flotando y partes enterradas, los «manchones de piedras». El fondo oscuro ya lo pinta la tira del camino con el mismo relieve.
+    if (RELIEF.POZOS && RELIEF.POZOS.length && !relieveV2()) { const pz = { name: 'OBJECTS_pozos', mat: 'fade_pozo', v: [], uv: [], f: [] }, lat = []; const hmax = res.total;
       for (const p of RELIEF.POZOS) { if (p.d < 0 || p.d > hmax) continue; let i = Math.max(0, Math.min(res.n - 2, Math.round(p.d / 2))); while (i > 0 && res.dist[i] > p.d) i--; while (i < res.n - 2 && res.dist[i + 1] <= p.d) i++; if (/^(ROAD|WET|SNOW|ICE|POWDER)/.test(String(res.SURF && res.SURF[Math.min(res.SURF.length - 1, i)] || ''))) continue; /* test290: la calcomanía del pozo es de ripio: sobre asfalto, nieve o hielo se veía pegada */
         const hw = res.W[i] / 2, ss = Math.max(-hw + 0.4, Math.min(hw - 0.4, p.s)), tx = res.T[i][0], ty = res.T[i][1], nx = -ty, ny = tx, cx = res.C[i][0] + tx * (p.d - res.dist[i]) + nx * ss, cy = res.C[i][1] + ty * (p.d - res.dist[i]) + ny * ss;
-        const R2 = p.r * 1.12, ca = Math.cos(p.rot), sa = Math.sin(p.rot), b = pz.v.length, N = 10;
-        for (let a = 0; a <= N; a++) for (let c = 0; c <= N; c++) { const u = a / N * 2 - 1, v = c / N * 2 - 1, lu = u * R2 * p.el, lv = v * R2, du = lu * ca - lv * sa, dv2 = lu * sa + lv * ca;
+        const R2 = p.r * 1.12, ca = Math.cos(p.rot), sa = Math.sin(p.rot), b = pz.v.length, NA = Math.max(10, Math.min(40, Math.ceil(2 * R2 * p.el / 0.2))), N = Math.max(10, Math.ceil(2 * R2 / 0.1));
+        for (let a = 0; a <= NA; a++) for (let c = 0; c <= N; c++) { const u = a / NA * 2 - 1, v = c / N * 2 - 1, lu = u * R2 * p.el, lv = v * R2, du = lu * ca - lv * sa, dv2 = lu * sa + lv * ca;
           const x = cx + tx * du + nx * dv2, y = cy + ty * du + ny * dv2, sl = ss + dv2, dl = p.d + du; let h = res.surfH ? res.surfH(i, sl) : res.hs[i] + res.SL[i] * sl;
-          try { h += RELIEF.at(dl, sl, hw, { hum: 0.3, hollow: 0, forest: 0, K: res.K[i] || 0, G: 0, BZ: 0 }); } catch (e) { }
+          // PHASE41 (todos los proyectos): apoyada en la MALLA (antes RELIEF.at con humedad 0,3 fija y a mitad de camino entre filas: asomaba o se enterraba)
+          if (res.meshH) h = pozoAltura(res, i, dl, sl);
+          lat.push(dl, sl, i, h); // UX M4: altura sin lo lateral (edPozosLateral)
           if (res.lateral) h += res.lateral.z(dl, sl, hw, res.K[i], res.ejeMuerto(i)); // UX M2: apoyada en el lomo o el huellón de ese lado
-          pz.v.push([x, y, h + 0.012]); pz.uv.push([a / N, c / N]); }
-        for (let a = 0; a < N; a++) for (let c = 0; c < N; c++) { const q = b + a * (N + 1) + c; pz.f.push([q, q + N + 1, q + 1], [q + 1, q + N + 1, q + N + 2]); } }
-      if (pz.f.length) { meshes.push(pz); if (!TEX.fade_pozo) TEX.fade_pozo = fadeCanvas('fade_pozo'); } }
+          pz.v.push([x, y, h + 0.012]); pz.uv.push([a / NA, c / N]); }
+        for (let a = 0; a < NA; a++) for (let c = 0; c < N; c++) { const q = b + a * (N + 1) + c; pz.f.push([q, q + N + 1, q + 1], [q + 1, q + N + 1, q + N + 2]); } }
+      if (pz.f.length) { Object.defineProperty(pz, 'lat', { value: Float64Array.from(lat), enumerable: false }); meshes.push(pz); if (!TEX.fade_pozo) TEX.fade_pozo = fadeCanvas('fade_pozo'); } }
     // montículos de tierra y piedra a los costados (03/12, Lucas): restos de la motoniveladora, cada ~30 m de un lado u otro,
     // del lado de afuera de la cuneta (o del borde si no hay cuneta). Cúpula irregular apoyada en el terreno.
     // LAT-ITER2 (17/12/2026): en las capturas de lat_v1 en AC estos montículos eran las «piedras grandes blancas» de la vista superior y el
@@ -7198,7 +7319,11 @@ async function rebuildGen(keepCam) {
   if (typeof globalThis !== 'undefined') globalThis.AGUA_RES = res; // charcos a mano: se amoldan a la superficie real (camino, cuneta, talud)
   if (B.mode === 'route' && S.placed.length) { const pm = obMeshes(B, ter, meshes); meshes.push(...pm); log(`Objetos puestos a mano: ${obStats()}.`); }
   let charcos = null; if (B.mode === 'route' && typeof aguaMeshes === 'function') { try { const am = aguaMeshes(B, res); charcos = am.charcos || null; meshes.push(...am); } catch (e) { log('Agua: ' + e.message, 'warn'); }
-    if (typeof EFX_AGUA !== 'undefined' && typeof aguaGround === 'function') { const cm = EFX_AGUA.charcosAMano(meshes, aguaGround(res, () => NaN)); if (cm.length) charcos = (charcos || []).concat(cm); } } // M4: los charcos puestos a mano también salpican y se transforman (solo cambia extension/charcos.lua) // noche 07/12: charcos en cunetas, huellas y pozos; M3-FX P2: sus descriptores para el script de CSP
+    if (typeof EFX_AGUA !== 'undefined' && typeof aguaGround === 'function' && !aguaFisV2()) { const cm = EFX_AGUA.charcosAMano(meshes, aguaGround(res, () => NaN)); if (cm.length) charcos = (charcos || []).concat(cm); } } // M4: los charcos puestos a mano también salpican y se transforman (solo cambia extension/charcos.lua) // noche 07/12: charcos en cunetas, huellas y pozos; M3-FX P2: sus descriptores para el script de CSP
+  if (B.mode === 'route' && S.live && typeof CHARCOS !== 'undefined') S.live.charR = CHARCOS.tramos(res); // PHASE41-B: charcos a mano con que se hizo el piso
+  if (B.mode === 'route' && typeof aguaFisica === 'function' && aguaFisV2()) { try { // PHASE41-B: agarre y freno del agua en el fondo real (proyectos nuevos)
+    const { af, puntos } = aguaFondo(meshes, res, charcos); charcos = puntos;
+    if (af.length) log(`Física del agua: ${Math.round(af.st.m2.PUDDLE)} m² de charco y ${Math.round(af.st.m2.POOL)} m² de charco hondo (≥ 8 cm) sobre el fondo real; hondura máxima ${(af.st.hMax * 100).toFixed(0)} cm.`); } catch (e) { log('Física del agua: ' + e.message, 'warn'); } }
   if (B.mode === 'route' && res.zone) {
     // decode() puede quedar pendiente para siempre en algunos navegadores (p. ej. imagen ya
     // cargada desde caché): sin límite, la generación se cuelga en "Vegetación 40%" (reproducido
@@ -7212,14 +7337,16 @@ async function rebuildGen(keepCam) {
     meshes.push(...m7SenProps(res, SEN7, { suelo: SEN7.estilo === 'actual' ? null : m7SenSuelo(res, ter), wallCounter, sinReloj: cronoOn7 }));
     if (typeof m7cronoMallas === 'function') meshes.push(...m7cronoMallas(res, ter)); // M7-D: relojes editables (apagado: nada)
   }
+  const ARB5 = B.mode === 'route' && typeof arbGenerar === 'function' ? arbGenerar(B, o, res, ter, meshes, tr, rk && rk.bibInstancias) : null; // UX M5: los cambios hechos a mano a los árboles automáticos (sin cambios: nada)
   if (V7G) { const T = v7Pasada(meshes, null, V7G); log(`Generación por sector (ventana ${R5V.k < 0 ? 'principal' : 'sector ' + (R5V.k + 1)} de ${R5V.largo} m + halo de ${V7_HALO_M} m): camino, costados, terreno y objetos guardados ${Math.round(T.despues).toLocaleString()} de ${Math.round(T.antes).toLocaleString()} vértices.`); } // M5-I7
   const vcount = meshes.reduce((a, m) => a + m.v.length, 0), fcount = meshes.reduce((a, m) => a + m.f.length, 0);
   $('#prog').textContent = '';
-  S.result = { o, meshes, charcos, spawnList, outline, length, P: B.P, h0: B.h0, bbox: B.bbox, ter, info, res, lat0: B.lat0, lon0: B.lon0, mode: B.mode, closed: B.closed, genId: ++EXPORT.genSeq, ventana: B.mode === 'route' ? m5Ventana() : null /* M5-I5 */, bibInstancias: [].concat(rk && rk.bibInstancias ? rk.bibInstancias : [], tr && tr.bibInstancias ? tr.bibInstancias : []) }; // Tarea B: instancias para la fusión en el export (KN5 + RBR)
+  S.result = { o, meshes, charcos, fondoReal: typeof aguaFisV2 === 'function' && aguaFisV2(), spawnList, outline, length, P: B.P, h0: B.h0, bbox: B.bbox, ter, info, res, lat0: B.lat0, lon0: B.lon0, mode: B.mode, closed: B.closed, genId: ++EXPORT.genSeq, ventana: B.mode === 'route' ? m5Ventana() : null /* M5-I5 */, bibInstancias: ARB5 ? ARB5.bib : [].concat(rk && rk.bibInstancias ? rk.bibInstancias : [], tr && tr.bibInstancias ? tr.bibInstancias : []), ...(ARB5 && ARB5.bosque ? { bosque: ARB5.bosque } : {}) }; // Tarea B: instancias para la fusión en el export (KN5 + RBR)
   // ESTABILIDAD-LARGOS (integración 20/12): los cierres de esta generación que quedan en S.live (opciones del camino y del terreno)
   // comparten el contexto de rebuildGen, así que retenían el camino de la generación (res) y su lista de mallas aunque el editor ya
   // los hubiera reemplazado (+0,5–0,7 GB en la primera edición). Al reemplazarlos, el editor llama S.live.soltarGen(actual, mallas)
   // y el contexto pasa a apuntar a lo vigente: lo viejo queda libre.
+  if (S.arbolesEd && typeof arbRevisar === 'function') arbRevisar(); // UX M5: movidos que quedaron sobre el camino o una barrera
   if (B.mode === 'route' && S.live) S.live.soltarGen = (r, lista) => { res = r; meshes = lista; };
   // un checkpoint KN5 de una generación anterior ya no sirve: se descarta para liberar la RAM que ocupa
   if (EXPORT.checkpoint && EXPORT.checkpoint.genId !== S.result.genId) { exportClearCheckpoint(); log('Se descartó el checkpoint KN5 anterior: corresponde a otra generación.', 'err'); }
@@ -7292,6 +7419,7 @@ const VALID = {
     // Fase 3: calzadas que se pisan (Core.calzadasSePisan → r.avisosTrazado). Zona para revisar con su texto; no bloquea la exportación.
     const idx = d => { let a = 0, b = n - 1; while (b - a > 1) { const m = (a + b) >> 1; if (D[m] <= d) a = m; else b = m; } return Math.abs(D[b] - d) < Math.abs(D[a] - d) ? b : a; };
     for (const z of r.avisosTrazado || []) zones.push({ type: 'calzadas que se pisan', cls: C.unk, d0: z.d0, d1: z.d1, n: 1, val: z.solape, why: z.texto, i: idx(z.d0) });
+    if (typeof arbZonasMal === 'function') for (const q of arbZonasMal()) zones.push({ type: 'árbol en el camino', cls: C.manual, d0: q.d, d1: q.d, n: 1, val: 1, why: `un árbol movido a mano quedó ${q.txt}`, i: idx(q.d) }); // UX M5
     zones.sort((a, b) => a.d0 - b.d0); zones.forEach(z => { z.ll = ll(z.i); });
     const len = edits.reduce((a, e) => a + Math.max(0, e[1] - e[0]), 0), W = r.W ? Array.from(r.W) : [], SL = r.SL ? Array.from(r.SL).map(Math.abs) : [];
     const rep = { n, step, total: r.total, src, conf, nan, spikesFixed: DEM.spikes || 0, devMean: sumDev / n, devMax: maxDev, devMaxD: maxDevD, gradeDevMean: nG ? sumGd / nG : 0, gradeDevMax: maxGd,
@@ -7319,7 +7447,9 @@ const VALID = {
       '', 'Umbrales: ' + Object.entries(this.TH).map(([k, v]) => `${k} ${v}`).join(' · '),
       'Nada de esto se corrige solo: las pendientes fuertes y quiebres que el dato también muestra son reales y se dejan.'].join('\n');
   },
-  layer: null, last: null,
+  layer: null, last: null, falla: null,
+  // UX M9: corre la revisión sin que un error quede mudo: null = no se pudo comprobar (falla dice por qué)
+  comprobar(R) { this.falla = null; let rep = null; try { rep = this.run(R); if (!rep) this.falla = 'Faltan datos del tramo.'; } catch (e) { this.falla = e.message || String(e); console.warn('revisión', e); } this.show(rep); return rep; },
   show(rep) {
     this.last = rep; const el = $('#valOut'); if (this.layer) { this.layer.remove(); this.layer = null; }
     if (!rep) { if (el) el.textContent = ''; return; }
@@ -7328,10 +7458,10 @@ const VALID = {
     if (!el) return;
     const head = `<b>${rep.zones.length} zonas para revisar</b> · desvío medio ${rep.devMean.toFixed(2)} m, máx. ${rep.devMax.toFixed(2)} m · ${Object.entries(rep.byCls).map(([k, v]) => `<span style="color:${col[k]}">●</span> ${v} ${k}`).join(' · ')}`;
     el.innerHTML = head + `<div style="max-height:180px;overflow:auto;margin-top:4px">${rep.zones.map((z, k) => `<div class="valz" data-k="${k}" style="cursor:pointer;padding:2px 0;border-bottom:1px solid #8882"><span style="color:${col[z.cls]}">●</span> km ${(z.d0 / 1000).toFixed(2)} · ${z.type} · <i>${z.cls}</i><br><small>${z.why}</small></div>`).join('')}</div>`;
-    el.querySelectorAll('.valz').forEach(d => d.onclick = () => { const z = rep.zones[+d.dataset.k]; if (map.setView) map.setView(z.ll, 17); });
+    el.querySelectorAll('.valz').forEach(d => d.onclick = () => { const z = rep.zones[+d.dataset.k]; if (map.setView) map.setView(z.ll, 17); if (typeof EDM9 !== 'undefined') EDM9.irASector(z); }); // UX M9: también en la vista 3D
   },
 };
-$('#valBtn') && ($('#valBtn').onclick = () => { if (!S.result) return; const rep = VALID.run(S.result); VALID.show(rep); if ($('#valOk')) $('#valOk').checked = false; log(`Validación: ${rep ? rep.zones.length + ' zonas para revisar' : 'sin datos'}. Están marcadas en el mapa.`); });
+$('#valBtn') && ($('#valBtn').onclick = () => { if (!S.result) return; const rep = VALID.comprobar(S.result); if ($('#valOk')) $('#valOk').checked = false; log(rep ? `Validación: ${rep.zones.length} zonas para revisar. Están marcadas en el mapa.` : `No se pudo comprobar: ${VALID.falla}`, rep ? undefined : 'err'); });
 async function exportPickZipHandle(slug) {
   if (!EXPORT.hasFSAccess()) return { handle: null, streamed: false, reason: 'unsupported' };
   try {
@@ -7346,11 +7476,24 @@ async function exportPickZipHandle(slug) {
   }
 }
 
+// PHASE41-B: agua física y puntos del script de CSP desde las láminas visibles que hay en `meshes` (les agrega las físicas). El script pisa la misma
+// agua que se ve y la misma altura que la física (los charcos del barro, tipo 1, siguen por surco).
+function aguaFondo(meshes, res, charcos) {
+  const lam = meshes.filter(m => /^OBJECTS_AGUA_(HUELLA|POZO|CUNETA|MANO)/.test(m.name || '')), af = aguaFisica(meshes, lam, surfDef), pt = aguaPuntos(lam, aguaGround(res, () => NaN, 'fis')); meshes.push(...af);
+  return { af, puntos: charcos || pt.length ? (charcos || []).filter(c => c[0] === 1).concat(pt) : charcos }; }
+// PHASE41-B (proyectos nuevos): después de editar en vivo, el agua automática, la física del fondo y los puntos del script seguían siendo los del piso
+// de ANTES (láminas físicas invisibles a la altura vieja). Antes de exportar se hacen de nuevo sobre el piso actual, con la cuenta de la generación.
+function aguaAlDia(R) {
+  if (!R || !R.aguaVieja || R.mode !== 'route' || !aguaFisV2()) return false;
+  const auto = m => /^OBJECTS_(AGUA_(HUELLA|POZO|CUNETA|BARRO)|BARRO_CUNETA)/.test(m.name || ''), fis = m => m.physOnly && /^\d+(PUDDLE|POOL)$/.test(m.name || ''), va = m => auto(m) || fis(m);
+  R.meshes.filter(va).forEach(pvRemove); R.meshes = R.meshes.filter(m => !va(m));
+  const am = aguaMeshes(S.base, R.res); R.meshes.push(...am); am.forEach(pvAdd);
+  R.charcos = aguaFondo(R.meshes, R.res, am.charcos || null).puntos; R.aguaVieja = false; log('Agua: hecha de nuevo sobre el piso editado (charcos, cunetas y su física).'); return true; }
 async function runExportZip(opts) {
   const options = opts || {};
   if (!(await uiAssetsOk())) return;
   if (!S.result) return;
-  if (typeof edPending === 'function' && edPending()) { log('Hay cambios del editor sin confirmar: tocá OK para aplicarlos o Cancelar para descartarlos, y después exportá.', 'err'); const b = $('#edBar'); if (b) { b.classList.add('flash'); setTimeout(() => b.classList.remove('flash'), 1500); } return; }
+  if (typeof edPending === 'function' && edPending()) { if (window.M9 && M9.sinConfirmar && M9.sinConfirmar()) return; /* UX M9: lo pregunta ahí mismo */ log('Hay cambios del editor sin confirmar: tocá Confirmar para aplicarlos o Cancelar para descartarlos, y después exportá.', 'err'); const b = $('#edBar'); if (b) { b.classList.add('flash'); setTimeout(() => b.classList.remove('flash'), 1500); } return; }
   if (EXPORT.active) { EXPORT.abort('Exportación cancelada por el usuario'); return; }
   const slug = slugify(S.result.o.name);
   const btn = $('#zipBtn');
@@ -7372,6 +7515,7 @@ async function runExportZip(opts) {
     MEMEXP.km = (S.result.length || 0) / 1000; MEMEXP.ultimo = null;
     { const mm = memJS(), me = mm && EXPORTKIT.memoriaExportar({ km: MEMEXP.km, ...mm }); if (me && me.nivel === 'aviso') log(me.texto, 'warn'); }
     MEMEXP.activo++; MEMEXP.vigia = EXPORTKIT.vigiaMemoria(); memActivo = true;
+    if (typeof edRouteIdle === 'function') { await edRouteIdle(); if (typeof ED !== 'undefined' && ED.regen) await ED.regen; } aguaAlDia(S.result); /* PHASE41-B */ // UX M9: lo último que se confirmó termina de aplicarse antes de armar el ZIP
     writer = options.writer || new ZipStreamWriter(); // M5-I8: options.writer = CarpetaPostWriter (escribe cada archivo suelto, sin ZIP)
     writer.clock = EXPORT_PERF.clock; // sub-etapas zip/crc, zip/deflate, zip/escritura
     writer.onProgress = (p) => { if (p && p.name) $('#prog').textContent = `ZIP: ${p.entries} archivos · ${p.name}${p.done ? '' : ''}`; };
@@ -7410,7 +7554,7 @@ async function runExportZip(opts) {
     if (memActivo) MEMEXP.activo--;
     SBKN5.reset(false);
     { const pr = EXPORT_PERF.end(); if (pr) { log(pr.texto); console.log('[export:etapas]', JSON.stringify(pr.stages)); } }
-    btn.disabled = false; btn.textContent = 'Preparar descarga (ZIP)';
+    btn.disabled = false; btn.textContent = 'Preparar descarga';
     if (!EXPORT.isAborted()) $('#prog').textContent = '';
     if (S.result) $('#zipBtn').style.display = 'block';
   }
@@ -7512,6 +7656,7 @@ function renderCrit() {
 // UX M2: lado y ancho en el texto de la edición
 const latTxt = e => (e.lado === 'L' ? ' · izquierda' : e.lado === 'R' ? ' · derecha' : '') + (e.kind !== 'ruts' && e.w > 0 ? ` · ${(+e.w).toFixed(1)} m de ancho` : ''); // UX M2
 const EDIT_TXT = {
+  serr: e => serrTxt(e), // UX M4 (serrucho_editor.js)
   ruts: e => `${e.lado ? 'Huellón' : 'Huellones'} ${Math.round((e.D ?? 0.14) * 100)} cm de hondo${typeof latTxt === 'function' ? latTxt(e) : ''}`,
   raise: e => e.h1 != null && e.d1 - e.d0 >= 1 && Math.abs(e.h1 - e.h) > 0.005 ? `Pendiente ${fmtH(e.h)} → ${fmtH(e.h1)} m` : `${e.h > 0 ? 'Subir' : 'Bajar'} ${Math.abs(+e.h.toFixed(2))} m`,
   profile: e => `Perfil por puntos (${e.pts.length})`, rasante: e => `${RAS_NAME[e.type] || 'Rasante'} ${fmtH(+(+e.h).toFixed(2))} m`,
@@ -7776,9 +7921,18 @@ function soilGrade565(v) {
   const b = Math.round(q((v & 31) / 31) * 31 / 255);
   return (r << 11) | (g << 5) | b;
 }
+// PHASE41 (AC, 23/12): la foto del ripio trae DOS piedras grandes con su sombra negra pintada; como se repite cada 8 m, en el camino se veían como manchas negras y
+// rocas claras pegadas, siempre en el mismo lugar. Proyectos nuevos: esos dos círculos se tapan con ripio de la misma foto (bloques DXT1 copiados de 1,75 m
+// más allá), con borde salteado al azar para que no se note. [x, y, radio] en fracciones de la foto, medidos sobre el DDS.
+const RIPIO_ROCAS = [[0.586, 0.82, 0.095], [0.283, 0.83, 0.075]], RIPIO_CORRE = 0.21875;
+function ripioSinRocas(b) { const L = b[84] === 0x44 && b[87] === 0x31 ? 1 : 0; if (!L) return b; const u32 = o => b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24); let h = u32(12), w = u32(16), n = Math.max(1, u32(28)), p = 128;
+  const hs = (i, j) => { const v = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return v - Math.floor(v); };
+  for (; n > 0; n--) { const W = Math.max(1, (w + 3) >> 2), H = Math.max(1, (h + 3) >> 2); if (W >= 16 && p + W * H * 8 <= b.length) { const src = b.slice(p, p + W * H * 8), dy = Math.round(RIPIO_CORRE * H);
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) for (const [cx, cy, r] of RIPIO_ROCAS) { const q = Math.hypot((x + 0.5) / W - cx, (y + 0.5) / H - cy) / r; if (q >= 1 || (q > 0.6 && hs(Math.floor(x * 256 / W), Math.floor(y * 256 / H)) < (q - 0.6) / 0.4)) continue; const o = (((y - dy + H) % H) * W + x) * 8; for (let k = 0; k < 8; k++) b[p + (y * W + x) * 8 + k] = src[o + k]; } }
+    p += W * H * 8; w = Math.max(1, w >> 1); h = Math.max(1, h >> 1); } return b; }
 function rbrPhotoSig() {
-  if (typeof RenderProfiles === 'undefined') return '';
-  try { return JSON.stringify(RenderProfiles.getOverrides(RP_AC)); } catch (e) { return ''; }
+  if (typeof RenderProfiles === 'undefined') return '' + relieveV2();
+  try { return relieveV2() + JSON.stringify(RenderProfiles.getOverrides(RP_AC)); } catch (e) { return ''; }
 }
 // 06/12 (foto de Lucas: talud de tierra con piedritas y ramitas): textura de la cuneta (8 m, sintetizada de la foto 7013)
 const CUNETA_DDS = /*CUNETA_DDS*/null; let _cunetaBytes = null;
@@ -7831,6 +7985,7 @@ function rbrPhotoBytes() {
     out[p + 8] = c0 & 255; out[p + 9] = c0 >> 8;
     out[p + 10] = c1 & 255; out[p + 11] = c1 >> 8;
   }
+  if (relieveV2()) ripioSinRocas(out); // PHASE41
   _rbrPhotoSig = sig;
   return (_rbrPhotoBytes = out);
 }
@@ -8081,7 +8236,10 @@ function fisNota(k) { const B = fisBase(); if (!B[k] || !SURF[k]) return ''; con
 // 10/12 auditoría de superficies: CLAY y MUD son pisos del CAMINO (editor de superficie, huellones): DIRT_ADDITIVE 0 como el ripio,
 // porque en AC sin CSP DIRT_ADDITIVE=1 ensucia las cubiertas a los pocos cientos de metros y se pierde agarre (ver docs/auditorias/superficies_2026_12).
 // orden de las secciones [SURFACE_n] de surfaces.ini (M7-G: la misma lista va al núcleo de superficie, wheel.surfaceSectionIndex → KEY)
-function surfacesLista(keys) { return ['ROAD', 'GRASS', 'KERB', 'SAND', ...keys.filter(k => !['ROAD', 'GRASS', 'SAND'].includes(k))]; }
+// PHASE41-B: en proyectos nuevos WALL no se escribe. AC trae su propia WALL (categoría «pared»: choca con la carrocería); una KEY=WALL en el
+// surfaces.ini de la pista la reemplaza y la malla pasa a contar como PISO: los rozan las cajas de abajo del auto pero la carrocería no choca
+// (rustyAC, docs/map/track_surface.md §4.1 y §5.7, lectura de acs.exe; PENDIENTE de comprobar manejando). Los proyectos guardados no cambian.
+function surfacesLista(keys) { const w2 = typeof aguaFisV2 === 'function' && aguaFisV2(); return ['ROAD', 'GRASS', 'KERB', 'SAND', ...keys.filter(k => !['ROAD', 'GRASS', 'SAND'].includes(k) && !(w2 && k === 'WALL'))]; }
 function surfacesIni(keys, AK) {
   if (typeof fisAplicar === 'function') fisAplicar(); // M3-FIS: controles de Superficies (sin ajustes = valores del json)
   AK = AK || acKeyMap(keys);
@@ -8391,7 +8549,7 @@ async function buildZip(R, opts) {
       const extra = (typeof RenderProfiles !== 'undefined') ? RenderProfiles.extConfig(RP_AC, baseExt) : '';
       // M3-FX P3/P4: salpicaduras y sonido en los charcos (script de pista de CSP). Apagado o sin charcos: ext_config y ZIP como antes.
       const sup7 = m7SupExport(R, keys); // M7-G: superficies dinámicas (núcleo + tierra/ripio/barro/nieve/hielo); apagado = null
-      const fxC = typeof EFX_AGUA !== 'undefined' ? EFX_AGUA.cfg() : null, fxA = fxC ? EFX_AGUA.archivos(R.charcos, fxC, sup7 || undefined) : [];
+      const fxC = typeof EFX_AGUA !== 'undefined' ? EFX_AGUA.cfg() : null, fxA = fxC ? EFX_AGUA.archivos(R.charcos, { ...fxC, fondoReal: !!R.fondoReal /* PHASE41-B */ }, sup7 || undefined) : [];
       const m7c = typeof m7cronoExport === 'function' ? m7cronoExport(R) : null; // M7-D: cronómetros (extension/m7_crono.lua); apagado = null
       await add(trPrefix + 'extension/ext_config.ini', baseExt + (extra ? '\r\n' + extra : '') + (fxA.length ? '\r\n' + EFX_AGUA.extSeccion(fxC, sup7 || undefined) : '') + (texComp && texComp.usos && texComp.usos.length ? '\r\n' + kn5TexCompartidasIni(texComp.usos) : EXT && EXT.texUsos && EXT.texUsos.length ? '\r\n' + kn5TexCompartidasIni(EXT.texUsos) /* LAT-A T7: usos de los procesos de sector */ : '') + (m7c ? '\r\n' + m7c.seccion : ''), { compression: 'DEFLATE' });
       for (const f of fxA) await add(trPrefix + f.ruta, f.datos, { compression: 'DEFLATE' });
@@ -8480,7 +8638,7 @@ async function buildZip(R, opts) {
 
 // M5-I8 (16/12/2026): claves de superficie física del ZIP (surfaces.ini y nombres de malla del KN5): una sola función para buildZip y
 // para el KN5 de sector armado en otro proceso (m5ArmarSector), así los dos renombran las mallas igual (acKeyMap).
-function zipClavesFisicas(R) { return [...new Set(R.meshes.filter(m => !/^(LINES|TREES|ROCKS|STONES|BANNERS|OBJECTS|SIDEVIS|BIB|far|M7)_/.test(m.name) && !m.far && !m.sideVis).map(m => m.name.replace(/^\d+/, '')))]; } // M7-G: M7_* (relojes de M7-D) no son superficies. Etapa 7: las bandas pintadas y el horizonte no son superficies físicas
+function zipClavesFisicas(R) { const K = [...new Set(R.meshes.filter(m => !/^(LINES|TREES|ROCKS|STONES|BANNERS|OBJECTS|SIDEVIS|BIB|far|M7)_/.test(m.name) && !m.far && !m.sideVis).map(m => m.name.replace(/^\d+/, '')))]; return R.fondoReal && R.charcos && R.charcos.length ? [...K.filter(k => k !== 'PUDDLE' && k !== 'POOL'), 'PUDDLE', 'POOL'] : K; /* PHASE41-B: por sectores, uno sin charco hondo tiene que dar la misma lista que los demás */ } // M7-G: M7_* (relojes de M7-D) no son superficies. Etapa 7: las bandas pintadas y el horizonte no son superficies físicas
 // Biblioteca claude_v1 (Tarea B, fusión 24/11): AC no lee .obj sueltos — las instancias de la Biblioteca se FUSIONAN como mallas del
 // tramo ANTES de que el KN5 y el paquete RBR consuman R.meshes, agrupadas por material (bark/leaves/rock ya llevan las texturas de
 // Claude). LOD: cerca (dr<=40 m) geometría completa; lejos queda el bosque procedural. El visor no carga esto (solo el export).
@@ -8651,7 +8809,7 @@ function leemeTexto(I) {
   if (ai) L.push(`     ${aiR} -> línea de IA (rivales de la computadora y copiloto)`);
   if (cam) L.push(`     ${rutas('data/cameras_1.ini')} -> cámaras de repetición`);
   if (csp) L.push('     extension/ext_config.ini -> ajustes para Custom Shaders Patch');
-  if (has(tr + 'extension/charcos.lua')) L.push('     extension/charcos.lua' + (has(tr + 'extension/sfx/agua_siseo.wav') ? ' y extension/sfx/' : '') + ' -> salpicaduras' + (has(tr + 'extension/sfx/agua_siseo.wav') ? ' y sonido' : '') + ' al pasar por los charcos, y charcos que se vacían con el tránsito (solo con CSP; sin CSP no hace nada)'); // M3-FX / M4
+  if (has(tr + 'extension/charcos.lua')) L.push('     extension/charcos.lua' + (has(tr + 'extension/sfx/agua_fina.wav') ? ' y extension/sfx/' : '') + ' -> salpicaduras' + (has(tr + 'extension/sfx/agua_fina.wav') ? ' y sonido' : '') + ' al pasar por los charcos, y charcos que se vacían con el tránsito (solo con CSP; sin CSP no hace nada)'); // M3-FX / M4
   if (lay.length) L.push(`     layouts: ${lay.join(' y ')} (cada sentido con su carpeta, su largada y su línea de IA)`);
   if (fuente) L.push(` fuente_${I.slug}/            -> modelo 3D (track.obj + texturas) y script de Blender`);
   if (rbr) L.push(` rbr_${I.slug}/               -> paquete para Richard Burns Rally (experimental)`);
@@ -8775,7 +8933,7 @@ function pvMat(k) {
       if (cv && cv.__raw && THREE.DataTexture) { const w = cv.width, h = cv.height, fl = new Uint8Array(w * h * 4); for (let y = 0; y < h; y++) fl.set(cv.__raw.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4); // sin premultiplicar: el borde conserva el color
         mt = new THREE.DataTexture(fl, w, h, THREE.RGBAFormat); mt.generateMipmaps = true; mt.minFilter = THREE.LinearMipmapLinearFilter; mt.magFilter = THREE.LinearFilter; mt.anisotropy = 4; mt.needsUpdate = true; }
       if (/^fade_(tr|mancha)_/.test(k)) { mt.wrapS = THREE.RepeatWrapping; mt.wrapT = THREE.ClampToEdgeWrapping; return new THREE.MeshLambertMaterial({ map: mt, transparent: true, depthWrite: false, alphaTest: 0.02, polygonOffset: true, polygonOffsetFactor: -1, side: THREE.DoubleSide }); } // 11/12 parches
-      if (RODADA_VAR[k]) { mt.wrapS = THREE.ClampToEdgeWrapping; mt.wrapT = THREE.RepeatWrapping; // rodadas: se repiten a lo largo; transparencia suave como el alpha-to-coverage de AC
+      if (RODADA_VAR[k] || /^fade_i_/.test(k)) { mt.wrapS = THREE.ClampToEdgeWrapping; mt.wrapT = THREE.RepeatWrapping; // rodadas: se repiten a lo largo; transparencia suave como el alpha-to-coverage de AC
         return new THREE.MeshLambertMaterial({ map: mt, transparent: true, depthWrite: false, alphaTest: 0.02, polygonOffset: true, polygonOffsetFactor: -2, side: THREE.DoubleSide }); }
       mt.wrapS = mt.wrapT = THREE.ClampToEdgeWrapping; return new THREE.MeshLambertMaterial({ map: mt, alphaTest: 0.5, side: THREE.DoubleSide }); }
     if (k === 'fwire' || k === 'fgate') { let mt = t; const cv = TEX[k]; // Etapa 7: color sangrado bajo lo transparente (sin bordes negros al alejarse)
@@ -9824,7 +9982,7 @@ const MAT_SHADER = { leaves: { shader: 'ksPerPixelAT', alpha: true }, usnea: { s
 const KN5_MAT_LEGACY = { ksAmbient: 0.26, ksDiffuse: 0.4, ksSpecular: 0.04, ksSpecularEXP: 12 };
 function kn5MatProps(mat, cfg) {
   // v15: las franjas de fundido (fade_<mat>) usan las mismas propiedades que la superficie que imitan
-  if (String(mat).startsWith('fade_')) mat = mat === 'fade_road' ? 'rs_0' : String(mat).slice(5);
+  if (String(mat).startsWith('fade_')) mat = mat === 'fade_road' || mat === 'fade_i_road' ? 'rs_0' : String(mat).slice(5).replace(/^i_/, '');
   // En la app, las props viven en config/render/ac.json; la rama PHYS/KN5_MAT_LEGACY queda solo
   // para proyectos/helpers antiguos ejecutados sin el módulo de perfiles (tests headless).
   if (typeof RenderProfiles !== 'undefined' && mat === 'clay' && typeof tierraHum === 'function' && tierraHum() >= 0.7) return RenderProfiles.kn5Props('barro_mojado', RP_AC);
@@ -9975,7 +10133,7 @@ async function buildKN5(R, slug, invert, opts) {
   // escribe un KN5 con las piezas dadas; soloRefs: no escribe nada, devuelve las texturas que usan sus materiales (ensayo en seco)
   const escribir = async (mats, piezas, nMallas, empties, raiz, soloRefs) => {
   const w = new BinW(); w.ascii('sc6969'); w.i32(5);
-  for (const m of mats) if (String(m).startsWith('fade_')) { if (!TEX[m]) TEX[m] = fadeCanvas(m); MAT_SHADER[m] = { shader: 'ksPerPixelAT', alpha: true, blend: true }; } // v15: franjas de fundido; test170 (Lucas: 'se ve una línea donde cortan los colores'): mezcla alfa real, antes recorte binario al 50 %
+  for (const m of mats) if (String(m).startsWith('fade_')) { if (!TEX[m] || /^fade_i_(?!road)/.test(m) /* PHASE41: depende del clima */) { TEX[m] = fadeCanvas(m); if (/^fade_i_(?!road)/.test(m)) fundidoIgualar(TEX[m], m.slice(7)); } MAT_SHADER[m] = { shader: 'ksPerPixelAT', alpha: true, blend: true }; } // v15: franjas de fundido; test170 (Lucas: 'se ve una línea donde cortan los colores'): mezcla alfa real, antes recorte binario al 50 %
   // detalle fino (ksMultilayer_fresnel_nm): esos materiales llevan máscara + detalle + normal del detalle en vez de su normal propio
   const extra = []; // [nombre, canvas, dxt]
   const ML = {}; for (const m of mats) { const D = DETAIL.of(m) || sbmDe(m) /* LAT-A T1: bandas multicapa (opción) */; if (D && !(EXPORT_MATERIAL_MODE === 'photo' && SURFGEN[m])) ML[m] = D; } // 10/12: los pisos con textura generada van con shader simple (con el detalle de ripio ×10 se veían blancos y con piedras en AC, test284)
@@ -9994,7 +10152,7 @@ async function buildKN5(R, slug, invert, opts) {
     let any = false; for (const m of mats) { const R0 = reflAll(m); if (R0) { const BM = m === 'mud' && surfGenCanvas('mud'); extra.push([`refl_maps_${m}.dds`, (BM && BM.__maps) || (m === 'puddle_barro' && TEX.puddle_barro && TEX.puddle_barro.__maps) || solid(R0.col), true]); /* 12/12: barro con brillo por píxel (barroMixData) */ any = true; } } if (any) extra.push(['refl_det.dds', solid([128, 128, 128]), true]); }
   if (mlKeys.length || stripMasks.length) {
     extra.push(['ml_mask.dds', maskCanvas(), true], ['ml_black.dds', maskCanvas('#000000'), true]);
-    for (const key of mlKeys) { if (key === 'sbm') { const T = sbmDetalles(); for (const c of ['R', 'G', 'B', 'A']) extra.push([`sbm_det_${c.toLowerCase()}.dds`, T[c], true]); extra.push(['sbm_nm.dds', flatNormalCanvas(), false]); continue; } /* LAT-A T1 */ const T = DETAIL._make(key); if (!T) continue; const NT = cv => EXPORT_MATERIAL_MODE === 'photo' ? detNeutral(cv, 128, 0.7) : cv; /* test42: el detalle de banquina/cuneta (v6_firme) teñía otro color que la calzada */ extra.push([`ml_det_${key}.dds`, NT(T.cv), true], [`ml_det_${key}_nm.dds`, T.nm, true]); if (T.g) extra.push([`ml_det_${key}_g.dds`, NT(T.g), true], [`ml_det_${key}_b.dds`, NT(T.b), true]); if (T.a) extra.push([`ml_det_${key}_a.dds`, EXPORT_MATERIAL_MODE === 'photo' ? detNeutral(T.a, 106, 0.3) : T.a, true]); }
+    for (const key of mlKeys) { if (key === 'sbm') { const T = sbmDetalles(); for (const c of ['R', 'G', 'B', 'A']) extra.push([`sbm_det_${c.toLowerCase()}.dds`, T[c], true]); extra.push(['sbm_nm.dds', flatNormalCanvas(), false]); continue; } /* LAT-A T1 */ const T = DETAIL._make(key); if (!T) { /* PHASE41: sin las texturas del pack el KN5 pedía ml_det_* y no las traía (campo y taludes negros en AC, ver v12): detalle gris parejo */ extra.push([`ml_det_${key}.dds`, maskCanvas('#808080'), true], [`ml_det_${key}_nm.dds`, flatNormalCanvas(), false]); log(`Falta la textura de detalle del piso (${key}): el KN5 lleva una lisa.`, 'warn'); continue; } const NT = cv => EXPORT_MATERIAL_MODE === 'photo' ? detNeutral(cv, 128, 0.7) : cv; /* test42: el detalle de banquina/cuneta (v6_firme) teñía otro color que la calzada */ extra.push([`ml_det_${key}.dds`, NT(T.cv), true], [`ml_det_${key}_nm.dds`, T.nm, true]); if (T.g) extra.push([`ml_det_${key}_g.dds`, NT(T.g), true], [`ml_det_${key}_b.dds`, NT(T.b), true]); if (T.a) extra.push([`ml_det_${key}_a.dds`, EXPORT_MATERIAL_MODE === 'photo' ? detNeutral(T.a, 106, 0.3) : T.a, true]); }
     for (const m of stripMasks) if (TEX['mk_' + m]) extra.push([`mk_${m}.dds`, String(m).startsWith('rs_') && EXPORT_MATERIAL_MODE === 'photo' ? softLomo(TEX['mk_' + m]) : TEX['mk_' + m], ML[m].sbm ? 'sbm5' /* LAT-A T1: máscara DXT5 */ : false]);
   }
   // terreno: los cuatro canales de la m?scara V3 siguen disponibles para el shader de AC
@@ -10012,7 +10170,7 @@ async function buildKN5(R, slug, invert, opts) {
     if (w.mat) w.mat(m); // M5-I4: solo el registrador de usos (BinW no tiene mat: no cambia ningún byte)
     const D = ML[m], sh = D ? { shader: 'ksMultilayer_fresnel_nm', alpha: false } : MAT_SHADER[m] || (hasNormal(m) ? { shader: 'ksPerPixelNM', alpha: false } : { shader: 'ksPerPixel', alpha: false });
     const RF = reflAll(m); // 11/12: excepción explícita al shader de arriba, solo hielo/barro/tierra mojada (ver REFL); fade_hielo NO (test310)
-    w.str(m); w.str(RF ? (RF.at ? 'ksPerPixelMultiMap_AT' : 'ksPerPixelMultiMap') : sh.shader); w.u8(/^fade_(hielo|rodada|rodada_.+)$/.test(m) ? 1 : sh.blend ? 2 : 0) /* test350: todas las huellas con mezcla real: con alpha-to-coverage (2) AC cortaba en 0,5 y del ripio quedaba visible el 0,8 % del calco */ /* test312: con alpha-to-coverage (2) el hielo salía opaco o invisible (corte en 0,5): prueba de mezcla real (1) solo en hielo y clavos */ /* 12/12: y la nieve: su huella es de bajo contraste y alfa continuo (0,1–0,6); con el corte en 0,5 quedaba en dos franjas macizas o desaparecía */; w.u8(sh.alpha && !sh.blend ? 1 : 0); w.i32(0); // test178: 2 = alpha-to-coverage (con blend 1 + sin profundidad AC no dibujaba los fundidos: borde duro en test177)
+    w.str(m); w.str(RF ? (RF.at ? 'ksPerPixelMultiMap_AT' : 'ksPerPixelMultiMap') : sh.shader); w.u8(/^fade_(hielo|rodada|rodada_.+|i_.+)$/.test(m) /* PHASE41: fade_i_* = fundidos de los costados de los proyectos nuevos, con mezcla real */ ? 1 : sh.blend ? 2 : 0) /* test350: todas las huellas con mezcla real: con alpha-to-coverage (2) AC cortaba en 0,5 y del ripio quedaba visible el 0,8 % del calco */ /* test312: con alpha-to-coverage (2) el hielo salía opaco o invisible (corte en 0,5): prueba de mezcla real (1) solo en hielo y clavos */ /* 12/12: y la nieve: su huella es de bajo contraste y alfa continuo (0,1–0,6); con el corte en 0,5 quedaba en dos franjas macizas o desaparecía */; w.u8(sh.alpha && !sh.blend ? 1 : 0); w.i32(0); // test178: 2 = alpha-to-coverage (con blend 1 + sin profundidad AC no dibujaba los fundidos: borde duro en test177)
     const PM = kn5MatProps(m); // OC-V2: lookup por clase (wet/ice intactos, shaders sin cambios)
     const props = [['ksAmbient', PM.ksAmbient], ['ksDiffuse', PM.ksDiffuse], ['ksSpecular', PM.ksSpecular], ['ksSpecularEXP', PM.ksSpecularEXP], ['ksEmissive', 0], ['ksAlphaRef', sh.alpha ? 0.5 : 0]]; if (sh.blend) props[5][1] = 0; // test170: mezcla, sin recorte
     if (RF) { props[3][1] = RF.exp; props.push(['fresnelC', RF.f0], ['fresnelEXP', 4], ['fresnelMaxLevel', RF.fmax], ['isAdditive', 0], ['useDetail', 0], ['detailUVMultiplier', 1], ['shadowBiasMult', 0]); }
@@ -10089,7 +10247,7 @@ async function buildKN5(R, slug, invert, opts) {
     const flatN = EXPORT_MATERIAL_MODE === 'photo' && !/^OBJECTS_monticulos/.test(m.name) /* los montículos necesitan su sombreado */ && /^(rs_|sb_|loose|verge|ditchbot|ditchwall)/.test(String(m.mat)); const wallMat = String(m.mat).startsWith('ditchwall'); // test51: el cordón (4CORDON) usa ditchwall // test47: + cordón/banquina/fondo de cuneta (normales inclinadas = más oscuros con sol bajo). test42: calzada + banquina + cuneta con la MISMA UV de mundo → foto continua, sin línea
     kn5MeshFinite(m, N, !photoUv); // SEG-11: normales y UV que se van a escribir (posiciones ya revisadas arriba)
     const visual = !/^(LINES|TREES|ROCKS|STONES|BANNERS|OBJECTS)_/.test(m.name);
-    w.u8(m.mat === 'line' || m.mat === 'tuft' || String(m.mat).startsWith('fade_') /* test91: decals sin sombra */ || /^(puddle|puddle_barro|water)$/.test(String(m.mat)) /* test337: el agua del surco tiraba sombra sobre el fondo del surco (franja negra al lado: se leía como una tabla apoyada) */ || (EXPORT_MATERIAL_MODE === 'photo' && !/^OBJECTS_monticulos/.test(m.name) && /^(rs_|sb_|loose|verge|ditchbot|ditchwall)/.test(String(m.mat))) /* test49: capas de suelo casi coplanares (calzada + GRAVEL/LOOSE/BANK) se sombreaban entre sí con sol bajo: franja oscura */ || m.physOnly || m.noShadow /* LAT-B: gravilla < 4 cm sin sombra */ || isSideVisMesh(m) ? 0 : 1); /* test48: las matas son tarjetas alfa; en la sombra AC las toma macizas y tiraban una franja oscura de ~2,5 m sobre el camino con sol bajo */ w.u8(m.physOnly ? 0 : 1); w.u8(/^fade_(hielo|rodada|rodada_.+)$/.test(String(m.mat)) ? 1 : 0) /* test351: la salida vuelve a alpha-to-coverage (opaca con aMul): transparente la tapaba la banda de banquina */ /* test317: con mezcla real (modo 1) y la malla marcada opaca, AC dibujaba el hielo antes que el ripio (orden de la lista) y lo mezclaba con el cielo: salía opaco */; // sombras (OC-V1: SIDEVIS_*/sb_* tampoco proyectan), visible (las franjas físicas de los costados no se ven: se ve la banda pintada), transparente
+    w.u8(m.mat === 'line' || m.mat === 'tuft' || String(m.mat).startsWith('fade_') /* test91: decals sin sombra */ || /^(puddle|puddle_barro|water)$/.test(String(m.mat)) /* test337: el agua del surco tiraba sombra sobre el fondo del surco (franja negra al lado: se leía como una tabla apoyada) */ || (EXPORT_MATERIAL_MODE === 'photo' && !/^OBJECTS_monticulos/.test(m.name) && /^(rs_|sb_|loose|verge|ditchbot|ditchwall)/.test(String(m.mat))) /* test49: capas de suelo casi coplanares (calzada + GRAVEL/LOOSE/BANK) se sombreaban entre sí con sol bajo: franja oscura */ || m.physOnly || m.noShadow /* LAT-B: gravilla < 4 cm sin sombra */ || isSideVisMesh(m) ? 0 : 1); /* test48: las matas son tarjetas alfa; en la sombra AC las toma macizas y tiraban una franja oscura de ~2,5 m sobre el camino con sol bajo */ w.u8(m.physOnly ? 0 : 1); w.u8(/^fade_(hielo|rodada|rodada_.+|i_.+)$/.test(String(m.mat)) ? 1 : 0) /* test351: la salida vuelve a alpha-to-coverage (opaca con aMul): transparente la tapaba la banda de banquina */ /* test317: con mezcla real (modo 1) y la malla marcada opaca, AC dibujaba el hielo antes que el ripio (orden de la lista) y lo mezclaba con el cielo: salía opaco */; // sombras (OC-V1: SIDEVIS_*/sb_* tampoco proyectan), visible (las franjas físicas de los costados no se ven: se ve la banda pintada), transparente
     w.i32(m.v.length);
     let mnx = Infinity, mny = Infinity, mnz = Infinity, mxx = -Infinity, mxy = -Infinity, mxz = -Infinity;
     for (let i = 0; i < m.v.length; i++) {
@@ -10255,7 +10413,7 @@ function kn5MatTexData(m) {
   // v10: los materiales de borde/cordón/cuneta llevan los tiles de las fotos de Lucas, con
   // UV de metros de mundo y la MISMA curva de suelo que la calzada. La calzada sigue con la
   // foto exacta de det_ripio_T.dds (v9, sin cambios).
-  const tf = EXPORT_MATERIAL_MODE === 'photo' ? tfMatExportBytes(m) : null;
+  const tf0 = EXPORT_MATERIAL_MODE === 'photo' ? tfMatExportBytes(m) : null, tf = tf0 && m === 'stone' && typeof relieveV2 === 'function' && relieveV2() ? piedraTono(tf0) /* PHASE41 */ : tf0;
   const TXm = EXPORT_MATERIAL_MODE === 'photo' && /^(boulder|rock)$/.test(m) && TEX[m] ? rocaTono(TEX[m]) : TEX[m]; // LAT-ITER2: piedras grandes sin blanco
   const OLV = EXPORT_MATERIAL_MODE === 'photo' && /^(tc_|side_c|grass|ditchwall$)/.test(m) && TEX[m] ? (m === 'grass' || m === 'ditchwall' /* test92: el verde liso pegado al cordón es ditchwall */ ? taludMix(oliveCanvas(TEX[m]), m === 'ditchwall' ? 0.18 : 0.30) /* 06/12: talud tierra+pasto corto como la foto de Lucas */ /* test93: pared más tierra que pasto */ : oliveCanvas(TEX[m])) : null; // test58; test91: talud = pasto con manchas de tierra (transición cordón→pasto)
   const surfGen = EXPORT_MATERIAL_MODE === 'photo' && SURFGEN[m] ? surfGenCanvas(m) : null; // 10/12: piso propio (asfalto, mojado, nieve, hielo, tierra, barro)
@@ -10270,6 +10428,8 @@ function kn5MatTexData(m) {
 // de las piedras de las fotos (×ROCA_TONO.k por canal) y se baja el contraste alrededor de la media (las caras al sol
 // no quemaban a blanco). Solo la textura: la malla (y la colisión de <n>WALL) no cambia.
 const ROCA_TONO = { k: [0.74, 0.73, 0.74], contraste: 0.8 }; // sobre la textura ANTES de la curva de suelo (×0,44 alrededor de 160, contraste 1,45): media exportada [83,83,74] → ~[52,50,46]
+// PHASE41 (AC, 23/12): los cantos del ripio se veían gris azulados y lisos sobre un camino pardo. Proyectos nuevos: más cálidos y apenas más oscuros
+function piedraTono(b) { if (b[84] !== 0x44 || b[87] !== 0x31) return b; const out = new Uint8Array(b); for (let o = 128; o + 8 <= out.length; o += 8) { const c0 = b[o] | (b[o + 1] << 8), c1 = b[o + 2] | (b[o + 3] << 8), t = c => (Math.round((c >> 11) * 0.97) << 11) | (Math.round(((c >> 5) & 63) * 0.88) << 5) | Math.round((c & 31) * 0.75); let n0 = t(c0), n1 = t(c1); if (c0 > c1 && n0 <= n1) { if (n1 > 0) n1 = n0 > 0 ? Math.min(n1, n0 - 1) : 0; if (n0 <= n1) n0 = n1 + 1; } out[o] = n0 & 255; out[o + 1] = n0 >> 8; out[o + 2] = n1 & 255; out[o + 3] = n1 >> 8; } return out; }
 function rocaTono(cv) {
   const w = cv.width, h = cv.height, src = cv.__raw || canvasPixels(cv), d = new Uint8ClampedArray(src), M = [0, 0, 0]; let n = 0;
   for (let i = 0; i < d.length; i += 4) { M[0] += d[i]; M[1] += d[i + 1]; M[2] += d[i + 2]; n++; }
@@ -10456,7 +10616,7 @@ function notesText(R) {
 // Los rangos son cotas de cordura (órdenes de magnitud), no valores físicos del generador.
 const PROYECTO_SCHEMA = 2; // 1 = proyectos sin campo "schema" (v:1); 2 = agrega schema + meta (versión, commit, id de generación)
 const ProyectoValida = (function () {
-  const KINDS = ['ruts', 'raise', 'profile', 'rasante', 'smooth', 'flat', 'grade', 'bump', 'jump', 'cattle', 'shape', 'pothole', 'width', 'bank', 'gbank', 'surface', 'floor', 'section', 'segc', 'barr', 'piso', 'estr', 'seg', 'lock'];
+  const KINDS = ['serr', 'ruts', 'raise', 'profile', 'rasante', 'smooth', 'flat', 'grade', 'bump', 'jump', 'cattle', 'shape', 'pothole', 'width', 'bank', 'gbank', 'surface', 'floor', 'section', 'segc', 'barr', 'piso', 'estr', 'seg', 'lock'];
   const KSET = new Set(KINDS);
   const PROHIBIDAS = new Set(['__proto__', 'constructor', 'prototype']);
   const POS = [-1e4, 1e7], ALT = [-1e4, 1e4], LARGO = [0, 1e5], GEN = [-1e6, 1e6];
@@ -10506,7 +10666,7 @@ const ProyectoValida = (function () {
     if (PUNTUAL.includes(e.kind)) { if (!fin(e.d)) return 'falta la posición (d)'; }
     else if (e.kind === 'profile') { if (!Array.isArray(e.pts) || e.pts.length < 2) return 'perfil sin puntos'; }
     else if (!(fin(e.d0) && fin(e.d1)) && !(e.kind === 'bank' && fin(e.d))) return 'falta el tramo (d0/d1)';
-    if (typeof LATERAL !== 'undefined' && ['bump', 'pothole', 'ruts'].includes(e.kind)) { const m = LATERAL.motivo(e); if (m) return m; } // UX M2: lado, lat, rot (w ya se valida arriba)
+    if (typeof LATERAL !== 'undefined' && ['bump', 'pothole', 'ruts', 'serr' /* UX M4 */].includes(e.kind)) { const m = LATERAL.motivo(e); if (m) return m; } // UX M2: lado, lat, rot (w ya se valida arriba)
     for (const k of REQ[e.kind] || []) if (!fin(e[k])) return `falta ${k}`;
     if (e.kind === 'surface' && (typeof e.key !== 'string' || (surfaces && !surfaces.includes(e.key)))) return `superficie desconocida "${String(e.key).slice(0, 40)}"`;
     return null;
@@ -10545,7 +10705,7 @@ const ProyectoValida = (function () {
     if (st.origenes != null) { if (!esObj(st.origenes)) errores.push('origenes: tiene que ser un objeto');
       else for (const [k, v] of Object.entries(st.origenes)) if (typeof v !== 'string' || v.length > 32) errores.push(`origenes.${k}: valor inválido`); }
     if (st.exportMaterial != null && typeof st.exportMaterial !== 'string') errores.push('exportMaterial: tiene que ser texto');
-    for (const k of ['renderOverrides', 'entorno', 'texOpt', 'rodadas', 'recon', 'huellones', 'huellonAB']) if (st[k] != null && !esObj(st[k])) errores.push(`${k}: tiene que ser un objeto`);
+    for (const k of ['renderOverrides', 'entorno', 'texOpt', 'rodadas', 'recon', 'huellones', 'huellonAB', 'pincelTerreno', 'arboles']) if (st[k] != null && !esObj(st[k])) errores.push(`${k}: tiene que ser un objeto`);
     if (st.pick != null) { if (!esObj(st.pick)) errores.push('pick: tiene que ser un objeto');
       else { if (st.pick.path != null && (!Array.isArray(st.pick.path) || st.pick.path.some(x => typeof x !== 'string' || x.length > 200))) errores.push('pick.path: lista inválida');
         if (st.pick.steps != null && (!Array.isArray(st.pick.steps) || st.pick.steps.some(x => !Number.isInteger(x) || x < 0))) errores.push('pick.steps: lista inválida');
@@ -10629,14 +10789,17 @@ function projectState() {
   // M1 (22/12/2026): ediciones, objetos y huellones = edEstadoGuardable() (editor3d.js): el estado actual, salvo una operación a medio hacer
   // (arrastre, número sin aplicar, objeto moviéndose: va el estado de antes de esa operación) y sin ediciones con datos inválidos. Antes se
   // guardaba solo lo confirmado con OK y lo pendiente se perdía si se cerraba la pestaña. Sin el editor cargado (pruebas), lo de siempre.
-  const EDG = typeof edEstadoGuardable === 'function' ? edEstadoGuardable() : { e: S.edits, p: S.placed, h: S.huellones };
+  const EDG = typeof edEstadoGuardable === 'function' ? edEstadoGuardable() : { e: S.edits, p: S.placed, h: S.huellones, t: S.pincelTerreno, a: S.arbolesEd };
   return {
-    v: 1, app: 'generador-de-pistas', schema: PROYECTO_SCHEMA, meta: ProyectoValida.metadatos(typeof BUILD !== 'undefined' ? BUILD : null, idGeneracionActual()), saved: new Date().toISOString(), mode: S.mode, inputs, ...(S.texOpt ? { texOpt: S.texOpt } : {}), ...(S.rodadas ? { rodadas: S.rodadas } : {}), ...(EDG.h ? { huellones: EDG.h } : {}) /* M3-HUE: editor de huellones (sin el campo = automático de siempre) */, ...(typeof hueABEstado === 'function' ? { huellonAB: hueABEstado() } : {}) /* M3-HUE: huellones de Aguas Blancas en el proyecto (antes solo en localStorage) */, origenes: origenes(), // UX-003: campo opcional; proyectos viejos sin él = nada marcado como manual
+    v: 1, app: 'generador-de-pistas', schema: PROYECTO_SCHEMA, meta: ProyectoValida.metadatos(typeof BUILD !== 'undefined' ? BUILD : null, idGeneracionActual()), saved: new Date().toISOString(), mode: S.mode, inputs, ...(S.texOpt ? { texOpt: S.texOpt } : {}), ...(S.rodadas ? { rodadas: S.rodadas } : {}), ...(EDG.a ? { arboles: EDG.a } : {}) /* UX M5: árboles automáticos movidos o borrados (sin el campo = el bosque de siempre) */, ...(EDG.t ? { pincelTerreno: EDG.t } : {}) /* UX M3: pincel de terreno (sin el campo = el terreno de siempre) */, ...(EDG.h ? { huellones: EDG.h } : {}) /* M3-HUE: editor de huellones (sin el campo = automático de siempre) */, ...(typeof hueABEstado === 'function' ? { huellonAB: hueABEstado() } : {}) /* M3-HUE: huellones de Aguas Blancas en el proyecto (antes solo en localStorage) */, origenes: origenes(), // UX-003: campo opcional; proyectos viejos sin él = nada marcado como manual
     exportMaterial: EXPORT_MATERIAL_MODE,
     ediciones: 2, // Fase 3 (GEO-06): ediciones puntuales en la malla fina; las viejas viajan con muestreo: 'estaciones'
     ...(S.arq === 2 ? { arquitectura: 2 } : {}), /* M8-C2: proyectos nuevos; sin el campo = arquitectura 1 (la salida de siempre) */
     ...(S.semArbV2 !== false ? { semillaArboles: 1 } : {}), // Fase 1 (21/12): la Variante sortea también los árboles (sin el campo: como antes)
     ...(S.ladosIndep === true ? { ladosIndep: 1 } : {}), // UX M2: proyectos nuevos (sin el campo = la secuencia de siempre)
+    ...(S.fisV2 === true ? { fisica: 2 } : {}), // PHASE41-B: agua física en el fondo y WALL propia de AC (sin el campo = la física de siempre)
+    ...(S.camV2 !== false ? { camino: 2 } : {}), // UX M9-B: ancho fijo de 4 m y peralte automático (sin el campo = el camino de siempre)
+    ...(S.relV2 !== false ? { relieve: 2 } : {}), // PHASE41: piedras, pozos y costados integrados (sin el campo = la forma de siempre)
     ...(S.patronesV2 !== false ? { patrones: 2 } : {}), // 13/12 PROC-02/04: accesos y cunetas con la semilla del proyecto y el terreno (proyectos viejos sin el campo: como antes)
     renderOverrides: (typeof RenderProfiles !== 'undefined' ? RenderProfiles.serializeOverrides() : {}),
     entorno: EL.entorno, // tarea D; tarea 21/12: sin el panel, el del proyecto abierto tal cual (null si no traía)
@@ -10724,7 +10887,12 @@ async function loadProjectG(st) {
      antes quedaba con los patrones viejos (sin semilla de accesos/cunetas ni límite del bosque) a diferencia de «Borrar todo» → recorrido nuevo. */
   if (typeof S !== 'undefined' && S) { st.__nuevoM8 = !!stOrig.m8_inicio && !stOrig.schema; /* stOrig: la validación (migrar) ya le pone schema a todo */ S.semArbV2 = st.semillaArboles === 1 || (st.semillaArboles == null && st.__nuevoM8); }
   if (typeof S !== 'undefined' && S) S.patronesV2 = st.patrones === 2 || (st.patrones == null && !!st.__nuevoM8); // 13/12 PROC-02/04: un proyecto guardado sin el campo no cambia de aspecto
+  if (typeof S !== 'undefined' && S) { if (typeof pincelCargar === 'function') pincelCargar(st); else S.pincelTerreno = null; } // UX M3
+  if (typeof S !== 'undefined' && S) { if (typeof arbCargar === 'function') arbCargar(st); else S.arbolesEd = null; } // UX M5
+  if (typeof S !== 'undefined' && S && typeof caminoCargar === 'function') caminoCargar(st); // UX M9-B
+  if (typeof S !== 'undefined' && S) S.relV2 = st.relieve === 2 || (st.relieve == null && !!st.__nuevoM8); // PHASE41
   if (typeof S !== 'undefined' && S) S.ladosIndep = st.ladosIndep === 1 || (st.ladosIndep == null && !!st.__nuevoM8); // UX M2
+  if (typeof S !== 'undefined' && S) S.fisV2 = st.fisica === 2 || (st.fisica == null && !!st.__nuevoM8); // PHASE41-B
   /* M8-C2 */ if (typeof S !== 'undefined' && S) S.arq = m8c2Arquitectura({ ...st, schema: stOrig.schema }); /* Fase 1 (21/12): con el schema ORIGINAL; ProyectoValida.migrar se lo agrega a todo y el proyecto de la pantalla inicial quedaba en arquitectura 1 */ /* M8-C3 */ if (typeof m8c3BotonCopiaVer === 'function') m8c3BotonCopiaVer();
   if (typeof S !== 'undefined' && S) { S.side = st.side || []; S.placed = st.placed || []; S.userNotes = st.notasUsuario || null; }
   try { drawSide(); } catch (e) { }
@@ -10732,7 +10900,7 @@ async function loadProjectG(st) {
   if (st.rect) {
     const [s, w, n, e] = st.rect, b = L.latLngBounds([s, w], [n, e]);
     if (S.rect) map.removeLayer(S.rect);
-    S.rect = L.rectangle(b, { color: '#ffd200', weight: 2, fillOpacity: 0.06 }).addTo(map); S.rectBounds = b; S.ways = null;
+    S.rect = L.rectangle(b, { color: '#ffd200', weight: 2, fillOpacity: 0.06 }).addTo(map); S.rectBounds = b; S.ways = null; genHabilitar();
   }
   if (st.spawn) { S.spawn = { lat: st.spawn[0], lng: st.spawn[1] }; if (S.spawnMarker) map.removeLayer(S.spawnMarker); S.spawnMarker = L.marker(S.spawn, { title: 'Salida' }).addTo(map); }
   const mode = traceMode();
@@ -10757,6 +10925,7 @@ async function loadProjectG(st) {
   if (val.avisos.length > 20) log(`… y ${val.avisos.length - 20} aviso(s) más.`, 'warn');
   { const av = ProyectoValida.avisoVersion(stOrig, typeof BUILD !== 'undefined' ? BUILD : null); if (av) log(av, 'warn'); } // SEG-03: aviso no bloqueante
   packSincronizar(); // tarea 21/12: con la superficie y los pisos por tramo del proyecto ya cargados, la casilla muestra el estado efectivo
+  if (typeof M9 !== 'undefined' && M9.alAbrir) M9.alAbrir(st); // UX M9: la pantalla principal muestra lo que trae el proyecto (no escribe controles)
   log(`Proyecto cargado${st.saved ? ' (guardado ' + new Date(st.saved).toLocaleString() + ')' : ''}. Apretá "Generar pista" para reconstruirlo.`, 'ok');
 }
 
@@ -11466,13 +11635,14 @@ const HELP = {
   sideRoads: 'Caminos laterales: tildalo y hacé clic en las calles que salen del tramo o lo cruzan (quedan en naranja). Se generan en 3D unidas al camino, hasta donde llega el margen de terreno. Clic sobre una naranja para quitarla.',
   clearSide: 'Borrar laterales: quita todos los caminos laterales marcados.',
   freePts: 'Puntos libres: mientras está tildado, cada clic agrega un punto suelto aunque no haya calle. Ideal para huellas o partes del tramo que el mapa no tiene. (Ctrl+clic hace lo mismo sin tildarlo).',
-  gpsFile: 'Importar GPS: cargá el video de una GoPro (trae el GPS adentro) o un archivo GPX/KML/CSV grabado con el celular. Arma el tramo exacto por donde pasaste.',
+  gpsFile: 'Importador anterior (oculto): el archivo se usa igual que «GPS de referencia»: aporta alturas y no arma el recorrido.',
   stA: 'Coordenadas de largada: pegá latitud y longitud (por ejemplo copiadas de Google Maps) para ubicar el punto de largada.',
   stB: 'Coordenadas de llegada: pegá latitud y longitud del final del tramo.',
   goStage: 'Ir al tramo: centra el mapa en esas coordenadas y arma el recorrido entre largada y llegada por las calles del mapa.',
   drawRect: 'Dibujar zona: para modo mundo abierto. Marcás un rectángulo y se genera toda la zona con sus calles.',
   loadWays: 'Ver calles: muestra las calles que entran en la zona dibujada.',
   pickSpawn: 'Marcar salida: elegí dónde aparecen los autos en el mundo abierto.',
+  gpsRef: 'GPS de referencia (opcional): aporta alturas medidas cuando el recorrido coincide con el tramo (a menos de 25 m) y ajusta el terreno a esas alturas. No cambia el trazado que elegiste en el mapa.',
   tname: 'Nombre de la pista: es el nombre que aparece en Assetto Corsa y en la pancarta antes del control horario.',
   edgeFix: 'Relieve real junto al camino: la elevación del satélite mide la altura de las copas de los árboles, y eso arma paredones falsos al costado del camino en el bosque. Con esto activado, cerca del camino el terreno sigue la pendiente real de la ladera y solo se aparta de a poco; a partir de 30 m vuelve a la elevación del satélite.',
   gpsAlt: 'Altura del GPS: si cargaste el recorrido con 📍 Importar GPS (video GoPro o GPX con altura), las subidas y bajadas del camino salen del GPS en vez del satélite. En el bosque es mucho más fiel, porque el satélite mide la altura de las copas.',
@@ -11488,7 +11658,7 @@ const HELP = {
   access: 'Entradas a propiedades y cruces de senderos: cortan la cuneta y dejan un paso de tierra. Se toman de OpenStreetMap y se agregan algunas donde el terreno es llano.',
   ditch: 'Cunetas: zanja en V con fondo de barro y agua, berma de piedras del lado del camino y contratalud del otro lado, que sube hasta el terreno real (o baja, si el camino va en terraplén). Automática: a los dos lados, más honda del lado del cerro, y sin cuneta donde el terreno cae fuerte.',
   rocks: 'Piedras al costado: cantidad de piedras en la banquina; las grandes tienen choque.',
-  autobank: 'Peralte automático: inclina el camino en las curvas hasta ese máximo de grados. 0 = camino plano.',
+  autobank: 'Peralte automático: inclina el camino hacia adentro en las curvas, más cuanto más cerradas, hasta ese máximo de grados (4 = ripio; menos en barro, nieve y hielo). En recta es 0. Entra y sale de a poco. Lo que cambies con la herramienta «Peralte» del editor 3D manda. 0 = camino plano.',
   veg: 'Vegetación y suelos reales: usa el mapa y la foto satelital para poner bosque, pasto, agua, etc. donde realmente están.',
   treeHit: 'Árboles con choque: los troncos cerca del camino son obstáculos sólidos, como en la realidad.',
   forest: 'Tipo de bosque: automático elige según la altura; o forzá lengas/ñires (de hoja) o pinos.',

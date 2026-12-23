@@ -1,0 +1,29 @@
+// UX M5: bosque SINTÉTICO (terreno ondulado, camino recto por y = 0 o corrido) para probar los árboles editables sin navegador. No es un lugar real.
+'use strict';
+const path = require('path'), fs = require('fs'), crypto = require('crypto'), root = path.join(__dirname, '..', '..');
+if (!global.fetch || !global.fetch.__m5) { // catálogo real; cada OBJ de la biblioteca es un triángulo (alcanza para saber dónde y cómo queda cada árbol)
+  global.fetch = async u => { const nom = path.basename(String(u).split('?')[0]); if (/\.obj$/i.test(nom)) { const b = Buffer.from('o tronco\nv -0.1 0 0\nv 0.1 0 0\nv 0 9 0.1\nvn 0 0 1\nvt 0 0\nvt 1 0\nvt 0 1\nf 1/1/1 2/2/1 3/3/1\no hojas\nv 1 8 0\nv 2 8 0\nv 1 9 0.5\nf 4/1/1 5/2/1 6/3/1\n'); return { ok: true, arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.length), text: async () => b.toString() }; }
+    const f = path.join(root, 'assets/biblioteca', nom); if (!/\.json$/i.test(nom) || !fs.existsSync(f)) return { ok: false, status: 404 }; const b = fs.readFileSync(f); return { ok: true, arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.length), json: async () => JSON.parse(b), text: async () => b.toString() }; }; global.fetch.__m5 = true; }
+const Bib = require(path.join(root, 'src/biblioteca.js')); global.window = global.window || {}; global.window.BIBLIOTECA = Bib;
+function terreno({ largo = 900, y0 = 0 } = {}) {
+  const res = 3, bbox = { minx: 0, miny: -150, maxx: largo, maxy: 150 }, nx = largo / res + 1, ny = 101, H = new Float32Array(nx * ny), need = new Uint8Array(nx * ny).fill(1);
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) H[j * nx + i] = Math.sin(i * 0.05) * 3 + j * 0.05;
+  const segs = [], C = [], dist = []; for (let x = 0; x < largo; x += 10) segs.push([x, y0, x + 10, y0, 0, 0, 3, 0, 0, 0, 0]); for (let x = 0; x <= largo; x += 2) { C.push([x, y0]); dist.push(x); } return { ter: { nx, ny, H, need }, bbox, res, segs, C, dist };
+}
+const OP = { trunkDist: 30, clear: 0.8, base: 3, maxTrees: 100000, logs: true, leafVar: true, lean: 0.6, windAz: 0, seed: 7, jitter: 1.35, edgeBoost: 3, edgeShrub: 0.55, spacingAt: () => 5, max3d: 420, maxSimple: 260, bibFullMax: 60,
+  castorAt: (x, y) => x > 600 && y > 45 ? 0.5 : 0, kindAt: (x, y) => { const r = Math.abs(Math.sin(x * 12.9898 + y * 78.233) * 43758.5453) % 1; return r < 0.2 ? 0 : r > 0.8 ? 2 : 1; } };
+const O = [-53.9, -67.9], ROCAS = [{ x: 5, y: 9, z: 0, tipo: 'P5_piedrita', variante: 1, escala: 1, giro: 0, dr: 6 }];
+// como rebuildGen: genera, arma la lista y le aplica los cambios D. extra: opciones de buildTrees; t: terreno
+async function generar(Core, ARBED, D, { t = terreno(), extra = {}, origen = O } = {}) {
+  let w = 0; const T = await Core.buildTrees({ ...t, ...OP, wallCounter: () => ++w, ...extra }), suelo = { name: '1ROAD', mat: 'loose', route: true, v: [[0, 0, 0]], uv: [[0, 0]], f: [] };
+  const R = { meshes: [suelo, ...T.meshes, { name: 'fin', mat: 'banner', v: [[1, 1, 1]], uv: [[0, 0]], f: [] }], bosque: T.bosque, bibInstancias: ROCAS.concat(T.bibInstancias || []), t }; ARBED.preparar(R, origen, 1); R.res = aplicar(Core, ARBED, R, D); return R;
+}
+function aplicar(Core, ARBED, R, D, mas) { if (!R.T) R.T = Core.treeTools({ ...R.t, leafVar: true, lean: OP.lean, windAz: 0 }); return ARBED.aplicar(R, D, { Core, T: R.T, trunkDist: 30, suelo: (x, y) => { const g = R.T.hAt(x, y); return g ? g.h : null; }, despejado: null, ...mas }); }
+const datos = m => [m.name, m.mat, m.v, m.uv, m.f, m.n || null, m.lod || null, m.blocks || null, m.block || null, m.arb ? [...m.arb] : null, m.arbEd || null, !!m.pvHide, !!m.physOnly];
+// huella binaria (rápida): nombres, materiales, vértices, UV, normales y caras, en orden
+const firma = R => { const h = crypto.createHash('sha256'), num = L => { const F = new Float64Array(L.length * 3); let j = 0; for (const v of L) for (let i = 0; i < 3; i++) F[j++] = v[i] === undefined ? -7 : v[i]; h.update(Buffer.from(F.buffer)); }; for (const m of R.meshes) { h.update(JSON.stringify([m.name, m.mat, m.lod || null, m.blocks || null, m.block || null, m.arb ? [...m.arb] : null, m.arbEd || null, !!m.pvHide, !!m.physOnly])); for (const q of ['v', 'uv', 'f', 'n']) num(m[q] || []); } return h.update(JSON.stringify(R.bibInstancias)).digest('hex').slice(0, 24); };
+// vértices, UV y normales de cada árbol, por celda: Map clave → texto (los del bosque y los movidos)
+function porArbol(R, ARBED) { const F = R.bosque, M = new Map(); for (const m of R.meshes) { const A = m.arb || m.arbEd; if (!A) continue; for (let i = 0; i < A.length; i++) { const a = m.blocks ? m.blocks[i] : i * m.block, z = m.blocks ? (i + 1 < A.length ? m.blocks[i + 1] : m.v.length) : a + m.block, k = m.arb ? ARBED.clave(F.gx[A[i]], F.gy[A[i]]) : A[i]; const c = m.f.filter(f => f[0] >= a && f[0] < z).map(f => f.map(q => q - a)); (M.get(k) || M.set(k, []).get(k)).push([m.arb ? m.name : m.name.replace(/_ED.*/, '').replace(/^\d+/, '#'), m.mat, m.v.slice(a, z), m.uv.slice(a, z), m.n ? m.n.slice(a, z) : 0, c]); } } return new Map([...M].map(([k, v]) => [k, JSON.stringify(v)])); }
+// firma de lo que devolvía buildTrees antes de UX M5 (sin los campos nuevos)
+async function firmaBosque(Core) { const out = []; for (const x of [{}, { ventana: { largo: 300, k: 1 } }, { lean: 0 }, { treeline: { tl: 12, h0: 0, franja: 10, ruido: 3 } }]) { let w = 0; const T = await Core.buildTrees({ ...terreno(), ...OP, wallCounter: () => ++w, ...x }); out.push(crypto.createHash('sha256').update(JSON.stringify([T.meshes.map(m => [m.name, m.mat, m.v, m.uv, m.f, m.n || null, m.lod || null, m.blocks || null, m.block || null, !!m.pvHide, !!m.physOnly, m.fuera || null]), T.bibInstancias, T.count, T.trunks, T.n3d, T.nLogs, T.nSimple, T.nCard, T.nShrub, T.nCastor])).digest('hex').slice(0, 16)); } return out; }
+module.exports = { terreno, generar, aplicar, datos, firma, porArbol, firmaBosque, OP, O, Bib };

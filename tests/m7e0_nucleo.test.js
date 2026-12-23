@@ -91,16 +91,18 @@ test('E0 datos Lua para 5 y 50 km: crecen con el largo de forma acotada (eje en 
   assert.ok(med[50].puntos > 9900 && med[50].sectores >= 42 && med[50].sectores <= 43, JSON.stringify(med));
 });
 
-test('E0 agua: sin núcleo, mismos archivos que M4 (WAV byte a byte), misma sección del ext_config y mismas tablas/parámetros en el Lua', () => {
+test('E0 agua: sin núcleo, mismo script + sonidos (rehechos en PHASE41-B), misma sección del ext_config y mismas tablas/parámetros en el Lua', () => {
   const c = { ...EFX.DEF, son: true };
   const A = EFX.archivos(CHARCOS, c), B = REF.archivos(CHARCOS, c);
-  assert.deepEqual(A.map(f => f.ruta), B.map(f => f.ruta));
-  for (let i = 1; i < A.length; i++) assert.deepEqual(Buffer.from(A[i].datos), Buffer.from(B[i].datos), A[i].ruta);
+  assert.equal(A[0].ruta, B[0].ruta); assert.deepEqual(A.slice(1).map(f => f.ruta), EFX.sonidos().map(([n]) => 'extension/sfx/' + n)); // PHASE41-B: los WAV del agua son otros
   assert.equal(EFX.extSeccion(c), REF.extSeccion(c));
   assert.equal(EFX.hash(CHARCOS), REF.hash(CHARCOS)); assert.equal(EFX.datosLua(CHARCOS), REF.datosLua(CHARCOS));
   assert.deepEqual(EFX.archivos(CHARCOS, { ...c, on: false }), []); assert.deepEqual(EFX.archivos([], c), []);
   // cada línea del Lua de M4 sigue en el script nuevo, salvo las que se movieron al núcleo con un equivalente (lista cerrada)
-  const viejo = B[0].datos.split('\n'), nuevo = A[0].datos.split('\n'), m = new Map();
+  // PHASE41-B: el audio del agua se rehízo (dos bloques enteros) y procesarAuto mide la hondura en el contacto: esas líneas de M4 ya no están
+  const sinBloque = (t, x, y) => { const i = t.indexOf(x), j = t.indexOf(y, i); assert.ok(i > 0 && j > i, x); return t.slice(0, i) + t.slice(j); };
+  const M4txt = sinBloque(sinBloque(B[0].datos, '-- ---------- 6) audio', '-- ---------- 7b) red'), 'local function audio(dt)', 'local function aguaPorCharco()');
+  const viejo = M4txt.split('\n'), nuevo = A[0].datos.split('\n'), m = new Map();
   for (const l of nuevo) m.set(l, (m.get(l) || 0) + 1);
   const faltan = []; for (const l of viejo) { const n = m.get(l) || 0; if (n) m.set(l, n - 1); else faltan.push(l.trim()); }
   const MOVIDAS = [/^-- ===== M4: agua dinámica =====$/, /^local GOTA_BARRO = /, /^local rocio, chispas = nil, nil$/, /^-- -+ diagnóstico publicado -+$/,
@@ -109,6 +111,8 @@ test('E0 agua: sin núcleo, mismos archivos que M4 (WAV byte a byte), misma secc
     /^pcall\(function\(\) ac\.onSessionStart/, /^pcall\(function\(\) ac\.onRelease/, /^log\('cargado: /, /^\.\. \(DEMO and/, /^\.\. ' · persistencia '/,
     /^local ultPub, ultGuardado = -10, 0$/, /^rocioFichas = min\(ROCIO_TOPE/, /^local presupuesto = fps < 45 and 24 or 48/, /^local ok, r = pcall\(procesarAuto/,
     /^if ok then presupuesto = r elseif primera/, /^audio\(dt\)$/, /^redEnviar\(T, online\)$/, /^if CFG\.persist ~= 0 and cambios > 0/, /^-- -+ 2\/3\) dibujo: gotas propias/,
+    /* PHASE41-B */ /^local MEDIA_CUBIERTA = 0\.08$/, /^local GR = 4$/, /^if CFG\.diag ~= 0 and T - ultPub >= 0\.5/, /^local mojadas, I, ax, ay, az, entra, matDom/, /^local id, mat, barro = nil, 1, 0$/, /^if idx >= 0 then$/, /^if id then h = hEf\(id\) barro/, /^if h > hDom then hDom, matDom = h, mat golpeVar/, /^if R\.entra and h > 0\.004/,
+    /^-- un solo golpe por auto al entrar/, /^if entra and v > 2\.2/, /^if golpe\(Au\.mx/, /^D\.charcos, D\.charcosTocados = /, /^D\.audio = /, /^M4 = \{/, /loops = LOOPS, golpes = golpes,/,
     /^local gotaP, capaV, capaP = nil, nil, nil$/, /^if not ok then gotaP, capaP = nil, nil/, /^if CFG\.salp == 0 and CFG\.deg == 0 then return end$/];
   assert.deepEqual(faltan.filter(l => !MOVIDAS.some(r => r.test(l))), [], 'líneas de M4 que desaparecieron sin equivalente');
   assert.ok(faltan.length <= MOVIDAS.length + 2, faltan.join('\n'));

@@ -1,6 +1,7 @@
-// M8-B (20/12/2026): pantalla inicial de TRES decisiones (kilómetros, piso, nieve) + «Generar tramo», con progreso real por etapas.
-// Al terminar entra directo al visor 3D (el editor nuevo lo hacen otras fases de M8). La configuración de siempre (la barra lateral
-// completa) sigue existiendo y se abre desde el visor con «⚙ Avanzado» o con «Elegir el camino en el mapa»: no se pierde nada.
+// M8-B (20/12/2026): decisiones de un tramo nuevo (kilómetros, piso, nieve) y progreso real por etapas.
+// UX M9 (22/12/2026): la pantalla inicial que tapaba el mapa se reemplazó por src/mapa_m9.js (mapa + panel). Acá quedan la parte pura
+// (qué fija cada decisión, etapas) y la pantalla de progreso, que usa el panel al generar. El trazado automático sigue en
+// src/trazado_auto.js: ahora PROPONE el tramo en el mapa (antes «Generar tramo» lo inventaba y lo generaba sin mostrarlo).
 //
 // Qué fija cada decisión: ver `mapearInicio` y docs/UX_M8_REBUILD/IMPLEMENTADO_B.md. Todo lo demás queda en los valores por defecto
 // de template.html (los mismos que usa quien aprieta «Generar pista» sin tocar nada). No se muestran coeficientes de agarre: la física
@@ -44,6 +45,7 @@
       agua_clima: 'humedo',                                // defecto de la app; con barro es la condición «húmedo» de M4 (charcos)
       snow: nieve,                                         // nieve del PAISAJE (terreno, vegetación, banquinas)
       snowAlt: nieve ? '0' : '2500',                       // con nieve: en todo el tramo (cota 0 m); sin nieve: defecto
+      width: '4', autoWidth: false, autobank: '4',         // UX M9-B: 4 m fijos y peralte automático (CAMINO_NUEVO de app.js)
       snowRoad: nieve && P.id === 'nieve',                 // la calzada NO se nieva salvo que el piso sea Nieve (piso ≠ nieve)
       rallyZones: true, m7ext: 'actual', m7sen: 'actual', m7cronoOn: false, // M7: largada/llegada, extensión y señalización de siempre
       perfilPeso: 'auto',                                  // perfil de calidad: completo hasta 10 km, liviano automático arriba (M5)
@@ -130,64 +132,17 @@
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const css = `#m8ini{position:fixed;inset:0;z-index:5000;background:#14171c;color:#e8e8e8;font:15px system-ui,Segoe UI,Roboto,sans-serif;overflow:auto;display:flex;align-items:flex-start;justify-content:center}
 #m8ini .caja{width:min(760px,94vw);margin:6vh 0 4vh}#m8ini h1{font-size:22px;letter-spacing:.08em;margin:0 0 26px;color:#ffd200}
-#m8ini .fila{margin:0 0 26px}#m8ini .et{font-weight:600;margin:0 0 8px;font-size:16px}#m8ini .mut{color:#9aa3ad;font-size:13px;margin-top:6px}
-#m8ini input[type=text]{font-size:20px;width:90px;padding:6px 8px;background:#0d0f12;color:#fff;border:1px solid #3a3f47;border-radius:6px}
-#m8ini .atajo{margin-left:6px;padding:5px 10px;border-radius:14px;border:1px solid #3a3f47;background:#1d2128;color:#ddd;cursor:pointer}
 #m8ini .err{color:#ff8a8a;font-size:13px;margin-top:6px;min-height:1em}
-#m8ini .pisos{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
-#m8ini .piso{border:2px solid #2b3038;border-radius:8px;background:#1d2128;color:#eee;cursor:pointer;padding:0 0 6px;overflow:hidden;font-size:14px}
-#m8ini .piso .m{height:62px;background-size:cover;background-position:center;margin-bottom:6px}
-#m8ini .piso[aria-checked=true]{border-color:#ffd200;box-shadow:0 0 0 2px #ffd20055}
-#m8ini .nieve{display:inline-flex;border:1px solid #3a3f47;border-radius:8px;overflow:hidden}
-#m8ini .nieve button{padding:8px 18px;background:#1d2128;color:#ddd;border:0;cursor:pointer;font-size:15px}#m8ini .nieve button[aria-checked=true]{background:#ffd200;color:#111;font-weight:600}
-#m8ini .gen{display:block;width:100%;padding:14px;font-size:19px;font-weight:700;background:#ffd200;color:#111;border:0;border-radius:8px;cursor:pointer;margin-top:8px}
-#m8ini .gen:disabled{opacity:.45;cursor:not-allowed}#m8ini .sec{margin-top:18px;display:flex;gap:18px;font-size:13px}#m8ini .sec a{color:#9ecbff;cursor:pointer;text-decoration:underline}
+#m8ini .sec{margin-top:18px;display:flex;gap:18px;font-size:13px}#m8ini .sec a{color:#9ecbff;cursor:pointer;text-decoration:underline}
 #m8ini ol{list-style:none;padding:0;margin:0}#m8ini li{display:flex;gap:10px;padding:5px 0;border-bottom:1px solid #222831;font-size:14px}
 #m8ini li .es{width:86px;color:#9aa3ad}#m8ini li.en-curso .es{color:#ffd200}#m8ini li.lista .es{color:#6ee7a0}#m8ini li.aviso .es{color:#fbbf24}#m8ini li.error .es{color:#ff8a8a}
 #m8ini li .nm{flex:1}#m8ini li .t{color:#9aa3ad;min-width:70px;text-align:right}#m8ini .subt{color:#9aa3ad;font-size:12px}
 #m8avz{margin-left:6px}`;
 
-  let ultimoTraz = null, raiz = null, sel = { km: String(KM_DEFECTO), piso: PISO_DEFECTO, nieve: NIEVE_DEFECTO }, corriendo = false, prog = null, obs = null;
+  let ultimoTraz = null, raiz = null, corriendo = false, prog = null, obs = null;
 
   function fotoPiso(P) { try { if (P.foto && typeof PISOS_JPG !== 'undefined' && PISOS_JPG && PISOS_JPG[P.foto]) return `url(data:image/jpeg;base64,${PISOS_JPG[P.foto]})`; } catch (e) { console.warn('m8 inicio: foto de piso', e); } return 'none'; }
   function colorPiso(P) { try { if (typeof SURF !== 'undefined' && SURF[P.clave] && SURF[P.clave].ui) return SURF[P.clave].ui; } catch (e) { console.warn('m8 inicio: color de piso', e); } return P.color; }
-
-  function pantallaDecisiones() {
-    const vk = validarKm(sel.km, lim());
-    raiz.innerHTML = `<div class="caja" role="form" aria-label="Nuevo tramo"><h1>GENERADOR DE PISTAS · NUEVO TRAMO</h1>
-<div class="fila"><div class="et">Longitud</div><input type="text" id="m8km" inputmode="decimal" value="${esc(sel.km)}" aria-label="Kilómetros"> km
-${[5, 10, 20, 40, 50].map(k => `<button type="button" class="atajo" data-km="${k}">${k}</button>`).join('')}
-<div class="err" id="m8kmErr" aria-live="polite">${vk.ok ? '' : esc(vk.error)}</div><div class="mut" id="m8kmInfo">${esc(infoKm(vk))}</div></div>
-<div class="fila"><div class="et">Piso</div><div class="pisos" role="radiogroup" aria-label="Piso">${PISOS.map(P => `<button type="button" class="piso" role="radio" data-piso="${P.id}" aria-checked="${sel.piso === P.id}"><div class="m" style="background-color:${colorPiso(P)};background-image:${fotoPiso(P)}"></div>${P.nombre}</button>`).join('')}</div></div>
-<div class="fila"><div class="et">Nieve</div><div class="nieve" role="radiogroup" aria-label="Nieve"><button type="button" data-nieve="0" role="radio" aria-checked="${!sel.nieve}">Sin nieve</button><button type="button" data-nieve="1" role="radio" aria-checked="${sel.nieve}">Con nieve</button></div>
-<div class="mut">Independiente del piso: «Con nieve» nieva el paisaje; la calzada solo es nieve si el piso es Nieve.</div></div>
-<button type="button" class="gen" id="m8gen" ${vk.ok ? '' : 'disabled'}>GENERAR TRAMO</button>
-<div class="sec"><a id="m8mapa">Elegir el camino en el mapa</a><a id="m8abrir">Abrir proyecto</a><a id="m8pistas" title="Importar una pista ya hecha (.kn5) para revisarla, editarla y volver a exportarla">Modificar una pista existente</a></div>
-${avisoRecuperar()}<div class="mut" style="margin-top:14px">El lugar es automático: ${lugarGuardado(localStorage) ? 'el último usado' : 'estepa de Río Grande (Tierra del Fuego)'}. Todo lo demás se ajusta después en el editor (⚙ Avanzado).</div></div>`;
-    const km = $id('m8km');
-    km.oninput = () => { sel.km = km.value; const v = validarKm(km.value, lim()); $id('m8kmErr').textContent = v.ok ? '' : v.error; $id('m8kmInfo').textContent = infoKm(v); $id('m8gen').disabled = !v.ok; };
-    km.onkeydown = ev => { if (ev.key === 'Enter' && !$id('m8gen').disabled) generarTramo(); };
-    raiz.querySelectorAll('[data-km]').forEach(b => b.onclick = () => { km.value = b.dataset.km; km.oninput(); });
-    raiz.querySelectorAll('[data-piso]').forEach(b => b.onclick = () => { sel.piso = b.dataset.piso; raiz.querySelectorAll('[data-piso]').forEach(x => x.setAttribute('aria-checked', String(x === b))); });
-    raiz.querySelectorAll('[data-nieve]').forEach(b => b.onclick = () => { sel.nieve = b.dataset.nieve === '1'; raiz.querySelectorAll('[data-nieve]').forEach(x => x.setAttribute('aria-checked', String(x === b))); });
-    $id('m8gen').onclick = generarTramo;
-    if ($id('m8recSi')) { $id('m8recSi').onclick = () => { const b = $id('recoverYes'); cerrar(); if (b) b.click(); };
-      $id('m8recNo').onclick = () => { const b = $id('recoverNo'); if (b) b.click(); recDescartado = true; pantallaDecisiones(); }; }
-    $id('m8mapa').onclick = () => cerrar();
-    // M6: «Pistas existentes» vive en el panel lateral; desde el inicio se llega cerrando esta pantalla y mostrando la sección
-    $id('m8pistas').onclick = () => { cerrar(); const b = $id('m6EntradaKn5'); if (!b) return; const d = b.closest('details'); if (d) d.open = true; b.scrollIntoView({ block: 'center' }); b.focus({ preventScroll: true }); };
-    $id('m8abrir').onclick = () => { cerrar(); const f = $id('openProj'); if (f) f.click(); };
-  }
-  // Fase 1 «Que no mienta» (21/12): la oferta de recuperar el autoguardado (#recover, barra lateral) quedaba TAPADA por esta pantalla:
-  // el trabajo sin guardar existía pero no se veía, y «Generar tramo» lo reemplazaba. Se muestra acá con los mismos botones de siempre.
-  let recDescartado = false;
-  function avisoRecuperar() { const bar = $id('recover'), info = $id('recoverInfo');
-    if (recDescartado && bar && bar.style.display === 'none') return `<div class="fila mut" id="m8rec" role="status">Trabajo sin guardar descartado. Si fue sin querer: «Elegir el camino en el mapa» y, abajo del registro, «Recuperar lo descartado».</div>`;
-    if (!bar || bar.style.display === 'none' || !$id('recoverYes') || !$id('recoverNo')) return '';
-    const txt = info ? (info.firstChild && info.firstChild.nodeType === 3 ? info.firstChild.textContent : info.textContent) : 'Hay un trabajo sin guardar.';
-    return `<div class="fila" id="m8rec" role="status" style="background:#1f2a1f;border:1px solid #2f4a2f;border-radius:8px;padding:10px 12px">${esc(txt)}
-<div style="margin-top:8px"><button type="button" class="atajo" id="m8recSi">Recuperar</button><button type="button" class="atajo" id="m8recNo">Descartar</button></div></div>`; }
-  function infoKm(v) { return !v.ok ? `De ${TA.LIMITES.kmMin} a ${lim().kmMax} km.` : v.km > WARN_KM ? `Más de ${WARN_KM} km: perfil liviano automático (costados con menos detalle, menos piedritas y matas en 3D).` : `De ${TA.LIMITES.kmMin} a ${lim().kmMax} km.`; }
 
   function pantallaProgreso(titulo) {
     raiz.innerHTML = `<div class="caja"><h1>${esc(titulo)}</h1><ol id="m8etapas"></ol><div class="err" id="m8progErr"></div><div class="sec" id="m8progSec"></div></div>`;
@@ -209,29 +164,21 @@ ${avisoRecuperar()}<div class="mut" style="margin-top:14px">El lugar es automát
     if (pr) obs.observe(pr, { childList: true, characterData: true, subtree: true });
   }
   let reloj = null;
-  async function generarTramo() {
-    if (corriendo) return; const v = validarKm(sel.km, lim()); if (!v.ok) return;
-    corriendo = true; const m = mapearInicio({ km: v.km, piso: sel.piso, nieve: sel.nieve }, lim());
-    prog = crearProgreso(); prog.etapa(1); pantallaProgreso(`Generando tramo de ${String(m.km).replace('.', ',')} km`); observar(); reloj = setInterval(pintarProgreso, 500);
+  // corre `trabajo` (async) con la pantalla de progreso; al terminar bien entra al visor. Devuelve true/false (el error queda a la vista).
+  async function conProgreso(titulo, trabajo, alFallar) {
+    if (corriendo) return false; corriendo = true; raiz.style.display = 'flex';
+    prog = crearProgreso(); prog.etapa(1); pantallaProgreso(titulo); observar(); reloj = setInterval(pintarProgreso, 500);
     try {
-      aplicarControles(m.controles);
-      const centro = lugarGuardado(localStorage), semilla = (Date.now() % 1000000) + 1;
-      let traz; try { traz = Core.trazadoAutomatico({ km: m.km, semilla, centro, limites: lim() }); }
-      catch (e) { if (!centro) throw e; console.warn('m8 inicio: el último lugar no sirvió, uso la estepa de Río Grande', e); traz = Core.trazadoAutomatico({ km: m.km, semilla, centro: null, limites: lim() }); }
-      ultimoTraz = traz;
-      G.__M8B = { mapeo: m, trazado: { semilla: traz.semilla, centro: traz.centro, largoM: traz.largoM, puntos: traz.path.length, rumbo: traz.rumbo, zona: traz.zona } }; // para pruebas y diagnóstico
-      const P = proyectoNuevo(m, traz, typeof projectState === 'function' ? projectState().inputs : {});
-      await loadProject(P);
-      await generate(); // las etapas 2–12 las marcan los mensajes reales del registro
+      await trabajo(); // las etapas 2–12 las marcan los mensajes reales del registro
       if (typeof S === 'undefined' || !S.result) throw new Error('La generación terminó sin resultado (mirá el registro).');
       prog.terminar(true); pintarProgreso();
       { const g = S.routeGeom || []; if (g.length) guardarLugar(localStorage, g.reduce((a, p) => a + p[0], 0) / g.length, g.reduce((a, p) => a + p[1], 0) / g.length); }
-      entrarAlEditor();
+      entrarAlEditor(); return true;
     } catch (e) {
       console.error(e); prog.terminar(false, e.message); pintarProgreso();
       if ($id('m8progErr')) $id('m8progErr').textContent = 'No se pudo generar: ' + e.message;
-      const s = $id('m8progSec'); if (s) { s.innerHTML = '<a id="m8volver">Volver</a> <a id="m8verReg">Ver el registro completo</a>'; $id('m8volver').onclick = () => { corriendo = false; pantallaDecisiones(); }; $id('m8verReg').onclick = () => cerrar(); }
-      if (typeof busy === 'function') busy(false);
+      const s = $id('m8progSec'); if (s) { s.innerHTML = '<a id="m8volver" role="button" tabindex="0">Volver al mapa</a>'; $id('m8volver').onclick = () => cerrar(); }
+      if (typeof busy === 'function') busy(false); if (alFallar) alFallar(e); return false;
     } finally { clearInterval(reloj); if (obs) obs.disconnect(); obs = null; corriendo = false; }
   }
   // M8-B (Lucas 20/12): cambiar la ubicación desde el editor 3D (lo cablea H en la barra del editor; la pantalla inicial no cambia).
@@ -239,10 +186,12 @@ ${avisoRecuperar()}<div class="mut" style="margin-top:14px">El lugar es automát
   // nuevo y las ediciones/objetos puestos a mano se descartan (estaban en otro camino). Muestra el mismo progreso por etapas.
   async function reubicarTramo(centro) {
     if (corriendo) throw new Error('Ya se está generando.');
-    if (!ultimoTraz) throw new Error('Este tramo no salió de «Generar tramo»: elegí el camino en el mapa.');
+    if (!ultimoTraz) throw new Error('Este tramo no salió de «Proponer un tramo»: cambialo en el mapa.');
     const t = Core.reubicarTrazado(ultimoTraz, centro, { limites: lim() }); // tira error en Parque Nacional
     const st = projectState(); st.pick = { path: t.path, steps: [0], virtual: [] }; st.view = [t.pts[0][0], t.pts[0][1], 13];
-    if (t.reubicado !== 'misma_forma') { st.edits = []; st.placed = []; delete st.huellones; }
+    if (st.arboles) { delete st.arboles; log('Los cambios hechos a los árboles se descartaron: en el lugar nuevo el bosque es otro.', 'warn'); } // UX M5
+    if (t.reubicado !== 'misma_forma') { st.edits = []; st.placed = []; delete st.huellones; delete st.pincelTerreno; }
+    else if (st.pincelTerreno && ultimoTraz.pts && ultimoTraz.pts[0]) st.pincelTerreno = PINCEL.correr(st.pincelTerreno, t.pts[0][0] - ultimoTraz.pts[0][0], t.pts[0][1] - ultimoTraz.pts[0][1]); // UX M3: el terreno editado acompaña al tramo
     corriendo = true; raiz.style.display = 'flex'; prog = crearProgreso(); prog.etapa(1); pantallaProgreso('Cambiando la ubicación del tramo'); observar(); reloj = setInterval(pintarProgreso, 500);
     try { await loadProject(st); await generate(); if (!S.result) throw new Error('La generación terminó sin resultado.');
       prog.terminar(true); ultimoTraz = t; G.__M8B = Object.assign(G.__M8B || {}, { trazado: { semilla: t.semilla, centro: t.centro, largoM: t.largoM, puntos: t.path.length, reubicado: t.reubicado } });
@@ -258,29 +207,26 @@ ${avisoRecuperar()}<div class="mut" style="margin-top:14px">El lugar es automát
       el.dispatchEvent(new Event('change')); }
   }
   function entrarAlEditor() {
-    const vw = $id('viewer'); if (vw && vw.style.display !== 'block' && $id('openViewer')) $id('openViewer').click();
-    if (typeof ED !== 'undefined' && ED && !ED.panelOn && $id('editCurves')) $id('editCurves').click();
+    // UX M9 fase 7: primero se mira la pista (editor cerrado). Sin vista 3D disponible (sin WebGL o contexto perdido) se queda en el panel, que lo dice.
+    const vw = $id('viewer'), hay3D = typeof PV !== 'undefined' && PV.renderer && !PV.ctxLost; if (vw && !hay3D) { if (vw.style.display === 'block' && $id('closeViewer')) $id('closeViewer').click(); } else if (vw && vw.style.display !== 'block' && $id('openViewer')) $id('openViewer').click();
+    if (typeof EDM9 !== 'undefined') { EDM9.limpiar(); EDM9.soltar(); if (hay3D) EDM9.verInicio(); } if (typeof ED !== 'undefined' && ED && ED.panelOn && $id('editCurves')) $id('editCurves').click();
     botonAvanzado(); cerrar();
   }
-  // configuración avanzada desde el editor: vuelve a la barra lateral completa (mismos controles, modo Avanzado)
+  // desde el visor: al modo Experto (los mismos controles de siempre) o a un tramo nuevo en el mapa
   function botonAvanzado() {
-    const bar = $id('vbar'); if (!bar || $id('m8avz')) return;
-    const b = document.createElement('button'); b.id = 'm8avz'; b.type = 'button'; b.textContent = '⚙ Avanzado'; b.title = 'Toda la configuración de siempre (barra lateral). Después de cambiar algo, «Generar pista» rearma el tramo.';
-    b.onclick = () => { if (typeof setModo === 'function') setModo('adv'); const c = $id('closeViewer'); if (c) c.click(); };
-    const n = document.createElement('button'); n.id = 'm8nuevo'; n.type = 'button'; n.textContent = '＋ Nuevo tramo'; n.title = 'Volver a la pantalla inicial (km, piso, nieve)';
-    n.onclick = () => abrir();
+    const bar = $id('vmas') || $id('vbar'); if (!bar || $id('m8avz')) return;
+    const b = document.createElement('button'); b.id = 'm8avz'; b.type = 'button'; b.textContent = '⚙ Experto'; b.title = 'Toda la configuración. Después de cambiar algo, «Generar» rearma el tramo.';
+    b.onclick = () => { if (G.M9 && G.M9.experto) G.M9.experto(true); else if (typeof setModo === 'function') setModo('adv'); const c = $id('closeViewer'); if (c) c.click(); };
+    const n = document.createElement('button'); n.id = 'm8nuevo'; n.type = 'button'; n.textContent = '＋ Nuevo tramo'; n.title = 'Empezar otro tramo en el mapa';
+    n.onclick = () => { if (G.M9 && G.M9.nuevo) G.M9.nuevo(); };
     bar.appendChild(b); bar.appendChild(n);
   }
   function cerrar() { if (raiz) raiz.style.display = 'none'; }
-  function abrir() { if (!raiz) return; raiz.style.display = 'flex'; corriendo = false; pantallaDecisiones(); }
   function montar() {
     const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
-    raiz = document.createElement('div'); raiz.id = 'm8ini'; document.body.appendChild(raiz); pantallaDecisiones();
-    // si otro camino carga o genera un proyecto (Abrir proyecto, autoguardado, pruebas), la pantalla inicial se aparta
-    const log = $id('log'); if (log) new MutationObserver(muts => { if (corriendo || raiz.style.display === 'none') return;
-      for (const m of muts) for (const n of m.addedNodes) if (n.nodeType === 1 && /^(Proyecto cargado|Descargando elevación|Construyendo el camino)/.test(n.textContent)) { cerrar(); return; } }).observe(log, { childList: true });
+    raiz = document.createElement('div'); raiz.id = 'm8ini'; raiz.style.display = 'none'; document.body.appendChild(raiz);
     if (typeof S !== 'undefined' && S && S.result) botonAvanzado();
   }
-  G.INICIO_M8.ui = { abrir, cerrar, generarTramo, reubicarTramo, seleccionar: (o) => { Object.assign(sel, o); if (sel.km != null) sel.km = String(sel.km); pantallaDecisiones(); }, estado: () => ({ sel: { ...sel }, corriendo, progreso: prog ? prog.estado() : null, visible: !!raiz && raiz.style.display !== 'none' }) };
+  G.INICIO_M8.ui = { conProgreso, reubicarTramo, aplicarControles, fotoPiso, colorPiso, lim, cerrar, botones: botonAvanzado, recordarAuto: t => { ultimoTraz = t; }, estado: () => ({ corriendo, progreso: prog ? prog.estado() : null, visible: !!raiz && raiz.style.display !== 'none' }) };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', montar); else montar();
 })(typeof globalThis !== 'undefined' ? globalThis : this);

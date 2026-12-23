@@ -145,6 +145,7 @@ CFG.capa = cfgv('capaVisual', 1)           -- solo ext_config (diagnóstico): 0 
 -- en su dirección look (velocidad virtual para salpicaduras, audio y curvas) aunque esté quieto, y cada demoPasadaSeg segundos cuenta
 -- una pasada nueva en las celdas bajo cada rueda que está en agua. demoKmh = 0 (por defecto): apagado, nada cambia.
 CFG.brilloGotas = clamp(cfgv('brilloGotas', 1), 0.2, 3) -- solo ext_config: multiplica la luz de la escena en las gotas
+CFG.diagHz = clamp(cfgv('diagHz', 2), 0.5, 60) -- solo ext_config (PHASE41-B, validación en AC): veces por segundo que se publica el diagnóstico
 CFG.demoKmh = clamp(cfgv('demoKmh', 0), 0, 300)
 CFG.demoSeg = clamp(cfgv('demoPasadaSeg', 2), 0.25, 60)
 local DEMO = CFG.demoKmh > 0 and { kmh = CFG.demoKmh, seg = CFG.demoSeg, pasadas = 0, prox = 0, ultima = -1 } or nil
@@ -926,7 +927,7 @@ function script.update(dt)
   if primera then primera = false log('primer cuadro: ' .. carsCount .. ' autos') end
   for _, F in ipairs(FAMORD) do if F.tras then F.tras(dt, online) end end
   if SUP.activo then SUP.tras(dt, online) end
-  if CFG.diag ~= 0 and T - ultPub >= 0.5 then ultPub = T publicar(fps, carsCount) end
+  if CFG.diag ~= 0 and T - ultPub >= 1 / CFG.diagHz then ultPub = T publicar(fps, carsCount) end
 end
 
 -- ---------- dibujo: gotas del pool común (billboard propio) + capas de cada familia + marcas del núcleo ----------

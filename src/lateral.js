@@ -4,6 +4,8 @@
 //                    · rot = giro (grados, ±60)
 //   ruts:            lado 'L' | 'R' (una sola huella) · lat = centro de la huella (sin lat = ± la mitad de sep)
 //   S.huellones.ovr[id]: lado y lat, lo mismo para un huellón automático.
+//   serr (UX M4, serrucho): d0, d1 · h = amplitud (m, la mitad de valle a cresta) · onda = separación entre crestas (m) · ramp = entrada y salida (m)
+//                    · lado 'L' | 'R' (sin lado = todo el ancho) · auto / curva / b0 / b1 / off: reemplaza a un serrucho automático (src/serrucho.js)
 // Izquierda y derecha son SIEMPRE en el sentido de marcha (d creciente): s > 0 = izquierda, igual que section.side.
 //
 // REGLA DURA: con lado, el aporte es EXACTAMENTE 0 para todo s del otro lado, para el eje (s = 0) y para la primera celda de la malla del
@@ -18,10 +20,12 @@
   const RANGO = { w: [0.6, 25], lat: [-12, 12], rot: [-60, 60] }, TR_MIN = 0.4, D2R = Math.PI / 180, LABIO = 0.16, EJE = 0.1 /* la huella no se acerca más que esto al eje */, SUELTO = 0.2;
   const fin = x => typeof x === 'number' && Number.isFinite(x), cl = (v, a, b) => Math.max(a, Math.min(b, v));
   const ss = t => { t = t <= 0 ? 0 : t >= 1 ? 1 : t; return t * t * (3 - 2 * t); };
+  // UX M4 · serrucho. La malla de la calzada tiene una fila cada 0,5 m: con menos de 1,5 m entre crestas (3 filas) la onda sale deformada
+  const SERR = { h: [0.002, 0.06], onda: [1.5, 6], ramp: [1, 30], largo: [4, 2000] };
   const signo = e => e && e.lado === 'L' ? 1 : e && e.lado === 'R' ? -1 : 0;
   const esLomo = e => !!e && (e.kind === 'bump' || e.kind === 'pothole');
   // ¿la edición usa la forma 2D? Sin campos nuevos (o con lat / rot en 0 y nada más): no, sigue siendo la campana de siempre a todo el ancho
-  const es2D = e => esLomo(e) ? !!(signo(e) || (fin(e.w) && e.w > 0) || (fin(e.lat) && e.lat !== 0) || (fin(e.rot) && e.rot !== 0)) : !!e && e.kind === 'ruts' && signo(e) !== 0;
+  const es2D = e => !!e && e.kind === 'serr' ? true : esLomo(e) ? !!(signo(e) || (fin(e.w) && e.w > 0) || (fin(e.lat) && e.lat !== 0) || (fin(e.rot) && e.rot !== 0)) : !!e && e.kind === 'ruts' && signo(e) !== 0;
   // ancho de la transición (m): crece con la altura para que la ladera no pase de ~45° (nunca más de media mitad de calzada)
   const transicion = (e, hw) => Math.min(Math.max(TR_MIN, 1.5 * Math.abs(e.h || 0)), 0.5 * hw);
   // lomo / bache 2D en u = d − e.d (m a lo largo) y s (m a lo ancho), con medio ancho de calzada hw
@@ -33,7 +37,9 @@
     let du = u, dv = s - c; if (fin(e.rot) && e.rot) { const a = cl(e.rot, -60, 60) * D2R, C = Math.cos(a), S = Math.sin(a), v = s - c; du = u * C + v * S; dv = v * C - u * S; }
     if (Math.abs(du) >= half) return 0; const TR = transicion(e, hw);
     let z = 0.5 * (1 + Math.cos(Math.PI * du / half));
-    if (w != null) { const m = w / 2 - Math.abs(dv); if (m <= 0) return 0; z *= ss(m / Math.min(TR, w / 2)); }
+    // PHASE41 (proyectos nuevos, LATERAL.irregular): un pozo con ancho propio es un cuenco de contorno desparejo, no un rectángulo de esquinas marcadas
+    if (w != null && e.kind === 'pothole' && API.irregular && API.irregular()) { const a = du / half, b = dv / (w / 2), t = Math.atan2(b, a), f = (Math.round((e.d || 0) * 10) % 628) / 100, q = (a * a + b * b) / (0.84 + 0.08 * Math.sin(2 * t + f) + 0.05 * Math.sin(3 * t + f * 1.7) + 0.03 * Math.sin(5 * t + f * 2.3)) ** 2; if (q >= 1) return 0; z = (1 - q) * (1 - q) * (1 + 0.6 * q); }
+    else if (w != null) { const m = w / 2 - Math.abs(dv); if (m <= 0) return 0; z *= ss(m / Math.min(TR, w / 2)); }
     if (sg) z *= ss((as - (em || 0)) / TR);
     return (e.kind === 'pothole' ? -1 : 1) * (e.h || 0) * z * ss((hw - as) / TR);
   }
@@ -53,21 +59,28 @@
     const x = Math.abs(s * sg - q.m); if (x <= q.rw) { const t = x / q.rw; return -q.D * (1 - t * t); }
     return x < q.rw + LABIO ? q.D * 0.35 * Math.sin((x - q.rw) / LABIO * Math.PI) : 0;
   }
+  // serrucho: la onda de RELIEF.at (app.js, zonas automáticas): seno a lo largo, con las crestas un poco oblicuas y corridas de a poco para que no
+  // quede como una regla. Se mide desde e.d0: mover el tramo mueve las ondas con él. Se apaga en las puntas (ramp), en el borde y, con lado, hacia el eje.
+  function zSerr(e, d, s, hw, em) {
+    const L = e.d1 - e.d0, u = d - e.d0, as = Math.abs(s), sg = signo(e); if (e.off || !(L > 0) || !(u > 0 && u < L) || !(hw > 0) || as >= hw || (sg && !(s * sg > 0))) return 0;
+    const R = Math.min(Math.max(0.5, e.ramp ?? 6), L / 2), TR = transicion(e, hw), z = (e.h || 0) * Math.sin(2 * Math.PI * u / Math.max(SERR.onda[0], e.onda || 1.5) + 2 * vn1(u / 20, 152) + 0.6 * s) * ss(Math.min(u, L - u) / R) * ss((hw - as) / TR);
+    return sg ? z * ss((as - (em || 0)) / TR) : z;
+  }
   // aporte de UNA edición (0 si no es 2D)
-  const z1 = (e, d, s, hw, K, em) => !es2D(e) ? 0 : e.kind === 'ruts' ? zHuella(e, d, s, hw, K, em) : zLomo(e, d - e.d, s, hw, em);
+  const z1 = (e, d, s, hw, K, em) => !es2D(e) ? 0 : e.kind === 'serr' ? zSerr(e, d, s, hw, em) : e.kind === 'ruts' ? zHuella(e, d, s, hw, K, em) : zLomo(e, d - e.d, s, hw, em);
   // tramo [d0, d1] que puede tocar la edición (con el giro)
   function ext(e) {
-    if (e.kind === 'ruts') return [e.d0, e.d1]; const half = (e.len || 0) / 2, a = fin(e.rot) ? Math.abs(cl(e.rot, -60, 60)) * D2R : 0;
+    if (e.kind === 'ruts' || e.kind === 'serr') return [e.d0, e.d1]; const half = (e.len || 0) / 2, a = fin(e.rot) ? Math.abs(cl(e.rot, -60, 60)) * D2R : 0;
     const r = !a ? half : fin(e.w) && e.w > 0 ? half * Math.cos(a) + e.w / 2 * Math.sin(a) : (half + 25 * Math.sin(a)) / Math.cos(a); return [e.d - r, e.d + r];
   }
-  const CAMPOS = ['kind', 'lado', 'd', 'h', 'len', 'lat', 'w', 'rot', 'd0', 'd1', 'D', 'rw', 'sep', 'irr', 'ramp', 'k'];
+  const CAMPOS = ['kind', 'lado', 'd', 'h', 'len', 'lat', 'w', 'rot', 'd0', 'd1', 'D', 'rw', 'sep', 'irr', 'ramp', 'k', 'onda'];
   // conjunto de ediciones laterales de una cuenta. extra = huellones automáticos con lado (mismos campos que una edición 'ruts').
   // null = no hay ninguna (el núcleo y la app siguen exactamente por el camino de siempre).
   function crear(edits, extra) {
-    const L = [...(edits || []), ...(extra || [])].filter(es2D).map(e => { const q = {}; for (const k of CAMPOS) if (e[k] != null) q[k] = e[k]; const [a, b] = ext(e); return { e: q, a, b, sg: signo(e) }; });
+    const L = [...(edits || []), ...(extra || [])].filter(e => es2D(e) && !(e.kind === 'serr' && e.off)).map(e => { const q = {}; for (const k of CAMPOS) if (e[k] != null) q[k] = e[k]; const [a, b] = ext(e); return { e: q, a, b, sg: signo(e) }; });
     if (!L.length) return null; let dU = NaN, aU = null;
     const en = d => { if (d === dU) return aU; dU = d; aU = null; for (const q of L) if (d > q.a && d < q.b) (aU || (aU = [])).push(q); return aU; };
-    const z = (d, s, hw, K, em) => { const A = en(d); if (!A) return 0; let t = 0; for (const q of A) t += q.e.kind === 'ruts' ? zHuella(q.e, d, s, hw, K, em) : zLomo(q.e, d - q.e.d, s, hw, em); return t; };
+    const z = (d, s, hw, K, em) => { const A = en(d); if (!A) return 0; let t = 0; for (const q of A) t += q.e.kind === 'ruts' ? zHuella(q.e, d, s, hw, K, em) : q.e.kind === 'serr' ? zSerr(q.e, d, s, hw, em) : zLomo(q.e, d - q.e.d, s, hw, em); return t; };
     // posiciones a lo ancho que la malla necesita en d (con signo, por prioridad): fondo, bordes y labios de la huella (cinco: las demás columnas quedan para el relieve del resto de la mitad); bordes de un lomo con ancho
     const cols = (d, hw, K, em) => { const A = en(d); if (!A) return null; const out = [];
       for (const q of A) if (q.e.kind === 'ruts') { const r = huella(q.e, d, hw, K, em); if (r) for (const x of [0, -r.rw, r.rw, -(r.rw + LABIO / 2), r.rw + LABIO / 2]) out.push(q.sg * (r.m + x)); }
@@ -99,6 +112,7 @@
   // valida los campos nuevos de una edición (proyecto abierto o panel): motivo de rechazo o null
   function motivo(e) {
     if (e.lado != null && e.lado !== 'L' && e.lado !== 'R') return `lado desconocido "${String(e.lado).slice(0, 20)}"`;
+    if (e.kind === 'serr') { for (const k of ['h', 'onda']) if (!fin(e[k]) || e[k] < SERR[k][0] || e[k] > SERR[k][1]) return `${k} fuera de rango (${e[k]})`; if (e.ramp != null && !(e.ramp >= SERR.ramp[0] && e.ramp <= SERR.ramp[1])) return `ramp fuera de rango (${e.ramp})`; if (e.auto != null && e.auto !== 'f') return 'serrucho automático desconocido'; if (e.auto === 'f' && !fin(e.curva)) return 'falta la curva'; }
     for (const k of ['lat', 'rot']) if (e[k] != null && (!fin(e[k]) || e[k] < RANGO[k][0] || e[k] > RANGO[k][1])) return `${k} fuera de rango (${e[k]})`;
     return null;
   }
@@ -107,6 +121,6 @@
     const sg = lado === 'L' ? 1 : lado === 'R' ? -1 : 0; if (!sg) { delete e.lado; delete e.lat; delete e.w; delete e.rot; return e; }
     e.lado = lado; if (fin(e.lat)) e.lat = sg * Math.abs(e.lat); return e;
   }
-  const API = { RANGO, TR_MIN, NOMBRE, signo, es2D, transicion, z1, ext, huella, crear, columnas, motivo, ponerLado };
+  const API = { RANGO, SERR, TR_MIN, NOMBRE, signo, es2D, transicion, z1, ext, huella, crear, columnas, motivo, ponerLado };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else G.LATERAL = API;
 })(typeof window !== 'undefined' ? window : globalThis);
