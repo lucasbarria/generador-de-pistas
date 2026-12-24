@@ -464,8 +464,10 @@ function edPodaViva(L, c, nr, ed2Antes) {
   const lado = edDifLado(L, c, ed2Antes); L.ladoCommit = L.ladoCommit === undefined || L.ladoCommit === lado ? lado : null; // para liveCommitNow
   if (typeof V10 === 'undefined' || !V10.pruneStones || ed2Antes == null) return;
   const P = new Set(c.prevM || []), nuevas = nr.meshes.filter(m => !P.has(m)), blk = m => m.blk != null ? m.blk : '*', off = L.sinPoda || (L.sinPoda = new Set());
-  if (!lado) { for (const m of nuevas) off.add(blk(m)); return; }
+  const nuevo = typeof relieveV2 === 'function' && relieveV2(); // UX M6: en los proyectos nuevos se podan siempre, igual que al generar (los viejos siguen como estaban)
+  if (!lado && !nuevo) { for (const m of nuevas) off.add(blk(m)); return; }
   V10.pruneStones({ meshes: nuevas.filter(m => m.stones && !off.has(blk(m))), dist: nr.dist });
+  if (nuevas.some(m => m.stones && m.f && !m.f.length)) nr.meshes = nr.meshes.filter(m => !(m.stones && m.f && !m.f.length)); // un grupo que quedó sin piedras no puede llegar al KN5 (centro NaN)
 }
 // UX M4 · las calcomanías de los pozos se apoyan en la calzada CON los lomos de un lado, huellones y serruchos (así las arma la generación, app.js). La
 // edición en vivo no las movía: quedaban flotando o enterradas hasta regenerar. Se ponen con la misma cuenta; solo los pozos que toca lo que cambió.

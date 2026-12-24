@@ -2005,8 +2005,10 @@ const Core = (() => {
           // `pesos` no sumaban 1, `prof.B` nunca se agregaba (`act=[]`, `wsum=0`) y el perfil B salía
           // corrupto (escalón k4/k5 ~100 m, `profundidad` 111, `xe` inflado, h→0). Sumar `w.B`.
           const wB = { A: (w.A || 0) + (w.A_cortado || 0), B: (w.B || 0) + (w.B_honda || 0) + (w.B_suave || 0), C: w.C || 0, D: w.D || 0 };
+          // UX M6: en los costados sin cuneta (C y D) la profundidad pedida a mano no llegaba al perfil. Proyectos nuevos: ahí pasan a B, con la transición de la sección
+          let aB = false; { const q = o.relieve2 ? secOv(BTW[si].length, si ? -1 : 1) : null; if (q && q.ditch > 0.02 && wB.C + wB.D > 0) { aB = (wB.C + wB.D) * q.t + wB.B > 0.5; wB.B += (wB.C + wB.D) * q.t; wB.C *= 1 - q.t; wB.D *= 1 - q.t; } }
           VFR[si].push({ ac: wB.A > 0.001 ? (w.A_cortado || 0) / wB.A : 0, bs: wB.B > 0.001 ? (w.B_suave || 0) / wB.B : 0 });
-          VTT[si].push(NOM.reduce((m, t) => w[t] > w[m] ? t : m, NOM[0]));
+          { const v = NOM.reduce((m, t) => w[t] > w[m] ? t : m, NOM[0]); VTT[si].push(aB && /^[CD]/.test(v) ? NOM.find(t => /^B/.test(t)) || v : v); }
           BTW[si].push(wB); BTT[si].push(TIPOS.reduce((m, t) => wB[t] > wB[m] ? t : m, 'A')); } });
       o.__bordesTipos = BTT;
       o.__bordesVariantes = VTT;
@@ -2100,7 +2102,7 @@ const Core = (() => {
       // factor de cordón de este lado (1 = normal, 0 = sin cordón / corte). El mismo valor rige
       // la malla física (physOnly) y la visual: ambas salen de estos mismos pts.
       const cf = BR ? (CF[sd > 0 ? 0 : 1][i] ?? 1) : 1;
-      let pts, xe, clear, ckh = 0, isB = false, kCrd = -1, cwCrd = 0, eTr = 0, eTT = {}; // LAT-C: kCrd = cresta del cordón (A/C), el talud natural va afuera de él
+      let pts, xe, clear, ckh = 0, pedB = null, isB = false, kCrd = -1, cwCrd = 0, eTr = 0, eTT = {}; // LAT-C: kCrd = cresta del cordón (A/C), el talud natural va afuera de él
       if (Dd > 0.02 && BR) {
         // v10 · perfil F con los MISMOS 10 puntos por tipo (A/B/C/D se mezclan vértice a vértice).
         // 0 borde · 1-2 franja de ripio/yuyos · 3 canal · 4 pie interior del cordón · 5 cara interior ·
@@ -2244,6 +2246,7 @@ const Core = (() => {
           // borde de la calzada y la cresta, sin aristas en el fondo ni al pie de la pared. Mismos 10 puntos (S/B/W).
           const xL = r0, hL = edge - Math.min(0.04, D * 0.15), xc = (eI + e4) / 2, hTop = top + Math.max(0, (vn1(d / 4.3 + sdB, sd * 217 + 7) - 0.55)) * 0.35;
           const UL = t => [xL + (xc - xL) * t, bot + (hL - bot) * Math.pow(1 - t, 2)], UR = t => [xc + (x7 - xc) * t, bot + (hTop - bot) * Math.pow(t, 2) + (t > 0.3 && t < 0.95 ? (vn1(d / 3.1 + sdB, sd * 211 + 3) - 0.5) * 0.06 * wallH : 0)];
+          if (o.relieve2 && ov && ov.ditch > 0.02 && w.B > 0.5) pedB = { D, xc, x7 }; // UX M6: la hondura pedida a mano, para reponerla después de los suavizados
           prof.B = [[0, edge], [xL, hL], UL(0.5), UL(0.85), [xc, bot], UR(0.35), UR(0.7), [x7, hTop], [x8, hTop + lip], [x9, tg0(x9) + E]]; }
         if (w.C > 0.001) { const P = BR.C || {}, yw = R(P.yuyos_borde_m || [0.2, 0.4], 13, 21), bq = R(P.banquina_m || [2, 3], 41, 22), dr = R(P.caida_banquina_m || [0.02, 0.08], 31, 23),
             cb = Math.max(0.8, Math.min(1.5, R(P.cordon_base_m || [1, 1.6], 19, 24))), nzc = 0.6 * vn1(d / 5.1 + sdB, sd * 171 + 1) + 0.4 * vn1(d / 1.9 + sdB, sd * 173 + 2);
@@ -2375,6 +2378,10 @@ const Core = (() => {
       // supera 38 grados, se ensancha (corre hacia afuera los puntos siguientes) en vez de bajar alturas.
       // Antes se salteaba en B (contratalud 0,8-1,5 H:V ≈ 34-51°): esa pared podía quedar sobre 40° y,
       // con el campo por debajo del fondo (terraplén), se comprimía a 87° (medido en test01, d≈200-240).
+      // UX M6 (proyectos nuevos): los suavizados del perfil se comían la profundidad pedida a mano (0,9 m quedaba en 0,2). Se repone lo que falta con
+      // una curva suave (0 en el borde de la calzada y en lo alto de la pared, máximo en el fondo): sigue siendo una U y queda lo pedido.
+      if (pedB) { let kb = 1; for (let k = 2; k < pts.length - 2; k++) if (Math.abs(pts[k][0] - pedB.xc) < Math.abs(pts[kb][0] - pedB.xc)) kb = k;
+        const xb = pts[kb][0], xf = Math.max(pedB.x7, xb + 0.6), falta = (pedB.D - (edge - pts[kb][1])) * ot; if (falta > 0) for (let k = 1; k < pts.length - 1; k++) { const x = pts[k][0], u = x <= xb ? x / xb : 1 - (x - xb) / (xf - xb); if (u > 0) pts[k][1] -= falta * u * u * (3 - 2 * u); } }
       { const LIM = Math.tan(38 * D2R_);
         for (let pass = 0; pass < 3; pass++) { let moved = false;
           for (let k = 1; k < pts.length; k++) { const dx = pts[k][0] - pts[k - 1][0], need = Math.abs(pts[k][1] - pts[k - 1][1]) / LIM;
@@ -23032,7 +23039,7 @@ photoReady.then(async () => { try { await MATLIB.apply(); } catch (e) { } render
 
 
 // ---------- Versión: qué compilación es esta y si es la última publicada en GitHub ----------
-const BUILD = {"id": "8254797c80da", "date": "2026-12-23T19:32:27Z", "version": "2026.12.23+8254797", "base": "562fe9deab4f741d167576e6124563a1b58d7e84", "baseStatus": "ok"}; // 13/12 (SEG-06): el build mete los datos reales; quedaba fijo el del 25/11 desde 65063f3
+const BUILD = {"id": "fd8f14e9e0b7", "date": "2026-12-23T23:48:16Z", "version": "2026.12.23+fd8f14e", "base": "b242e3b4d9f606e46d00a31b61a8657e3a74b2aa", "baseStatus": "ok"}; // 13/12 (SEG-06): el build mete los datos reales; quedaba fijo el del 25/11 desde 65063f3
 const VER = {
   repo: 'lucasbarria/generador-de-pistas',
   set(state, txt, cls) { const el = $('#verInfo'); if (!el) return; const b = BUILD || {}; const dt = b.date ? new Date(b.date).toLocaleString() : '?';
@@ -23527,8 +23534,10 @@ function edPodaViva(L, c, nr, ed2Antes) {
   const lado = edDifLado(L, c, ed2Antes); L.ladoCommit = L.ladoCommit === undefined || L.ladoCommit === lado ? lado : null; // para liveCommitNow
   if (typeof V10 === 'undefined' || !V10.pruneStones || ed2Antes == null) return;
   const P = new Set(c.prevM || []), nuevas = nr.meshes.filter(m => !P.has(m)), blk = m => m.blk != null ? m.blk : '*', off = L.sinPoda || (L.sinPoda = new Set());
-  if (!lado) { for (const m of nuevas) off.add(blk(m)); return; }
+  const nuevo = typeof relieveV2 === 'function' && relieveV2(); // UX M6: en los proyectos nuevos se podan siempre, igual que al generar (los viejos siguen como estaban)
+  if (!lado && !nuevo) { for (const m of nuevas) off.add(blk(m)); return; }
   V10.pruneStones({ meshes: nuevas.filter(m => m.stones && !off.has(blk(m))), dist: nr.dist });
+  if (nuevas.some(m => m.stones && m.f && !m.f.length)) nr.meshes = nr.meshes.filter(m => !(m.stones && m.f && !m.f.length)); // un grupo que quedó sin piedras no puede llegar al KN5 (centro NaN)
 }
 // UX M4 · las calcomanías de los pozos se apoyan en la calzada CON los lomos de un lado, huellones y serruchos (así las arma la generación, app.js). La
 // edición en vivo no las movía: quedaban flotando o enterradas hasta regenerar. Se ponen con la misma cuenta; solo los pozos que toca lo que cambió.
