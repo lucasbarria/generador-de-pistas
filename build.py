@@ -217,6 +217,10 @@ m6_src = '\n'.join((s / n).read_text(encoding='utf8') for n in M6_ORDER).replace
 if '/*M6*/' not in html:
     raise SystemExit('ERROR build: el template no tiene el marcador /*M6*/.')
 html = html.replace('/*M6*/', m6_src, 1)
+# Descarga pública de las tres pistas de prueba (28/12/2026): módulo aparte, no toca CORE/APP ni los exportadores.
+if '/*PRUEBA_PATAGONICA*/' not in html:
+    raise SystemExit('ERROR build: el template no tiene el marcador /*PRUEBA_PATAGONICA*/.')
+html = html.replace('/*PRUEBA_PATAGONICA*/', (s / 'prueba_patagonica.js').read_text(encoding='utf8'), 1)
 bid = hashlib.sha1(html.encode('utf8')).hexdigest()[:12]
 base, base_status = git_base(root)
 # La fecha solo cambia si cambia el código. La procedencia (base/baseStatus) se

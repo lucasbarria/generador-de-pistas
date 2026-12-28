@@ -210,6 +210,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { UIV2_NIE
   // UX M9 (Fase 2/8): buscar alternativas por coordenadas y recargar calles son herramientas de diagnóstico
   var fa = byId('findAlt') && byId('findAlt').closest('.row'); if (fa) fa.dataset.modo = 'diag'; var ln = byId('loadNet'); if (ln) ln.dataset.modo = 'diag';
   var m6 = byId('m6Seccion'); if (m6) mover(grupo('proyecto', 'Pistas existentes', null, false), m6);
+  var pat = byId('patSeccion'); if (pat) mover(grupo('proyecto', 'Identidad patagónica — Probar en Assetto Corsa', null, false), pat);
 
   // ---------- 3 · Entorno ----------
   var g3 = grupo('entorno', 'Paisaje', null, ['biome']);
