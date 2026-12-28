@@ -1,0 +1,5 @@
+Archivos de prueba: identidad patagónica (28/12/2026)
+
+Cada ZIP está partido en trozos porque GitHub no admite archivos de más de 100 MB.
+Descarga normal: https://lucasbarria.github.io/generador-de-pistas/identidad-patagonica/
+La página une los trozos y comprueba el SHA-256 de cada uno. A mano: unir en orden (Windows: copy /b parte_1.bin+parte_2.bin+... pista.zip) y comparar con SHA256SUMS.txt.
